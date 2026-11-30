@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-  住醫小幫手網頁版：本機伺服器
+  童童醫師助手（網頁版）：本機伺服器
   只聽 127.0.0.1，網址帶一次性的通關碼；網頁（web\index.html）在 Chrome／Edge 的 App 視窗裡打開。
   操作出勤系統、住院醫囑系統的工作跟桌面版一樣交給 tasks\*.ps1（另一個 PowerShell 跑），進度從 run.log 讀給網頁。
   網頁關掉（約 25 秒沒有心跳）而且沒有工作在跑，伺服器就自己結束、清掉暫存資料夾。
@@ -13,10 +13,14 @@ Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
-$AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '住醫小幫手.ps1'))).Groups[1].Value
+$AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value
 
 # ── 多人共用：程式資料夾不留個人資料（跟桌面版同一套：暫存資料夾、關閉時刪掉） ──
-$WorkDir = Join-Path $env:TEMP "住醫小幫手-$PID"
+$WorkDir = Join-Path $env:TEMP "童童醫師助手-$PID"
+Get-ChildItem $env:TEMP -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(童童醫師助手|住醫小幫手|出勤小幫手)-\d+$' } | ForEach-Object {   # 上次沒正常關閉留下的
+    $id = 0; if ([int]::TryParse(($_.Name -replace '^.+-', ''), [ref]$id) -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) { return }
+    Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+}
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $RunLog = Join-Path $WorkDir 'run.log'
 $ControlFile = Join-Path $WorkDir 'control.txt'
@@ -25,7 +29,7 @@ $Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; Day
 $KindChoices = @('1:領錢', '2:積時數', '3:補時數', '4:積時數-特定On Call', '6:領錢(達文西)', '7:加班費-特定On Call', '8:加班費', 'A:特定積時數-夜間支援社保')
 $AdmFieldNames = [ordered]@{ CC = '主訴'; PI = '現病史'; PH = '過去病史'; PSH = '個人歷史'; ROS = 'ROS'; PE = 'PE'; DX = '疾病診斷'; PLAN = '住院診療計畫' }
 $UpdDir = Join-Path $Dir 'update'
-$Repo = 'Mux1r/tung-helper'; $Branch = 'main'
+$Repo = 'Mux1r/tung-dr-helper'; $Branch = 'main'
 
 # ── 背景工作：一次一個，進度寫在 run.log，控制寫進 control.txt（同桌面版） ──
 $Task = $null
@@ -166,7 +170,7 @@ function Open-Thing([string]$What) {
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
         'bookmark' { Start-Process (Join-Path $Dir 'cdp\install.html') }
         'github'   { Start-Process "https://github.com/$Repo" }
-        'folder'   { Start-Process explorer.exe $Dir }
+        'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
         default    { throw "不認得：$What" }
     }
 }
@@ -255,7 +259,7 @@ else {
 }
 
 # 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
-$ServerLog = Join-Path $env:TEMP '住醫小幫手-網頁版.log'
+$ServerLog = Join-Path $env:TEMP '童童醫師助手.log'
 function Write-ServerLog([string]$Msg) { try { [IO.File]::AppendAllText($ServerLog, ('{0:yyyy-MM-dd HH:mm:ss}  {1}{2}' -f (Get-Date), $Msg, [Environment]::NewLine), $Utf8) } catch {} }
 Write-ServerLog "啟動（PID $PID，port $Port）"
 
@@ -278,7 +282,7 @@ try {
             if ($req.Headers['Host'] -ne $HostOk) { Send $ctx 403 '' 'text/plain'; continue }   # 擋 DNS rebinding
             $path = $req.Url.AbsolutePath
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
-                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請從「住醫小幫手（網頁版）」捷徑開啟。' 'text/plain; charset=utf-8'; continue }
+                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes($IndexFile)) 'text/html; charset=utf-8'; continue
             }
             if ($path -notlike '/api/*') { Send $ctx 404 '' 'text/plain'; continue }
