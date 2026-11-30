@@ -3,9 +3,14 @@
   住醫小幫手 — 操作「出勤系統」的工具集
   左側選單一頁一個功能；新功能放進 modules\ 資料夾（檔名數字決定順序），用 New-Page 建自己的頁面即可。
   需要操作出勤系統的工作放在 tasks\，用 Start-Task 在背景執行，視窗不會卡住，可以暫停/停止。
+
+  桌面版先隱藏（2026-11-30 使用者只要網頁版）：預設開網頁版（web\server.ps1），加 -Desktop 才開這個桌面版。
+  原本的捷徑、.cmd、舊的「出勤小幫手」捷徑都指到這支，所以更新後自動變成網頁版。
 #>
+param([switch]$Desktop, [switch]$NoBrowser)   # NoBrowser：網頁版測試用，不開瀏覽器
 $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser; return }
 $script:AppVersion = '1.5.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
