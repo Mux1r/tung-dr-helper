@@ -1,4 +1,4 @@
-﻿﻿#Requires -Version 5.1
+﻿#Requires -Version 5.1
 # 選用：在程式資料夾外層（和桌面，可選）建立「童童醫師助手」捷徑，有程式圖示。
 # 不建也可以，直接點外層的「童童醫師助手.cmd」就能用。捷徑記的是完整路徑，資料夾搬家後要重新執行一次。
 #   powershell -ExecutionPolicy Bypass -File .\app\make-shortcut.ps1 [-Desktop]
