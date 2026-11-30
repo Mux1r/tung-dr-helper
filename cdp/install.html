@@ -240,19 +240,23 @@
     });
     spec.fields.forEach(function (f) { if (f.extra) keys[f.extra] = kind === 'opd' ? '文字，例如「3人/5診間」' : '文字，病床號或手術室'; });
     if (kind === 'cex') keys['教師姓名'] = '文字，頁面通常已帶入，沒講就省略';
+    var dept = cfg.dept || '本科', form = kind === 'cex' ? '小型臨床演練與評量 mini-CEX' : '臨床教學指導教學紀錄表（' + spec.label.slice(0, 2) + '）';
     return [
-      '你要幫一位' + (cfg.dept || '（科室未填）') + '的' + (cfg.rank || '住院醫師') + '填醫院 CDP 系統的「' + (kind === 'cex' ? '小型臨床演練與評量 mini-CEX' : '臨床教學指導教學紀錄表（' + spec.label.slice(0, 2) + '）') + '」。',
-      '根據我接著提供的病人資訊，寫出一筆以' + (cfg.dept || '本科') + '角度出發的教學紀錄。',
+      '你是' + dept + '的臨床教師助理，要幫一位' + (cfg.rank || '住院醫師') + '填醫院的教學表單「' + form + '」。',
+      '請根據我在最後提供的病人資訊，從' + dept + '的臨床角度寫出一筆具體的教學紀錄。'
+    ].concat(cfg.focus ? ['', '本科的寫法與教學重點（請遵守）：', cfg.focus] : []).concat([
+      '',
       '規則：',
       '- 只輸出一行 JSON，不要其他文字。',
       '- 病歷號、床號、年齡、性別這類事實只能用我給的，沒給就省略那個鍵，絕對不要編。',
       '- 選項題的值必須逐字使用下面列出的選項文字。',
-      '- 內容寫具體、符合臨床實際，繁體中文。',
+      '- 內容符合臨床實際、繁體中文。',
+      '',
       '鍵與格式：',
       JSON.stringify(keys, null, 1),
       '',
       '病人資訊：'
-    ].join('\n');
+    ]).join('\n');
   }
 
   // ---------- 面板（外觀比照住醫小幫手：Windows 11 Fluent、跟著系統深淺色） ----------
@@ -282,12 +286,13 @@
     '#cdp-fill h4{font-size:13px;font-weight:700;margin:0 0 6px;color:var(--fg)}' +
     '#cdp-fill .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}' +
     '#cdp-fill label{display:block;font-size:12px;color:var(--fg2);margin:0}' +
-    '#cdp-fill input,#cdp-fill textarea{display:block;width:100%;margin:2px 0 0;font:inherit;font-size:13px;color:var(--fg);background:var(--ctl);border:1px solid var(--ctll);border-bottom-color:var(--mute);border-radius:4px;padding:4px 8px;height:auto}' +
+    '#cdp-fill input,#cdp-fill textarea,#cdp-fill select{display:block;width:100%;margin:2px 0 0;font:inherit;font-size:13px;color:var(--fg);background:var(--ctl);border:1px solid var(--ctll);border-bottom-color:var(--mute);border-radius:4px;padding:4px 8px;height:auto}' +
+    '#cdp-fill .wide{grid-column:1/-1}#cdp-fill .wide textarea{height:52px;font-family:inherit}' +
     '#cdp-fill textarea{height:72px;font-family:Consolas,monospace;font-size:12px;resize:vertical}' +
     '#cdp-fill button{font:inherit;font-size:13px;color:var(--fg);background:var(--ctl);border:1px solid var(--ctll);border-radius:4px;padding:4px 12px;cursor:pointer;line-height:1.5}' +
     '#cdp-fill button[aria-pressed=true],#cdp-fill .go{background:var(--acc);border-color:var(--acc);color:var(--accfg)}' +
     '#cdp-fill button:disabled{opacity:.45;cursor:default}' +
-    '#cdp-fill button:focus-visible,#cdp-fill input:focus-visible,#cdp-fill textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}' +
+    '#cdp-fill button:focus-visible,#cdp-fill input:focus-visible,#cdp-fill textarea:focus-visible,#cdp-fill select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}' +
     '#cdp-fill .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#cdp-fill .seg{display:flex;gap:4px;margin:0 0 8px}#cdp-fill .seg button{flex:1}' +
     '#cdp-fill table{width:100%;border-collapse:collapse;font-size:12px;margin:0 0 8px}#cdp-fill td{border-top:1px solid var(--line);padding:4px;vertical-align:top;color:var(--fg)}' +
     '#cdp-fill td:first-child{color:var(--fg2);width:32%}#cdp-fill td:nth-child(2){white-space:nowrap}' +
@@ -297,10 +302,11 @@
     '<div class="hd"><b>作業填寫</b><button type="button" data-pip title="開成永遠在最上層的小視窗">浮動視窗</button><button type="button" data-x aria-label="關閉">✕</button></div>' +
     '<div class="card"><h4>個人資訊（會記住）</h4><div class="grid">' +
     '<label>科室（mini-CEX 科別）<input data-c="dept" placeholder="例如 ENT"></label>' +
-    '<label>職級（學員類別）<input data-c="rank" list="cdp-fill-ranks"></label>' +
+    '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label>' +
     '<label>姓名（頁面沒帶入才用）<input data-c="name"></label>' +
-    '<label>工號（頁面沒帶入才用）<input data-c="empId"></label></div>' +
-    '<datalist id="cdp-fill-ranks"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP</datalist></div>' +
+    '<label>工號（頁面沒帶入才用）<input data-c="empId"></label>' +
+    '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label></div>' +
+    '</div>' +
     '<div class="card"><h4>① 選表單、問 AI</h4>' +
     '<div class="seg" role="group" aria-label="表單種類"><button type="button" data-k="ipd">住診紀錄</button><button type="button" data-k="opd">門診紀錄</button><button type="button" data-k="cex">mini-CEX</button></div>' +
     '<div class="row"><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">貼到 AI，後面接上病人資訊</span></div></div>' +
@@ -316,6 +322,7 @@
 
   Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (el) {
     el.value = cfg[el.dataset.c] || '';
+    if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg.rank = el.value; } // 舊版存的職級不在選單裡就用第一個
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
   });
   function showKind() {

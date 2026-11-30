@@ -10,7 +10,7 @@ $script:CdpMailUrl = 'https://ms3.sltung.com.tw/'   # 登入 CDP 收驗證碼
 function New-CdpStep([int]$N, [int]$Y, [string]$Title, [string]$Desc, [int]$DescW = 460) {
     $c = New-Card $pgCdp 24 $Y 690 84
     $null = New-Lbl $c "$N" 18 16 30 40 $F_Title $C_ACC
-    $null = New-Lbl $c $Title 56 14 460 22 $F_H $C_INK
+    $null = New-Lbl $c $Title 56 14 $DescW 22 $F_H $C_INK   # 跟說明同寬，不蓋到右邊的按鈕
     $null = New-Lbl $c $Desc 56 38 $DescW 40 $F_Cap $C_INK2
     $c
 }

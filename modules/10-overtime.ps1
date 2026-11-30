@@ -8,9 +8,9 @@ for ($t = 0; $t -lt $WorkTabNames.Count; $t++) {
     $tp = New-Object Fluent.Page   # 蓋滿整頁；標題和分頁按鈕每個分頁各畫一份，不跟內容疊在一起
     Set-Box $tp 0 0 739 692
     $tp.BackColor = [Fluent.Theme]::Stack
-    $null = New-Lbl $tp '加班與班表' 22 14 400 44 $F_Title $C_INK
+    $null = New-Lbl $tp '加班與班表' 22 14 360 44 $F_Title $C_INK   # 不要蓋到右邊的分頁鈕
     for ($j = 0; $j -lt $WorkTabNames.Count; $j++) {
-        $tb = New-Btn $tp $WorkTabNames[$j] (438 + $j * 140) 22 132 32 '' -Accent:($j -eq $t)
+        $tb = New-Btn $tp $WorkTabNames[$j] (398 + $j * 140) 22 132 32 '' -Accent:($j -eq $t)   # 右邊留給懸浮視窗的還原鈕
         $tb.Tag = $j
         $tb.Add_Click({ Show-WorkTab $this.Tag })
     }
