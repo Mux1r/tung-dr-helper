@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業填寫書籤</title>
+<style>
+  :root{--fg:#1b1b1b;--sub:#5d5d5d;--bg:#f3f3f3;--card:#fff;--line:#e5e5e5;--accent:#005fb8;--accfg:#fff}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fg:#fff;--sub:#c5c5c5;--bg:#202020;--card:#2d2d2d;--line:#1c1c1c;--accent:#60cdff;--accfg:#000}}
+  body{font:15px/1.75 "Microsoft JhengHei UI","Segoe UI",sans-serif;color:var(--fg);background:var(--bg);max-width:720px;margin:40px auto;padding:0 16px}
+  h1{font-size:26px;margin:0 0 4px} h2{font-size:16px;margin:0 0 8px}
+  .sub{color:var(--sub)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin:16px 0}
+  .drop{text-align:center}
+  .links{display:flex;gap:8px;flex-wrap:wrap}
+  .lk{display:inline-block;padding:6px 16px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg);text-decoration:none}
+  .lk.main{background:var(--accent);border-color:var(--accent);color:var(--accfg);font-weight:700}
+  .bm{display:inline-block;padding:10px 28px;background:var(--accent);color:var(--accfg);text-decoration:none;border-radius:4px;font-weight:700;cursor:grab}
+  ol{padding-left:22px;margin:0} li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>作業填寫</h1>
+<div class="sub">職涯作業系統（CDP）教學表單：臨床教學指導教學紀錄表（住診／門診）・小型臨床演練與評量 mini-CEX</div>
+
+<div class="card drop">
+  <h2>第一步：把按鈕拖到書籤列安裝</h2>
+  <a class="bm" id="bm" href="#">作業填寫</a>
+  <div class="sub" style="font-size:13px;margin-top:10px">看不到書籤列：Ctrl+Shift+B。之前裝過舊版的，把舊書籤刪掉再拖一次。</div>
+</div>
+
+<div class="card">
+  <h2>網站</h2>
+  <div class="links">
+    <a class="lk main" href="https://cdp.sltung.com.tw/" target="_blank" rel="noopener">職涯作業系統</a>
+    <a class="lk" href="https://ms3.sltung.com.tw/" target="_blank" rel="noopener">院內信箱（登入收驗證碼）</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>使用</h2>
+  <ol>
+    <li>到職涯作業系統打開要填的表單，等頁面載完，點書籤，右下角會出現面板。</li>
+    <li>第一次先填個人資訊（科室、職級；姓名、工號頁面沒帶入才用），之後會記住。</li>
+    <li>選表單種類，按「複製 AI 提示詞」貼到 Claude 或 ChatGPT，後面接上病人資訊。選項是從這張表讀的，換科也對得上。</li>
+    <li>把 AI 回的 JSON 貼回面板，下面會先列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。</li>
+    <li>自己檢查一遍，<b>自己</b>按暫存或送出。</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>浮動視窗</h2>
+  按面板上的「浮動視窗」，面板會變成一個永遠在最上層的小視窗，切到別的程式（例如 AI）也看得到，照樣能填表。
+  按「放回頁面」或把小視窗關掉就回到頁面上；CDP 那個分頁關掉或換頁，小視窗也會跟著關。需要 Chrome 116 以上。
+</div>
+
+<div class="card">
+  已經有內容的欄位（系統帶入的姓名、老師等，或你自己打的字）一律不覆蓋；教師職級一律主治醫師；選錯表單種類會擋下。<br>
+  <b>注意</b>：CDP 頁面本身每 10 秒會自動把變動存回伺服器當復原用，所以一按「填入」，內容就已經送到 CDP 了。
+</div>
+
+<!-- 書籤本體。改完這段重新整理本頁、重新拖一次書籤即可。 -->
+<script type="text/plain" id="src">
+(function () {
+  'use strict';
+  var KEY = 'cdpFill.v1';
+  var TEACHER_RANK = '主治醫師'; // 他指定：教師職級一律主治醫師
+
+  // ---------- 純函式（test.js 會測） ----------
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase(); }
+
+  // 從一組選項文字中找出要的那個：先完全相同，再開頭相同，再包含
+  function pickOption(labels, want) {
+    var w = norm(want); if (!w) return -1;
+    var n = labels.map(norm), i;
+    if ((i = n.indexOf(w)) >= 0) return i;
+    for (i = 0; i < n.length; i++) if (n[i].indexOf(w) === 0) return i;
+    for (i = 0; i < n.length; i++) if (n[i].indexOf(w) >= 0) return i;
+    return -1;
+  }
+
+  // AI 回覆可能夾著 ```json 或說明文字，抓出第一個 {...}
+  function parseJson(text) {
+    var s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new Error('找不到 JSON（要有 { }）');
+    var o = JSON.parse(s.slice(a, b + 1));
+    if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('JSON 要是一個物件');
+    return o;
+  }
+
+  function today() {
+    var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  // 表單規格：用「題目文字」和「選項文字」對應，不用 form_id 和選項代碼，換科換版都還能用
+  // from: json=AI 回的鍵、cfg=我的設定、fixed=固定值、today=預設今天
+  function forms(kind) {
+    var rec = [
+      { q: '教學日期', type: 'date', json: '教學日期', dflt: 'today' },
+      { q: '病歷號', type: 'text', json: '病歷號' },
+      { q: '類別', type: 'radio', fixed: kind === 'opd' ? '教學門診' : '住診教學', extra: kind === 'opd' ? '個案數與診間' : '病床號' },
+      { q: '學員類別', type: 'radio', cfg: 'rank' },
+      { q: '教學病例之疾病診斷、處置、手術、主訴', type: 'rich', json: '診斷主訴' },
+      { q: '教學目標與計畫', type: 'rich', json: '教學目標與計畫' },
+      { q: '生理層面教學重點', type: 'check', json: '生理' },
+      { q: '心理層面教學重點', type: 'check', json: '心理' },
+      { q: '社會層面教學重點', type: 'check', json: '社會' },
+      { q: '靈性層面教學重點', type: 'check', json: '靈性' },
+      { q: '學員心得', type: 'rich', json: '學員心得' }
+    ];
+    var cex = [
+      { q: '學員姓名', type: 'text', cfg: 'name' },
+      { q: '學員ID No', type: 'text', cfg: 'empId' },
+      { q: '實施日期', type: 'date', json: '實施日期', dflt: 'today' },
+      { q: '學員類別', type: 'radio', cfg: 'rank' },
+      { q: '教師姓名', type: 'text', json: '教師姓名' },
+      { q: '教師職級', type: 'radio', fixed: TEACHER_RANK },
+      { q: '病人主要問題/診斷', type: 'rich', json: '病人主要問題' },
+      { q: '病歷號', type: 'text', json: '病歷號' },
+      { q: '年齡', type: 'text', json: '年齡' },
+      { q: '性別', type: 'text', json: '性別' },
+      { q: '科別', type: 'text', cfg: 'dept' },
+      { q: '病人狀態', type: 'radio', json: '病人狀態' },
+      { q: '病情複雜度', type: 'radio', json: '病情複雜度' },
+      { q: '演練與評估重點', type: 'radio', json: '演練與評估重點' }
+    ];
+    return {
+      ipd: { label: '住診紀錄', title: /臨床教學指導/, fields: rec },
+      opd: { label: '門診紀錄', title: /臨床教學指導/, fields: rec },
+      cex: { label: 'mini-CEX', title: /mini-?CEX/i, fields: cex }
+    }[kind];
+  }
+
+  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, forms: forms, today: today }; return; }
+
+  // ---------- 頁面操作 ----------
+  function ownText(el) {
+    return Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3; })
+      .map(function (n) { return n.textContent; }).join('').trim();
+  }
+  function rows() {
+    return Array.prototype.map.call(document.querySelectorAll('tr[class^="question_"]'), function (tr) {
+      var t = tr.querySelector('td > div');
+      return { tr: tr, title: t ? ownText(t) : '' };
+    });
+  }
+  function findRow(all, q) {
+    var w = norm(q), i;
+    for (i = 0; i < all.length; i++) if (norm(all[i].title) === w) return all[i].tr;
+    for (i = 0; i < all.length; i++) if (norm(all[i].title).indexOf(w) >= 0) return all[i].tr;
+    return null;
+  }
+  function options(tr) {
+    return Array.prototype.map.call(tr.querySelectorAll('.option_row'), function (r) {
+      var lab = r.querySelector('label');
+      return { input: r.querySelector('input[type=radio],input[type=checkbox]'), text: r.querySelector('input[type=text]'), label: lab ? lab.textContent.trim() : '' };
+    }).filter(function (o) { return o.input; });
+  }
+  function fire(el) {
+    ['input', 'change'].forEach(function (t) { el.dispatchEvent(new Event(t, { bubbles: true })); });
+    if (window.jQuery) window.jQuery(el).trigger('change');
+  }
+  function setText(el, v) { el.value = v; fire(el); }
+  function editorOf(tr) {
+    var ta = tr.querySelector('textarea');
+    return ta && window.tinymce ? window.tinymce.get(ta.id) : null;
+  }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+  function toHtml(v) { return String(v).split(/\n+/).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''); }
+
+  // dry = 只預覽：判斷完全一樣，但不寫進頁面
+  function fillField(f, tr, value, data, dry) {
+    if (!tr) return ['⚠', '找不到這題'];
+    var first = tr.querySelector('[name^="form_question"]');
+    if (first && first.disabled) return ['⏭', '老師填的欄位，略過'];
+    if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return ['⏭', '沒有資料'];
+
+    if (f.type === 'text' || f.type === 'date') {
+      var el = tr.querySelector('input[type=text]');
+      if (!el) return ['❌', '找不到輸入框'];
+      if (el.value.trim()) return ['⏭', '已有內容「' + el.value.trim() + '」，不覆蓋'];
+      if (!dry) setText(el, String(value));
+      return ['✅', String(value)];
+    }
+    if (f.type === 'rich') {
+      var ed = editorOf(tr);
+      if (!ed) return ['❌', '找不到編輯器'];
+      if (ed.getContent({ format: 'text' }).trim()) return ['⏭', '已有內容，不覆蓋'];
+      if (!dry) { ed.setContent(toHtml(value)); ed.save(); }
+      var t = String(value).replace(/\s+/g, ' ');
+      return ['✅', t.length > 60 ? t.slice(0, 60) + '…' : t];
+    }
+    var opts = options(tr), labels = opts.map(function (o) { return o.label; });
+    if (opts.some(function (o) { return o.input.checked; })) return ['⏭', '已經勾過，不覆蓋'];
+    var wants = Array.isArray(value) ? value : [value], done = [], bad = [];
+    if (f.type === 'radio') wants = wants.slice(0, 1); // 單選只取第一個
+    wants.forEach(function (w) {
+      var i = pickOption(labels, w);
+      if (i < 0) { bad.push(w); return; }
+      if (!dry) { opts[i].input.checked = true; fire(opts[i].input); }
+      done.push(labels[i].replace(/\(.*$/, ''));
+      if (f.extra && opts[i].text && data[f.extra] && !opts[i].text.value.trim()) { if (!dry) setText(opts[i].text, String(data[f.extra])); done.push(data[f.extra]); }
+    });
+    if (bad.length) return [done.length ? '⚠' : '❌', (done.length ? done.join('、') + '；' : '') + '對不到選項：' + bad.join('、') + '（可選：' + labels.join('／') + '）'];
+    return ['✅', done.join('、')];
+  }
+
+  function valueFor(f, data, cfg) {
+    if (f.fixed) return f.fixed;
+    if (f.cfg) return cfg[f.cfg];
+    var v = data[f.json];
+    return (v === undefined || v === '') && f.dflt === 'today' ? today() : v;
+  }
+
+  function fill(kind, data, cfg, dry) {
+    var spec = forms(kind);
+    if (!spec.title.test(document.title)) throw new Error('這頁看起來不是「' + spec.label + '」表單（頁面標題：' + document.title + '），沒有填。');
+    var all = rows();
+    if (!all.length) throw new Error('頁面上找不到題目，等表單完全載入再試。');
+    return spec.fields.map(function (f) {
+      var r;
+      try { r = fillField(f, findRow(all, f.q), valueFor(f, data, cfg), data, dry); } catch (e) { r = ['❌', e.message]; }
+      return [f.q].concat(r);
+    });
+  }
+
+  // 給 AI 的提示詞：選項直接從這一頁讀，換科也對得上
+  function prompt(kind, cfg) {
+    var spec = forms(kind), all = rows(), keys = {};
+    spec.fields.forEach(function (f) {
+      if (!f.json) return;
+      var tr = findRow(all, f.q), hint = '';
+      if ((f.type === 'radio' || f.type === 'check') && tr) {
+        hint = (f.type === 'check' ? '陣列，可複選：' : '單選，擇一：') + options(tr).map(function (o) { return o.label; }).join('／');
+      } else if (f.type === 'rich') hint = '文字，2–5 句';
+      else if (f.type === 'date') hint = 'yyyy-mm-dd，沒講就省略（自動帶今天）';
+      else hint = '文字';
+      keys[f.json] = hint;
+    });
+    spec.fields.forEach(function (f) { if (f.extra) keys[f.extra] = kind === 'opd' ? '文字，例如「3人/5診間」' : '文字，病床號或手術室'; });
+    if (kind === 'cex') keys['教師姓名'] = '文字，頁面通常已帶入，沒講就省略';
+    var dept = cfg.dept || '本科', form = kind === 'cex' ? '小型臨床演練與評量 mini-CEX' : '臨床教學指導教學紀錄表（' + spec.label.slice(0, 2) + '）';
+    return [
+      '你是' + dept + '的臨床教師助理，要幫一位' + (cfg.rank || '住院醫師') + '填醫院的教學表單「' + form + '」。',
+      '請根據我在最後提供的病人資訊，從' + dept + '的臨床角度寫出一筆具體的教學紀錄。'
+    ].concat(cfg.focus ? ['', '本科的寫法與教學重點（請遵守）：', cfg.focus] : []).concat([
+      '',
+      '規則：',
+      '- 只輸出一行 JSON，不要其他文字。',
+      '- 病歷號、床號、年齡、性別這類事實只能用我給的，沒給就省略那個鍵，絕對不要編。',
+      '- 選項題的值必須逐字使用下面列出的選項文字。',
+      '- 內容符合臨床實際、繁體中文。',
+      '',
+      '鍵與格式：',
+      JSON.stringify(keys, null, 1),
+      '',
+      '病人資訊：'
+    ]).join('\n');
+  }
+
+  // ---------- 面板（外觀比照住醫小幫手：Windows 11 Fluent、跟著系統深淺色） ----------
+  function loadCfg() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 無痕視窗存不了就算了，只是下次要重填 */ } }
+
+  // 再點一次書籤 = 關閉（面板在頁面上或在浮動視窗裡都一樣）
+  if (window.__cdpFillPip) { window.__cdpFillPip.close(); return; }
+  var old = document.getElementById('cdp-fill');
+  if (old) { old.remove(); return; }
+
+  var cfg = loadCfg(), kind = /mini-?CEX/i.test(document.title) ? 'cex' : (cfg.lastRec || 'ipd');
+  if (!cfg.rank) cfg.rank = '住院醫師';
+  var box = document.createElement('div');
+  box.id = 'cdp-fill';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', '作業填寫');
+  box.innerHTML =
+    '<style>' +
+    '#cdp-fill{--bg:#f3f3f3;--card:#fff;--line:#e5e5e5;--ctl:#fbfbfb;--ctll:#e0e0e0;--fg:#1b1b1b;--fg2:#5d5d5d;--mute:#8a8a8a;--acc:#005fb8;--accfg:#fff;--good:#0f7b0f;--warn:#9d5d00;--crit:#c42b1c;' +
+    'position:fixed;right:16px;bottom:16px;z-index:2147483647;width:400px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.24);font:14px/1.5 "Microsoft JhengHei UI","Segoe UI",sans-serif;padding:12px;text-align:left}' +
+    '@media (prefers-color-scheme:dark){#cdp-fill{--bg:#202020;--card:#2d2d2d;--line:#1c1c1c;--ctl:#363636;--ctll:#424242;--fg:#fff;--fg2:#c5c5c5;--mute:#8b8b8b;--acc:#60cdff;--accfg:#000;--good:#6ccb5f;--warn:#fce100;--crit:#ff99a4}}' +
+    '#cdp-fill.pip{position:static;width:auto;max-width:none;max-height:none;min-height:100vh;border:0;border-radius:0;box-shadow:none}' +
+    '#cdp-fill *{box-sizing:border-box}' +
+    '#cdp-fill .hd{display:flex;align-items:center;gap:6px;margin:0 0 10px}#cdp-fill .hd b{flex:1;font-size:17px}' +
+    '#cdp-fill .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 8px}' +
+    '#cdp-fill h4{font-size:13px;font-weight:700;margin:0 0 6px;color:var(--fg)}' +
+    '#cdp-fill .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}' +
+    '#cdp-fill label{display:block;font-size:12px;color:var(--fg2);margin:0}' +
+    '#cdp-fill input,#cdp-fill textarea,#cdp-fill select{display:block;width:100%;margin:2px 0 0;font:inherit;font-size:13px;color:var(--fg);background:var(--ctl);border:1px solid var(--ctll);border-bottom-color:var(--mute);border-radius:4px;padding:4px 8px;height:auto}' +
+    '#cdp-fill .wide{grid-column:1/-1}#cdp-fill .wide textarea{height:52px;font-family:inherit}' +
+    '#cdp-fill textarea{height:72px;font-family:Consolas,monospace;font-size:12px;resize:vertical}' +
+    '#cdp-fill button{font:inherit;font-size:13px;color:var(--fg);background:var(--ctl);border:1px solid var(--ctll);border-radius:4px;padding:4px 12px;cursor:pointer;line-height:1.5}' +
+    '#cdp-fill button[aria-pressed=true],#cdp-fill .go{background:var(--acc);border-color:var(--acc);color:var(--accfg)}' +
+    '#cdp-fill button:disabled{opacity:.45;cursor:default}' +
+    '#cdp-fill button:focus-visible,#cdp-fill input:focus-visible,#cdp-fill textarea:focus-visible,#cdp-fill select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}' +
+    '#cdp-fill .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#cdp-fill .seg{display:flex;gap:4px;margin:0 0 8px}#cdp-fill .seg button{flex:1}' +
+    '#cdp-fill table{width:100%;border-collapse:collapse;font-size:12px;margin:0 0 8px}#cdp-fill td{border-top:1px solid var(--line);padding:4px;vertical-align:top;color:var(--fg)}' +
+    '#cdp-fill td:first-child{color:var(--fg2);width:32%}#cdp-fill td:nth-child(2){white-space:nowrap}' +
+    '#cdp-fill .s-ok{color:var(--good)}#cdp-fill .s-warn{color:var(--warn)}#cdp-fill .s-bad{color:var(--crit)}#cdp-fill .s-skip{color:var(--mute)}' +
+    '#cdp-fill .msg{font-size:12px;color:var(--fg2);margin:6px 0 0}#cdp-fill .msg.err{color:var(--crit)}' +
+    '</style>' +
+    '<div class="hd"><b>作業填寫</b><button type="button" data-pip title="開成永遠在最上層的小視窗">浮動視窗</button><button type="button" data-x aria-label="關閉">✕</button></div>' +
+    '<div class="card"><h4>個人資訊（會記住）</h4><div class="grid">' +
+    '<label>科室（mini-CEX 科別）<input data-c="dept" placeholder="例如 ENT"></label>' +
+    '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label>' +
+    '<label>姓名（頁面沒帶入才用）<input data-c="name"></label>' +
+    '<label>工號（頁面沒帶入才用）<input data-c="empId"></label>' +
+    '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label></div>' +
+    '</div>' +
+    '<div class="card"><h4>① 選表單、問 AI</h4>' +
+    '<div class="seg" role="group" aria-label="表單種類"><button type="button" data-k="ipd">住診紀錄</button><button type="button" data-k="opd">門診紀錄</button><button type="button" data-k="cex">mini-CEX</button></div>' +
+    '<div class="row"><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">貼到 AI，後面接上病人資訊</span></div></div>' +
+    '<div class="card"><h4>② 貼上 AI 回的 JSON</h4><textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea></div>' +
+    '<div class="card"><h4 data-th>③ 預覽：每一題會填什麼</h4><table data-r></table>' +
+    '<div class="row"><button type="button" class="go" data-f disabled>確認無誤，填入</button><button type="button" data-clr>清空</button></div>' +
+    '<div class="msg" data-m role="status"></div></div>';
+  document.body.appendChild(box);
+
+  var $ = function (s) { return box.querySelector(s); };
+  var closed = false;
+  function msg(t, err) { var m = $('[data-m]'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+
+  Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (el) {
+    el.value = cfg[el.dataset.c] || '';
+    if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg.rank = el.value; } // 舊版存的職級不在選單裡就用第一個
+    el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
+  });
+  function showKind() {
+    Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === kind)); });
+  }
+  Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function (b) {
+    b.addEventListener('click', function () { kind = b.dataset.k; if (kind !== 'cex') { cfg.lastRec = kind; saveCfg(cfg); } showKind(); preview(); });
+  });
+  showKind();
+
+  var STATE = { '✅': ['s-ok', '會填入', '已填入'], '⏭': ['s-skip', '略過', '略過'], '⚠': ['s-warn', '注意', '注意'], '❌': ['s-bad', '填不了', '填不了'] };
+  function render(res, done) {
+    $('[data-th]').textContent = done ? '③ 填入結果' : '③ 預覽：每一題會填什麼';
+    $('[data-r]').innerHTML = res.map(function (r) {
+      var s = STATE[r[1]] || ['', r[1], r[1]];
+      return '<tr><td>' + esc(r[0]) + '</td><td class="' + s[0] + '">' + (done ? s[2] : s[1]) + '</td><td>' + esc(r[2]) + '</td></tr>';
+    }).join('');
+    return res.filter(function (r) { return r[1] === '❌' || r[1] === '⚠'; }).length;
+  }
+  // 預覽：用頁面上真正的題目和選項比對，但不寫進去；確認後才按「填入」
+  function preview() {
+    var t = $('[data-j]').value;
+    $('[data-f]').disabled = true; $('[data-r]').innerHTML = ''; $('[data-th]').textContent = '③ 預覽：每一題會填什麼';
+    if (!t.trim()) { msg('貼上 JSON 後，這裡會先列出每一題要填的內容。'); return; }
+    try {
+      var bad = render(fill(kind, parseJson(t), cfg, true), false);
+      $('[data-f]').disabled = false;
+      msg(bad ? '有 ' + bad + ' 題要注意，填入時對不到的部分會跳過。' : '確認沒問題再按「填入」。已經有內容的欄位不會覆蓋。');
+    } catch (e) { msg(e.message, true); }
+  }
+  preview();
+
+  $('[data-j]').addEventListener('input', preview);
+  $('[data-clr]').addEventListener('click', function () { $('[data-j]').value = ''; preview(); });
+  $('[data-p]').addEventListener('click', function () {
+    var t = prompt(kind, cfg), nav = box.ownerDocument.defaultView.navigator; // 在浮動視窗裡要用那個視窗的剪貼簿
+    var manual = function () { $('[data-j]').value = t; preview(); msg('沒辦法自動複製，提示詞放在上面框裡，請手動複製。', true); };
+    if (nav.clipboard) nav.clipboard.writeText(t).then(function () { msg('已複製提示詞，貼到 AI 後面接上病人資訊。'); }, manual);
+    else manual();
+  });
+  $('[data-f]').addEventListener('click', function () {
+    try {
+      var res = fill(kind, parseJson($('[data-j]').value), cfg, false), bad = render(res, true);
+      var ok = res.filter(function (r) { return r[1] === '✅'; }).length;
+      $('[data-f]').disabled = true; // 改了 JSON 才能再填，避免連按
+      msg(!ok && !bad ? '一題都沒填：都已經有內容或沒有資料。' : bad ? '有 ' + bad + ' 題要手動看一下。暫存／送出請自己按。' : '填好了，檢查後自己按暫存或送出。', !!bad);
+    } catch (e) { msg(e.message, true); }
+  });
+
+  // 浮動視窗：Chrome 的 Document Picture-in-Picture，永遠在最上層；跟 CDP 同一個分頁，所以照樣能填表
+  var pipBtn = $('[data-pip]');
+  if (!window.documentPictureInPicture) pipBtn.hidden = true;
+  pipBtn.addEventListener('click', function () {
+    if (window.__cdpFillPip) { window.__cdpFillPip.close(); return; } // 在浮動視窗裡按 = 放回頁面
+    window.documentPictureInPicture.requestWindow({ width: 440, height: 780 }).then(function (w) {
+      window.__cdpFillPip = w;
+      w.document.title = '作業填寫';
+      w.document.body.style.margin = '0';
+      w.document.body.appendChild(box); box.classList.add('pip'); pipBtn.textContent = '放回頁面';
+      w.addEventListener('pagehide', function () {   // 浮動視窗被關掉（或 CDP 分頁換頁）
+        window.__cdpFillPip = null; box.classList.remove('pip'); pipBtn.textContent = '浮動視窗';
+        if (!closed) document.body.appendChild(box);
+      });
+    }, function (e) { msg('開不了浮動視窗：' + e.message, true); });
+  });
+  $('[data-x]').addEventListener('click', function () {
+    closed = true;
+    if (window.__cdpFillPip) window.__cdpFillPip.close();
+    box.remove();
+  });
+})();
+</script>
+<script>
+  // 把上面的原始碼包成 javascript: 書籤
+  document.getElementById('bm').href = 'javascript:' + encodeURIComponent(document.getElementById('src').textContent.trim());
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-$script:AppVersion = '1.4.0'
+$script:AppVersion = '1.5.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')
@@ -145,7 +145,7 @@ $stack.Radius = 8; $stack.Fill = [Fluent.Theme]::Stack
 $script:Pages = New-Object System.Collections.ArrayList
 # 新增一頁：回傳頁面 Panel，內容從 y=72 開始放（上面是標題），寬 690（x=24 起）
 function New-Page([string]$Name, [string]$Glyph, [scriptblock]$OnShow) {
-    $pg = New-Object System.Windows.Forms.Panel
+    $pg = New-Object Fluent.Page
     Set-Box $pg 1 8 739 692
     $pg.BackColor = [Fluent.Theme]::Stack; $pg.Visible = $false
     [Fluent.Theme]::Buffer($pg)
@@ -160,12 +160,38 @@ function New-Page([string]$Name, [string]$Glyph, [scriptblock]$OnShow) {
     $pg
 }
 function Show-Page([int]$Idx) {
-    for ($i = 0; $i -lt $Pages.Count; $i++) { $Pages[$i].Panel.Visible = ($i -eq $Idx); $Pages[$i].Nav.Selected = ($i -eq $Idx) }
+    $Pages[$Idx].Panel.Visible = $true; $Pages[$Idx].Panel.BringToFront()   # 先顯示新頁再藏舊頁，中間不會露出空白
+    for ($i = 0; $i -lt $Pages.Count; $i++) { if ($i -ne $Idx) { $Pages[$i].Panel.Visible = $false }; $Pages[$i].Nav.Selected = ($i -eq $Idx) }
     if ($Pages[$Idx].OnShow) { try { & $Pages[$Idx].OnShow } catch {} }
 }
 
 # ── 載入功能模組 ──
 foreach ($m in (Get-ChildItem (Join-Path $Dir 'modules') -Filter '*.ps1' | Sort-Object Name)) { . $m.FullName }
+
+# ── 懸浮視窗：收起左側選單、只留目前這一頁，並固定在最上層；右上角的按鈕還原 ──
+$script:navFloat = New-Object Fluent.NavItem
+$navFloat.Text = '懸浮視窗'; $navFloat.Glyph = $Icon.Pin
+Set-Box $navFloat 8 620 ($NavW - 16) 40
+$form.Controls.Add($navFloat)
+$script:btnUnfloat = New-Btn $form '' 0 0 32 32 $Icon.Pin
+$btnUnfloat.BackColor = [Fluent.Theme]::Stack; $btnUnfloat.Visible = $false
+$btnUnfloat.AccessibleName = '還原視窗'
+$tipFloat = New-Object System.Windows.Forms.ToolTip
+$tipFloat.SetToolTip($navFloat, '收起選單、只留這一頁，並固定在所有視窗最上層')
+$tipFloat.SetToolTip($btnUnfloat, '還原：顯示選單、取消固定在最上層')
+function Set-Floating([bool]$On) {
+    $form.SuspendLayout()
+    foreach ($c in @($form.Controls)) { if ($c -ne $stack -and $c -ne $btnUnfloat) { $c.Visible = -not $On } }
+    $stack.Left = $(if ($On) { 0 } else { $NavW })
+    $form.ClientSize = New-Object System.Drawing.Size(($(if ($On) { 0 } else { $NavW }) + 740), 700)
+    $form.Left += $(if ($On) { $NavW } else { -$NavW })   # 頁面留在螢幕上原本的位置
+    $form.TopMost = $On
+    Set-Box $btnUnfloat 698 22 32 32
+    $btnUnfloat.Visible = $On; if ($On) { $btnUnfloat.BringToFront() }
+    $form.ResumeLayout()
+}
+$navFloat.Add_Click({ Set-Floating $true })
+$btnUnfloat.Add_Click({ Set-Floating $false })
 
 $form.Add_Shown({ [Fluent.Theme]::StyleWindow($form); Show-Page 0; $TaskTimer.Start() })
 $form.Add_FormClosing({

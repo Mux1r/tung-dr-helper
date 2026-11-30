@@ -1,0 +1,31 @@
+﻿#Requires -Version 5.1
+# 入院記錄「從剪貼簿匯入」：桌面版（modules\30-admission.ps1）和網頁版（web\server.ps1）共用
+# 從剪貼簿匯入：認得「主訴：」「【現病史】」「## PE」「Chief Complaint:」這類標題，標題後面到下一個標題前的內容就是那一段
+$AdmHeadings = @(
+    @{ Key = 'CC';   Re = '主訴|Chief\s*Complaints?|C\.?C\.?' }
+    @{ Key = 'PI';   Re = '現病史|Present\s*Illness|History\s*of\s*Present\s*Illness|HPI|P\.?I\.?' }
+    @{ Key = 'PH';   Re = '過去病史|Past\s*(Medical\s*)?History|PMH|P\.?H\.?' }
+    @{ Key = 'PSH';  Re = '個人歷史|個人史|Personal(\s*and\s*Social)?\s*History|Social\s*History' }
+    @{ Key = 'ROS';  Re = 'ROS|Review\s*of\s*Systems?|器官系統複查' }
+    @{ Key = 'PE';   Re = 'PE|P\.E\.|Physical\s*Exam(ination)?|身體診查|理學檢查' }
+    @{ Key = 'DX';   Re = '疾病診斷|診斷|(Tentative\s*)?Diagnosis|Impression|Dx' }
+    @{ Key = 'PLAN'; Re = '住院診療計[畫劃]|診療計[畫劃]|Plan(\s*(&|and)\s*Goal)?' }
+)
+function Import-AdmText([string]$Text) {
+    $found = @{}; $cur = $null; $buf = New-Object System.Text.StringBuilder
+    foreach ($line in ($Text -split "`r?`n")) {
+        $hit = $null
+        foreach ($h in $AdmHeadings) {
+            $m = [regex]::Match($line, "^\s*(#+\s*|【|\[|\*\*)?\s*(" + $h.Re + ")\s*(】|\]|\*\*)?\s*[:：]?\s*(?<rest>.*)$", 'IgnoreCase')
+            # 標題要嘛有冒號／括號／#，要嘛整行就是標題，避免把內文開頭的字誤認成標題
+            if ($m.Success -and ($m.Groups[1].Success -or $m.Groups[3].Success -or $line -match '[:：]' -or -not $m.Groups['rest'].Value.Trim())) { $hit = @{ Key = $h.Key; Rest = $m.Groups['rest'].Value }; break }
+        }
+        if ($hit) {
+            if ($cur) { $found[$cur] = $buf.ToString().Trim() }
+            $cur = $hit.Key; $buf = New-Object System.Text.StringBuilder
+            if ($hit.Rest.Trim()) { [void]$buf.AppendLine($hit.Rest.Trim()) }
+        } elseif ($cur) { [void]$buf.AppendLine($line) }
+    }
+    if ($cur) { $found[$cur] = $buf.ToString().Trim() }
+    $found
+}

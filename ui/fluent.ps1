@@ -74,6 +74,12 @@ namespace Fluent
         }
     }
 
+    // 頁面：整頁先在背景畫好再一次顯示（WS_EX_COMPOSITED）。透明標籤多，逐個畫會在切頁時出現一條一條的割裂
+    public class Page : Panel
+    {
+        protected override CreateParams CreateParams { get { CreateParams cp = base.CreateParams; cp.ExStyle |= 0x02000000; return cp; } }
+    }
+
     public abstract class Drawn : Control
     {
         protected bool hover, down;
@@ -262,6 +268,7 @@ $script:Icon = @{
     Play = G 0xE768; Pause = G 0xE769; Stop = G 0xE71A; Search = G 0xE721; Refresh = G 0xE72C; Download = G 0xE896
     Folder = G 0xE838; Save = G 0xE74E; Clear = G 0xE894; List = G 0xEA37; Eye = G 0xE7B3; Work = G 0xE821; Moon = G 0xE708
     Undo = G 0xE7A7; Sync = G 0xE895; Globe = G 0xE774; Edit = G 0xE70F
+    Doc = G 0xE8A5; Mail = G 0xE715; Pin = G 0xE718
 }
 
 # ── UI 輔助 ──
