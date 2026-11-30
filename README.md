@@ -55,7 +55,7 @@
 
 ## 使用
 
-第一次使用：下載後在資料夾裡執行一次，建立捷徑（加 `-Desktop` 也會放一份到桌面；資料夾搬家後再執行一次）：
+第一次使用：下載後在資料夾裡執行一次，會建立「住醫小幫手」（桌面版）和「住醫小幫手（網頁版）」兩個捷徑（加 `-Desktop` 也會放一份到桌面；資料夾搬家後再執行一次）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\make-shortcut.ps1 -Desktop
@@ -64,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File .\make-shortcut.ps1 -Desktop
 之後：
 
 1. 開啟並登入出勤系統，視窗保持最大化。
-2. 點兩下「住醫小幫手」捷徑。捷徑透過 `conhost --headless` 啟動，不會多開 PowerShell 視窗。
+2. 點兩下「住醫小幫手」或「住醫小幫手（網頁版）」捷徑，兩個功能一樣，挑喜歡的介面用。捷徑透過 `conhost --headless` 啟動，不會多開 PowerShell 視窗。
 3. 執行中請勿動滑鼠鍵盤；暫停、停止會在目前這一筆做完後生效。
 
 需求：Windows 10/11、Windows PowerShell 5.1（內建）。不需要另外安裝任何東西，也不需要 AI。
