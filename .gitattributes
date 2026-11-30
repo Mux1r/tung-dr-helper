@@ -1,2 +1,5 @@
 # 批次檔一律用 Windows 換行（GitHub 下載的 ZIP 也一樣），cmd 讀 LF 換行的批次檔有時會出錯
 *.cmd text eol=crlf
+# 下載的 ZIP 不放這兩個 git 設定檔，外層只留使用者要看的東西
+.gitattributes export-ignore
+.gitignore export-ignore
