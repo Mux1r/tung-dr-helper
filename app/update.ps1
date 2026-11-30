@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
-# 從 GitHub 抓最新版覆蓋到這個資料夾（做法比照 tungwifi 的 update.ps1）。
-# 只蓋程式檔：update\（版本、備份、紀錄）、.git\、捷徑不碰。新版裡只要有一支腳本語法錯誤就整批不更新。
+# 從 GitHub 抓最新版覆蓋整個程式資料夾（這支在 app\ 裡，蓋的是外層；做法比照 tungwifi 的 update.ps1）。
+# 只蓋程式檔：app\update\（版本、備份、紀錄）、.git\、捷徑不碰。新版裡只要有一支腳本語法錯誤就整批不更新。
 #
 # 用法：
 #   update.ps1              檢查一次，有新版就裝（給每天的排程跑）
@@ -10,10 +10,11 @@
 #   update.ps1 -Uninstall   移除自動更新排程
 param([switch]$Install, [switch]$Uninstall, [switch]$Apply, [switch]$Rollback)
 
-$Repo     = 'Mux1r/tung-helper'
+$Repo     = 'Mux1r/tung-dr-helper'
 $Branch   = 'main'
-$TaskName = 'tung-helper-AutoUpdate'
-$Dir      = $PSScriptRoot
+$TaskName = 'tung-helper-AutoUpdate'   # 改名前就有的排程，沿用舊名才不會變兩個
+$Dir      = $PSScriptRoot              # app\
+$Root     = Split-Path $Dir            # 程式資料夾外層（GitHub 上 repo 的最上層）
 
 if ($Install) {
     $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
@@ -45,12 +46,13 @@ function Log([string]$Msg) { try { Add-Content $LogFile "[$(Get-Date -Format 'yy
 
 function Get-LocalSha { if (Test-Path $VersionFile) { "$(Get-Content $VersionFile -TotalCount 1)".Trim() } else { '' } }
 
-# 程式檔清單：資料夾裡除了 update\、.git\、捷徑、紀錄以外的檔案
-function Get-ProgramFiles([string]$Root) {
-    Get-ChildItem $Root -Recurse -File -Force | Where-Object {
-        $rel = $_.FullName.Substring($Root.Length + 1)
-        $rel -notlike 'update\*' -and $rel -notlike '.git\*' -and $rel -notlike 'data\*' -and
-        $_.Extension -notin '.log', '.lnk', '.csv'
+# 程式檔清單（路徑相對於外層）：除了 app\update\、.git\、捷徑、紀錄以外的檔案。
+# 外層的 住醫小幫手.ps1 只是給舊版接手用的轉接檔，新版不再裝回去（啟動時也會刪掉）
+function Get-ProgramFiles([string]$Base) {
+    Get-ChildItem $Base -Recurse -File -Force | Where-Object {
+        $rel = $_.FullName.Substring($Base.Length + 1)
+        $rel -notlike 'app\update\*' -and $rel -notlike 'update\*' -and $rel -notlike '.git\*' -and $rel -notlike 'data\*' -and
+        $rel -ne '住醫小幫手.ps1' -and $_.Extension -notin '.log', '.lnk', '.csv'
     }
 }
 function Copy-Program([string]$From, [string]$To) {
@@ -77,10 +79,11 @@ function Wait-TaskIdle {
 if ($Rollback) {
     $bakSha = if ((Test-Path $BackupVer) -and (Test-Path $BackupDir)) { "$(Get-Content $BackupVer -TotalCount 1)".Trim() } else { '' }
     if (-not $bakSha) { Log '無可還原的版本（尚未更新過，或已還原）'; return }
+    if (-not (Test-Path (Join-Path $BackupDir 'app'))) { Log '上一版是改名、搬家前的舊結構，不能直接還原；需要舊版請到 GitHub 下載'; return }
     if (-not (Wait-TaskIdle)) { Log '值班加班申請進行中，本次未還原'; return }
     $badSha = Get-LocalSha
     try {
-        Copy-Program $BackupDir $Dir
+        Copy-Program $BackupDir $Root
         Copy-Item $BackupVer $VersionFile -Force
         Set-Content $SkipFile $badSha   # 自動更新別又把這版裝回來
         Remove-Item $BackupDir, $BackupVer -Recurse -Force   # 退過就沒有「上一版」了，避免連按兩次來回跳
@@ -90,7 +93,7 @@ if ($Rollback) {
 }
 
 # ── 檢查／更新 ─────────────────────────────────────────────
-$tmp = Join-Path $env:TEMP "tung-helper-update-$PID"
+$tmp = Join-Path $env:TEMP "tung-dr-helper-update-$PID"
 try {
     $commit = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/$Branch" -TimeoutSec 30
     $sha    = $commit.sha
@@ -104,7 +107,7 @@ try {
     New-Item -ItemType Directory -Force $tmp | Out-Null
     Invoke-WebRequest "https://codeload.github.com/$Repo/zip/$sha" -OutFile "$tmp\src.zip" -UseBasicParsing -TimeoutSec 120
     Expand-Archive "$tmp\src.zip" "$tmp\src" -Force
-    $src = (Get-ChildItem "$tmp\src" -Directory | Select-Object -First 1).FullName   # zip 裡多包一層 tung-helper-<sha>
+    $src = (Get-ChildItem "$tmp\src" -Directory | Select-Object -First 1).FullName   # zip 裡多包一層 tung-dr-helper-<sha>
 
     # 新版每支腳本都要能解析，有一支壞就整批不更新
     $broken = Get-ChildItem $src -Recurse -Filter *.ps1 | Where-Object {
@@ -118,30 +121,20 @@ try {
     if ($local) {
         Remove-Item $BackupDir -Recurse -Force -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force $BackupDir | Out-Null
-        Copy-Program $Dir $BackupDir
+        Copy-Program $Root $BackupDir
         Copy-Item $VersionFile $BackupVer -Force
     }
-    Copy-Program $src $Dir
+    Copy-Program $src $Root
     $msg = ($commit.commit.message -split "`n")[0]
     Set-Content $VersionFile @($sha, "$(Get-Date -Format 'yyyy-MM-dd') $msg") -Encoding UTF8
     Remove-Item $SkipFile -ErrorAction SilentlyContinue
     Log "更新到 $($sha.Substring(0, 7))：$msg"
-    # 改名相容：舊的「出勤小幫手」捷徑換成「住醫小幫手」（桌面上原本有的才放到桌面）
-    try {
-        $desk = [Environment]::GetFolderPath('Desktop')
-        $oldF = Join-Path $Dir '出勤小幫手.lnk'; $oldD = Join-Path $desk '出勤小幫手.lnk'
-        if ((Test-Path $oldF) -or (Test-Path $oldD)) {
-            if (Test-Path $oldD) { & "$Dir\make-shortcut.ps1" -Desktop | Out-Null } else { & "$Dir\make-shortcut.ps1" | Out-Null }
-            Remove-Item $oldF, $oldD -Force -ErrorAction SilentlyContinue
-            Log '捷徑已改名為「住醫小幫手」'
-        }
-    } catch {}
-    # 已經存在的捷徑換成新圖示（只改現有的）
+    # 已經存在的捷徑換成新圖示（只改現有的）；改名、搬家的收尾交給啟動時的 lib\migrate-layout.ps1
     if (Test-Path "$Dir\app.ico") {
         try {
             $ws = New-Object -ComObject WScript.Shell
-            foreach ($lnk in "$Dir\住醫小幫手.lnk", (Join-Path ([Environment]::GetFolderPath('Desktop')) '住醫小幫手.lnk')) {
-                if (Test-Path $lnk) { $sc = $ws.CreateShortcut($lnk); $sc.IconLocation = "$Dir\app.ico,0"; $sc.Save() }
+            foreach ($lnk in "$Root\童童醫師助手.lnk", (Join-Path ([Environment]::GetFolderPath('Desktop')) '童童醫師助手.lnk')) {
+                if (Test-Path -LiteralPath $lnk) { $sc = $ws.CreateShortcut($lnk); $sc.IconLocation = "$Dir\app.ico,0"; $sc.Save() }
             }
         } catch {}
     }
