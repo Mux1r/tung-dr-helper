@@ -1,5 +1,5 @@
 ﻿# ── 班表：從出勤系統讀取，讀完可按一鍵匯出到「下載」資料夾 ──
-$script:pgSched = New-Page '班表' $Icon.Calendar { Update-SchedulePage }
+$script:pgSched = $WorkTabs[1]   # 「加班與班表」頁的第二個分頁（10-overtime.ps1 建的）
 
 $cardSchOp = New-Card $pgSched 24 72 690 132
 Add-CardHead $cardSchOp $Icon.Calendar '從出勤系統讀取班表'

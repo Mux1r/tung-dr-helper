@@ -6,7 +6,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-$script:AppVersion = '1.4.0'
+$script:AppVersion = '1.5.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')
@@ -145,7 +145,7 @@ $stack.Radius = 8; $stack.Fill = [Fluent.Theme]::Stack
 $script:Pages = New-Object System.Collections.ArrayList
 # 新增一頁：回傳頁面 Panel，內容從 y=72 開始放（上面是標題），寬 690（x=24 起）
 function New-Page([string]$Name, [string]$Glyph, [scriptblock]$OnShow) {
-    $pg = New-Object System.Windows.Forms.Panel
+    $pg = New-Object Fluent.Page
     Set-Box $pg 1 8 739 692
     $pg.BackColor = [Fluent.Theme]::Stack; $pg.Visible = $false
     [Fluent.Theme]::Buffer($pg)
@@ -160,7 +160,8 @@ function New-Page([string]$Name, [string]$Glyph, [scriptblock]$OnShow) {
     $pg
 }
 function Show-Page([int]$Idx) {
-    for ($i = 0; $i -lt $Pages.Count; $i++) { $Pages[$i].Panel.Visible = ($i -eq $Idx); $Pages[$i].Nav.Selected = ($i -eq $Idx) }
+    $Pages[$Idx].Panel.Visible = $true; $Pages[$Idx].Panel.BringToFront()   # 先顯示新頁再藏舊頁，中間不會露出空白
+    for ($i = 0; $i -lt $Pages.Count; $i++) { if ($i -ne $Idx) { $Pages[$i].Panel.Visible = $false }; $Pages[$i].Nav.Selected = ($i -eq $Idx) }
     if ($Pages[$Idx].OnShow) { try { & $Pages[$Idx].OnShow } catch {} }
 }
 
