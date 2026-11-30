@@ -55,7 +55,14 @@
 
 ## 使用
 
-第一次使用：下載後在資料夾裡執行一次，會建立「住醫小幫手」（桌面版）和「住醫小幫手（網頁版）」兩個捷徑（加 `-Desktop` 也會放一份到桌面；資料夾搬家後再執行一次）：
+下載解壓縮後，直接在資料夾裡點兩下就能用，不用安裝、也不用先建捷徑：
+
+- `住醫小幫手.cmd`：桌面版
+- `住醫小幫手（網頁版）.cmd`：網頁版（兩個功能一樣，挑喜歡的介面用）
+
+點下去會閃一下黑色視窗就關掉，程式本身不會留主控台視窗。資料夾搬到哪裡都能直接點。
+
+想要桌面捷徑或程式圖示的話，可以另外執行一次下面這行，會在資料夾（加 `-Desktop` 也放到桌面）建立兩個捷徑；捷徑記的是完整路徑，資料夾搬家後要再執行一次：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\make-shortcut.ps1 -Desktop
@@ -64,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File .\make-shortcut.ps1 -Desktop
 之後：
 
 1. 開啟並登入出勤系統，視窗保持最大化。
-2. 點兩下「住醫小幫手」或「住醫小幫手（網頁版）」捷徑，兩個功能一樣，挑喜歡的介面用。捷徑透過 `conhost --headless` 啟動，不會多開 PowerShell 視窗。
+2. 點兩下 `住醫小幫手.cmd` 或 `住醫小幫手（網頁版）.cmd`（或建立好的捷徑）。
 3. 執行中請勿動滑鼠鍵盤；暫停、停止會在目前這一筆做完後生效。
 
 需求：Windows 10/11、Windows PowerShell 5.1（內建）。不需要另外安裝任何東西，也不需要 AI。
@@ -129,7 +136,8 @@ powershell -ExecutionPolicy Bypass -File .\update.ps1 -Install    # 每天自動
 | `cdp\install.html` | 作業填寫的書籤（填表引擎）；`cdp	est.js` 是它的自我檢查（`node cdp	est.js`） |
 | `web\server.ps1`、`web\index.html` | 網頁版的本機伺服器和介面 |
 | `lib\admission-import.ps1` | 入院記錄「從剪貼簿匯入」的解析（桌面版、網頁版共用） |
-| `make-shortcut.ps1` | 建立捷徑（桌面版、網頁版各一個） |
+| `住醫小幫手.cmd`、`住醫小幫手（網頁版）.cmd` | 點兩下就啟動，不用先建捷徑（用自己所在的資料夾找程式） |
+| `make-shortcut.ps1` | 建立捷徑（桌面版、網頁版各一個；選用） |
 | `update.ps1` | 從 GitHub 更新、還原上一版、每天自動更新排程 |
 
 ## 新增功能

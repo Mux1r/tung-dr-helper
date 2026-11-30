@@ -1,0 +1,2 @@
+# 批次檔一律用 Windows 換行（GitHub 下載的 ZIP 也一樣），cmd 讀 LF 換行的批次檔有時會出錯
+*.cmd text eol=crlf
