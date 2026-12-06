@@ -454,7 +454,7 @@ function stepper(el, steps, cur) {
     return '<li class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><span class="n">' + (i < cur ? '✓' : i + 1) + '</span><span><b>' + esc(st[0]) + '</b><small>' + esc(st[1]) + '</small></span></li>';
   }).join('') + (steps[cur] ? '<li class="sthint">' + esc(steps[cur][1]) + '</li>' : '');
 }
-function admTouched() { return S && Object.keys(S.adm.fields).some(function (k) { return (adm[k] || '').trim() && adm[k] !== (S.adm.defaults[k] || ''); }); }
+function admTouched() { return S && Object.keys(S.adm.fields).some(function (k) { return (adm[k] || '').trim() && adm[k] !== (S.adm.defaults[k] || '') && adm[k] !== ((S.adm.childDefaults || {})[k] || ''); }); }
 function updateSteps() {
   if (!S) return;
   main.querySelectorAll('.hot').forEach(function (e) { e.classList.remove('hot'); });
@@ -760,17 +760,39 @@ function renderSchedule() {
 $('#schExport').onclick = function () { api('POST', '/api/schedule/export').then(function (r) { otLog('✓ 班表已匯出：' + r.path); }, function (e) { otLog('✗ 班表匯出失敗：' + e.message); }); };
 
 // ── 入院記錄 ──
-var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。預設內容位於 defaults\\個人歷史.txt；清空則不貼上', ROS: '全選後覆蓋', PE: '護理評估帶入生命徵象後，自空白的 Vital signs 行起覆蓋', DX: '接續於最後', PLAN: '全選後覆蓋' };
+var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。預設內容位於 defaults\\個人歷史.txt；現病史年齡未滿 18 歲時改用 個人歷史-18歲以下.txt；清空則不貼上', ROS: '全選後覆蓋', PE: '護理評估帶入生命徵象後，自空白的 Vital signs 行起覆蓋', DX: '接續於最後', PLAN: '全選後覆蓋' };
 var ADM_OPTS = [['DrugImport', '用藥紀錄：匯入雲端藥歷'], ['NurseVitals', 'PE：護理評估帶入生命徵象'], ['Nutrition', '營養風險：五項勾「否」'], ['LabImport', '近期檢驗結果（兩個月內）'], ['ReportImport', '近期檢查報告（一個月內）'], ['DifficultIntubation', 'PE：困難插管評估「不符合」']];
 var STEP = { running: ['進行中', '--mark'], ok: ['完成', '--ok'], fail: ['須手動處理', '--bad'], skip: ['略過', '--ink2'], wait: ['等待', '--ink2'] };
 var adm = {}, admCur = 'CC', patient = null, admSteps = [], admDone = false;
 function admReset() { Object.keys(S.adm.fields).forEach(function (k) { adm[k] = S.adm.defaults[k] || ''; }); }
+// 從現病史讀年齡（15-year-old、15 y/o、15 yo、15歲；幾個月／幾週／幾天大算 0 歲），讀不到回傳 null
+function piAge(t) {
+  t = t || '';
+  var m = /(\d{1,3})\s*-?\s*(?:years?[\s-]*old|y\/o|y\.o\.?|yo\b|歲)/i.exec(t);
+  if (m) return +m[1];
+  if (/\d+\s*-?\s*(?:months?|weeks?|days?)[\s-]*old|\d+\s*(?:個月|週|天)大/i.test(t)) return 0;
+  return null;
+}
+// 個人歷史還是預設範本（沒改過）時，依現病史年齡換成成人或 18 歲以下範本；回傳要顯示的說明
+function admAgeTemplate() {
+  var adult = S.adm.defaults.PSH || '', child = (S.adm.childDefaults || {}).PSH || '';
+  if (!child || (adm.PSH !== adult && adm.PSH !== child)) return '';
+  var age = piAge(adm.PI), want = age !== null && age < 18 ? child : adult;
+  if (adm.PSH === want) return '';
+  adm.PSH = want; if (admCur === 'PSH') $('#admText').value = want;
+  renderAdmNav();
+  return want === child ? '個人歷史已依現病史年齡（' + age + ' 歲）換成 18 歲以下範本' : '個人歷史已換回成人範本';
+}
 function renderAdmNav() {
   $('#admNav').innerHTML = Object.keys(S.adm.fields).map(function (k) { return '<button data-f="' + k + '"' + (k === admCur ? ' aria-current="true"' : '') + '>' + esc(S.adm.fields[k]) + (adm[k].trim() ? '<i aria-label="有內容"></i>' : '') + '</button>'; }).join('');
   main.querySelectorAll('#admNav button').forEach(function (b) { b.onclick = function () { selectAdm(b.dataset.f); }; });
 }
 function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admName').textContent = S.adm.fields[k]; $('#admHint').textContent = ADM_HINT[k] || ''; renderAdmNav(); }
-$('#admText').addEventListener('input', function () { var had = !!adm[admCur].trim(); adm[admCur] = this.value; if (had !== !!this.value.trim()) renderAdmNav(); updateSteps(); });
+$('#admText').addEventListener('input', function () {
+  var had = !!adm[admCur].trim(); adm[admCur] = this.value; if (had !== !!this.value.trim()) renderAdmNav();
+  if (admCur === 'PI') { var note = admAgeTemplate(); if (note) setMsg($('#admMsg'), note, 'ok'); }
+  updateSteps();
+});
 $('#admOpts').innerHTML = ADM_OPTS.map(function (o) { return '<label class="ck"><input type="checkbox" data-o="' + o[0] + '" checked>' + o[1] + '</label>'; }).join('');
 function refreshPatient() {
   $('#ptRefresh').disabled = true; $('#ptLabel').textContent = '讀取中…'; $('#ptLabel').classList.remove('ptnone'); renderGuide();
@@ -786,8 +808,9 @@ $('#ptRefresh').onclick = refreshPatient;
 $('#admImport').onclick = function () {
   api('POST', '/api/adm/import').then(function (found) {
     Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
+    var note = admAgeTemplate();
     selectAdm(admCur); updateSteps();
-    setMsg($('#admMsg'), '已匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') + '（請逐欄檢查）', 'ok');
+    setMsg($('#admMsg'), '已匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') + (note ? '；' + note : '') + '（請逐欄檢查）', 'ok');
   }, function (e) { setMsg($('#admMsg'), e.message, 'warn'); });
 };
 // 複製給 AI 的提示詞：格式規範（讓「從剪貼簿匯入」認得每一段）、內容規範（預設的入院病歷寫作規範）可以分開勾，

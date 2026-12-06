@@ -94,10 +94,11 @@ function Get-AdmPatients {
     Remove-Job $job -Force -ErrorAction SilentlyContinue
     @($r | Where-Object { $_ })
 }
-function Get-AdmDefaults {
+# 預設內容 defaults\<欄位名稱><Suffix>.txt；Suffix '-18歲以下' 是 PI 年齡未滿 18 歲時用的版本（目前只有個人歷史）
+function Get-AdmDefaults([string]$Suffix = '') {
     $d = [ordered]@{}
     foreach ($k in $AdmFieldNames.Keys) {
-        $f = Join-Path $Dir "defaults\$($AdmFieldNames[$k]).txt"
+        $f = Join-Path $Dir "defaults\$($AdmFieldNames[$k])$Suffix.txt"
         $d[$k] = if (Test-Path $f) { ([IO.File]::ReadAllText($f, $Utf8) -replace "`r?`n", "`n").TrimEnd("`n") } else { '' }
     }
     $d
@@ -246,7 +247,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         'GET /api/state' {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
-                               adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults) }
+                               adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
         }
         'POST /api/ping' { return @{ ok = $true } }
