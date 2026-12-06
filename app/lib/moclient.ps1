@@ -19,6 +19,30 @@ public class MoW32 {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  // 把視窗帶到最前面。網頁版的工作是從背景的伺服器啟動的，Windows 不讓它直接搶前景（SetForegroundWindow 會默默失敗），
+  // 所以先把自己的輸入佇列接到目前前景視窗（通常是 Chrome）的執行緒上，借它的權限切過去，再接回來。
+  public static bool Front(IntPtr h) {
+    if (IsIconic(h)) ShowWindow(h, 9);   // SW_RESTORE
+    IntPtr fg = GetForegroundWindow();
+    if (fg == h) return true;
+    uint pid; uint fgT = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid);
+    uint me = GetCurrentThreadId();
+    bool att = fgT != 0 && fgT != me && AttachThreadInput(me, fgT, true);
+    try { BringWindowToTop(h); SetForegroundWindow(h); }
+    finally { if (att) AttachThreadInput(me, fgT, false); }
+    return GetForegroundWindow() == h;
+  }
+  // 螢幕上這一點最上層是哪個頂層視窗（用來確認要點的地方沒被別的視窗蓋住）
+  public static IntPtr RootAt(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; IntPtr w = WindowFromPoint(p); return w == IntPtr.Zero ? w : GetAncestor(w, 2); }   // GA_ROOT
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
@@ -117,7 +141,11 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
     if ($missing.Count) { throw ('入院記錄找不到這些段落：' + (($missing | ForEach-Object { $AdmSectionDefs[$_] }) -join '、')) }
 }
 
-function Set-MoFront { [MoW32]::SetForegroundWindow($MoTopH) | Out-Null; Start-Sleep -Milliseconds 200 }
+function Set-MoFront {
+    for ($i = 0; $i -lt 3; $i++) { if ([MoW32]::Front($MoTopH)) { break }; Start-Sleep -Milliseconds 300 }
+    Start-Sleep -Milliseconds 200
+    $script:MoFrontOk = [MoW32]::GetForegroundWindow() -eq $MoTopH   # 不從管線回傳：其他函式直接呼叫 Set-MoFront，回傳值會混進它們的結果
+}
 function Invoke-MoClick([int]$X, [int]$Y) {
     [MoW32]::SetCursorPos($X, $Y) | Out-Null; Start-Sleep -Milliseconds 60
     [MoW32]::mouse_event(2,0,0,0,[IntPtr]::Zero); [MoW32]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 80
@@ -165,10 +193,19 @@ function Enter-AdmTop {
     $sb = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($MoAE::FromHandle($AdmSec.CC.Box))
     [MoW32]::SendMessage([IntPtr]$sb.Current.NativeWindowHandle, 0x115, [IntPtr]6, [IntPtr]::Zero) | Out-Null   # WM_VSCROLL, SB_TOP
     Start-Sleep -Milliseconds 400
-    Set-MoFront
+    Set-MoFront; $front = $MoFrontOk
     $r = [MoW32]::Rect($AdmSec.CC.Edit)
-    Invoke-MoClick ($r.R - 30) ($r.B - 12); Start-Sleep -Milliseconds 300
-    [MoW32]::Focus($MoTopH) -eq $AdmSec.CC.Edit
+    $x = $r.R - 30; $y = $r.B - 12
+    # 點之前先確認那一點最上面真的是住院醫囑系統，不然會點到蓋在上面的視窗（例如童童醫師助手的懸浮視窗）
+    $hit = [MoW32]::RootAt($x, $y)
+    if ($hit -ne $MoTopH) {
+        $who = if ($hit -ne [IntPtr]::Zero) { try { $MoAE::FromHandle($hit).Current.Name } catch { '' } } else { '' }
+        $why = if (-not $front) { '住院醫囑系統叫不到最前面' } else { '主訴欄位被別的視窗蓋住' }
+        throw "無法點進主訴欄位：$why$(if ($who) { "（最上面是「$who」）" })。請把蓋住的視窗移開或縮小，讓入院記錄的主訴欄位露出來再試一次。"
+    }
+    Invoke-MoClick $x $y; Start-Sleep -Milliseconds 300
+    if ([MoW32]::Focus($MoTopH) -ne $AdmSec.CC.Edit) { throw '無法點進主訴欄位：點了之後游標沒有停在主訴（可能跳出了別的視窗），請檢查住院醫囑系統畫面後再試一次。' }
+    $true
 }
 # 讓某一段的 RichEdit 取得焦點（從目前位置按 Tab 往下走，捲動框會自己捲到那一段）
 function Enter-AdmSection([string]$Key) {
@@ -216,7 +253,7 @@ function Invoke-AdmButton([string]$Name) {
     Invoke-MoClick ([int]($r.L + $b.X * $scale)) ([int]($r.T + $b.Y * $scale))
     $p = Wait-MoPopup $b.Popup 5
     if (-not $p) {
-        foreach ($o in @(Get-MoPopups)) { [MoW32]::SetForegroundWindow($o.H) | Out-Null; Start-Sleep -Milliseconds 150; Send-MoKeys '{ESC}'; Start-Sleep -Milliseconds 300 }
+        foreach ($o in @(Get-MoPopups)) { [void][MoW32]::Front($o.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ESC}'; Start-Sleep -Milliseconds 300 }
     }
     $p
 }
@@ -231,7 +268,7 @@ function Wait-MoPopup([string]$Title, [int]$Seconds = 6) {
 function Test-MoPopupOpen($Pop) { [bool](@(Get-MoPopups) | Where-Object { $_.H -eq $Pop.H }) }
 # 對彈出視窗按鍵（先把它帶到最前面）
 function Send-MoPopupKeys($Pop, [string]$Keys) {
-    [MoW32]::SetForegroundWindow($Pop.H) | Out-Null; Start-Sleep -Milliseconds 200
+    [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 200
     Send-MoKeys $Keys; Start-Sleep -Milliseconds 300
 }
 # 備援：鍵盤沒反應時，點有名字的按鈕（位置向系統查，不是寫死）
@@ -239,7 +276,7 @@ function Invoke-MoPopupButton($Pop, [string]$Name) {
     $b = Get-MoDescendants $Pop.El | Where-Object { $_.Current.ClassName -match 'Button' -and $_.Current.Name -eq $Name } | Select-Object -First 1
     if (-not $b) { return $false }
     $r = $b.Current.BoundingRectangle
-    [MoW32]::SetForegroundWindow($Pop.H) | Out-Null; Start-Sleep -Milliseconds 150
+    [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 150
     Invoke-MoClick ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); $true
 }
 # 「重要檢驗資料」「檢查報告」左邊的時間範圍樹：向樹狀清單查「兩個月內」那一列的位置後雙擊（雙擊才會載入）
@@ -248,7 +285,7 @@ function Open-MoTreeRange($Pop, [string]$Text) {
     if (-not $tree) { return $false }
     $item = [RemoteUi]::TreeItems([IntPtr]$tree.Current.NativeWindowHandle) | Where-Object { $_.Text -eq $Text } | Select-Object -First 1
     if (-not $item) { return $false }
-    [MoW32]::SetForegroundWindow($Pop.H) | Out-Null; Start-Sleep -Milliseconds 200
+    [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 200
     [MoW32]::SetCursorPos($item.X, $item.Y) | Out-Null; Start-Sleep -Milliseconds 60
     1..2 | ForEach-Object { [MoW32]::mouse_event(2,0,0,0,[IntPtr]::Zero); [MoW32]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
     $true
@@ -258,7 +295,7 @@ function Close-MoMessages {
     $msgs = @()
     foreach ($p in @(Get-MoPopups | Where-Object { $_.Cls -eq '#32770' })) {
         $msgs += ((Get-MoDescendants $p.El | Where-Object { $_.Current.ClassName -eq 'Static' } | ForEach-Object { $_.Current.Name }) -join ' ')
-        [MoW32]::SetForegroundWindow($p.H) | Out-Null; Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}'; Start-Sleep -Milliseconds 400
+        [void][MoW32]::Front($p.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}'; Start-Sleep -Milliseconds 400
     }
     ($msgs | Where-Object { $_ }) -join ' / '
 }

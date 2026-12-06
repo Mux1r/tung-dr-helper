@@ -59,7 +59,7 @@ main{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0;paddi
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:18px;background:var(--track)}
 .tabs button{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;color:var(--ink2);border:0;background:none;text-align:left}
 .tabs button .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none}
-.tabs button b{display:block;font-size:15px;color:var(--ink)}.tabs button small{font-size:11px}
+.tabs button b{display:block;font-size:15px;color:var(--ink)}.tabs button small{font-size:13px}
 .tabs button:hover{background:var(--tile)}
 .tabs button[aria-selected=true]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.08),inset 0 0 0 1.5px var(--accent)}
 .tabs button[aria-selected=true] b{color:var(--accent)}
@@ -67,7 +67,7 @@ main{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0;paddi
 .stepper{display:flex;gap:8px;margin:0;padding:0;list-style:none}
 .stepper li{flex:1;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--tile);min-width:0}
 .stepper .n{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--track);color:var(--ink2)}
-.stepper b{display:block;font-size:13px}.stepper small{display:block;font-size:11px;color:var(--ink2);line-height:1.45}
+.stepper b{display:block;font-size:14px}.stepper small{display:block;font-size:13px;color:var(--ink2);line-height:1.45}
 .stepper li.done .n{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
 .stepper li.done b{color:var(--ink2)}
 .stepper li.cur{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
@@ -84,7 +84,7 @@ main{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0;paddi
 .tile{background:var(--bg);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;border:1px solid var(--line);min-width:0}
 .tile .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,currentColor 14%,transparent);flex:none}
 .tile .ic svg{width:20px;height:20px}
-.tile small{display:block;font-size:11px;color:var(--ink2)}
+.tile small{display:block;font-size:13px;color:var(--ink2)}
 .tile b{font-size:24px;line-height:1.1;font-weight:700;color:var(--ink);white-space:nowrap}
 .tile b.t{font-size:15px}
 .dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor;margin-right:6px;vertical-align:middle}
@@ -95,8 +95,8 @@ main{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0;paddi
 .btn2:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .small{height:32px;padding:0 12px;border-radius:999px;border:0;font-size:12px;font-weight:500;color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 10%,transparent);display:inline-flex;align-items:center;gap:6px}
 .chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);white-space:nowrap}
-.hint{font-size:11px;color:var(--ink2);margin-top:10px}
-.msg{font-size:12px;color:var(--ink2);min-height:18px}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+.hint{font-size:13px;color:var(--ink2);margin-top:10px}
+.msg{font-size:14px;color:var(--ink2);min-height:18px}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
 table{width:100%;border-collapse:collapse}
 th{font-size:11px;font-weight:500;color:var(--ink2);text-align:left;padding:6px 10px;letter-spacing:1px;position:sticky;top:0;background:color-mix(in srgb,var(--surface) 90%,transparent)}
 td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
@@ -127,7 +127,7 @@ textarea{resize:vertical}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .step{display:flex;gap:14px;align-items:flex-start}
 .step .n{width:38px;height:38px;border-radius:11px;flex:none;display:grid;place-items:center;font-weight:700;font-size:17px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.step h3{margin:0 0 4px;font-size:14px}.step p{margin:0;font-size:12px;color:var(--ink2)}
+.step h3{margin:0 0 4px;font-size:16px}.step p{margin:0;font-size:14px;color:var(--ink2)}
 .step .btns{margin-top:12px}
 .wide{grid-column:1/-1}
 .switch{width:46px;height:26px;border-radius:999px;border:1px solid var(--line);background:var(--track);position:relative;flex:none}
@@ -135,10 +135,44 @@ textarea{resize:vertical}
 .switch[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
 .switch[aria-checked=true]::after{transform:translateX(20px);background:var(--accfg)}
 .row{display:flex;align-items:center;gap:14px}
-.row .t{flex:1}.row .t b{display:block;font-size:14px}.row .t small{font-size:11px;color:var(--ink2)}
+.row .t{flex:1}.row .t b{display:block;font-size:14px}.row .t small{font-size:13px;color:var(--ink2)}
 .list{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
-/* 懸浮視窗（Chrome 子母畫面）裡只放 main */
-body.pip{padding:12px}body.pip main{overflow:visible}
+/* 精簡版面（預設）和懸浮視窗：一步一顆按鈕；用容器查詢跟著視窗大小排，很矮時縮成一行 */
+#guideMain{display:none}
+body.compact .app{display:none}
+body.compact #guideMain{display:flex;justify-content:center;align-items:center;height:100vh;padding:10px}
+body.compact #guideMain .guide{width:100%;max-width:480px;height:100%;max-height:620px}
+body.pipdoc{min-height:0;overflow:hidden}
+body.pipdoc .guide{height:100vh;border:0;border-radius:0}
+.guide{container-type:size;min-height:0}
+.gin{display:flex;flex-direction:column;gap:10px;height:100%;padding:12px 14px 14px}
+.gh{display:flex;align-items:center;gap:4px}
+.gfn{flex:1;display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--track)}
+.gfn button{flex:1;border:0;background:none;border-radius:9px;padding:6px 0;font-size:15px;font-weight:500;color:var(--ink2);white-space:nowrap}
+.gfn button[aria-selected=true]{background:var(--surface);color:var(--fc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ib{width:32px;height:32px;border-radius:9px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;flex:none;padding:0}
+.ib:not(:disabled):hover{background:var(--track);color:var(--ink)}
+.gbody{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+.gtag{display:none;font-size:12px;color:var(--accent);font-weight:700;white-space:nowrap}
+.gdots{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--ink2)}
+.gback{display:inline-flex;align-items:center;gap:4px;border:0;background:var(--track);color:var(--ink);border-radius:999px;padding:3px 10px 3px 8px;margin-right:6px;font-size:13px;font-weight:500}.gback:hover{color:var(--accent)}.gback svg{width:14px;height:14px}
+.gdots i{width:22px;height:4px;border-radius:2px;background:var(--track)}.gdots i.y{background:var(--accent)}.gdots span{margin-left:6px}
+.gt{font-size:23px;font-weight:700;line-height:1.3;letter-spacing:.3px}
+.gbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;flex:none}.gbar i{display:block;height:100%;width:0;background:var(--accent);transition:width 300ms}
+.gd{font-size:16px;color:var(--ink);line-height:1.7;overflow:auto;min-height:0}
+.gd b{color:var(--ink);font-weight:700}.gd .ok{color:var(--ok)}.gd .bad{color:var(--bad)}.gd .warn{color:var(--warn)}
+.gmsg{font-size:15px;line-height:1.5;font-weight:500}.gmsg:empty{display:none}.gmsg.warn{color:var(--warn)}.gmsg.bad{color:var(--bad)}
+.gact{display:flex;gap:8px}.gact:empty{display:none}
+.gact .btn{flex:1;justify-content:center;height:52px;font-size:17px}
+.gact .btn2{flex:1;justify-content:center;height:52px;font-size:16px}
+.glinks{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap}.glinks:empty{display:none}
+.glinks button{border:0;background:none;padding:2px 0;font-size:14px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.glinks button:hover{color:var(--accent)}
+@container (max-height:330px){.gin{gap:7px;padding:9px 11px 11px}.gt{font-size:18px}.gd{font-size:14px;line-height:1.55}.gmsg{font-size:13px}.gact .btn,.gact .btn2{height:42px;font-size:15px}.gdots i{width:16px}.gfn button{font-size:13px;padding:4px 0}}
+@container (max-height:210px){.gdots,.glinks{display:none}.gd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gd br{display:none}}
+@container (max-height:140px){.gin{flex-direction:row;align-items:center;padding:6px 10px;gap:8px}.gh,.gd,.gmsg{display:none}.gbody{flex-direction:row;align-items:center;gap:8px;min-width:0}
+  .gtag{display:block}.gt{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.gbar{width:56px}.gact .btn,.gact .btn2{height:34px;padding:0 12px;font-size:13px;flex:none}.gact .btn2{padding:0 9px}.gact .btn2 .bl{display:none}}
+@container (max-width:260px){.gfn button{font-size:12px}.gact{flex-wrap:wrap}}
 @media (max-width:900px){.app{grid-template-columns:1fr;height:auto}.side{display:none}.tiles,.checks{grid-template-columns:1fr 1fr}.grid2,.adm,.steps{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
@@ -189,7 +223,8 @@ body.pip{padding:12px}body.pip main{overflow:visible}
       <button data-page="set" style="--fc:var(--c-sys)"><svg class="i"><use href="#gear"/></svg>設定</button>
       <button data-page="about" style="--fc:var(--c-sys)"><svg class="i"><use href="#info"/></svg>關於與更新<span class="dot-new" id="newDot" hidden></span></button>
     </nav>
-    <button class="pillbtn" id="btnFloat" title="只留目前這一頁，開成固定在最上層的小視窗"><svg class="i"><use href="#pin"/></svg>懸浮視窗</button>
+    <button class="pillbtn" id="btnCompact" title="一步一顆按鈕的精簡版面"><svg class="i"><use href="#play"/></svg>精簡版面</button>
+    <button class="pillbtn" id="btnFloat" title="固定在最上層的小視窗，內容跟精簡版面一樣"><svg class="i"><use href="#pin"/></svg>懸浮視窗</button>
     <div class="seg" role="group" aria-label="外觀">
       <button class="sun" data-theme-set="light" aria-label="淺色"><svg class="i"><use href="#sun"/></svg></button>
       <button class="moon" data-theme-set="dark" aria-label="深色"><svg class="i"><use href="#moon"/></svg></button>
@@ -201,7 +236,7 @@ body.pip{padding:12px}body.pip main{overflow:visible}
     <!-- ── 加班與班表 ── -->
     <section class="page" data-page="work" aria-labelledby="h-work">
       <div class="head"><h1 id="h-work">加班與班表</h1>
-        <button class="pillbtn" data-unfloat hidden style="width:auto;padding:0 14px;margin:0"><svg class="i"><use href="#x"/></svg>還原</button>
+        
       </div>
       <div class="tabs" role="tablist" aria-label="加班與班表">
         <button role="tab" data-tab="ot" aria-selected="true"><span class="ic"><svg class="i"><use href="#brief"/></svg></span><span><b>值班加班申請</b><small>找出值班日，自動填加班單</small></span></button>
@@ -247,7 +282,7 @@ body.pip{padding:12px}body.pip main{overflow:visible}
       <div class="head"><h1 id="h-adm">入院記錄</h1>
         <button class="btn2" id="admImport"><svg class="i"><use href="#clip"/></svg>從剪貼簿匯入</button>
         <button class="btn2" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位病人</button>
-        <button class="pillbtn" data-unfloat hidden style="width:auto;padding:0 14px;margin:0"><svg class="i"><use href="#x"/></svg>還原</button>
+        
       </div>
       <ol class="stepper" id="stepsAdm" aria-label="步驟"></ol>
       <div class="glass card"><div class="pt"><div class="av" id="ptAv">?</div>
@@ -263,20 +298,21 @@ body.pip{padding:12px}body.pip main{overflow:visible}
 
     <!-- ── 作業填寫 ── -->
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
-      <div class="head"><h1 id="h-cdp">作業填寫</h1><button class="pillbtn" data-unfloat hidden style="width:auto;padding:0 14px;margin:0"><svg class="i"><use href="#x"/></svg>還原</button></div>
+      <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝書籤（只要做一次）</h3><p>打開安裝頁，把「作業填寫」按鈕拖到 Chrome 的書籤列。看不到書籤列按 Ctrl+Shift+B；裝過舊版的先把舊書籤刪掉。</p><div class="btns"><button class="btn" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>安裝書籤</button></div></div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝（只要做一次，兩種擇一）</h3><p><b>書籤</b>：打開安裝頁，把「作業填寫」按鈕拖到 Chrome 的書籤列（看不到書籤列按 Ctrl+Shift+B；裝過舊版的先刪掉舊書籤）。<br><b>擴充功能</b>（全自動：表單面板自己出現、導師名單自己更新）：按「安裝擴充功能」，在打開的 Chrome 擴充功能頁開「開發人員模式」→「載入未封裝項目」→ 選跟著打開的 extension 資料夾。詳細步驟在安裝頁。</p><div class="btns"><button class="btn" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>安裝書籤（看教學）</button><button class="btn2" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button></div></div></div>
         <div class="glass card step wide" data-step="2"><div class="n">2</div><div><h3>打開要填的表單</h3><p>到職涯作業系統打開待辦裡的表單，等頁面載完。登入要驗證碼的話，到院內信箱看。</p><div class="btns"><button class="btn" data-open="cdp" id="cdpSite"><svg class="i"><use href="#globe"/></svg>職涯作業系統</button><button class="btn2" data-open="mail"><svg class="i"><use href="#mail"/></svg>院內信箱</button></div></div></div>
         <div class="glass card step"><div class="n">3</div><div><h3>點書籤，問 AI</h3><p>右下角會出現面板。第一次先填個人資訊和科別提示（之後會記住），選表單種類，按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。</p></div></div>
         <div class="glass card step"><div class="n">4</div><div><h3>貼回 JSON，看預覽再填入</h3><p>把 AI 回的 JSON 貼回面板，下面會列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。</p></div></div>
         <div class="glass card step wide"><div class="n">5</div><div><h3>自己檢查，自己送出</h3><p>暫存和送出都要自己按。已經有內容的欄位不會被覆蓋；教師職級一律主治醫師；選錯表單種類會擋下。</p></div></div>
+        <div class="glass card wide"><div class="label">導師名單（導師輔導紀錄表用）<button class="small" data-open="eip" style="margin-left:auto"><svg class="i"><use href="#dl"/></svg>更新導師名單</button></div><div style="font-size:13px;color:var(--ink2)"><span id="rosterInfo">還沒下載</span><br>按「更新導師名單」會打開 EIP 員工手機查詢，在那頁點書籤就會下載全院名單，存在這台電腦（不會上傳）。之後在輔導紀錄表點書籤，會用導師姓名查出導師代號和聯絡分機；找不到也會自動打開 EIP。</div></div>
         <div class="glass card wide"><div class="label">小提醒</div><div style="font-size:13px;color:var(--ink2)">書籤面板上的「浮動視窗」可以讓它一直浮在最上層，CDP 分頁關掉或換頁就跟著關。<br><span style="color:var(--warn)">CDP 頁面每 10 秒會自動把變動存回伺服器，一按「填入」，內容就已經送到 CDP 了。</span></div></div>
       </div>
     </section>
 
     <!-- ── 設定 ── -->
     <section class="page" data-page="set" aria-labelledby="h-set">
-      <div class="head"><h1 id="h-set">設定</h1><button class="pillbtn" data-unfloat hidden style="width:auto;padding:0 14px;margin:0"><svg class="i"><use href="#x"/></svg>還原</button></div>
+      <div class="head"><h1 id="h-set">設定</h1></div>
       <div class="glass card"><div class="label">值班加班申請</div>
         <form class="form" id="setForm">
           <label for="sKind">加班類別</label><select id="sKind"></select>
@@ -292,7 +328,7 @@ body.pip{padding:12px}body.pip main{overflow:visible}
 
     <!-- ── 關於與更新 ── -->
     <section class="page" data-page="about" aria-labelledby="h-about">
-      <div class="head"><h1 id="h-about">關於與更新</h1><button class="pillbtn" data-unfloat hidden style="width:auto;padding:0 14px;margin:0"><svg class="i"><use href="#x"/></svg>還原</button></div>
+      <div class="head"><h1 id="h-about">關於與更新</h1></div>
       <div class="glass card"><div class="label">目前版本</div><div id="verLabel" style="font-size:15px;font-weight:700"></div>
         <div class="btns" style="margin-top:14px"><button class="btn2" id="updCheck"><svg class="i"><use href="#search"/></svg>檢查更新</button><button class="btn" id="updApply" disabled><svg class="i"><use href="#dl"/></svg>立即更新</button><button class="btn2" id="updRollback" disabled><svg class="i"><use href="#undo"/></svg>還原上一版</button><span class="msg" id="updMsg"></span></div></div>
       <div class="glass card"><div class="row"><div class="t"><b>每天自動更新</b><small>每天 09:00 檢查 GitHub，有新版就自動裝（電腦沒開會在開機後補做）</small></div><button class="switch" id="updAuto" role="switch" aria-checked="false" aria-label="每天自動更新"></button></div></div>
@@ -303,6 +339,7 @@ body.pip{padding:12px}body.pip main{overflow:visible}
     </section>
   </main>
 </div>
+<div id="guideMain"></div>
 
 <script>
 'use strict';
@@ -314,15 +351,15 @@ function api(method, path, body) {
           function () { document.getElementById('offline').hidden = false; throw new Error('連不上小幫手（可能已經關閉），請從捷徑重新打開。'); });
 }
 var main = document.getElementById('main');
-function $(s) { return main.querySelector(s); }                       // 頁面內容都在 main 裡（懸浮視窗時 main 會搬到另一個視窗）
-function win() { return main.ownerDocument.defaultView; }            // 確認框要跳在 main 所在的視窗
+function $(s) { return main.querySelector(s); }                       // 頁面內容都在 main 裡
+function win() { return pip || window; }                            // 確認框跳在使用者正在看的視窗（開著懸浮視窗就跳在那裡）
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function setMsg(el, text, cls) { el.textContent = text || ''; el.className = 'msg' + (cls ? ' ' + cls : ''); }
+function setMsg(el, text, cls) { el.textContent = text || ''; el.className = 'msg' + (cls ? ' ' + cls : ''); renderGuide(); }
 var S = null;   // /api/state
 
 // ── 主題：第一次跟系統，選過就記住 ──
 function applyTheme(t) {
-  [document, main.ownerDocument].forEach(function (d) { d.documentElement.dataset.theme = t; });
+  docs().forEach(function (d) { d.documentElement.dataset.theme = t; });
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0B0C10' : '#F5F6F8';
   document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeSet === t)); });
 }
@@ -335,7 +372,7 @@ var page = 'work';
 var PAGE_COLOR = { work: 'work', adm: 'adm', cdp: 'cdp', set: 'sys', about: 'sys' };
 function applyPageColor() {
   var c = PAGE_COLOR[page] || 'work';
-  [document.documentElement, main.ownerDocument.documentElement].forEach(function (el) {
+  [document.documentElement].forEach(function (el) {   // 懸浮視窗的顏色跟著它自己的模式（renderGuide）
     el.style.setProperty('--accent', 'var(--c-' + c + ')'); el.style.setProperty('--accent2', 'var(--c-' + c + '2)');
   });
 }
@@ -386,6 +423,7 @@ function updateSteps() {
   // 作業填寫
   var bm = false; try { bm = localStorage.getItem('bmOpened') === '1'; } catch (e) {}
   main.querySelectorAll('[data-step]').forEach(function (c) { c.classList.toggle('cur', c.dataset.step === (bm ? '2' : '1')); });
+  renderGuide();
   if (running) return;   // 執行中不提示要按什麼
   if (page === 'work' && tab && tab.tab === 'ot') hot = ['#otPreview', '#otRun', null][ot];
   if (page === 'work' && tab && tab.tab === 'sch') hot = ['#schRead', '#schExport'][sch];
@@ -394,28 +432,187 @@ function updateSteps() {
   if (hot && $(hot) && !$(hot).disabled) $(hot).classList.add('hot');
 }
 
-// ── 懸浮視窗：Chrome 子母畫面，只放目前這一頁，永遠在最上層 ──
-var pip = null;
-document.getElementById('btnFloat').onclick = function () {
-  if (!window.documentPictureInPicture) { alert('這個瀏覽器不支援懸浮視窗，請用新版 Chrome 或 Edge。'); return; }
+// ── 精簡版面（預設）與懸浮視窗：一步一顆按鈕，要按的那顆亮點；數據只放這一步需要的 ──
+// 按鈕大多是「代按」完整版面裡對應的按鈕（click:#id），所以流程、確認框、檢查都跟完整版面一樣
+var pip = null, guideFn = 'adm', admSkip = false;
+try { guideFn = localStorage.getItem('guideFn') || 'adm'; } catch (e) {}
+var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 4, ot: 3, cdp: 2 };
+function docs() { return pip ? [document, pip.document] : [document]; }
+function guideHtml(inPip) {
+  return '<div class="guide glass" data-guide><div class="gin">' +
+    '<div class="gh"><div class="gfn" role="tablist" aria-label="功能">' +
+      '<button role="tab" data-act="fn:adm" style="--fc:var(--c-adm)">入院</button>' +
+      '<button role="tab" data-act="fn:ot" style="--fc:var(--c-work)">加班</button>' +
+      '<button role="tab" data-act="fn:cdp" style="--fc:var(--c-cdp)">作業</button></div>' +
+      (inPip ? '' : '<button class="ib" data-act="pip" title="懸浮視窗（固定在最上層）" aria-label="懸浮視窗"><svg class="i"><use href="#pin"/></svg></button>' +
+                    '<button class="ib" data-act="full" title="完整版面（逐欄編輯、設定、更新）" aria-label="完整版面"><svg class="i"><use href="#list"/></svg></button>') +
+    '</div>' +
+    '<div class="gbody"><span class="gtag" data-g="tag"></span><div class="gdots" data-g="dots"></div><div class="gt" data-g="title"></div>' +
+      '<div class="gbar" data-g="bar"><i></i></div><div class="gd" data-g="data"></div><div class="gmsg" data-g="msg"></div></div>' +
+    '<div class="gact" data-g="act"></div><div class="glinks" data-g="links"></div>' +
+  '</div></div>';
+}
+function B(act, label, icon) { return { act: act, label: label, icon: icon }; }
+function L(act, label) { return { act: act, label: label }; }
+function finished(s) { return s.st !== 'wait' && s.st !== 'running'; }
+function shortDate(d) { return String(d).replace(/^\d+\//, ''); }   // 115/12/03 → 12/03
+function errMsg(el) { return /warn|bad/.test(el.className) && el.textContent ? { text: el.textContent, cls: /bad/.test(el.className) ? 'bad' : 'warn' } : null; }
+
+// 每個功能：Nat() 算出實際做到第幾步；View(step) 畫那一步。按「上一步」可以回去看前面的步驟（guideBack），
+// 在那一步按了按鈕（或開始執行）就回到實際進度
+var guideBack = { adm: null, ot: null, cdp: null }, guideShown = { adm: 0, ot: 0, cdp: 0 };
+function admNat() { return running && taskName === '入院記錄' ? 2 : admDone ? 3 : !patient ? 0 : (!admTouched() && !admSkip) ? 1 : 2; }
+function admView(step) {
+  var names = S.adm.fields, filled = Object.keys(names).filter(function (k) { return (adm[k] || '').trim(); }).map(function (k) { return names[k]; });   // 剛載入時 adm 可能還沒初始化
+  var pt = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b><br>' : '', msg = errMsg($('#admMsg'));
+  if (step === 0) {
+    var pl = $('#ptLabel').textContent, reading = $('#ptRefresh').disabled;
+    if (!patient && !msg && !reading && pl !== '（尚未讀取）') msg = { text: '沒讀到病人：' + pl.replace(/^（|）$/g, ''), cls: 'warn' };   // 按了沒反應時要看得到原因
+    return { title: reading ? '讀取病人中…' : '打開病人', msg: reading ? null : msg, primary: B('click:#ptRefresh', patient ? '重新讀取病人' : '讀取病人', 'refresh'),
+             data: patient ? '目前：' + pt + '要換病人：在住院醫囑系統打開那位病人的「入院記錄」，再按下面' : '先在住院醫囑系統打開病人的「入院記錄」，再按下面' };
+  }
+  if (step === 1) return { title: '匯入內容', msg: msg, primary: B('click:#admImport', '從剪貼簿匯入', 'clip'),
+    data: pt + '已有：' + esc(filled.join('、') || '（無）') + '<br>先複製 AI 整理好的內容（要有「主訴：」「現病史：」這類標題），再按下面',
+    links: [L('edit', '自己填（完整版面）'), L('skip', '不填，直接貼')] };
+  if (step === 2 && running && taskName === '入院記錄') {
+    var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
+    return { title: '貼上中 ' + done + ' / ' + (admSteps.length || '…'), bar: admSteps.length ? done / admSteps.length : 0,
+             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>請勿動滑鼠鍵盤' };
+  }
+  if (step === 2) {
+    var opts = main.querySelectorAll('[data-o]:checked').length;
+    return { title: '貼到入院記錄', msg: msg, primary: B('click:#admRun', '貼到入院記錄', 'play'),
+      data: pt + '要貼：' + esc(filled.join('、') || '（無，只做自動帶入）') + '<br>自動帶入 ' + opts + ' 項 · 不會按暫存或完成' +
+            (admDone ? '<br><span class="warn">這位已經貼過一次，再貼會重複接在後面</span>' : ''),
+      links: [L('edit', '檢查／修改內容')] };
+  }
+  var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
+  return { title: '檢查後自己按暫存', primary: B('click:#admNext', '下一位病人', 'refresh'),
+           data: pt + '<span class="ok">完成 ' + ok + ' 項</span>' + (fail.length ? '　<span class="bad">要手動處理：' + esc(fail.map(function (s) { return s.name; }).join('、')) + '</span>' : '') +
+                 '<br>在住院醫囑系統檢查內容，確認後自己按「暫存」或「完成」', links: [L('edit', '看貼上明細')] };
+}
+function otNat() {
+  if (running) return taskName === '值班加班申請' && lastOt === 'Apply' ? 1 : 0;
+  if (lastOt === 'Apply' && (otState === 'done' || otState === 'stopped')) return 2;
+  return lastOt === 'Preview' && otState === 'done' && otRows.length ? 1 : 0;
+}
+var OF_HINT = '打開出勤系統（<b>OF00</b>）並登入，視窗最大化';
+function otView(step) {
+  var month = S.schedule.month || '', days = otRows.filter(function (r) { return r.type === '值班當天'; });
+  var last = $('#otLog').lastElementChild, lastTxt = last ? last.textContent.replace(/^\d\d:\d\d:\d\d\s+/, '') : '';
+  var msg = otState === 'error' && last ? { text: lastTxt, cls: 'bad' } : null;
+  if (step === 0) {
+    if (running) return { title: '讀取中…', data: esc(taskName === '讀取班表' ? $('#schMsg').textContent : lastTxt) + '<br>請勿動滑鼠鍵盤' };
+    if (lastOt === 'Preview' && otState === 'done' && !otRows.length)
+      return { title: '沒有找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出班表 CSV')],
+               data: '<b>' + esc(month) + '</b><br>沒有「當天 9076、隔天 906／908」的日子。月份不對的話，在出勤系統切換月份後重新讀取' };
+    return { title: '讀取班表、找值班日', msg: msg, primary: B('click:#otPreview', '讀取並預覽', 'eye'),
+             data: OF_HINT + '<br>打開「排班申請」，切到要的月份' + (month ? '<br>上次讀到：' + esc(month) : '') + '<br>只讀取，不會送出任何東西' };
+  }
+  if (step === 1 && running) {
+    var done = otRows.filter(finished).length, cur = otRows.filter(function (r) { return r.st === 'running'; })[0];
+    return { title: '申請中 ' + done + ' / ' + (otRows.length || '…'), bar: otRows.length ? done / otRows.length : 0,
+             data: (cur ? esc(shortDate(cur.date) + ' ' + cur.type) + ' 填寫中' : esc(lastTxt)) + '<br>請勿動滑鼠鍵盤；暫停、停止會在這一筆做完後生效',
+             secondary: [B('click:#otPause', $('#otPause span').textContent, 'pause'), B('click:#otStop', '停止', 'square')] };
+  }
+  if (step === 1) return { title: '確認後執行', primary: B('click:#otRun', '執行', 'play'), links: [L('click:#schExport', '匯出班表 CSV'), L('fullot', '看明細')],
+    data: '<b>' + esc(month) + '</b> · 值班 ' + days.length + ' 天，要申請 ' + otRows.length + ' 筆<br>' + esc(days.map(function (r) { return shortDate(r.date); }).join('、')) +
+          '<br>出勤系統（OF00）保持最大化，執行中請勿動滑鼠鍵盤' +
+          (lastOt === 'Apply' ? '<br><span class="warn">已經申請過一次，再執行會重複申請，重複的要到「已申請資料」取消</span>' : '') };
+  var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length, not = otRows.filter(function (r) { return r.st !== 'ok'; });
+  return { title: otState === 'stopped' ? '已停止，請核對' : '核對結果', links: [L('otReset', '重新開始'), L('fullot', '看明細')],
+           data: '<span class="ok">已送出 ' + ok + ' 筆</span>' + (not.length ? '<br><span class="bad">未送出 ' + not.length + ' 筆：' + esc(not.map(function (r) { return shortDate(r.date) + (r.type === '值班隔天' ? ' 隔天' : ''); }).join('、')) + '</span>' : '') +
+                 '<br>在出勤系統的「已申請資料」核對，有誤可按「取消申請」' };
+}
+function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
+function cdpNat() { return bmInstalled() ? 1 : 0; }
+function cdpView(step) {
+  if (step === 0) return { title: '安裝書籤或擴充功能', primary: B('click:#cdpBm', '打開安裝頁', 'dl'), links: [L('open:extension', '改裝擴充功能（全自動）')].concat(bmInstalled() ? [] : [L('bmDone', '已經裝過了')]),
+                           data: '只要做一次，兩種擇一：<br><b>書籤</b>：把安裝頁上的「作業填寫」按鈕拖到書籤列（看不到按 Ctrl+Shift+B）<br><b>擴充功能</b>：表單面板自己出現、導師名單自己更新；照安裝頁「方式二」載入' };
+  return { title: '打開表單，點書籤', primary: B('click:#cdpSite', '職涯作業系統', 'globe'), links: [L('open:mail', '要驗證碼 → 院內信箱'), L('open:eip', '更新導師名單')],
+           data: '到職涯作業系統打開待辦裡的表單，等頁面載完，點書籤列的「作業填寫」<br>接下來都在網頁右下角的面板裡：選表單 → 複製提示詞問 AI → 貼回 JSON → 填入<br><span class="warn">送出要自己按</span>' };
+}
+var GUIDE = { adm: [admNat, admView], ot: [otNat, otView], cdp: [cdpNat, cdpView] };
+function curFn() { return running ? (taskName === '入院記錄' ? 'adm' : 'ot') : guideFn; }   // 執行中固定顯示正在跑的那個
+function btnHtml(b, cls) {
+  var sel = b.act.indexOf('click:') === 0 ? b.act.slice(6) : null, t = sel ? $(sel) : null;
+  return '<button class="' + cls + '" data-act="' + esc(b.act) + '" aria-label="' + esc(b.label) + '"' + (t && t.disabled ? ' disabled' : '') + '><svg class="i"><use href="#' + b.icon + '"/></svg><span class="bl">' + esc(b.label) + '</span></button>';
+}
+function put(el, h, asText) { if (el._h !== h) { el._h = h; if (asText) el.textContent = h; else el.innerHTML = h; } }   // 沒變就不重畫，避免按到一半按鈕被換掉
+function renderGuide() {
+  if (!S) return;
+  var fn = curFn(), nat = GUIDE[fn][0](), back = guideBack[fn];
+  var step = !running && back != null && back < nat ? back : nat, m = GUIDE[fn][1](step), total = FN_STEPS[fn];
+  guideShown[fn] = step;
+  if (step < nat) m.links = (m.links || []).concat([L('fwd', '回到目前進度（第 ' + (nat + 1) + ' 步）')]);
+  docs().forEach(function (d) { d.querySelectorAll('[data-guide]').forEach(function (g) {
+    var q = function (s) { return g.querySelector('[data-g="' + s + '"]'); };
+    g.style.setProperty('--accent', 'var(--c-' + FN_COLOR[fn] + ')'); g.style.setProperty('--accent2', 'var(--c-' + FN_COLOR[fn] + '2)');
+    g.querySelectorAll('[data-act^="fn:"]').forEach(function (b) { var on = b.dataset.act === 'fn:' + fn; b.setAttribute('aria-selected', String(on)); b.disabled = running && !on; });
+    put(q('tag'), FN_NAME[fn] + ' ' + (step + 1) + '/' + total, true);
+    var dots = !running && step > 0 ? '<button class="gback" data-act="back"><svg class="i"><use href="#undo"/></svg>上一步</button>' : '';
+    for (var i = 0; i < total; i++) dots += '<i' + (i <= step ? ' class="y"' : '') + '></i>';
+    put(q('dots'), dots + '<span>步驟 ' + (step + 1) + ' / ' + total + '</span>');
+    put(q('title'), m.title, true);
+    q('bar').hidden = m.bar == null; q('bar').firstChild.style.width = Math.round((m.bar || 0) * 100) + '%';
+    put(q('data'), m.data || '');
+    put(q('msg'), m.msg ? m.msg.text : '', true); q('msg').className = 'gmsg ' + (m.msg ? m.msg.cls : '');
+    put(q('act'), (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
+    put(q('links'), (m.links || []).map(function (l) { return '<button data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>'; }).join(''));
+  }); });
+}
+function guideAct(a) {
+  var p = a.indexOf(':'), k = p < 0 ? a : a.slice(0, p), v = p < 0 ? '' : a.slice(p + 1), t, fn = curFn();
+  if (k === 'back') { guideBack[fn] = Math.max(0, guideShown[fn] - 1); updateSteps(); return; }
+  if (k === 'fn') { guideFn = v; try { localStorage.setItem('guideFn', v); } catch (e) {} updateSteps(); return; }
+  guideBack[fn] = null;   // 其他動作（包含「回到目前進度」）都回到實際進度
+  if (k === 'click') { t = $(v); if (t && !t.disabled) t.click(); }
+  else if (k === 'full') setLayout('full');
+  else if (k === 'pip') togglePip();
+  else if (k === 'edit') { setLayout('full'); showPage('adm'); }
+  else if (k === 'fullot') { setLayout('full'); showPage('work'); }
+  else if (k === 'skip') admSkip = true;
+  else if (k === 'otReset') { lastOt = ''; otRows = []; renderOtRows(); setOtState('idle'); }
+  else if (k === 'bmDone') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} }
+  else if (k === 'open') api('POST', '/api/open', { what: v }).catch(function (e) { win().alert(e.message); });
+  updateSteps();
+}
+function onGuideClick(e) {
+  var b = e.target.closest('[data-act]');
+  if (b && !b.disabled && b.closest('[data-guide]')) guideAct(b.dataset.act);
+}
+document.addEventListener('click', onGuideClick);
+
+// 版面：精簡（預設）／完整。Chrome 的 App 視窗可以自己改大小，改不了也沒關係，兩種版面都會跟著視窗排
+var layout = 'compact'; try { layout = localStorage.getItem('layout') || 'compact'; } catch (e) {}
+function setLayout(l) {
+  layout = l; document.body.classList.toggle('compact', l === 'compact');
+  try { localStorage.setItem('layout', l); } catch (e) {}
+  try { if (l === 'compact') { if (outerWidth > 700) resizeTo(460, 680); } else if (outerWidth < 1000) resizeTo(1280, 820); } catch (e) {}
+  renderGuide();
+}
+document.getElementById('guideMain').innerHTML = guideHtml(false);
+document.getElementById('btnCompact').onclick = function () { setLayout('compact'); };
+setLayout(layout);
+
+// 懸浮視窗：Chrome 子母畫面，永遠在最上層，內容跟精簡版面一樣；拉大拉小都會重新排
+function togglePip() {
+  if (!window.documentPictureInPicture) { win().alert('這個瀏覽器不支援懸浮視窗，請用新版 Chrome 或 Edge。'); return; }
   if (pip) { pip.close(); return; }
-  documentPictureInPicture.requestWindow({ width: 820, height: 760 }).then(function (w) {
+  documentPictureInPicture.requestWindow({ width: 320, height: 260 }).then(function (w) {
     pip = w;
     document.querySelectorAll('style, link[rel=stylesheet]').forEach(function (n) { w.document.head.appendChild(n.cloneNode(true)); });
     w.document.title = '童童醫師助手';
-    w.document.body.className = 'pip';
+    w.document.body.className = 'pipdoc';
     w.document.body.appendChild(document.querySelector('svg[aria-hidden]').cloneNode(true));   // 圖示定義
-    w.document.body.appendChild(main);
+    w.document.body.insertAdjacentHTML('beforeend', guideHtml(true));
+    w.document.addEventListener('click', onGuideClick);
     applyTheme(document.documentElement.dataset.theme);
-    main.querySelectorAll('[data-unfloat]').forEach(function (b) { b.hidden = false; });
-    w.addEventListener('pagehide', function () {
-      pip = null;
-      document.getElementById('app').appendChild(main);
-      main.querySelectorAll('[data-unfloat]').forEach(function (b) { b.hidden = true; });
-    });
+    renderGuide();
+    w.addEventListener('pagehide', function () { pip = null; });
   }, function (e) { alert('開不了懸浮視窗：' + e.message); });
-};
-main.querySelectorAll('[data-unfloat]').forEach(function (b) { b.onclick = function () { if (pip) pip.close(); }; });
+}
+document.getElementById('btnFloat').onclick = togglePip;
 
 // ── 背景工作進度：一次只跑一個，伺服器把 run.log 的新行給我們 ──
 var taskPos = 0, polling = false, taskName = '';
@@ -437,6 +634,7 @@ function updateButtons(isRunning) {
   $('#otPause').disabled = !(mineOt && (otState === 'running' || otState === 'paused'));
   $('#otStop').disabled = !mineOt;
   $('#otPause span').textContent = otState === 'paused' ? '繼續' : '暫停';
+  renderGuide();
 }
 function startTask(body) { return api('POST', '/api/task', body).then(startPolling); }
 
@@ -450,6 +648,7 @@ function setOtState(s) {
   var c = STATE_COLOR[s] || '--ink2';
   $('#tStateTile').style.color = 'var(' + c + ')';
   $('#tState').innerHTML = (s === 'running' ? '<i class="dot pulse"></i>' : '') + esc(STATE_TEXT[s] || s);
+  renderGuide();
 }
 function otLog(text) {
   var cls = /✓|完成/.test(text) ? 'ok' : /✗|錯誤|失敗/.test(text) ? 'bad' : /⚠|跳過/.test(text) ? 'warn' : '';
@@ -527,7 +726,7 @@ function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admName').
 $('#admText').addEventListener('input', function () { var had = !!adm[admCur].trim(); adm[admCur] = this.value; if (had !== !!this.value.trim()) renderAdmNav(); updateSteps(); });
 $('#admOpts').innerHTML = ADM_OPTS.map(function (o) { return '<label class="ck"><input type="checkbox" data-o="' + o[0] + '" checked>' + o[1] + '</label>'; }).join('');
 function refreshPatient() {
-  $('#ptRefresh').disabled = true; $('#ptLabel').textContent = '讀取中…';
+  $('#ptRefresh').disabled = true; $('#ptLabel').textContent = '讀取中…'; renderGuide();
   return api('GET', '/api/adm/patients').then(function (list) {
     patient = list[0] || null;
     $('#ptLabel').textContent = patient ? (patient.label || '（讀不到病歷號）') : '（住院醫囑系統沒有開在入院記錄）';
@@ -545,7 +744,7 @@ $('#admImport').onclick = function () {
   }, function (e) { setMsg($('#admMsg'), e.message, 'warn'); });
 };
 $('#admNext').onclick = function () {
-  admReset(); admSteps = []; admDone = false; $('#admStepsCard').hidden = true; selectAdm('CC');
+  admReset(); admSteps = []; admDone = false; admSkip = false; $('#admStepsCard').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空（個人歷史回到預設）。在住院醫囑系統打開下一位病人的入院記錄，填好內容再按「貼到入院記錄」。');
   refreshPatient();
 };
@@ -630,7 +829,15 @@ function loadState() {
     if (first) { admReset(); selectAdm('CC'); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } }
   }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
 }
-loadState().then(function () { showPage('work'); });
+// 導師名單：存在這台電腦，從 EIP 下載（書籤）；切回這個視窗時重讀，剛在 EIP 更新完就看得到
+function loadRoster() {
+  api('GET', '/api/roster').then(function (r) {
+    document.getElementById('rosterInfo').textContent = r.count ? '已下載 ' + r.count + ' 人（' + r.updated + ' 更新）' : '還沒下載';
+  }).catch(function () {});
+}
+window.addEventListener('focus', loadRoster);
+loadRoster();
+loadState().then(function () { showPage('work'); if (layout === 'compact' && guideFn === 'adm') refreshPatient(); });   // 精簡版面打開就先讀病人，少按一下
 setInterval(function () { api('POST', '/api/ping').catch(function () {}); }, 5000);   // 心跳
 // 視窗關掉（或重新整理）時通知伺服器；重新整理的話新頁面一連上，伺服器就會取消結束
 addEventListener('pagehide', function () { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(TOKEN)); });

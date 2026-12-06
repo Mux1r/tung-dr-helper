@@ -155,6 +155,7 @@ function Get-UpdateCheck {
 function Send($Ctx, [int]$Code, $Body, [string]$Type = 'application/json; charset=utf-8') {
     $r = $Ctx.Response
     $bytes = if ($Body -is [byte[]]) { $Body } elseif ($Type -like 'application/json*') { $Utf8.GetBytes((ConvertTo-Json -InputObject $Body -Depth 8 -Compress)) } else { $Utf8.GetBytes([string]$Body) }
+    if ($null -eq $bytes) { $bytes = [byte[]]@() }   # 空字串轉出來的空陣列會被 PowerShell 攤成 $null
     $r.StatusCode = $Code; $r.ContentType = $Type
     $r.Headers['Cache-Control'] = 'no-store'; $r.Headers['X-Content-Type-Options'] = 'nosniff'
     $r.ContentLength64 = $bytes.Length; $r.OutputStream.Write($bytes, 0, $bytes.Length); $r.OutputStream.Close()
@@ -169,10 +170,64 @@ function Open-Thing([string]$What) {
         'cdp'      { Start-Process 'https://cdp.sltung.com.tw/' }
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
         'bookmark' { Start-Process (Join-Path $Dir 'cdp\install.html') }
+        'eip'      { Start-Process $EipRosterUrl }   # 員工手機查詢：點書籤下載導師名單
+        'extension' {   # 安裝擴充功能：打開擴充功能資料夾和 Chrome 的擴充功能頁（要用 Chrome 開，預設瀏覽器打不開 chrome://）
+            Start-Process explorer.exe (Join-Path $Dir 'extension')
+            $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+                        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $chrome) { throw '找不到 Chrome' }
+            Start-Process $chrome 'chrome://extensions'
+        }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
         default    { throw "不認得：$What" }
     }
+}
+
+# ── 導師名單（填導師輔導紀錄表用）：在 EIP「員工手機查詢」點書籤下載全院名單，存在這台電腦的 app\data（不進 GitHub） ──
+# 書籤在 CDP／EIP 的網頁裡跑，碰不到上面那個隨機 port 加通關碼的 API，所以另外開一個固定 port，只做名單、只回這兩個網站
+$RosterPort = 47615
+$RosterOrigins = @('https://cdp.sltung.com.tw', 'https://eip.sltung.com.tw')
+$EipRosterUrl = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001'
+$RosterFile = Join-Path $Dir 'data\roster.json'
+function Get-Roster {
+    if (-not (Test-Path $RosterFile)) { return $null }
+    try { ConvertFrom-Json ([IO.File]::ReadAllText($RosterFile, $Utf8)) } catch { $null }
+}
+function Get-RosterInfo { $r = Get-Roster; [ordered]@{ count = $(if ($r) { @($r.rows).Count } else { 0 }); updated = $(if ($r) { $r.updated } else { '' }) } }
+function Find-Roster([string]$Q) {
+    $q = ($Q -replace '\s', ''); $r = Get-Roster
+    if (-not $q -or -not $r) { return }
+    $rows = @($r.rows)
+    $hit = @($rows | Where-Object { $_.name -eq $q })
+    if (-not $hit) { $hit = @($rows | Where-Object { $_.name -like "*$q*" -or $_.id -eq $q }) }
+    $hit | Select-Object -First 12   # 呼叫的地方用 @() 包成陣列
+}
+function Save-Roster($Body) {
+    $rows = @($Body.rows | Where-Object { $_.name } | ForEach-Object {
+        [ordered]@{ name = [string]$_.name; id = [string]$_.id; ext = [string]$_.ext; mobile = [string]$_.mobile; deptId = [string]$_.deptId; dept = [string]$_.dept; title = [string]$_.title }
+    })
+    if ($rows.Count -lt 50) { throw "只抓到 $($rows.Count) 筆，不像全院名單，沒有存（舊名單保留）" }
+    New-Item -ItemType Directory -Force (Split-Path $RosterFile) | Out-Null
+    $data = [ordered]@{ updated = (Get-Date).ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); rows = $rows }
+    [IO.File]::WriteAllText($RosterFile, (ConvertTo-Json -InputObject $data -Depth 4 -Compress), $Utf8)
+    Get-RosterInfo
+}
+function Invoke-Roster($Ctx, [string]$Route, [string]$Origin) {
+    switch ($Route) {
+        'GET /roster/info' { return (Get-RosterInfo) }
+        'GET /roster/find' {
+            # 自己解析網址（HttpListener 的 QueryString 不一定用 UTF-8 解中文）
+            $q = ''; $raw = $Ctx.Request.Url.Query.TrimStart('?')
+            foreach ($kv in $raw.Split('&')) { $p = $kv.Split('=', 2); if ($p[0] -eq 'q' -and $p.Count -gt 1) { $q = [Uri]::UnescapeDataString($p[1].Replace('+', ' ')) } }
+            return [ordered]@{ info = (Get-RosterInfo); rows = @(Find-Roster $q) }
+        }
+        'POST /roster' {
+            if ($Origin -ne 'https://eip.sltung.com.tw') { throw '名單只能從 EIP 更新' }
+            return (Save-Roster (Read-Body $Ctx))
+        }
+    }
+    $null
 }
 
 function Invoke-Api($Ctx, [string]$Route) {
@@ -231,6 +286,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             if (-not $found.Count) { throw '剪貼簿的文字裡找不到「主訴」「現病史」這類標題' }
             return $found
         }
+        'GET /api/roster' { return (Get-RosterInfo) }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
@@ -247,7 +303,13 @@ $Token = [guid]::NewGuid().ToString('N')
 $HostOk = "127.0.0.1:$Port"
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-$listener.Start()
+$listener.Prefixes.Add("http://127.0.0.1:$RosterPort/")
+try { $listener.Start() } catch {
+    # 名單的固定 port 被占用（例如開了兩個童童醫師助手）：照樣啟動，只是這個視窗不提供名單
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add("http://127.0.0.1:$Port/")
+    $listener.Start(); $RosterPort = 0
+}
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
 if ($NoBrowser) { Write-Host $Url }
@@ -255,7 +317,8 @@ else {
     $exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($exe) { Start-Process $exe "--app=$Url --window-size=1280,820" } else { Start-Process $Url }
+    # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
+    if ($exe) { Start-Process $exe "--app=$Url --window-size=460,680" } else { Start-Process $Url }
 }
 
 # 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
@@ -279,8 +342,24 @@ try {
         try { $ctx = $wait.Result } catch { Write-ServerLog "接收請求失敗：$($_.Exception.Message)"; continue }
         try {
             $req = $ctx.Request
-            if ($req.Headers['Host'] -ne $HostOk) { Send $ctx 403 '' 'text/plain'; continue }   # 擋 DNS rebinding
             $path = $req.Url.AbsolutePath
+            if ($RosterPort -and $req.Url.Port -eq $RosterPort) {
+                # 名單 port：只回 CDP／EIP 兩個網站（CORS），要帶自訂標頭（別的網站送不過預檢，改不了名單）
+                $origin = [string]$req.Headers['Origin']
+                if ($req.Headers['Host'] -ne "127.0.0.1:$RosterPort" -or $origin -notin $RosterOrigins -or $path -notlike '/roster*') { Send $ctx 403 '' 'text/plain'; continue }
+                $h = $ctx.Response.Headers
+                $h['Access-Control-Allow-Origin'] = $origin; $h['Vary'] = 'Origin'
+                if ($req.HttpMethod -eq 'OPTIONS') {
+                    $h['Access-Control-Allow-Methods'] = 'GET, POST'; $h['Access-Control-Allow-Headers'] = 'X-Roster, Content-Type'
+                    $h['Access-Control-Allow-Private-Network'] = 'true'; $h['Access-Control-Max-Age'] = '600'
+                    Send $ctx 204 '' 'text/plain'; continue
+                }
+                if ($req.Headers['X-Roster'] -ne '1') { Send $ctx 403 @{ error = '缺少標頭' }; continue }
+                $res = Invoke-Roster $ctx "$($req.HttpMethod) $path" $origin
+                if ($null -eq $res) { Send $ctx 404 @{ error = '沒有這個功能' } } else { Send $ctx 200 $res }
+                continue
+            }
+            if ($req.Headers['Host'] -ne $HostOk) { Send $ctx 403 '' 'text/plain'; continue }   # 擋 DNS rebinding
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
                 if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes($IndexFile)) 'text/html; charset=utf-8'; continue

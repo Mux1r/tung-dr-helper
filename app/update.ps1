@@ -51,7 +51,7 @@ function Get-LocalSha { if (Test-Path $VersionFile) { "$(Get-Content $VersionFil
 function Get-ProgramFiles([string]$Base) {
     Get-ChildItem $Base -Recurse -File -Force | Where-Object {
         $rel = $_.FullName.Substring($Base.Length + 1)
-        $rel -notlike 'app\update\*' -and $rel -notlike 'update\*' -and $rel -notlike '.git\*' -and $rel -notlike 'data\*' -and
+        $rel -notlike 'app\update\*' -and $rel -notlike 'update\*' -and $rel -notlike '.git\*' -and $rel -notlike 'data\*' -and $rel -notlike 'app\data\*' -and
         $rel -ne '住醫小幫手.ps1' -and $_.Extension -notin '.log', '.lnk', '.csv'
     }
 }
