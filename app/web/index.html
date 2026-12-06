@@ -13,11 +13,11 @@
 :root{--bg:#F5F6F8;--surface:#FFFFFF;--ink:#1B2230;--ink2:#64708A;--line:rgba(27,34,48,.10);--track:#E8ECF2;--ok:#1E9E6A;--warn:#B57A08;--bad:#D6453D;
   --accent:#5B5FE6;--accent2:#3B9DF5;--accfg:#fff;--tile:rgba(255,255,255,.60);--tile-hover:rgba(255,255,255,.85);
   --c-work:#5B5FE6;--c-work2:#3B9DF5;--c-adm:#0D9488;--c-adm2:#06B6D4;--c-cdp:#D9467E;--c-cdp2:#F08A5D;--c-sys:#5B6478;--c-sys2:#8A94A8;
-  --c-work3:#D97B1E;--c-adm3:#7457D9;--c-cdp3:#24897C;--c-sys3:#2F7BC0;--mark:#D97B1E}
+  --c-work3:#A97A06;--c-adm3:#CC5F3C;--c-cdp3:#7E3DAE;--c-sys3:#3A74A8;--mark:#A97A06}
 [data-theme=dark]{--bg:#0B0C10;--surface:#16181D;--ink:#EEF1F6;--ink2:#9AA3B5;--line:rgba(255,255,255,.10);--track:rgba(255,255,255,.06);--ok:#4CC38A;--warn:#F2B544;--bad:#FF7468;
   --accent:#9497FF;--accent2:#6CC2FF;--accfg:#0B0C10;--tile:rgba(255,255,255,.05);--tile-hover:rgba(255,255,255,.10);
   --c-work:#9497FF;--c-work2:#6CC2FF;--c-adm:#2DD4BF;--c-adm2:#67E8F9;--c-cdp:#F483B2;--c-cdp2:#FDBA74;--c-sys:#A7B0C2;--c-sys2:#C5CCDA;
-  --c-work3:#F5A55B;--c-adm3:#A890FF;--c-cdp3:#56C7B8;--c-sys3:#7DB6EA;--mark:#F5A55B}
+  --c-work3:#F0C155;--c-adm3:#F79C7C;--c-cdp3:#C79BEE;--c-sys3:#8DB8DE;--mark:#F0C155}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
@@ -195,7 +195,7 @@ textarea{resize:vertical}
 .more>summary:hover{color:var(--accent)}
 .more>*:not(summary){margin-top:14px}
 /* 搭配色 --mark：主色只給「現在該按的按鈕」，進度、目前步驟、勾選、有內容的標記用搭配色，狀態用綠／黃／紅 */
-.app .stepper li.cur .n,.app .step.cur .n{background:var(--mark);color:#fff}
+.app .stepper li.cur .n,.app .step.cur .n{background:color-mix(in srgb,var(--mark) 18%,transparent);color:var(--mark);box-shadow:inset 0 0 0 1.5px var(--mark)}
 .flist i{background:var(--mark)}
 .ck input{accent-color:var(--mark)}
 .guide .gdots i.y,.guide .gbar i{background:var(--mark)}
