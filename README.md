@@ -90,6 +90,8 @@ powershell -ExecutionPolicy Bypass -File .\app\make-shortcut.ps1 -Desktop
 - **還原上一版**：退回更新前的版本，且這一版不會再被自動裝回來。
 - **每天自動更新**：開關打開會建立排程 `tung-helper-AutoUpdate`（改名前就有的名稱，沿用），每天 09:00 檢查並安裝（電腦沒開會補做）；值班加班申請進行中會等它做完。
 
+版本號寫在 `app\童童醫師助手.ps1` 的 `AppVersion`，每次合併到 main 依改動大小調整：修錯字或小 bug 改第三碼（2.1.0 → 2.1.1）、加功能改第二碼（2.1.x → 2.2.0）、大改版（換介面、搬資料夾）改第一碼。畫面上顯示「v版本號（commit 編號）」，自動更新比對的是 commit 編號。
+
 版本、備份、更新紀錄放在 `app\update\`，不進 GitHub。也可以直接執行：
 
 ```powershell

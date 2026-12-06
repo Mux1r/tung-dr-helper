@@ -127,7 +127,7 @@ function Get-VersionInfo {
     $sha = if ($v) { "$($v[0])".Trim() } else { '' }
     $log = Join-Path $UpdDir 'update.log'
     [ordered]@{
-        app = $AppVersion; sha = $sha; label = $(if (-not $v) { "v$AppVersion（還沒透過更新功能裝過）" } elseif ($v.Count -ge 2 -and $v[1]) { "$($v[1])（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" } else { $sha })
+        app = $AppVersion; sha = $sha; label = $(if (-not $v) { "v$AppVersion（還沒透過更新功能裝過）" } elseif ($v.Count -ge 2 -and $v[1]) { "v$AppVersion · $($v[1])（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" } else { "v$AppVersion（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" })
         canRollback = (Test-Path (Join-Path $UpdDir 'backup')) -and (Test-Path (Join-Path $UpdDir 'backup-version.txt'))
         auto = [bool](Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue)
         log = $(if (Test-Path $log) { (Get-Content $log -Encoding UTF8 -Tail 30) -join "`n" } else { '' })

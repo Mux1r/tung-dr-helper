@@ -790,7 +790,7 @@ $('#setForm').onsubmit = function (e) {
 // ── 關於與更新 ──
 function renderVersion(v) {
   $('#verLabel').textContent = v.label;
-  document.getElementById('foot').textContent = '童童醫師助手 ' + (v.sha ? v.sha.slice(0, 7) : 'v' + v.app) + ' · 本機執行，資料不上傳';
+  document.getElementById('foot').textContent = '童童醫師助手 v' + v.app + (v.sha ? '（' + v.sha.slice(0, 7) + '）' : '') + ' · 本機執行，資料不上傳';
   $('#updRollback').disabled = !v.canRollback;
   $('#updAuto').setAttribute('aria-checked', String(v.auto));
   $('#updLog').textContent = v.log || '還沒有更新紀錄。';
