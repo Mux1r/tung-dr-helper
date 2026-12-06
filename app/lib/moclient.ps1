@@ -162,6 +162,20 @@ function Send-MoKeys([string]$K) { [System.Windows.Forms.SendKeys]::SendWait($K)
 #   全選後取代 / 移到最前面插入 / 移到最後面插入。要改中間某處，就在這裡算好整段新文字再全選取代。
 function Get-AdmRaw([string]$Key) { [MoW32]::Text($AdmSec[$Key].Edit) }                       # 原樣（\r\n）
 function Get-AdmText([string]$Key) { (Get-AdmRaw $Key) -replace "`r`n", "`r" -replace "`n", "`r" }   # 給人看／算長度用
+# 等某段文字連續 $StableMs 毫秒沒變動（最多等 $MaxMs），回傳原樣文字
+function Wait-AdmStable([string]$Key, [int]$StableMs = 1500, [int]$MaxMs = 8000) {
+    $last = Get-AdmRaw $Key; $same = 0
+    for ($t = 0; $t -lt $MaxMs -and $same -lt $StableMs; $t += 250) {
+        Start-Sleep -Milliseconds 250
+        $now = Get-AdmRaw $Key
+        if ($now -ceq $last) { $same += 250 } else { $same = 0; $last = $now }
+    }
+    $last
+}
+# 某段目前內容是否等於預期（忽略換行寫法與結尾空行）
+function Test-AdmSame([string]$Key, [string]$Want) {
+    (Get-AdmText $Key).TrimEnd("`r") -ceq ($Want -replace "`r`n", "`r" -replace "`n", "`r").TrimEnd("`r")
+}
 function ConvertTo-AdmText([string]$S) { ($S -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd("`n") -replace "`n", "`r`n" }
 function Set-AdmAll([string]$Key, [string]$New, [switch]$Raw) {
     $h = $AdmSec[$Key].Edit

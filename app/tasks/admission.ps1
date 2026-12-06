@@ -56,7 +56,7 @@ function Get-NonBig5([string]$S) {
 
 try {
     $d = Get-Content $DataFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    $Txt = @{}
+    $Txt = @{}; $script:PeWant = ''
     foreach ($k in 'CC', 'PI', 'PH', 'PSH', 'ROS', 'PE', 'DX', 'PLAN') {
         $Txt[$k] = ConvertTo-Big5Safe ([string]$d.$k).Trim()
         $bad = Get-NonBig5 $Txt[$k]
@@ -150,13 +150,19 @@ try {
         } else { $msg += '找不到「困難插管評估」按鈕，請手動處理' }
     }
     if ($Txt.PE) {
-        $raw = Get-AdmRaw PE
+        $raw = Wait-AdmStable PE   # 護理評估／困難插管的視窗關掉後系統可能還在改 PE，等文字不再變動才讀
         # 空白的「Vital signs: Body Temperature:   ℃」那一行（溫度沒填的是範本原本那行）起到最後，換成 UI 內容
         $m = [regex]::Match($raw, '(?m)^[ \t]*Vital signs:[ \t]*Body Temperature:[ \t]+℃')
-        if ($m.Success) { Set-AdmAll PE ($raw.Substring(0, $m.Index) + (ConvertTo-AdmText $Txt.PE)) -Raw; $msg += '已從空白 v/s 起覆蓋' }
+        if ($m.Success) {
+            $script:PeWant = $raw.Substring(0, $m.Index) + (ConvertTo-AdmText $Txt.PE)
+            Set-AdmAll PE $PeWant -Raw
+            if (-not (Test-AdmSame PE $PeWant)) { Start-Sleep -Milliseconds 1500; [void](Wait-AdmStable PE); Set-AdmAll PE $PeWant -Raw }
+            if (Test-AdmSame PE $PeWant) { $msg += '已從空白 v/s 起覆蓋' }
+            else { $msg += "寫入後內容被系統改動（應為 $($PeWant.Length) 字，實際 $((Get-AdmRaw PE).Length) 字），請檢查 PE" }
+        }
         else { Add-AdmEnd PE $Txt.PE -NewLine; $msg += '找不到空白 v/s 那行，內容接在最後，請檢查' }
     }
-    $peFail = ($msg -join ' ') -match '找不到|沒關|勾不到'
+    $peFail = ($msg -join ' ') -match '找不到|沒關|勾不到|改動'
     Step 6 $(if ($peFail) { 'fail' } elseif ($msg) { 'ok' } else { 'skip' }) ($msg -join '；')
 
     # 7 營養風險
@@ -208,6 +214,13 @@ try {
     [void](Enter-AdmSection PLAN)
     if ($Txt.PLAN) { Set-AdmAll PLAN $Txt.PLAN; Step 10 ok '全選覆蓋' } else { Step 10 skip '沒有內容' }
 
+    # 最後再核對一次 PE：後面的步驟（檢驗匯入等）期間若被系統改掉，提醒使用者
+    if ($PeWant -and -not (Test-AdmSame PE $PeWant)) {
+        $now = Get-AdmText PE; $want = ($PeWant -replace "`r`n", "`r").TrimEnd("`r")
+        $i = 0; while ($i -lt $now.Length -and $i -lt $want.Length -and $now[$i] -eq $want[$i]) { $i++ }
+        Step 6 fail "PE 在後續步驟被系統改動（應為 $($want.Length) 字，實際 $($now.Length) 字，自第 $i 字起不同），請檢查 PE"
+        Log "⚠ PE 內容在填寫後被系統改動（應為 $($want.Length) 字，實際 $($now.Length) 字，自第 $i 字起不同），請檢查 PE。"
+    }
     Log '完成。請在入院記錄檢查內容，確認後自己按「暫存」或「完成」。'
     Emit 'STATE' 'done'
 } catch {
