@@ -273,6 +273,12 @@ function Invoke-Api($Ctx, [string]$Route) {
                     [IO.File]::WriteAllText($file, (ConvertTo-Json ([pscustomobject]$data)), $Utf8)
                     try { Start-Task '入院記錄' 'tasks\admission.ps1' "-DataFile `"$file`"" } catch { Remove-Item $file -Force -ErrorAction SilentlyContinue; throw }
                 }
+                'collect' {
+                    # 收集給 AI 的病人資料：提示詞由網頁組好傳來，工作完成時連同病人資料一起放進剪貼簿
+                    $file = Join-Path $WorkDir 'collect-prompt.txt'
+                    [IO.File]::WriteAllText($file, [string]$b.prompt, $Utf8)
+                    Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`""
+                }
                 default { throw '不認得的工作' }
             }
             return @{ ok = $true }
