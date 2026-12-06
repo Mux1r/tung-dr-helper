@@ -13,7 +13,7 @@
     個人歷史  全選覆蓋
     家族史    跳過
     ROS       全選覆蓋
-    PE        游標放最前面 → 護理評估 → Tab、空白鍵（確定）帶入生命徵象；再把空白的「Vital signs:」那行起到最後覆蓋成 UI 內容
+    PE        游標放最前面 → 護理評估 → Shift+Tab 兩次、空白鍵（確定）帶入生命徵象；再把空白的「Vital signs:」那行起到最後覆蓋成 UI 內容（已帶入有數值的生命徵象時，UI 開頭的預設 v/s 兩行不貼）
     營養風險  五個 [ ]否 打勾
     檢查檢驗  近期檢驗結果（兩個月內，全選、匯入）、近期檢查報告（一個月內，全選、確定）
     疾病診斷  接在最後
@@ -125,7 +125,7 @@ try {
     if ($d.NurseVitals) {
         $pop = Invoke-AdmButton 'NurseVitals'
         if ($pop) {
-            Send-MoPopupKeys $pop '{TAB}'; Send-MoPopupKeys $pop ' '        # Tab 到確定，空白鍵
+            Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '     # Shift+Tab 兩次到確定，空白鍵（有兩筆以上生命徵象時 Tab 會跳到下一筆）
             Start-Sleep -Milliseconds 1000
             if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '確定'); Start-Sleep -Milliseconds 1000 }
             $msg += $(if (Test-MoPopupOpen $pop) { '生命徵象視窗沒關' } else { '已帶入生命徵象' })
@@ -154,7 +154,11 @@ try {
         # 空白的「Vital signs: Body Temperature:   ℃」那一行（溫度沒填的是範本原本那行）起到最後，換成 UI 內容
         $m = [regex]::Match($raw, '(?m)^[ \t]*Vital signs:[ \t]*Body Temperature:[ \t]+℃')
         if ($m.Success) {
-            $script:PeWant = $raw.Substring(0, $m.Index) + (ConvertTo-AdmText $Txt.PE)
+            $pre = $raw.Substring(0, $m.Index); $pe = $Txt.PE
+            # 護理評估已帶入有數值的生命徵象時，UI 內容開頭的預設 v/s 兩行（Vital signs… / Respiratory Rate…）就不貼，避免重複
+            $vs = [regex]::Match($pe, '^\s*Vital signs:[^\r\n]*(\r?\n[ \t]*Respiratory Rate:[^\r\n]*)?(\r?\n)?', 'IgnoreCase')
+            if ($pre -match 'Body Temperature:\s*\d' -and $vs.Success) { $pe = $pe.Substring($vs.Length); $msg += '已略過預設 v/s' }
+            $script:PeWant = $pre + (ConvertTo-AdmText $pe)
             Set-AdmAll PE $PeWant -Raw
             if (-not (Test-AdmSame PE $PeWant)) { Start-Sleep -Milliseconds 1500; [void](Wait-AdmStable PE); Set-AdmAll PE $PeWant -Raw }
             if (Test-AdmSame PE $PeWant) { $msg += '已從空白 v/s 起覆蓋' }

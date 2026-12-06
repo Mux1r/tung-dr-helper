@@ -760,7 +760,7 @@ function renderSchedule() {
 $('#schExport').onclick = function () { api('POST', '/api/schedule/export').then(function (r) { otLog('✓ 班表已匯出：' + r.path); }, function (e) { otLog('✗ 班表匯出失敗：' + e.message); }); };
 
 // ── 入院記錄 ──
-var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。預設內容位於 defaults\\個人歷史.txt；現病史年齡未滿 18 歲時改用 個人歷史-18歲以下.txt；清空則不貼上', ROS: '全選後覆蓋', PE: '護理評估帶入生命徵象後，自空白的 Vital signs 行起覆蓋', DX: '接續於最後', PLAN: '全選後覆蓋' };
+var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。預設內容位於 defaults\\個人歷史.txt；現病史年齡未滿 18 歲時改用 個人歷史-18歲以下.txt；清空則不貼上', ROS: '全選後覆蓋', PE: '護理評估帶入生命徵象後，自空白的 Vital signs 行起覆蓋；已帶入生命徵象時，開頭的預設 v/s 兩行不貼上', DX: '接續於最後', PLAN: '全選後覆蓋' };
 var ADM_OPTS = [['DrugImport', '用藥紀錄：匯入雲端藥歷'], ['NurseVitals', 'PE：護理評估帶入生命徵象'], ['Nutrition', '營養風險：五項勾「否」'], ['LabImport', '近期檢驗結果（兩個月內）'], ['ReportImport', '近期檢查報告（一個月內）'], ['DifficultIntubation', 'PE：困難插管評估「不符合」']];
 var STEP = { running: ['進行中', '--mark'], ok: ['完成', '--ok'], fail: ['須手動處理', '--bad'], skip: ['略過', '--ink2'], wait: ['等待', '--ink2'] };
 var adm = {}, admCur = 'CC', patient = null, admSteps = [], admDone = false;
