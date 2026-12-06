@@ -14,7 +14,7 @@
     家族史    跳過（全部貼完後游標停回個人歷史的 Occupation 行尾，沒有這行就停在家族史，讓使用者自己填）
     ROS       全選覆蓋
     PE        游標放最前面 → 護理評估 → Shift+Tab 兩次、空白鍵（確定）帶入生命徵象；再把空白的「Vital signs:」那行起到最後覆蓋成 UI 內容（已帶入有數值的生命徵象時，UI 開頭的預設 v/s 兩行不貼）
-    營養風險  五個 [ ]否 打勾
+    營養風險  所有 [ ]否 打勾（成人 5 個、18 歲以下 4 個）
     檢查檢驗  近期檢驗結果（兩個月內，等資料讀完、點全選、匯入）、近期檢查報告（一個月內，全選、確定）
     疾病診斷  接在最後
     住院診療計畫  全選覆蓋
@@ -220,7 +220,12 @@ try {
     # 7 營養風險
     Step 7 running
     [void](Enter-AdmSection NRS)
-    if ($d.Nutrition) { $n = Set-AdmCheck NRS '否' 5; Step 7 $(if ($n -eq 5) { 'ok' } else { 'fail' }) "勾了 $n 個「否」" } else { Step 7 skip '' }
+    # 成人版 5 題、18 歲以下 4 題：所有「[ ]否」都勾，勾完沒有剩下未勾的、而且至少有一個「[v]否」就算成功
+    if ($d.Nutrition) {
+        $n = Set-AdmCheck NRS '否'
+        $raw = Get-AdmRaw NRS; $left = ([regex]::Matches($raw, '\[ \]否')).Count; $done = ([regex]::Matches($raw, '\[v\]否')).Count
+        Step 7 $(if ($left -eq 0 -and $done -gt 0) { 'ok' } else { 'fail' }) $(if ($left) { "勾了 $n 個「否」，還有 $left 個沒勾到，請手動處理" } elseif ($n) { "勾了 $n 個「否」" } else { "「否」都已勾過（$done 個）" })
+    } else { Step 7 skip '' }
 
     # 8 檢查檢驗
     Step 8 running
