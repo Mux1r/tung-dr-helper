@@ -300,7 +300,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝書籤（只要做一次）</h3><p>打開安裝頁，把「作業填寫」按鈕拖到 Chrome 的書籤列。看不到書籤列按 Ctrl+Shift+B；裝過舊版的先把舊書籤刪掉。</p><div class="btns"><button class="btn" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>安裝書籤</button></div></div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝（只要做一次，兩種擇一）</h3><p><b>書籤</b>：打開安裝頁，把「作業填寫」按鈕拖到 Chrome 的書籤列（看不到書籤列按 Ctrl+Shift+B；裝過舊版的先刪掉舊書籤）。<br><b>擴充功能</b>（全自動：表單面板自己出現、導師名單自己更新）：按「安裝擴充功能」，在打開的 Chrome 擴充功能頁開「開發人員模式」→「載入未封裝項目」→ 選跟著打開的 extension 資料夾。詳細步驟在安裝頁。</p><div class="btns"><button class="btn" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>安裝書籤（看教學）</button><button class="btn2" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button></div></div></div>
         <div class="glass card step wide" data-step="2"><div class="n">2</div><div><h3>打開要填的表單</h3><p>到職涯作業系統打開待辦裡的表單，等頁面載完。登入要驗證碼的話，到院內信箱看。</p><div class="btns"><button class="btn" data-open="cdp" id="cdpSite"><svg class="i"><use href="#globe"/></svg>職涯作業系統</button><button class="btn2" data-open="mail"><svg class="i"><use href="#mail"/></svg>院內信箱</button></div></div></div>
         <div class="glass card step"><div class="n">3</div><div><h3>點書籤，問 AI</h3><p>右下角會出現面板。第一次先填個人資訊和科別提示（之後會記住），選表單種類，按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。</p></div></div>
         <div class="glass card step"><div class="n">4</div><div><h3>貼回 JSON，看預覽再填入</h3><p>把 AI 回的 JSON 貼回面板，下面會列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。</p></div></div>
@@ -527,8 +527,8 @@ function otView(step) {
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
 function cdpNat() { return bmInstalled() ? 1 : 0; }
 function cdpView(step) {
-  if (step === 0) return { title: '安裝書籤', primary: B('click:#cdpBm', '打開安裝頁', 'dl'), links: bmInstalled() ? [] : [L('bmDone', '已經裝過了')],
-                           data: '只要做一次：把安裝頁上的「作業填寫」按鈕拖到 Chrome 的書籤列<br>看不到書籤列按 Ctrl+Shift+B；裝過舊版的先刪掉舊書籤' };
+  if (step === 0) return { title: '安裝書籤或擴充功能', primary: B('click:#cdpBm', '打開安裝頁', 'dl'), links: [L('open:extension', '改裝擴充功能（全自動）')].concat(bmInstalled() ? [] : [L('bmDone', '已經裝過了')]),
+                           data: '只要做一次，兩種擇一：<br><b>書籤</b>：把安裝頁上的「作業填寫」按鈕拖到書籤列（看不到按 Ctrl+Shift+B）<br><b>擴充功能</b>：表單面板自己出現、導師名單自己更新；照安裝頁「方式二」載入' };
   return { title: '打開表單，點書籤', primary: B('click:#cdpSite', '職涯作業系統', 'globe'), links: [L('open:mail', '要驗證碼 → 院內信箱'), L('open:eip', '更新導師名單')],
            data: '到職涯作業系統打開待辦裡的表單，等頁面載完，點書籤列的「作業填寫」<br>接下來都在網頁右下角的面板裡：選表單 → 複製提示詞問 AI → 貼回 JSON → 填入<br><span class="warn">送出要自己按</span>' };
 }
