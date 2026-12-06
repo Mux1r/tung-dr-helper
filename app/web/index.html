@@ -118,7 +118,7 @@ textarea{resize:vertical}
 .flist button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 12px;border-radius:12px;color:var(--ink2);background:none;border:1px solid transparent;font-weight:500;text-align:left}
 .flist button:hover{color:var(--ink)}
 .flist button[aria-current=true]{background:var(--bg);color:var(--ink);border-color:var(--line)}
-.flist i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.flist i{display:block;width:10px;height:5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.75;height:260px}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ck{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13px;cursor:pointer}
@@ -196,7 +196,7 @@ textarea{resize:vertical}
 .more>*:not(summary){margin-top:14px}
 /* 搭配色 --mark：主色只給「現在該按的按鈕」，進度、目前步驟、勾選、有內容的標記用搭配色，狀態用綠／黃／紅 */
 .app .stepper li.cur .n,.app .step.cur .n{background:color-mix(in srgb,var(--mark) 18%,transparent);color:var(--mark);box-shadow:inset 0 0 0 1.5px var(--mark)}
-.flist i{background:var(--mark)}
+.flist i{border-color:var(--mark)}
 .ck input{accent-color:var(--mark)}
 .guide .gdots i.y,.guide .gbar i{background:var(--mark)}
 .guide .gtag{color:var(--mark)}
@@ -784,7 +784,7 @@ function admAgeTemplate() {
   return want === child ? '個人歷史已依現病史年齡（' + age + ' 歲）換成 18 歲以下範本' : '個人歷史已換回成人範本';
 }
 function renderAdmNav() {
-  $('#admNav').innerHTML = Object.keys(S.adm.fields).map(function (k) { return '<button data-f="' + k + '"' + (k === admCur ? ' aria-current="true"' : '') + '>' + esc(S.adm.fields[k]) + (adm[k].trim() ? '<i aria-label="有內容"></i>' : '') + '</button>'; }).join('');
+  $('#admNav').innerHTML = Object.keys(S.adm.fields).map(function (k) { return '<button data-f="' + k + '"' + (k === admCur ? ' aria-current="true"' : '') + '>' + esc(S.adm.fields[k]) + (adm[k].trim() ? '<i role="img" aria-label="已填寫"></i>' : '') + '</button>'; }).join('');
   main.querySelectorAll('#admNav button').forEach(function (b) { b.onclick = function () { selectAdm(b.dataset.f); }; });
 }
 function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admName').textContent = S.adm.fields[k]; $('#admHint').textContent = ADM_HINT[k] || ''; renderAdmNav(); }
