@@ -43,6 +43,7 @@ public class MoW32 {
   }
   // 螢幕上這一點最上層是哪個頂層視窗（用來確認要點的地方沒被別的視窗蓋住）
   public static IntPtr RootAt(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; IntPtr w = WindowFromPoint(p); return w == IntPtr.Zero ? w : GetAncestor(w, 2); }   // GA_ROOT
+  public static IntPtr At(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; return WindowFromPoint(p); }   // 這一點最上層的子視窗
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
@@ -123,9 +124,13 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
         if ($now -and $now -ne $Chart) { throw "這個視窗現在的病人（病歷號 $now）跟選的不一樣，已停止，避免貼錯病人。" }
     }
     $script:MoTopH = [IntPtr]$MoTop.Current.NativeWindowHandle
+    # 主視窗是多文件介面，裡面同時開著好幾張表單（出院病摘也有「主訴」），只在入院記錄表單（TfmMoadmnot）裡找
+    $cn = New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')
+    $script:MoForm = $MoTop.FindFirst('Descendants', $cn)
+    if (-not $MoForm) { throw '住院醫囑系統裡找不到「入院記錄」表單。' }
     # 找每一段的 GroupBox 和裡面的 RichEdit
     $script:AdmSec = [ordered]@{}
-    $all = Get-MoDescendants $MoTop
+    $all = Get-MoDescendants $MoForm
     foreach ($e in $all) {
         $c = $e.Current
         if ($c.ClassName -ne 'TGroupBox') { continue }
@@ -189,7 +194,9 @@ function Set-AdmCheck([string]$Key, [string]$After, [int]$Count = 0) {
 }
 # 捲到最上面，點主訴的文字框讓它取得焦點
 function Enter-AdmTop {
-    $box = [MoW32]::Rect($AdmSec.CC.Box)
+    # 把入院記錄表單切到主視窗內最上層（WM_MDIACTIVATE），避免被同一視窗裡的其他表單蓋住
+    $fh = [IntPtr]$MoForm.Current.NativeWindowHandle
+    [MoW32]::SendMessage([MoW32]::GetAncestor($fh, 1), 0x222, $fh, [IntPtr]::Zero) | Out-Null   # GA_PARENT = MDIClient
     $sb = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($MoAE::FromHandle($AdmSec.CC.Box))
     [MoW32]::SendMessage([IntPtr]$sb.Current.NativeWindowHandle, 0x115, [IntPtr]6, [IntPtr]::Zero) | Out-Null   # WM_VSCROLL, SB_TOP
     Start-Sleep -Milliseconds 400
@@ -198,6 +205,9 @@ function Enter-AdmTop {
     $x = $r.R - 30; $y = $r.B - 12
     # 點之前先確認那一點最上面真的是住院醫囑系統，不然會點到蓋在上面的視窗（例如童童醫師助手的懸浮視窗）
     $hit = [MoW32]::RootAt($x, $y)
+    if ($hit -eq $MoTopH -and [MoW32]::At($x, $y) -ne $AdmSec.CC.Edit) {
+        throw '無法點進主訴欄位：主訴欄位被住院醫囑系統內的其他表單蓋住。請切換至「入院記錄」表單後再試一次。'
+    }
     if ($hit -ne $MoTopH) {
         $who = if ($hit -ne [IntPtr]::Zero) { try { $MoAE::FromHandle($hit).Current.Name } catch { '' } } else { '' }
         $why = if (-not $front) { '住院醫囑系統叫不到最前面' } else { '主訴欄位被別的視窗蓋住' }
