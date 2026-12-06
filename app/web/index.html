@@ -271,6 +271,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
   <symbol id="undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
 </svg>
@@ -343,6 +344,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <!-- ── 入院記錄 ── -->
     <section class="page" data-page="adm" aria-labelledby="h-adm">
       <div class="head"><h1 id="h-adm">入院記錄</h1>
+        <button class="btn2" id="admAi" title="收集病人資料後由住院醫囑系統匯入GMR，交給院內 AI（GenLab，AI_ADM 提示詞）產生入院病歷並自動匯入"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
         <span class="pcs" id="admPcs"></span><button class="btn2" id="admCollect" title="收集年齡性別、手術紀錄、門急診紀錄，連同勾選的提示詞一起複製"><svg class="i"><use href="#search"/></svg>收集病人資料並複製</button><button class="btn2" id="admPrompt" title="複製給 AI 的提示詞，可勾選格式規範與內容規範"><svg class="i"><use href="#clip"/></svg>只複製提示詞</button>
         <button class="btn2" id="admImport"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
         <button class="btn2" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位病人</button>
@@ -463,7 +465,7 @@ function updateSteps() {
   var ot = running && taskName === '值班加班申請' ? (lastOt === 'Apply' ? 1 : 0) : otState === 'done' || otState === 'stopped' ? (lastOt === 'Apply' ? 2 : 1) : 0;
   stepper($('#stepsOt'), [['讀取班表', '開啟出勤系統並最大化視窗後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
   // 入院記錄
-  var ad = running && taskName === '收集病人資料' ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : admTouched() ? 1 : 0;
+  var ad = running && isCollectTask(taskName) ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : admTouched() ? 1 : 0;
   stepper($('#stepsAdm'), [['填寫內容', '逐欄填寫，或複製提示詞給 AI，再將 AI 整理的內容「從剪貼簿匯入」'], ['貼上', '確認自動帶入項目後按「貼到入院記錄」；貼上前會重新讀取病人'], ['檢查並換下一位', '於住院醫囑系統檢查後自行按暫存或完成；換人請按「下一位病人」']], ad);
   // 作業填寫
   var bm = false; try { bm = localStorage.getItem('bmOpened') === '1'; } catch (e) {}
@@ -471,7 +473,7 @@ function updateSteps() {
   renderGuide();
   if (running) return;   // 執行中不提示要按什麼
   if (page === 'work') hot = ['#otPreview', '#otRun', null][ot];
-  if (page === 'adm') hot = [admCollected ? '#admImport' : '#admCollect', '#admRun', '#admNext'][ad];
+  if (page === 'adm') hot = [admCollected ? '#admImport' : '#admAi', '#admRun', '#admNext'][ad];
   if (page === 'cdp') hot = bm ? '#cdpSite' : '#cdpBm';
   if (page === 'about') hot = $('#updApply').disabled ? '#updCheck' : '#updApply';
   if (hot && $(hot) && !$(hot).disabled) $(hot).classList.add('hot');
@@ -506,15 +508,16 @@ function errMsg(el) { var m = /\b(ok|warn|bad)\b/.exec(el.className); return m &
 // 每個功能：Nat() 算出實際做到第幾步；View(step) 畫那一步。按「上一步」可以回去看前面的步驟（guideBack），
 // 在那一步按了按鈕（或開始執行）就回到實際進度
 var guideBack = { adm: null, ot: null, cdp: null }, guideShown = { adm: 0, ot: 0, cdp: 0 };
-function admNat() { return running && taskName === '收集病人資料' ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : (!admTouched() && !admSkip) ? 0 : 1; }
+function isCollectTask(n) { return n === '收集病人資料' || n === '院內 AI 產生'; }
+function admNat() { return running && isCollectTask(taskName) ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : (!admTouched() && !admSkip) ? 0 : 1; }
 function admView(step) {
   var names = S.adm.fields, filled = Object.keys(names).filter(function (k) { return (adm[k] || '').trim(); }).map(function (k) { return names[k]; });   // 剛載入時 adm 可能還沒初始化
   var pt = (patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>') + '<br>', msg = errMsg($('#admMsg'));
   var reread = L('click:#ptRefresh', '重新讀取病人');
-  if (step === 0 && running && taskName === '收集病人資料') return { title: '收集病人資料中', data: pt + esc(collectNow || '準備中…') + '<br>請勿操作滑鼠與鍵盤' };
-  var bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
-  if (step === 0) return { title: '填寫內容', msg: msg, primary: admCollected ? bImport : bCollect, secondary: [admCollected ? bCollect : bImport, B('copyPrompt', '只複製提示詞', 'clip')],
-    data: pt + '已填寫：' + esc(filled.join('、') || '（無）') + '<br>' + promptChecks() + '<br>按「收集病人資料並複製」後貼到 AI，複製 AI 的回覆後按「從剪貼簿匯入」',
+  if (step === 0 && running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集病人資料中', data: pt + esc(collectNow || '準備中…') + '<br>請勿操作滑鼠與鍵盤' };
+  var bAi = B('click:#admAi', '院內 AI 產生', 'spark'), bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
+  if (step === 0) return { title: '填寫內容', msg: msg, primary: admCollected ? bImport : bAi, secondary: admCollected ? [bAi, bCollect] : [bCollect, bImport],
+    data: pt + '已填寫：' + esc(filled.join('、') || '（無）') + '<br>按「院內 AI 產生」自動完成；或「收集病人資料並複製」貼到其他 AI，複製回覆後按「從剪貼簿匯入」<br>' + promptChecks(),
     links: [L('edit', '逐欄編輯'), L('skip', '不填寫，直接貼上'), reread] };
   if (step === 1 && running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
@@ -662,7 +665,7 @@ function startPolling() { if (polling) return; polling = true; taskPos = 0; poll
 function poll() {
   api('GET', '/api/task?pos=' + taskPos).then(function (r) {
     taskPos = r.pos; taskName = r.name;
-    r.lines.forEach(function (l) { (r.name === '入院記錄' ? onAdmLine : r.name === '收集病人資料' ? onCollectLine : onOtLine)(l[0], l[1]); });
+    r.lines.forEach(function (l) { (r.name === '入院記錄' ? onAdmLine : isCollectTask(r.name) ? onCollectLine : onOtLine)(l[0], l[1]); });
     if (r.running) setTimeout(poll, 400);
     else { polling = false; onTaskEnd(r.name); }
     updateButtons(r.running); updateSteps();
@@ -672,7 +675,7 @@ var running = false;
 function updateButtons(isRunning) {
   running = isRunning;
   var mineOt = isRunning && (taskName === '值班加班申請');
-  $('#otRun').disabled = $('#otPreview').disabled = $('#admRun').disabled = $('#admNext').disabled = $('#admCollect').disabled = isRunning;
+  $('#otRun').disabled = $('#otPreview').disabled = $('#admRun').disabled = $('#admNext').disabled = $('#admCollect').disabled = $('#admAi').disabled = isRunning;
   $('#otPause').disabled = !(mineOt && (otState === 'running' || otState === 'paused'));
   $('#otStop').disabled = !mineOt;
   $('#otPause span').textContent = otState === 'paused' ? '繼續' : '暫停';
@@ -883,15 +886,33 @@ $('#admCollect').onclick = function () {
     startTask({ kind: 'collect', prompt: buildAdmPrompt().text }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
+// 院內 AI 產生：同一支背景工作多做「匯入GMR → GenLab AI 摘要」，完成時結果在剪貼簿，接著自動匯入
+$('#admAi').onclick = function () {
+  refreshPatient().then(function (pt) {
+    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」', 'bad'); return; }
+    collectNow = ''; collectNotes = []; taskName = '院內 AI 產生';
+    setMsg($('#admMsg'), '院內 AI 產生中…請勿操作滑鼠與鍵盤', '');
+    startTask({ kind: 'genlab' }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+  });
+};
 var COLLECT_STEPS = [];
 function onCollectLine(type, p) {
   if (type === 'PLAN') COLLECT_STEPS = JSON.parse(p);
   else if (type === 'ITEM') {
     var f = p.split('\t'), name = COLLECT_STEPS[+f[0]] || '';
     if (f[1] === 'running') collectNow = name + '…';
-    else if (name !== '複製到剪貼簿') collectNotes.push(name + '：' + (f[2] || (STEP[f[1]] || STEP.wait)[0]));
+    else if (name !== '複製到剪貼簿' && name !== 'AI 摘要') collectNotes.push(name + '：' + (f[2] || (STEP[f[1]] || STEP.wait)[0]));
     renderGuide();
   } else if (type === 'LOG') { if (/✗|⚠/.test(p)) setMsg($('#admMsg'), p, 'bad'); }
+  else if (type === 'STATE' && p === 'done' && taskName === '院內 AI 產生') {
+    api('POST', '/api/adm/import').then(function (found) {
+      Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
+      var note = admAgeTemplate();
+      selectAdm(admCur); updateSteps();
+      setMsg($('#admMsg'), '院內 AI 已產生並匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') +
+        (note ? '；' + note : '') + '（請逐欄檢查；' + collectNotes.join('；') + '）', 'ok');
+    }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '（結果在剪貼簿）', 'warn'); });
+  }
   else if (type === 'STATE' && p === 'done') {
     admCollected = true;
     setMsg($('#admMsg'), '已複製提示詞與病人資料，請貼到 AI；複製 AI 的回覆後按「從剪貼簿匯入」。（' + collectNotes.join('；') + '）', 'ok');

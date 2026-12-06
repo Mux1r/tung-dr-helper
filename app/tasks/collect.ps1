@@ -9,16 +9,22 @@
                 沒有手術時系統會跳訊息框，按 Enter 關掉後略過
     門急診紀錄  Alt+4 開「門急診就醫管理系統」（已開著同一位病人就直接用）。左側清單最新在最上面：
                 最上面一筆是今天的急診就用它；不是的話勾「本科」篩選，取本科最新一筆。讀右側全文（去掉病歷號、姓名）
+  -GenLab：收集完不複製，改走院內 AI（需要住院醫囑系統開在「入院記錄」）：
+                入院記錄 → AI輔助 → 模擬出題 → 六個月內 → 匯入GMR，再呼叫 GenLab 後台，
+                以收集到的資料為 User Input、用 -PromptName 提示詞執行 AI 摘要，結果放進剪貼簿（見 lib\genlab.ps1）
   進度寫到 <WorkDir>\run.log（LOG / STATE / PLAN / ITEM），格式同 admission.ps1。
 #>
 param(
     [string]$PromptFile = '',
+    [switch]$GenLab,
+    [string]$PromptName = 'AI_ADM',
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = ''   # 童童醫師助手統一會傳，這支用不到
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot
 . (Join-Path $Root 'lib\moclient.ps1')
+. (Join-Path $Root 'lib\genlab.ps1')
 if (-not (Test-Path $WorkDir)) { New-Item -ItemType Directory -Force $WorkDir | Out-Null }
 $RunLog = Join-Path $WorkDir 'run.log'
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -27,7 +33,7 @@ function Emit([string]$Type, [string]$Payload) {
     Write-Host "$Type`t$Payload"
 }
 function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now, $Msg) }
-$Steps = @('基本資料', '手術紀錄', '門急診紀錄', '複製到剪貼簿')
+$Steps = if ($GenLab) { @('基本資料', '手術紀錄', '門急診紀錄', '匯入GMR', 'AI 摘要') } else { @('基本資料', '手術紀錄', '門急診紀錄', '複製到剪貼簿') }
 function Step([int]$I, [string]$State, [string]$Msg = '') { Emit 'ITEM' "$I`t$State`t$Msg" }
 
 if (-not ('CollectW32' -as [type])) {
@@ -75,6 +81,10 @@ try {
     $script:MdiH = [IntPtr]$frame.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'MDIClient'))).Current.NativeWindowHandle
     $pt = Get-MoPatient $frame
     if (-not $pt.Chart) { throw '住院醫囑系統讀不到病人，請先開啟病人。' }
+    if ($GenLab) {   # 匯入GMR 要從入院記錄的工具列進去，先確認有開，免得收集完才失敗
+        $admForm = $frame.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')))
+        if (-not $admForm) { throw '住院醫囑系統沒有開「入院記錄」，請先開啟後再試一次。' }
+    }
     Log "病人病歷號 $($pt.Chart)，開始收集（執行中請勿操作滑鼠與鍵盤）"
     $out = New-Object System.Text.StringBuilder
 
@@ -166,6 +176,22 @@ try {
         $body = ($v.Text -replace '病歷號:\s*\S+\s*', '' -replace '姓名:\s*\S+\s*', '').Trim()
         [void]$out.AppendLine(); [void]$out.AppendLine("【門急診紀錄】（$src：$($v.Dept) $($v.Date)）"); [void]$out.AppendLine($body)
         Step 2 ok "$src：$($v.Dept) $($v.Date)"
+    }
+
+    if ($GenLab) {
+        # 3 匯入GMR → 4 GenLab AI 摘要
+        Step 3 running
+        $id = Invoke-MoGmrImport $admForm { param($m) Log $m }
+        Step 3 ok '已匯入 GMR'
+        Step 4 running
+        Log "院內 AI 以「$PromptName」提示詞產生中，約需 20 秒…"
+        $res = Invoke-GenLabSummary $id $out.ToString().TrimEnd() $PromptName
+        if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
+        [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
+        Step 4 ok "$($res.Length) 字"
+        Log "完成，院內 AI 已產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
+        Emit 'STATE' 'done'
+        return
     }
 
     # 3 複製

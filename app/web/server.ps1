@@ -279,6 +279,12 @@ function Invoke-Api($Ctx, [string]$Route) {
                     [IO.File]::WriteAllText($file, [string]$b.prompt, $Utf8)
                     Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`""
                 }
+                'genlab' {
+                    # 院內 AI：收集病人資料 → 匯入GMR → GenLab 產生入院病歷，完成時結果放進剪貼簿，網頁接著自動匯入
+                    $pt = @(Get-AdmPatients)[0]
+                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
+                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
+                }
                 default { throw '不認得的工作' }
             }
             return @{ ok = $true }
