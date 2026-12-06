@@ -63,20 +63,15 @@ function Select-MoPopupAll($Pop, [string]$Go) {
     Start-Sleep -Milliseconds 800
     [void](Wait-WinIdle $Pop.H 2000 60)
     $els = @(Get-MoDescendants $Pop.El)
-    $btn = { param($n) $els | Where-Object { $_.Current.ClassName -eq 'TButton' -and $_.Current.Name -eq $n } | Select-Object -First 1 }
     $lb = $els | Where-Object { $_.Current.ClassName -match 'ListBox' } | Select-Object -First 1
     $count = if ($lb) { [int][MoW32]::SendMessage([IntPtr]$lb.Current.NativeWindowHandle, 0x18B, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 }   # LB_GETCOUNT（已讀完才查）
-    if ($count -eq 0) { [void](Invoke-MoPopupButton $Pop '取消'); Start-Sleep -Milliseconds 800; return 0 }
-    $all = & $btn '全選'
-    if ($all) { [void][MoW32]::PostMessage([IntPtr]$all.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) } else { [void](Invoke-MoPopupButton $Pop '全選') }
+    if ($count -eq 0) { [void](Close-MoPopupBy $Pop '取消' '{ESC}'); return 0 }
+    [void](Invoke-MoPopupButton $Pop '全選')
     Start-Sleep -Milliseconds 600
     [void](Wait-WinIdle $Pop.H 1000 20)
-    $go = & $btn $Go
-    if ($go) { [void][MoW32]::PostMessage([IntPtr]$go.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
-    for ($w = 0; $w -lt 40 -and (Test-MoPopupOpen $Pop); $w++) { Start-Sleep -Milliseconds 250 }
-    if (Test-MoPopupOpen $Pop) {   # 沒反應：改用滑鼠
-        [void](Invoke-MoPopupButton $Pop '全選'); Start-Sleep -Milliseconds 600; [void](Invoke-MoPopupButton $Pop $Go)
-        for ($w = 0; $w -lt 40 -and (Test-MoPopupOpen $Pop); $w++) { Start-Sleep -Milliseconds 250 }
+    if (-not (Close-MoPopupBy $Pop $Go '' 10000)) {   # 沒反應：滑鼠重點一次全選再匯入
+        [void](Invoke-MoPopupButton $Pop '全選' -Mouse); Start-Sleep -Milliseconds 600
+        [void](Close-MoPopupBy $Pop $Go '' 10000)
     }
     Start-Sleep -Milliseconds 800
     $count
@@ -131,12 +126,11 @@ try {
     $pop = Wait-MoPopup '雲端藥歷匯入' 6
     if ($pop) {
         if ($d.DrugImport) {
-            Send-MoPopupKeys $pop '{ENTER}'                                  # 預設已選好「匯入」
-            Start-Sleep -Milliseconds 1200
-            if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '匯入'); Start-Sleep -Milliseconds 1200 }
-            Step 3 ($(if (Test-MoPopupOpen $pop) { 'fail' } else { 'ok' })) $(if (Test-MoPopupOpen $pop) { '匯入視窗沒關，請手動處理' } else { '已匯入雲端藥歷／過敏史' })
+            $closed = Close-MoPopupBy $pop '匯入' '{ENTER}'                     # 直接按「匯入」；不行再用 Enter（預設就是匯入）
+            Start-Sleep -Milliseconds 600
+            Step 3 ($(if ($closed) { 'ok' } else { 'fail' })) $(if ($closed) { '已匯入雲端藥歷／過敏史' } else { '匯入視窗沒關，請手動處理' })
         } else {
-            [void](Invoke-MoPopupButton $pop '取消'); Start-Sleep -Milliseconds 800
+            [void](Close-MoPopupBy $pop '取消' '{ESC}')
             Step 3 skip '不匯入'
         }
     } else { Step 3 $(if ($d.DrugImport) { 'fail' } else { 'skip' }) '沒有跳出雲端藥歷匯入' }
@@ -145,7 +139,7 @@ try {
         Show-AdmBox DH; Set-MoFront
         $r = [MoW32]::Rect($AdmSec.DH.Edit); Invoke-MoClick ($r.R - 30) ($r.B - 10); Start-Sleep -Milliseconds 400
         $p2 = @(Get-MoPopups) | Where-Object { $_.Title -eq '雲端藥歷匯入' } | Select-Object -First 1
-        if ($p2) { [void](Invoke-MoPopupButton $p2 '取消'); Start-Sleep -Milliseconds 800 }   # 再跳一次就取消，不重複匯入
+        if ($p2) { [void](Close-MoPopupBy $p2 '取消' '{ESC}') }   # 再跳一次就取消，不重複匯入
     }
 
     # 4 個人歷史
@@ -166,10 +160,9 @@ try {
     if ($d.NurseVitals) {
         $pop = Invoke-AdmButton 'NurseVitals'
         if ($pop) {
-            Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '     # Shift+Tab 兩次到確定，空白鍵（有兩筆以上生命徵象時 Tab 會跳到下一筆）
-            Start-Sleep -Milliseconds 1000
-            if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '確定'); Start-Sleep -Milliseconds 1000 }
-            $msg += $(if (Test-MoPopupOpen $pop) { '生命徵象視窗沒關' } else { '已帶入生命徵象' })
+            [void](Wait-WinIdle $pop.H 1000 15)
+            $closed = Close-MoPopupBy $pop '確定' '+{TAB 2} '                 # 直接按「確定」；不行再 Shift+Tab 兩次、空白鍵
+            $msg += $(if ($closed) { '已帶入生命徵象' } else { '生命徵象視窗沒關' })
         } else { $msg += '找不到「護理評估」按鈕，請手動帶入生命徵象' }
     }
     if ($d.DifficultIntubation) {
@@ -186,18 +179,17 @@ try {
             }
             $isChecked = { if ($cbh -ne [IntPtr]::Zero) { [int][MoW32]::SendMessage($cbh, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 } }   # BM_GETCHECK 只是查詢
             $waitChecked = { for ($w = 0; $w -lt 12 -and (& $isChecked) -eq 0; $w++) { Start-Sleep -Milliseconds 250 } }
-            # 依序試：空白鍵（焦點預設在勾選框）→ 直接點勾選框。已經勾過就不動（再按會取消勾選）
+            # 依序試：直接對勾選框送 BM_CLICK → 空白鍵（焦點預設在勾選框）→ 滑鼠點勾選框。已經勾過就不動（再按會取消勾選）
+            if ((& $isChecked) -eq 0) { [void][MoW32]::PostMessage($cbh, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); & $waitChecked }
             if ((& $isChecked) -eq 0) { Send-MoPopupKeys $pop ' '; & $waitChecked }
             if ((& $isChecked) -eq 0) {
                 $r = $cb.Current.BoundingRectangle; [void][MoW32]::Front($pop.H); Start-Sleep -Milliseconds 150
                 Invoke-MoClick ([int]($r.X + 8)) ([int]($r.Y + $r.Height / 2)); & $waitChecked
             }
-            if ((& $isChecked) -ne 1) { $msg += '困難插管：勾不到「不符合困難插管」，請手動處理'; [void](Invoke-MoPopupButton $pop '取消') }
+            if ((& $isChecked) -ne 1) { $msg += '困難插管：勾不到「不符合困難插管」，請手動處理'; [void](Close-MoPopupBy $pop '取消' '{ESC}') }
             else {
-                Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '
-                for ($w = 0; $w -lt 32 -and (Test-MoPopupOpen $pop); $w++) { Start-Sleep -Milliseconds 250 }
-                if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '確定'); for ($w = 0; $w -lt 32 -and (Test-MoPopupOpen $pop); $w++) { Start-Sleep -Milliseconds 250 } }
-                $msg += $(if (Test-MoPopupOpen $pop) { '困難插管視窗沒關，請手動處理' } else { '困難插管：不符合' })
+                $closed = Close-MoPopupBy $pop '確定' '+{TAB 2} ' 8000          # 按確定後要等幾秒存檔
+                $msg += $(if ($closed) { '困難插管：不符合' } else { '困難插管視窗沒關，請手動處理' })
             }
         } else { $msg += '找不到「困難插管評估」按鈕，請手動處理' }
     }

@@ -42,6 +42,11 @@ public class GenW32 {
     EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p);
       if (p == pid && IsWindowVisible(h) && Cls(h) == cls) { found = h; return false; } return true; }, IntPtr.Zero);
     return found; }
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  public static IntPtr[] Children(IntPtr parent, string cls) {
+    var list = new List<IntPtr>();
+    EnumChildWindows(parent, (h, l) => { if (Cls(h) == cls) list.Add(h); return true; }, IntPtr.Zero);
+    return list.ToArray(); }
   public static bool Alive(IntPtr h) { IntPtr r; return SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 500, out r) != IntPtr.Zero; }   // SMTO_ABORTIFHUNG
   public static string Text(IntPtr h) { var sb = new StringBuilder(512); IntPtr r; return SendMessageTimeout(h, 0x0D, (IntPtr)512, sb, 2, 1000, out r) == IntPtr.Zero ? null : sb.ToString(); }
   public static IntPtr Focus(IntPtr w) { var g = new GTI(); g.cb = Marshal.SizeOf(g); return GetGUIThreadInfo(GetWindowThreadProcessId(w, IntPtr.Zero), ref g) ? g.focus : IntPtr.Zero; }
@@ -118,11 +123,15 @@ function Invoke-MoGmrImport($AdmForm, [scriptblock]$Log = {}) {
     Start-Sleep -Milliseconds 800
     & $Log '已選「六個月內」，等待重新讀取…'
     if (-not (Wait-WinIdle $dlg)) { throw '資料選擇視窗重新讀取太久，請手動處理。' }
-    if (-not (& $front)) { throw '資料選擇視窗叫不到最前面，請手動處理。' }
-    Send-MoKeys '+{TAB}'; Start-Sleep -Milliseconds 300; Send-MoKeys '+{TAB}'; Start-Sleep -Milliseconds 400
-    $f = [GenW32]::Focus($dlg)
-    if ([GenW32]::Text($f) -ne '匯入GMR') { throw '找不到「匯入GMR」按鈕（焦點不在按鈕上），請手動按「匯入GMR」。' }
-    Send-MoKeys '{ENTER}'
+    # 「匯入GMR」：直接對按鈕送 BM_CLICK（PostMessage，不等對方處理）；找不到才用 Shift+Tab 兩次 + Enter
+    $go = @([GenW32]::Children($dlg, 'TButton') | Where-Object { [GenW32]::Text($_) -eq '匯入GMR' }) | Select-Object -First 1
+    if ($go) { [void][MoW32]::PostMessage($go, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
+    else {
+        if (-not (& $front)) { throw '資料選擇視窗叫不到最前面，請手動處理。' }
+        Send-MoKeys '+{TAB}'; Start-Sleep -Milliseconds 300; Send-MoKeys '+{TAB}'; Start-Sleep -Milliseconds 400
+        if ([GenW32]::Text([GenW32]::Focus($dlg)) -ne '匯入GMR') { throw '找不到「匯入GMR」按鈕，請手動按「匯入GMR」。' }
+        Send-MoKeys '{ENTER}'
+    }
     & $Log '已按「匯入GMR」，等待 GenLab 網頁開啟…'
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Milliseconds 500

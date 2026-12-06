@@ -310,13 +310,24 @@ function Send-MoPopupKeys($Pop, [string]$Keys) {
     [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 200
     Send-MoKeys $Keys; Start-Sleep -Milliseconds 300
 }
-# 備援：鍵盤沒反應時，點有名字的按鈕（位置向系統查，不是寫死）
-function Invoke-MoPopupButton($Pop, [string]$Name) {
-    $b = Get-MoDescendants $Pop.El | Where-Object { $_.Current.ClassName -match 'Button' -and $_.Current.Name -eq $Name } | Select-Object -First 1
+# 按彈出視窗裡有名字的按鈕（TButton、TBitBtn、TCheckBox 這類真的視窗）：
+#   預設用 PostMessage BM_CLICK 直接按，不靠滑鼠位置、焦點、Tab 順序，也不會等對方處理完（避免卡住）；
+#   -Mouse 改用滑鼠點按鈕中央（位置向系統查，不是寫死），給 BM_CLICK 沒反應時備援
+function Invoke-MoPopupButton($Pop, [string]$Name, [switch]$Mouse) {
+    $b = Get-MoDescendants $Pop.El | Where-Object { $_.Current.ClassName -match 'Button|CheckBox' -and $_.Current.Name -eq $Name } | Select-Object -First 1
     if (-not $b) { return $false }
+    if (-not $Mouse) { return [MoW32]::PostMessage([IntPtr]$b.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }   # BM_CLICK
     $r = $b.Current.BoundingRectangle
     [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 150
     Invoke-MoClick ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); $true
+}
+# 按按鈕並等視窗關掉：BM_CLICK → 沒關就滑鼠點 →（有給 $Keys）再用鍵盤。回傳視窗是否已關
+function Close-MoPopupBy($Pop, [string]$Name, [string]$Keys = '', [int]$WaitMs = 4000) {
+    $wait = { for ($t = 0; $t -lt $WaitMs -and (Test-MoPopupOpen $Pop); $t += 250) { Start-Sleep -Milliseconds 250 }; -not (Test-MoPopupOpen $Pop) }
+    if ((Invoke-MoPopupButton $Pop $Name) -and (& $wait)) { return $true }
+    if ((Test-MoPopupOpen $Pop) -and (Invoke-MoPopupButton $Pop $Name -Mouse) -and (& $wait)) { return $true }
+    if ($Keys -and (Test-MoPopupOpen $Pop)) { Send-MoPopupKeys $Pop $Keys; return (& $wait) }
+    -not (Test-MoPopupOpen $Pop)
 }
 # 「重要檢驗資料」「檢查報告」左邊的時間範圍樹：向樹狀清單查「兩個月內」那一列的位置後雙擊（雙擊才會載入）
 function Open-MoTreeRange($Pop, [string]$Text) {
@@ -333,8 +344,13 @@ function Open-MoTreeRange($Pop, [string]$Text) {
 function Close-MoMessages {
     $msgs = @()
     foreach ($p in @(Get-MoPopups | Where-Object { $_.Cls -eq '#32770' })) {
-        $msgs += ((Get-MoDescendants $p.El | Where-Object { $_.Current.ClassName -eq 'Static' } | ForEach-Object { $_.Current.Name }) -join ' ')
-        [void][MoW32]::Front($p.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}'; Start-Sleep -Milliseconds 400
+        $els = @(Get-MoDescendants $p.El)
+        $msgs += (($els | Where-Object { $_.Current.ClassName -eq 'Static' } | ForEach-Object { $_.Current.Name }) -join ' ')
+        # 直接按訊息框的確定（OK／是）；找不到按鈕或沒關才按 Enter
+        $ok = $els | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.Name -match '^(確定|OK|是|Yes)' } | Select-Object -First 1
+        if ($ok) { [void][MoW32]::PostMessage([IntPtr]$ok.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); for ($t = 0; $t -lt 8 -and (Test-MoPopupOpen $p); $t++) { Start-Sleep -Milliseconds 150 } }
+        if (Test-MoPopupOpen $p) { [void][MoW32]::Front($p.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}' }
+        Start-Sleep -Milliseconds 400
     }
     ($msgs | Where-Object { $_ }) -join ' / '
 }
