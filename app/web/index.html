@@ -172,7 +172,6 @@ textarea{resize:vertical}
 .app .btn.hot,.app .btn2.hot,.app .small.hot{height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--accent);font-size:14px;background:var(--accent);color:var(--accfg);font-weight:700;box-shadow:0 4px 14px -6px var(--accent)}
 .app .btn.hot:not(:disabled):hover,.app .btn2.hot:not(:disabled):hover,.app .small.hot:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));border-color:transparent}
 .app .hot::after{display:none}
-.app .btns .hot{order:-1}
 .app [data-tabpanel]{gap:24px!important}
 .app .scroll{border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .app .scroll th{background:var(--surface)}
@@ -310,13 +309,13 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
             <button class="btn" id="otRun"><svg class="i"><use href="#play"/></svg>執行</button>
             <button class="btn2" id="otPause" disabled><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
             <button class="btn2" id="otStop" disabled><svg class="i"><use href="#square"/></svg>停止</button>
-            <button class="btn2" id="otPreview"><svg class="i"><use href="#eye"/></svg>只預覽</button>
+            <button class="btn2" id="otPreview" title="讀取班表、列出要申請的日子，不會送出"><svg class="i"><use href="#search"/></svg>找值班日</button>
           </div>
           <div class="hint">出勤系統要先開啟並最大化；執行中請勿動滑鼠鍵盤。暫停和停止會在目前這一筆做完後生效。</div>
         </div>
         <div class="grid2">
           <div class="glass card"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
-            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「執行」或「只預覽」後，這裡會列出每一筆。</div></div></div>
+            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「找值班日」後，這裡會列出要申請的每一筆。</div></div></div>
           <div class="glass card"><div class="label">執行紀錄<button class="small" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
         </div>
         <details class="more"><summary>加班設定</summary>
@@ -463,7 +462,7 @@ function updateSteps() {
   var hot = null, tab = (main.querySelector('[data-tab][aria-selected=true]') || {}).dataset;
   // 加班申請
   var ot = running && taskName === '值班加班申請' ? (lastOt === 'Apply' ? 1 : 0) : otState === 'done' || otState === 'stopped' ? (lastOt === 'Apply' ? 2 : 1) : 0;
-  stepper($('#stepsOt'), [['先只預覽', '出勤系統開好並最大化，按「只預覽」看值班日對不對'], ['執行', '沒問題就按「執行」，過程中別動滑鼠鍵盤'], ['核對', '做完會打開「已申請資料」，有誤可按「取消申請」']], ot);
+  stepper($('#stepsOt'), [['找值班日', '出勤系統開好並最大化，按「找值班日」，看列出的日子對不對（只讀取，不會送出）'], ['執行', '沒問題就按「執行」，過程中別動滑鼠鍵盤'], ['核對', '做完會打開「已申請資料」，有誤可按「取消申請」']], ot);
   // 班表
   var sch = S.schedule.rows.length ? 1 : 0;
   stepper($('#stepsSch'), [['讀取班表', '出勤系統打開「排班申請」切到要的月份，按「讀取班表」'], ['匯出', '需要的話按「匯出」存到下載資料夾']], sch);
@@ -557,7 +556,7 @@ function otView(step) {
     if (lastOt === 'Preview' && otState === 'done' && !otRows.length)
       return { title: '沒有找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出班表 CSV')],
                data: '<b>' + esc(month) + '</b><br>沒有「當天 9076、隔天 906／908」的日子。月份不對的話，在出勤系統切換月份後重新讀取' };
-    return { title: '讀取班表、找值班日', msg: msg, primary: B('click:#otPreview', '讀取並預覽', 'eye'),
+    return { title: '讀取班表、找值班日', msg: msg, primary: B('click:#otPreview', '找值班日', 'search'),
              data: OF_HINT + '<br>打開「排班申請」，切到要的月份' + (month ? '<br>上次讀到：' + esc(month) : '') + '<br>只讀取，不會送出任何東西' };
   }
   if (step === 1 && running) {

@@ -36,7 +36,7 @@ Add-CardHead $cardOtOp '' '操作'
 $script:btnOtRun     = New-Btn $cardOtOp '執行' 18 46 156 32 $Icon.Play -Accent
 $script:btnOtPause   = New-Btn $cardOtOp '暫停' 182 46 156 32 $Icon.Pause
 $script:btnOtStop    = New-Btn $cardOtOp '停止' 346 46 156 32 $Icon.Stop
-$script:btnOtPreview = New-Btn $cardOtOp '只預覽' 510 46 162 32 $Icon.Eye
+$script:btnOtPreview = New-Btn $cardOtOp '找值班日' 510 46 162 32 $Icon.Eye
 $null = New-Lbl $cardOtOp '出勤系統要先開啟並最大化；執行中請勿動滑鼠鍵盤。暫停和停止會在目前這一筆做完後生效。' 18 84 660 20 $F_Cap $C_MUTE
 
 $cardOtList = New-Card $pgOt 24 292 690 236
