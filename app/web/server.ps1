@@ -281,7 +281,17 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/task' {
             $b = Read-Body $Ctx
             switch ([string]$b.kind) {
-                'overtime' { $a = if ($b.action -eq 'Apply') { 'Apply' } else { 'Preview' }; Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a" }
+                'overtime' {
+                    $a = if ($b.action -eq 'Apply') { 'Apply' } else { 'Preview' }
+                    $extra = ''
+                    if ($a -eq 'Apply' -and $ScheduleMonth) {   # 已經讀過班表：直接用，不再重讀
+                        $sf = Join-Path $WorkDir 'schedule.json'
+                        $json = ConvertTo-Json -Compress -InputObject @{ Year = $ScheduleMonth.Year; Month = $ScheduleMonth.Month
+                            Rows = @($Schedule.GetEnumerator() | Sort-Object Key | ForEach-Object { @{ D = $_.Key; C = $_.Value } }) }
+                        [IO.File]::WriteAllText($sf, $json, $Utf8); $extra = " -ScheduleFile `"$sf`""
+                    }
+                    Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a$extra"
+                }
                 'schedule' { Start-Task '讀取班表' 'tasks\overtime.ps1' '-Action Schedule' }
                 'admission' {
                     # 送出前再讀一次病人，而且要跟網頁確認框顯示的是同一位，避免貼錯人
