@@ -468,7 +468,8 @@ function cdpFill(mode) {
     '</details>' +
     '<div class="card" data-s="1"><h4><span class="n">1</span>選表單、問 AI</h4>' +
     '<div class="seg" role="group" aria-label="表單種類"><button type="button" data-k="ipd">住診紀錄</button><button type="button" data-k="opd">門診紀錄</button><button type="button" data-k="cex">mini-CEX</button></div>' +
-    '<div class="row"><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">貼到 AI，後面接上病人資訊；紀錄表和 mini-CEX 共用</span></div></div>' +
+    '<label>病人資訊（院內 AI 用）<textarea data-in spellcheck="false" style="height:70px;font-family:inherit" placeholder="貼上病人資訊，按「院內 AI 產生」直接產生 JSON"></textarea></label>' +
+    '<div class="row" style="margin-top:8px"><button type="button" data-ai>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">紀錄表和 mini-CEX 共用</span></div></div>' +
     '<div class="card" data-s="2"><h4><span class="n">2</span>貼上 AI 回的 JSON</h4><textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea>' +
     '<div class="row" data-lastrow hidden style="margin-top:8px"><button type="button" data-last>貼上剛才的 JSON</button><span class="msg" style="margin:0" data-lastinfo></span></div></div>' +
     '<div class="card" data-s="3"><h4><span class="n">3</span><span data-th>預覽：每一題會填什麼</span></h4><table data-r></table>' +
@@ -522,7 +523,7 @@ function cdpFill(mode) {
     $('[data-f]').disabled = true; $('[data-r]').innerHTML = ''; $('[data-th]').textContent = '預覽：每一題會填什麼';
     if (!t.trim()) {
       msg(last ? '要填同一位病人的搭配表單，按「貼上剛才的 JSON」；新病人就重新問 AI。' : '貼上 JSON 後，這裡會先列出每一題要填的內容。');
-      if (last) stepUi(2, '[data-last]'); else stepUi(copied ? 2 : 1, copied ? null : '[data-p]');
+      if (last) stepUi(2, '[data-last]'); else stepUi(copied ? 2 : 1, copied ? null : '[data-ai]');
       return;
     }
     try {
@@ -541,6 +542,16 @@ function cdpFill(mode) {
     var manual = function () { $('[data-j]').value = t; preview(); msg('沒辦法自動複製，提示詞放在上面框裡，請手動複製。', true); };
     if (nav.clipboard) nav.clipboard.writeText(t).then(function () { copied = true; if (!$('[data-j]').value.trim()) stepUi(2); msg('已複製提示詞，貼到 AI 後面接上病人資訊，再把 AI 回的 JSON 貼到第 2 步。'); }, manual);
     else manual();
+  });
+  // 院內 AI：提示詞 + 病人資訊交給童童醫師助手，由它呼叫 GenLab（用設定的空白資料），回來的 JSON 直接放進第 2 步
+  $('[data-ai]').addEventListener('click', function () {
+    var input = $('[data-in]').value.trim(), b = $('[data-ai]');
+    if (!input) { msg('請先貼上病人資訊。', true); return; }
+    b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…');
+    rosterReq('/genlab', { prompt: prompt(kind, cfg), input: input }).then(function (r) {
+      var m = String(r.text || '').match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
+      $('[data-j]').value = m ? m[0] : String(r.text || ''); preview();
+    }, function (e) { msg('院內 AI 失敗：' + e.message, true); }).then(function () { b.disabled = false; });
   });
   $('[data-f]').addEventListener('click', function () {
     try {

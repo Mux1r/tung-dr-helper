@@ -150,14 +150,32 @@ function Invoke-GenLab([string]$Path, $Body, [int]$TimeoutMs = 30000) {
 }
 
 # 寫入 User Input、選提示詞、執行 AI 摘要，回傳全文
-function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptName = 'AI_ADM') {
+#   -PromptName：用 GenLab 裡自己的提示詞；-PromptText：直接給提示詞全文（後台照送去的文字執行，prompt_id 只要是有效的就好）
+#   -Blank：這筆是「空白資料」（沒有匯入任何病人的檢驗檢查），先確認真的是空的（免得 AI 混進別人的資料），用完把 User Input 清回空白
+function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptName = 'AI_ADM', [string]$PromptText = '', [switch]$Blank) {
     $v = Invoke-GenLab '/get_his_data' @{ his_data_id = $Id }
-    $pr = @(Invoke-GenLab '/get_available_prompts' @{ user_id = $v.user_id; medical_specialty = $v.medical_specialty; generation_preset = $v.generation_preset }) |
-        Where-Object { $_.short_name -eq $PromptName } | Select-Object -First 1
-    if (-not $pr) { throw "GenLab 找不到名為「$PromptName」的提示詞，請先在 GenLab 建立。" }
+    if ($Blank) { Assert-GenLabBlank $v }
+    $prompts = @(Invoke-GenLab '/get_available_prompts' @{ user_id = $v.user_id; medical_specialty = $v.medical_specialty; generation_preset = $v.generation_preset })
+    if ($PromptText) { $pr = $prompts | Select-Object -First 1; if (-not $pr) { throw 'GenLab 這筆資料沒有可用的提示詞。' }; $text = $PromptText }
+    else {
+        $pr = $prompts | Where-Object { $_.short_name -eq $PromptName } | Select-Object -First 1
+        if (-not $pr) { throw "GenLab 找不到名為「$PromptName」的提示詞，請先在 GenLab 建立。" }
+        $text = $pr.text
+    }
     $docs = @($v.reference_documents)
     $ui = $docs | Where-Object { $_.title -eq 'User Input' } | Select-Object -First 1
-    if ($ui) { $ui.text = $UserInput } else { $docs = @([pscustomobject]@{ title = 'User Input'; text = $UserInput }) + $docs }
-    [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = $pr.text; prompt_id = $pr._id })
-    [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000)
+    if (-not $ui) { $ui = [pscustomobject]@{ title = 'User Input'; text = '' }; $docs = @($ui) + $docs }
+    $ui.text = $UserInput
+    [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = $text; prompt_id = $pr._id })
+    try { [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000) }
+    finally {
+        if ($Blank) { $ui.text = ''; try { [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = ''; prompt_id = '' }) } catch {} }
+    }
 }
+
+# 空白資料：除了 User Input，其他參考文件（Lab / Exam / Consultation）都不能有實質內容
+function Assert-GenLabBlank($V) {
+    $full = @($V.reference_documents | Where-Object { $_.title -ne 'User Input' -and "$($_.text)".Trim().Length -gt 50 })
+    if ($full.Count) { throw "這筆 GenLab 資料不是空白的（含 $(($full | ForEach-Object { $_.title }) -join '、')），AI 會混進那位病人的資料。請改用沒有匯入任何資料的網址。" }
+}
+function Get-GenLabIdFromText([string]$T) { $m = [regex]::Match($T, '(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])'); if ($m.Success) { $m.Value } else { '' } }

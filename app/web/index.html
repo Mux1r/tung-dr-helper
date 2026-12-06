@@ -360,6 +360,11 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
       <div class="glass card"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
       <div class="glass card" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
+      <div class="glass card"><div class="label">院內 AI（GenLab）</div>
+        <div class="checks"><label><input type="checkbox" id="admNoGmr">不匯入GMR，用空白資料產生（出院病人叫不出 GMR 時）</label></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><input id="genlabUrl" style="flex:1;min-width:260px" placeholder="空白資料網址：https://gmr.sltung.com.tw/genlab/?his_data_id=…" spellcheck="false">
+          <button class="small" id="genlabSave"><svg class="i"><use href="#save"/></svg>儲存</button></div>
+        <div class="msg" id="genlabMsg" style="margin-top:6px">空白資料＝沒有匯入任何病人資料的 GenLab 網址；出院病人和「作業填寫」的院內 AI 都用它。</div></div>
     </section>
 
     <!-- ── 作業填寫 ── -->
@@ -515,7 +520,7 @@ function admView(step) {
   var pt = (patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>') + '<br>', msg = errMsg($('#admMsg'));
   var reread = L('click:#ptRefresh', '重新讀取病人');
   if (step === 0 && running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集病人資料中', data: pt + esc(collectNow || '準備中…') + '<br>請勿操作滑鼠與鍵盤' };
-  var bAi = B('click:#admAi', '院內 AI 產生', 'spark'), bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
+  var bAi = B('click:#admAi', $('#admNoGmr').checked ? '院內 AI 產生（不匯入GMR）' : '院內 AI 產生', 'spark'), bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
   if (step === 0) return { title: '填寫內容', msg: msg, primary: admCollected ? bImport : bAi, secondary: admCollected ? [bAi, bCollect] : [bCollect, bImport],
     data: pt + '已填寫：' + esc(filled.join('、') || '（無）') + '<br>按「院內 AI 產生」自動完成；或「收集病人資料並複製」貼到其他 AI，複製回覆後按「從剪貼簿匯入」<br>' + promptChecks(),
     links: [L('edit', '逐欄編輯'), L('skip', '不填寫，直接貼上'), reread] };
@@ -888,12 +893,21 @@ $('#admCollect').onclick = function () {
 };
 // 院內 AI 產生：同一支背景工作多做「匯入GMR → GenLab AI 摘要」，完成時結果在剪貼簿，接著自動匯入
 $('#admAi').onclick = function () {
-  refreshPatient().then(function (pt) {
+  var noGmr = $('#admNoGmr').checked;
+  (noGmr ? Promise.resolve(true) : refreshPatient()).then(function (pt) {   // 不匯入GMR 不需要開入院記錄
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」', 'bad'); return; }
     collectNow = ''; collectNotes = []; taskName = '院內 AI 產生';
     setMsg($('#admMsg'), '院內 AI 產生中…請勿操作滑鼠與鍵盤', '');
-    startTask({ kind: 'genlab' }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    startTask({ kind: 'genlab', noGmr: noGmr }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
+};
+$('#admNoGmr').onchange = renderGuide;
+api('GET', '/api/genlab').then(function (c) { if (c.blankId) $('#genlabUrl').value = 'https://gmr.sltung.com.tw/genlab/?his_data_id=' + c.blankId; }, function () {});
+$('#genlabSave').onclick = function () {
+  $('#genlabSave').disabled = true; setMsg($('#genlabMsg'), '檢查中…', '');
+  api('POST', '/api/genlab', { url: $('#genlabUrl').value }).then(function (c) {
+    setMsg($('#genlabMsg'), c.blankId ? '已儲存，確認是空白資料。' : '已清除。', 'ok');
+  }, function (e) { setMsg($('#genlabMsg'), e.message, 'bad'); }).then(function () { $('#genlabSave').disabled = false; });
 };
 var COLLECT_STEPS = [];
 function onCollectLine(type, p) {
@@ -920,7 +934,7 @@ function onCollectLine(type, p) {
 }
 renderPromptChecks();
 $('#admNext').onclick = function () {
-  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admStepsCard').hidden = true; selectAdm('CC');
+  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admNoGmr').checked = false; $('#admStepsCard').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空（個人歷史恢復預設）。請於住院醫囑系統開啟下一位病人的入院記錄，填寫內容後按「貼到入院記錄」。');
   refreshPatient();
 };

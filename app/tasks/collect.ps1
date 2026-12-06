@@ -18,6 +18,7 @@ param(
     [string]$PromptFile = '',
     [switch]$GenLab,
     [string]$PromptName = 'AI_ADM',
+    [string]$HisDataId = '',   # 有給：不匯入GMR，直接用這筆「空白資料」產生（出院病人叫不出 GMR 時）；不需要開入院記錄
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = ''   # 童童醫師助手統一會傳，這支用不到
 )
@@ -33,7 +34,7 @@ function Emit([string]$Type, [string]$Payload) {
     Write-Host "$Type`t$Payload"
 }
 function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now, $Msg) }
-$Steps = if ($GenLab) { @('基本資料', '手術紀錄', '門急診紀錄', '匯入GMR', 'AI 摘要') } else { @('基本資料', '手術紀錄', '門急診紀錄', '複製到剪貼簿') }
+$Steps = if ($GenLab -and $HisDataId) { @('基本資料', '手術紀錄', '門急診紀錄', 'AI 摘要') } elseif ($GenLab) { @('基本資料', '手術紀錄', '門急診紀錄', '匯入GMR', 'AI 摘要') } else { @('基本資料', '手術紀錄', '門急診紀錄', '複製到剪貼簿') }
 function Step([int]$I, [string]$State, [string]$Msg = '') { Emit 'ITEM' "$I`t$State`t$Msg" }
 
 if (-not ('CollectW32' -as [type])) {
@@ -81,7 +82,7 @@ try {
     $script:MdiH = [IntPtr]$frame.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'MDIClient'))).Current.NativeWindowHandle
     $pt = Get-MoPatient $frame
     if (-not $pt.Chart) { throw '住院醫囑系統讀不到病人，請先開啟病人。' }
-    if ($GenLab) {   # 匯入GMR 要從入院記錄的工具列進去，先確認有開，免得收集完才失敗
+    if ($GenLab -and -not $HisDataId) {   # 匯入GMR 要從入院記錄的工具列進去，先確認有開，免得收集完才失敗
         $admForm = $frame.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')))
         if (-not $admForm) { throw '住院醫囑系統沒有開「入院記錄」，請先開啟後再試一次。' }
     }
@@ -179,16 +180,21 @@ try {
     }
 
     if ($GenLab) {
-        # 3 匯入GMR → 4 GenLab AI 摘要
-        Step 3 running
-        $id = Invoke-MoGmrImport $admForm { param($m) Log $m }
-        Step 3 ok '已匯入 GMR'
-        Step 4 running
-        Log "院內 AI 以「$PromptName」提示詞產生中，約需 20 秒…"
-        $res = Invoke-GenLabSummary $id $out.ToString().TrimEnd() $PromptName
+        # 3 匯入GMR（或用空白資料）→ GenLab AI 摘要
+        $ai = 3
+        if ($HisDataId) { $id = $HisDataId }
+        else {
+            Step 3 running
+            $id = Invoke-MoGmrImport $admForm { param($m) Log $m }
+            Step 3 ok '已匯入 GMR'
+            $ai = 4
+        }
+        Step $ai running
+        Log "院內 AI 以「$PromptName」提示詞產生中$(if ($HisDataId) { '（不匯入GMR，用空白資料）' })，約需 20 秒…"
+        $res = Invoke-GenLabSummary $id $out.ToString().TrimEnd() $PromptName -Blank:([bool]$HisDataId)
         if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
         [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
-        Step 4 ok "$($res.Length) 字"
+        Step $ai ok "$($res.Length) 字"
         Log "完成，院內 AI 已產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
         Emit 'STATE' 'done'
         return

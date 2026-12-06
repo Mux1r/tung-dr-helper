@@ -12,6 +12,7 @@ $Dir = Split-Path -Parent $PSScriptRoot
 Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
+. (Join-Path $Dir 'lib\genlab.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
 $AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value
 
@@ -238,8 +239,29 @@ function Invoke-Roster($Ctx, [string]$Route, [string]$Origin) {
             if ($Origin -ne 'https://eip.sltung.com.tw') { throw '名單只能從 EIP 更新' }
             return (Save-Roster (Read-Body $Ctx))
         }
+        'POST /roster/genlab' {
+            # 作業填寫面板：提示詞 + 病人資訊交給院內 AI（用設定的空白資料），回傳 AI 的回覆
+            if ($Origin -ne 'https://cdp.sltung.com.tw') { throw '只能從職涯作業系統使用' }
+            $b = Read-Body $Ctx
+            $id = (Get-GenLabCfg).blankId
+            if (-not $id) { throw '還沒設定院內 AI 的空白資料網址：請到童童醫師助手「入院記錄」頁最下方設定。' }
+            if (-not ([string]$b.input).Trim()) { throw '請先貼上病人資訊' }
+            return @{ text = (Invoke-GenLabSummary $id ([string]$b.input) -PromptText ([string]$b.prompt) -Blank) }
+        }
     }
     $null
+}
+
+# ── 院內 AI（GenLab）：空白資料（沒有匯入任何病人資料的 his_data），出院病人和作業填寫用；存在 data\genlab.json，不進 GitHub ──
+$GenLabCfgFile = Join-Path $Dir 'data\genlab.json'
+function Get-GenLabCfg { $c = $null; if (Test-Path $GenLabCfgFile) { try { $c = ConvertFrom-Json ([IO.File]::ReadAllText($GenLabCfgFile, $Utf8)) } catch {} }; [ordered]@{ blankId = $(if ($c) { [string]$c.blankId } else { '' }) } }
+function Set-GenLabCfg([string]$Url) {
+    $id = Get-GenLabIdFromText $Url
+    if ($Url.Trim() -and -not $id) { throw '網址裡找不到 his_data_id（24 碼英數字）' }
+    if ($id) { Assert-GenLabBlank (Invoke-GenLab '/get_his_data' @{ his_data_id = $id }) }   # 讀不到或不是空白就擋下
+    New-Item -ItemType Directory -Force (Split-Path $GenLabCfgFile) | Out-Null
+    [IO.File]::WriteAllText($GenLabCfgFile, (ConvertTo-Json -Compress -InputObject ([ordered]@{ blankId = $id })), $Utf8)
+    Get-GenLabCfg
 }
 
 function Invoke-Api($Ctx, [string]$Route) {
@@ -281,9 +303,15 @@ function Invoke-Api($Ctx, [string]$Route) {
                 }
                 'genlab' {
                     # 院內 AI：收集病人資料 → 匯入GMR → GenLab 產生入院病歷，完成時結果放進剪貼簿，網頁接著自動匯入
-                    $pt = @(Get-AdmPatients)[0]
-                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
-                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
+                    if ($b.noGmr) {   # 出院病人：不匯入GMR，用空白資料
+                        $id = (Get-GenLabCfg).blankId
+                        if (-not $id) { throw '還沒設定空白資料網址（入院記錄頁最下方「院內 AI」）' }
+                        Start-Task '院內 AI 產生' 'tasks\collect.ps1' "-GenLab -HisDataId $id"
+                    } else {
+                        $pt = @(Get-AdmPatients)[0]
+                        if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
+                        Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
+                    }
                 }
                 default { throw '不認得的工作' }
             }
@@ -311,6 +339,8 @@ function Invoke-Api($Ctx, [string]$Route) {
             return $found
         }
         'GET /api/roster' { return (Get-RosterInfo) }
+        'GET /api/genlab' { return (Get-GenLabCfg) }
+        'POST /api/genlab' { return (Set-GenLabCfg ([string](Read-Body $Ctx).url)) }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
