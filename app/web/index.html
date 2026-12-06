@@ -366,17 +366,12 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>無法安裝擴充功能時，改用書籤：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
-        <div class="glass card step wide" data-step="2"><div class="n">2</div><div><h3>開啟待填表單</h3><p>於職涯作業系統開啟待辦中的表單，待頁面載入完成。登入需驗證碼時，請至院內信箱查看。</p><div class="btns"><button class="btn" data-open="cdp" id="cdpSite"><svg class="i"><use href="#globe"/></svg>職涯作業系統</button><button class="btn2" data-open="mail"><svg class="i"><use href="#mail"/></svg>院內信箱</button></div></div></div>
-        <div class="glass card step"><div class="n">3</div><div><h3>開啟面板並產生內容</h3><p>點書籤後，面板顯示於頁面右下角（擴充功能會自動開啟）。首次使用請填寫個人資訊與科別提示（之後會保留），貼上病人資訊後按「院內 AI 產生」（表單種類與住診／門診由系統判斷）；或按「複製 AI 提示詞」貼至其他 AI。</p></div></div>
-        <div class="glass card step"><div class="n">4</div><div><h3>確認預覽</h3><p>院內 AI 產生的 JSON 會自動放入面板（使用其他 AI 時請貼回），下方逐題列出填入內容（無法對應的選項會標示），確認後按「確認無誤，填入」。</p></div></div>
-        <div class="glass card step wide"><div class="n">5</div><div><h3>檢查後自行送出</h3><p>暫存與送出均須自行按下。已有內容的欄位不會被覆蓋；教師職級一律為主治醫師。</p></div></div>
-        <div class="glass card wide"><div class="label">導師名單（導師輔導紀錄表用）<button class="small" data-open="eip" style="margin-left:auto"><svg class="i"><use href="#dl"/></svg>更新導師名單</button></div><div style="font-size:13px;color:var(--ink2)"><span id="rosterInfo">尚未下載</span><br>按「更新導師名單」將開啟 EIP 員工手機查詢，於該頁點書籤即可下載全院名單，僅存於本機，不會上傳。之後於導師輔導紀錄表點書籤，會依導師姓名帶入導師代號與聯絡分機；查無資料時將自動開啟 EIP 更新。</div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，其餘操作皆於面板進行，送出須自行按下。<br>無法安裝擴充功能時，改用書籤：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
+        <div class="glass card wide"><div class="label">導師名單（導師輔導紀錄表用）<button class="small" data-open="eip" style="margin-left:auto"><svg class="i"><use href="#dl"/></svg>更新導師名單</button></div><div style="font-size:13px;color:var(--ink2)"><span id="rosterInfo">尚未下載</span><br>由擴充功能自動下載（開啟 EIP 員工手機查詢即下載），僅存於本機，不會上傳；導師輔導紀錄表會依導師姓名帶入導師代號與聯絡分機，查無資料時自動更新。</div></div>
         <div class="glass card wide"><div class="label">院內 AI（GenLab）空白資料</div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="genlabUrl" style="flex:1;min-width:260px" placeholder="https://gmr.sltung.com.tw/genlab/?his_data_id=…" spellcheck="false">
             <button class="small" id="genlabSave"><svg class="i"><use href="#save"/></svg>儲存</button></div>
           <div class="msg" id="genlabMsg" style="margin-top:6px">面板的「院內 AI 產生」使用這筆沒有匯入任何病人資料的 GenLab 網址；儲存時會確認它是空白的。產生時童童醫師助手須開著。</div></div>
-        <div class="glass card wide"><div class="label">注意事項</div><div style="font-size:13px;color:var(--ink2)">面板上的「浮動視窗」可固定於最上層；CDP 分頁關閉或換頁時會一併關閉。<br><span style="color:var(--warn)">CDP 頁面每 10 秒自動儲存變更，按下「填入」後內容即已存入 CDP。</span></div></div>
       </div>
     </section>
 
@@ -473,12 +468,12 @@ function updateSteps() {
   stepper($('#stepsAdm'), [['填寫內容', '逐欄填寫，或複製提示詞給 AI，再將 AI 整理的內容「從剪貼簿匯入」'], ['貼上', '確認自動帶入項目後按「貼到入院記錄」；貼上前會重新讀取病人'], ['檢查並換下一位', '於住院醫囑系統檢查後自行按暫存或完成；換人請按「下一位病人」']], ad);
   // 作業填寫
   var bm = false; try { bm = localStorage.getItem('bmOpened') === '1'; } catch (e) {}
-  main.querySelectorAll('[data-step]').forEach(function (c) { c.classList.toggle('cur', c.dataset.step === (bm ? '2' : '1')); });
+  main.querySelectorAll('[data-step]').forEach(function (c) { c.classList.toggle('cur', !bm); });
   renderGuide();
   if (running) return;   // 執行中不提示要按什麼
   if (page === 'work') hot = ['#otPreview', '#otRun', null][ot];
   if (page === 'adm') hot = [admCollected ? '#admImport' : '#admAi', '#admRun', '#admNext'][ad];
-  if (page === 'cdp') hot = bm ? '#cdpSite' : '#cdpBm';
+  if (page === 'cdp') hot = bm ? null : '#cdpExt';
   if (page === 'about') hot = $('#updApply').disabled ? '#updCheck' : '#updApply';
   if (hot && $(hot) && !$(hot).disabled) $(hot).classList.add('hot');
 }
@@ -487,7 +482,7 @@ function updateSteps() {
 // 按鈕大多是「代按」完整版面裡對應的按鈕（click:#id），所以流程、確認框、檢查都跟完整版面一樣
 var pip = null, guideFn = 'adm', admSkip = false;
 try { guideFn = localStorage.getItem('guideFn') || 'adm'; } catch (e) {}
-var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 3, ot: 3, cdp: 2 };
+var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 3, ot: 3, cdp: 1 };
 function docs() { return pip ? [document, pip.document] : [document]; }
 function guideHtml(inPip) {
   return '<div class="guide glass" data-guide><div class="gin">' +
@@ -573,12 +568,12 @@ function otView(step) {
                  '<br>請至出勤系統「已申請資料」核對，如有錯誤請按「取消申請」' };
 }
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
-function cdpNat() { return bmInstalled() ? 1 : 0; }
-function cdpView(step) {
-  if (step === 0) return { title: '安裝擴充功能', primary: B('click:#cdpExt', '安裝擴充功能', 'dl'), links: [L('click:#cdpBm', '改用書籤')].concat(bmInstalled() ? [] : [L('bmDone', '已安裝')]),
-                           data: '僅需一次。按下後以 Chrome 開啟安裝說明，依頁面步驟：<br>複製網址開啟擴充功能頁 →「開發人員模式」→「載入未封裝項目」→ 貼上資料夾路徑 →「選擇資料夾」' };
-  return { title: '開啟表單', primary: B('click:#cdpSite', '職涯作業系統', 'globe'), links: [L('open:mail', '院內信箱（驗證碼）'), L('open:eip', '更新導師名單')],
-           data: '於職涯作業系統開啟待辦中的表單，面板會自動顯示於右下角（使用書籤者請點書籤）<br>貼上病人資訊 →「院內 AI 產生」→ 確認預覽 → 填入；表單種類與住診／門診由系統判斷<br><span class="warn">送出須自行按下</span>' };
+function cdpNat() { return 0; }   // 只有安裝一步，其餘在網頁的擴充功能裡做
+function cdpView() {
+  if (!bmInstalled()) return { title: '安裝擴充功能', primary: B('click:#cdpExt', '安裝擴充功能', 'dl'), links: [L('click:#cdpBm', '改用書籤'), L('bmDone', '已安裝')],
+                               data: '僅需一次。按下後以 Chrome 開啟安裝說明，依頁面步驟：<br>複製網址開啟擴充功能頁 →「開發人員模式」→「載入未封裝項目」→ 貼上資料夾路徑 →「選擇資料夾」' };
+  return { title: '已安裝', links: [L('click:#cdpExt', '重新安裝'), L('click:#cdpBm', '改用書籤')],
+           data: '於 Chrome 工具列按擴充功能圖示，開啟職涯作業系統或院內信箱；開啟教學表單後面板自動顯示，其餘操作皆於面板進行<br><span class="warn">送出須自行按下</span>' };
 }
 var GUIDE = { adm: [admNat, admView], ot: [otNat, otView], cdp: [cdpNat, cdpView] };
 function curFn() { return running ? (taskName === '入院記錄' || isCollectTask(taskName) ? 'adm' : 'ot') : guideFn; }   // 執行中固定顯示正在跑的那個（收集病人資料、院內 AI 產生也屬入院）
