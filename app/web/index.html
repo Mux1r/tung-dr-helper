@@ -137,6 +137,62 @@ textarea{resize:vertical}
 .row{display:flex;align-items:center;gap:14px}
 .row .t{flex:1}.row .t b{display:block;font-size:14px}.row .t small{font-size:13px;color:var(--ink2)}
 .list{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+/* 完整版面＝看細節、改設定的地方：不包卡片，只有表格、編輯區、紀錄有邊框；
+   每頁只有「現在該按的那顆」是實心大按鈕（.hot，跟著步驟換），其他都是安靜的線框按鈕 */
+.app main{gap:0;padding:4px 28px 28px 20px}
+.app .page{gap:22px;max-width:1080px}
+.app .head{padding:10px 0 0}
+.app .head h1{font-size:24px;letter-spacing:0}
+.app .glass.card{background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;padding:0}
+.app .label{font-size:14px;font-weight:700;letter-spacing:0;color:var(--ink);margin:0 0 10px}
+.app .label .r{font-weight:400;color:var(--ink2);font-size:12px}
+.app .tabs{display:flex;gap:28px;padding:0;border-radius:0;background:none;border-bottom:1px solid var(--line);margin-top:-8px}
+.app .tabs button{padding:8px 0 10px;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:15px;font-weight:500;color:var(--ink2)}
+.app .tabs button:hover{background:none;color:var(--ink)}
+.app .tabs button[aria-selected=true]{background:none;box-shadow:none;border-bottom-color:var(--accent);color:var(--ink);font-weight:700}
+.app .stepper{flex-wrap:wrap;align-items:center;gap:0;row-gap:8px}
+.app .stepper li{flex:none;align-items:center;gap:8px;padding:0;border:0;border-radius:0;background:none;color:var(--ink2)}
+.app .stepper li+li:not(.sthint)::before{content:"";width:44px;height:1px;background:var(--line);margin:0 12px}
+.app .stepper .n{width:22px;height:22px;font-size:12px}
+.app .stepper b{font-size:14px;font-weight:500;color:inherit}
+.app .stepper small{display:none}
+.app .stepper li.cur{background:none;color:var(--ink)}
+.app .stepper li.cur b{color:var(--ink);font-weight:700}
+.app .stepper li.done b{color:var(--ink2)}
+.app .stepper .sthint{flex-basis:100%;font-size:13px;color:var(--ink2)}
+.app .tiles{display:flex;flex-wrap:wrap;gap:6px 32px}
+.app .tile{background:none;border:0;border-radius:0;padding:0;gap:8px;align-items:baseline;color:var(--ink2)!important}
+.app .tile .ic{display:none}
+.app .tile>div{display:flex;align-items:baseline;gap:8px}
+.app .tile small{font-size:13px}
+.app .tile b{font-size:20px}.app .tile b.t{font-size:15px}
+.app .btns{gap:6px}
+.app .btn,.app .btn2{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:500}
+.app .btn:not(:disabled):hover,.app .btn2:not(:disabled):hover{background:var(--tile-hover);border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.app .btn.hot,.app .btn2.hot,.app .small.hot{height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--accent);font-size:14px;background:var(--accent);color:var(--accfg);font-weight:700;box-shadow:0 4px 14px -6px var(--accent)}
+.app .btn.hot:not(:disabled):hover,.app .btn2.hot:not(:disabled):hover,.app .small.hot:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));border-color:transparent}
+.app .hot::after{display:none}
+.app .btns .hot{order:-1}
+.app [data-tabpanel]{gap:24px!important}
+.app .scroll{border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.app .scroll th{background:var(--surface)}
+.app .grid2{gap:28px}
+.app .hint{margin-top:8px}
+.app .ck{background:none;border:0;padding:4px 0}
+.app .checks{gap:4px 16px}
+.app .pt .av{width:36px;height:36px}
+.app .steps{grid-template-columns:1fr;gap:20px;max-width:760px}
+.app .step .n{width:26px;height:26px;border-radius:50%;font-size:13px;background:var(--track);color:var(--ink2)}
+.app .step.cur .n{background:var(--accent);color:var(--accfg)}
+.app .step h3{font-size:15px}
+.app .step .btns{margin-top:10px}
+.more{border-top:1px solid var(--line);padding-top:12px}
+.more>summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;width:max-content}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(-45deg);transition:transform 150ms}
+.more[open]>summary::before{transform:rotate(45deg)}
+.more>summary:hover{color:var(--accent)}
+.more>*:not(summary){margin-top:14px}
 /* 精簡版面（預設）和懸浮視窗：一步一顆按鈕；用容器查詢跟著視窗大小排，很矮時縮成一行 */
 #guideMain{display:none}
 body.compact .app{display:none}
@@ -238,8 +294,8 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         
       </div>
       <div class="tabs" role="tablist" aria-label="加班與班表">
-        <button role="tab" data-tab="ot" aria-selected="true"><span class="ic"><svg class="i"><use href="#brief"/></svg></span><span><b>值班加班申請</b><small>找出值班日，自動填加班單</small></span></button>
-        <button role="tab" data-tab="sch" aria-selected="false"><span class="ic"><svg class="i"><use href="#cal"/></svg></span><span><b>班表</b><small>讀取這個月的班表、匯出 CSV</small></span></button>
+        <button role="tab" data-tab="ot" aria-selected="true" title="找出值班日，自動填加班單">值班加班申請</button>
+        <button role="tab" data-tab="sch" aria-selected="false" title="讀取這個月的班表、匯出 CSV">班表</button>
       </div>
       <div data-tabpanel="ot" style="display:flex;flex-direction:column;gap:12px">
         <ol class="stepper" id="stepsOt" aria-label="步驟"></ol>
@@ -263,7 +319,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
             <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「執行」或「只預覽」後，這裡會列出每一筆。</div></div></div>
           <div class="glass card"><div class="label">執行紀錄<button class="small" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
         </div>
-        <div class="glass card"><div class="label">加班設定</div>
+        <details class="more"><summary>加班設定</summary>
           <form class="form" id="setForm">
             <label for="sKind">加班類別</label><select id="sKind"></select>
             <label for="sReason">加班理由</label><input type="text" id="sReason">
@@ -272,7 +328,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
             <span></span><div class="btns"><button class="btn" type="submit"><svg class="i"><use href="#save"/></svg>套用</button><span class="msg" id="setMsg"></span></div>
           </form>
           <div class="hint">時間格式 17:30 或 1730；24:00 代表當天午夜。設定只在這次開啟有效，關閉後恢復預設。值班日的判斷：當天是 9076，且隔天是 906 或 908。</div>
-        </div>
+        </details>
       </div>
       <div data-tabpanel="sch" hidden style="flex-direction:column;gap:12px">
         <ol class="stepper" id="stepsSch" aria-label="步驟"></ol>
@@ -283,7 +339,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         </div>
         <div class="glass card"><div class="label">班表<span class="r" id="schMonth">尚未讀取（關閉程式後不保留）</span></div>
           <div class="scroll" style="max-height:440px"><table><thead><tr><th>日期</th><th>星期</th><th>班別</th><th>值班</th><th>說明</th></tr></thead><tbody id="schRows"></tbody></table></div></div>
-        <div class="glass card"><div class="label">班別代碼</div><table><tbody id="shiftRows"></tbody></table></div>
+        <details class="more"><summary>班別代碼對照</summary><table><tbody id="shiftRows"></tbody></table></details>
       </div>
     </section>
 
@@ -398,7 +454,7 @@ var lastOt = '';   // 這次開啟最後跑的是 Preview 還是 Apply
 function stepper(el, steps, cur) {
   el.innerHTML = steps.map(function (st, i) {
     return '<li class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><span class="n">' + (i < cur ? '✓' : i + 1) + '</span><span><b>' + esc(st[0]) + '</b><small>' + esc(st[1]) + '</small></span></li>';
-  }).join('');
+  }).join('') + (steps[cur] ? '<li class="sthint">' + esc(steps[cur][1]) + '</li>' : '');
 }
 function admTouched() { return S && Object.keys(S.adm.fields).some(function (k) { return adm[k].trim() && adm[k] !== (S.adm.defaults[k] || ''); }); }
 function updateSteps() {
@@ -423,6 +479,7 @@ function updateSteps() {
   if (page === 'work' && tab && tab.tab === 'sch') hot = ['#schRead', '#schExport'][sch];
   if (page === 'adm') hot = ['#ptRefresh', '#admImport', '#admRun', '#admNext'][ad];
   if (page === 'cdp') hot = bm ? '#cdpSite' : '#cdpBm';
+  if (page === 'about') hot = $('#updApply').disabled ? '#updCheck' : '#updApply';
   if (hot && $(hot) && !$(hot).disabled) $(hot).classList.add('hot');
 }
 
@@ -798,7 +855,7 @@ function checkUpdateQuiet(n) {
     if (!r || !r.ok || r.latest) return;
     $('#updList').innerHTML = r.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     setMsg($('#updMsg'), '有新版，按「立即更新」會裝這些改動', 'warn'); $('#updApply').disabled = false;
-    document.getElementById('newDot').hidden = false;
+    document.getElementById('newDot').hidden = false; updateSteps();
   }, function () {});
 }
 $('#updCheck').onclick = function () {
@@ -809,6 +866,7 @@ $('#updCheck').onclick = function () {
     $('#updList').innerHTML = r.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     if (r.latest) setMsg($('#updMsg'), '已經是最新版', 'ok');
     else { setMsg($('#updMsg'), '有新版，按「立即更新」會裝這些改動', 'warn'); $('#updApply').disabled = false; document.getElementById('newDot').hidden = false; }
+    updateSteps();
     renderVersion(S.version);
   }, function (e) { updBusy(false, e.message); });
 };
