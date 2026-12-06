@@ -88,15 +88,15 @@ function cdpFill(mode) {
     keys = [].concat(keys);
     for (var i = 0; i < keys.length; i++) { var v = data[keys[i]]; if (v !== undefined && v !== null && v !== '') return v; }
   }
-  // 住診還是門診：JSON 的「類別」優先（AI 照提示詞寫的），沒有就用上次選的
-  function recKind(data, cfg) {
+  // 住診還是門診：看 JSON 的「類別」（AI 依病人資訊判斷），沒寫就當住診
+  function recKind(data) {
     var c = norm(data && data['類別']);
-    return c.indexOf('門診') >= 0 ? 'opd' : c.indexOf('住診') >= 0 ? 'ipd' : (cfg.lastRec || 'ipd');
+    return c.indexOf('門診') >= 0 ? 'opd' : 'ipd';
   }
   function valueFor(f, data, cfg) {
     if (f.fixed) return f.fixed;
     if (f.cfg) return cfg[f.cfg];
-    if (f.derive === 'status') return recKind(data, cfg) === 'opd' ? '門診' : '病房';
+    if (f.derive === 'status') return recKind(data) === 'opd' ? '門診' : '病房';
     var v = f.json ? pick(data, f.json) : undefined;
     if (v === undefined && f.combine) {
       var parts = f.combine.map(function (k) { return pick(data, k); }).filter(function (x) { return x !== undefined; });
@@ -352,7 +352,7 @@ function cdpFill(mode) {
   }
 
   function fill(kind, data, cfg, dry) {
-    if (kind !== 'cex' && data['類別']) kind = recKind(data, cfg); // JSON 寫了住診／門診就照它
+    if (kind !== 'cex') kind = recKind(data); // 紀錄表：住診／門診照 JSON 的「類別」
     var spec = forms(kind);
     if (!spec.title.test(document.title)) throw new Error('這頁看起來不是「' + spec.label + '」表單（頁面標題：' + document.title + '），沒有填。');
     var all = rows();
@@ -364,12 +364,13 @@ function cdpFill(mode) {
     });
   }
 
-  // 給 AI 的提示詞：一份 JSON 同時給住診／門診紀錄和 mini-CEX 用。選項先從這一頁讀（換科也對得上），這頁沒有的題目用預設選項
+  // 給 AI 的提示詞：一份 JSON 同時給紀錄表（住診或門診由 AI 判斷）和 mini-CEX 用。選項先從這一頁讀（換科也對得上），這頁沒有的題目用預設選項
   function prompt(kind, cfg) {
-    var rk = kind === 'cex' ? (cfg.lastRec || 'ipd') : kind, all = rows(), keys = {};
-    keys['類別'] = '固定寫「' + (rk === 'opd' ? '門診' : '住診') + '」';
-    forms(rk).fields.concat(forms('cex').fields).forEach(function (f) {
-      if (f.extra) keys[f.extra] = rk === 'opd' ? '文字，例如「3人/5診間」' : '文字，病床號或手術室';
+    var all = rows(), keys = {};
+    keys['類別'] = '單選，擇一：住診／門診（依病人資訊判斷：門診看診的寫門診，住院或手術的寫住診）';
+    keys['病床號'] = '文字，住診才寫：病床號或手術室';
+    keys['個案數與診間'] = '文字，門診才寫，例如「3人/5診間」';
+    forms('ipd').fields.concat(forms('cex').fields).forEach(function (f) {
       var k = f.json && [].concat(f.json)[0];
       if (!k || keys[k] || f.combine) return;   // combine 的題目由別的鍵接起來，不用問 AI
       var hint, tr = findRow(all, f.q), labels = [];
@@ -383,7 +384,7 @@ function cdpFill(mode) {
       else hint = '文字';
       keys[k] = hint;
     });
-    var dept = cfg.dept || '本科', form = '臨床教學指導教學紀錄表（' + (rk === 'opd' ? '門診' : '住診') + '）」和搭配的「小型臨床演練與評量 mini-CEX';
+    var dept = cfg.dept || '本科', form = '臨床教學指導教學紀錄表（住診或門診）」和搭配的「小型臨床演練與評量 mini-CEX';
     return [
       '你是' + dept + '的臨床教師助理，要幫一位' + (cfg.rank || '住院醫師') + '填醫院的兩張教學表單「' + form + '」，同一位病人，兩張共用同一份 JSON。',
       '請根據我在最後提供的病人資訊，從' + dept + '的臨床角度寫出一筆具體的教學紀錄。'
@@ -413,7 +414,7 @@ function cdpFill(mode) {
   var old = document.getElementById('cdp-fill');
   if (old) { old.remove(); return; }
 
-  var cfg = loadCfg(), kind = /mini-?CEX/i.test(document.title) ? 'cex' : (cfg.lastRec || 'ipd');
+  var cfg = loadCfg(), kind = /mini-?CEX/i.test(document.title) ? 'cex' : 'ipd';   // 表單種類看頁面標題；住診／門診由 JSON 決定
   if (!cfg.rank) cfg.rank = '住院醫師';
   var box = document.createElement('div');
   box.id = 'cdp-fill';
@@ -441,8 +442,6 @@ function cdpFill(mode) {
     '#cdp-fill textarea{height:90px;font-family:Consolas,monospace;font-size:13px;resize:vertical}' +
     '#cdp-fill button{position:relative;font:inherit;font-size:14px;font-weight:500;color:var(--fg);background:transparent;border:1px solid var(--ctll);border-radius:999px;padding:7px 16px;cursor:pointer;line-height:1.4}' +
     '#cdp-fill button:not(:disabled):hover{border-color:var(--acc);color:var(--acc)}' +
-    '#cdp-fill .seg{display:flex;gap:4px;margin:0 0 10px;padding:4px;border-radius:12px;background:var(--track)}#cdp-fill .seg button{flex:1;border:0;border-radius:9px;padding:7px 0}' +
-    '#cdp-fill .seg button[aria-pressed=true]{background:var(--card);color:var(--acc);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.10)}' +
     '#cdp-fill .go{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:700;border-radius:12px;padding:9px 22px;font-size:15px}#cdp-fill .go:not(:disabled):hover{color:var(--accfg);filter:brightness(1.06)}' +
     '#cdp-fill .ib{border:0;padding:6px 10px;color:var(--fg2)}' +
     '#cdp-fill .hot{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 28%,transparent)}#cdp-fill .hot::after{content:"";position:absolute;top:-5px;right:-5px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--card)}' +
@@ -466,8 +465,7 @@ function cdpFill(mode) {
     '<label>工號（頁面沒帶入才用）<input data-c="empId"></label>' +
     '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label></div>' +
     '</details>' +
-    '<div class="card" data-s="1"><h4><span class="n">1</span>選表單、問 AI</h4>' +
-    '<div class="seg" role="group" aria-label="表單種類"><button type="button" data-k="ipd">住診紀錄</button><button type="button" data-k="opd">門診紀錄</button><button type="button" data-k="cex">mini-CEX</button></div>' +
+    '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI</h4>' +
     '<label>病人資訊（院內 AI 用）<textarea data-in spellcheck="false" style="height:70px;font-family:inherit" placeholder="貼上病人資訊，按「院內 AI 產生」直接產生 JSON"></textarea></label>' +
     '<div class="row" style="margin-top:8px"><button type="button" data-ai>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">紀錄表和 mini-CEX 共用</span></div></div>' +
     '<div class="card" data-s="2"><h4><span class="n">2</span>貼上 AI 回的 JSON</h4><textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea>' +
@@ -493,13 +491,6 @@ function cdpFill(mode) {
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg.rank = el.value; } // 舊版存的職級不在選單裡就用第一個
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
   });
-  function showKind() {
-    Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === kind)); });
-  }
-  Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function (b) {
-    b.addEventListener('click', function () { kind = b.dataset.k; if (kind !== 'cex') { cfg.lastRec = kind; saveCfg(cfg); } showKind(); preview(); });
-  });
-  showKind();
 
   var STATE = { '✅': ['s-ok', '會填入', '已填入'], '⏭': ['s-skip', '略過', '略過'], '⚠': ['s-warn', '注意', '注意'], '❌': ['s-bad', '填不了', '填不了'] };
   function render(res, done) {
@@ -558,7 +549,7 @@ function cdpFill(mode) {
       var text = $('[data-j]').value, res = fill(kind, parseJson(text), cfg, false), bad = render(res, true);
       var ok = res.filter(function (r) { return r[1] === '✅'; }).length;
       $('[data-f]').disabled = true; stepUi(0); // 改了 JSON 才能再填，避免連按
-      try { localStorage.setItem(LAST, JSON.stringify({ t: Date.now(), kind: kind, json: text })); } catch (e) { /* 存不了就算了 */ }
+      try { localStorage.setItem(LAST, JSON.stringify({ t: Date.now(), kind: kind === 'cex' ? 'cex' : recKind(parseJson(text)), json: text })); } catch (e) { /* 存不了就算了 */ }
       var next = kind === 'cex' ? '住診／門診紀錄' : 'mini-CEX';
       msg((!ok && !bad ? '一題都沒填：都已經有內容或沒有資料。' : bad ? '有 ' + bad + ' 題要手動看一下。暫存／送出請自己按。' : '填好了，檢查後自己按暫存或送出。') +
         '同一位病人的' + next + '：打開那張表點書籤，按「貼上剛才的 JSON」。', !!bad);

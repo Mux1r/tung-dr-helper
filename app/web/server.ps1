@@ -184,8 +184,8 @@ function Open-Thing([string]$What) {
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
         'bookmark' { Start-Process (Join-Path $Dir 'cdp\install.html') }
         'eip'      { Start-Process $EipRosterUrl }   # 員工手機查詢：點書籤下載導師名單
-        'extension' {   # 安裝擴充功能：打開擴充功能資料夾和 Chrome 的擴充功能頁（要用 Chrome 開，預設瀏覽器打不開 chrome://）
-            Start-Process explorer.exe (Join-Path $Dir 'extension')
+        'extension' {   # 安裝擴充功能：複製擴充功能資料夾路徑、用 Chrome 打開擴充功能頁（預設瀏覽器打不開 chrome://）
+            try { Set-Clipboard -Value (Join-Path $Dir 'extension') } catch { Start-Process explorer.exe (Join-Path $Dir 'extension') }   # 複製不了就改開資料夾
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }

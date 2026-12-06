@@ -76,9 +76,9 @@
 <div class="card">
   <h2>方式二：Chrome 擴充功能（全自動）</h2>
   <ol>
-    <li>Chrome 網址列輸入 <b>chrome://extensions</b> 按 Enter（童童醫師助手「作業填寫」頁的「安裝擴充功能」會幫你打開這頁和資料夾）。</li>
+    <li>Chrome 網址列輸入 <b>chrome://extensions</b> 按 Enter（童童醫師助手「作業填寫」頁的「安裝擴充功能」會幫你打開這頁並複製資料夾路徑）。</li>
     <li>打開右上角的<b>「開發人員模式」</b>。</li>
-    <li>按左上角<b>「載入未封裝項目」</b>，選這個資料夾：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
+    <li>按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」（路徑如下）：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
     <li>清單出現「童童醫師助手：作業填寫」就裝好了。點拼圖圖示把它<b>釘選</b>到工具列，按它＝點書籤。</li>
   </ol>
   <div class="sub" style="font-size:14px">裝好之後：打開 CDP 表單，面板自動出現；輔導紀錄表找不到導師時，會自動打開 EIP 下載名單、下載完自己關掉；童童醫師助手更新後，到 chrome://extensions 按擴充功能上的重新整理（↻），或重開 Chrome。<br>
@@ -97,7 +97,7 @@
   <ol>
     <li>到職涯作業系統打開要填的表單，等頁面載完，點書籤（裝了擴充功能會自動出現），右下角會出現面板。</li>
     <li>第一次先填個人資訊（科室、職級；姓名、工號頁面沒帶入才用），之後會記住。</li>
-    <li>選表單種類，按「複製 AI 提示詞」貼到 Claude 或 ChatGPT，後面接上病人資訊。選項是從這張表讀的，換科也對得上。</li>
+    <li>按「複製 AI 提示詞」（不用選表單，住診／門診由 AI 判斷）貼到 Claude 或 ChatGPT，後面接上病人資訊。選項是從這張表讀的，換科也對得上。</li>
     <li>把 AI 回的 JSON 貼回面板，下面會先列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。</li>
     <li>同一位病人的搭配表單（住診／門診紀錄 ↔ mini-CEX）不用再問 AI：打開那張表點書籤，按「貼上剛才的 JSON」。mini-CEX 的「病人主要問題」會用主訴＋教學目標與計畫；回覆老師的話同時填紀錄表的回覆和 mini-CEX 的學員意見，滿意度固定 ≧90。</li>
     <li>自己檢查一遍，<b>自己</b>按暫存或送出。</li>
@@ -112,7 +112,7 @@
 </div>
 
 <div class="card">
-  已經有內容的欄位（系統帶入的姓名、老師等，或你自己打的字）一律不覆蓋；教師職級一律主治醫師；選錯表單種類會擋下。<br>
+  已經有內容的欄位（系統帶入的姓名、老師等，或你自己打的字）一律不覆蓋；教師職級一律主治醫師。<br>
   <b>注意</b>：CDP 頁面本身每 10 秒會自動把變動存回伺服器當復原用，所以一按「填入」，內容就已經送到 CDP 了。
 </div>
 

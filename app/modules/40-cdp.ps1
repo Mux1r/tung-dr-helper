@@ -25,9 +25,9 @@ $btnCdpMail = New-Btn $st2 '院內信箱' 534 26 140 32 $Icon.Mail
 $btnCdpSite.Add_Click({ Start-Process $CdpSiteUrl })
 $btnCdpMail.Add_Click({ Start-Process $CdpMailUrl })
 
-$null = New-CdpStep 3 256 '點書籤，問 AI' '右下角會出現面板。第一次先填個人資訊（之後會記住），選表單種類，按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。'
+$null = New-CdpStep 3 256 '點書籤，問 AI' '右下角會出現面板。第一次先填個人資訊（之後會記住），按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。'
 $null = New-CdpStep 4 348 '貼回 JSON，看預覽再填入' '把 AI 回的 JSON 貼回面板，下面會列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。'
-$null = New-CdpStep 5 440 '自己檢查，自己送出' '填完看一遍，暫存和送出都要自己按。已經有內容的欄位不會被覆蓋；教師職級一律主治醫師；選錯表單種類會擋下。'
+$null = New-CdpStep 5 440 '自己檢查，自己送出' '填完看一遍，暫存和送出都要自己按。已經有內容的欄位不會被覆蓋；教師職級一律主治醫師。'
 
 $cardCdpNote = New-Card $pgCdp 24 532 690 148
 Add-CardHead $cardCdpNote $Icon.Info '小提醒'
