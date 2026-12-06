@@ -11,7 +11,12 @@ $AdmHeadings = @(
     @{ Key = 'DX';   Re = '疾病診斷|診斷|(Tentative\s*)?Diagnosis|Impression|(?-i:Dx|DX)' }
     @{ Key = 'PLAN'; Re = '住院診療計[畫劃]|診療計[畫劃]|Plan(\s*(&|and)\s*Goal)?' }
 )
+# 院內 AI（GenLab）的輸出會被轉成 HTML 實體（Horner's → Horner&#x27;s），還原成原本的字
+function ConvertFrom-HtmlEntity([string]$T) {
+    if ($T -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { [System.Net.WebUtility]::HtmlDecode($T) } else { $T }
+}
 function Import-AdmText([string]$Text) {
+    $Text = ConvertFrom-HtmlEntity $Text
     $found = @{}; $cur = $null; $buf = New-Object System.Text.StringBuilder
     foreach ($line in ($Text -split "`r?`n")) {
         $hit = $null

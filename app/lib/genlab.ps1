@@ -176,7 +176,12 @@ function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptNa
     if (-not $ui) { $ui = [pscustomobject]@{ title = 'User Input'; text = '' }; $docs = @($ui) + $docs }
     $ui.text = $UserInput
     [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = $text; prompt_id = $pr._id })
-    try { [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000) }
+    try {
+        $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000)
+        # 輸出層做了 HTML 轉義（' → &#x27;），還原成原本的字；作業填寫的 JSON 也靠這步才解析得了
+        if ($out -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { $out = [System.Net.WebUtility]::HtmlDecode($out) }
+        $out
+    }
     finally {
         if ($Blank) { $ui.text = ''; try { [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = ''; prompt_id = '' }) } catch {} }
     }
