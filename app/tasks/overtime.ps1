@@ -9,7 +9,7 @@
   程式資料夾裡不寫任何檔案（多人共用）：班表只回報給童童醫師助手，由使用者按「匯出」才存到「下載」資料夾。
   進度寫到 <WorkDir>\run.log（暫存資料夾，童童醫師助手關閉時刪掉），一行一筆「TYPE<TAB>內容」：
     LOG 訊息 / STATE running|paused|done|stopped|error / SCHEDULE 班表 json / PLAN json / ITEM 序號<TAB>狀態<TAB>說明
-  控制檔 <WorkDir>\control.txt：run / pause / stop（每筆之間檢查，不會停在一筆的中間）
+  控制檔 <WorkDir>\control.txt：run / pause / stop（讀班表時每天檢查、申請時每筆之間檢查，不會停在一筆的中間）
 #>
 param(
     [ValidateSet('Schedule', 'Preview', 'Apply')][string]$Action = 'Preview',
@@ -52,7 +52,8 @@ try {
 
     # ---------- 1. 讀班表 ----------
     Log '讀取排班表…'
-    $s = Read-OfcSchedule
+    $s = Read-OfcSchedule { (Get-Control) -eq 'stop' }
+    if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
     $codes = @{}; foreach ($r in $s.Rows) { $codes[(Format-IsoDate $r.Date)] = $r.Code }
     $blank = @($s.Rows | Where-Object { -not $_.Code })
     if ($blank.Count) { Log ('⚠ 讀不到班別：' + (($blank | ForEach-Object { Format-Roc $_.Date }) -join '、')) }
@@ -91,6 +92,7 @@ try {
     }
     function Set-RoundTime($It) { Set-OtTime $c.Start $It.Start; Set-OtTime $c.End $It.End; $script:curRound = $It.Round }
 
+    if ((Get-Control) -eq 'stop') { Log '已停止'; Emit 'STATE' 'stopped'; return }
     Log '開啟加班申請…'
     Initialize-Form
     $curRound = 0; $ok = 0; $fail = 0
