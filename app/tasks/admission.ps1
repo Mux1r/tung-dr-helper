@@ -65,6 +65,10 @@ function Select-MoPopupAll($Pop, [string]$Go) {
     $els = @(Get-MoDescendants $Pop.El)
     $lb = $els | Where-Object { $_.Current.ClassName -match 'ListBox' } | Select-Object -First 1
     $count = if ($lb) { [int][MoW32]::SendMessage([IntPtr]$lb.Current.NativeWindowHandle, 0x18B, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 }   # LB_GETCOUNT（已讀完才查）
+    if ($count -lt 0) {   # 檢查報告的清單是表格（讀不到筆數）：右邊的報告內容是空的＝這段時間沒有報告
+        $memo = $els | Where-Object { $_.Current.ClassName -match 'Memo' } | Select-Object -First 1
+        if ($memo) { $mt = [GenW32]::Text([IntPtr]$memo.Current.NativeWindowHandle); if ($mt -ne $null -and -not $mt.Trim()) { $count = 0 } }
+    }
     if ($count -eq 0) { [void](Close-MoPopupBy $Pop '取消' '{ESC}'); return 0 }
     [void](Invoke-MoPopupButton $Pop '全選')
     Start-Sleep -Milliseconds 600
