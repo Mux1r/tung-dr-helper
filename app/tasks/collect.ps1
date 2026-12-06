@@ -119,7 +119,7 @@ try {
 
     # 2 門急診紀錄
     Step 2 running
-    $today = Get-Date -Format 'yyyy/MM/dd'
+    $today = (Get-Date).ToString('yyyy/MM/dd', [Globalization.CultureInfo]::InvariantCulture)   # 這台電腦的日期格式是民國年，門急診系統顯示西元年
     function Find-Viewer {
         foreach ($p in @(Get-Process -Name osqrycli -ErrorAction SilentlyContinue)) {
             $pc = New-Object System.Windows.Automation.PropertyCondition($MoAE::ProcessIdProperty, [int]$p.Id)
