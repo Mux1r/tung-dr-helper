@@ -47,12 +47,11 @@ function Log([string]$Msg) { try { Add-Content $LogFile "[$(Get-Date -Format 'yy
 function Get-LocalSha { if (Test-Path $VersionFile) { "$(Get-Content $VersionFile -TotalCount 1)".Trim() } else { '' } }
 
 # 程式檔清單（路徑相對於外層）：除了 app\update\、.git\、捷徑、紀錄以外的檔案。
-# 外層的 住醫小幫手.ps1 只是給舊版接手用的轉接檔，新版不再裝回去（啟動時也會刪掉）
 function Get-ProgramFiles([string]$Base) {
     Get-ChildItem $Base -Recurse -File -Force | Where-Object {
         $rel = $_.FullName.Substring($Base.Length + 1)
         $rel -notlike 'app\update\*' -and $rel -notlike 'update\*' -and $rel -notlike '.git\*' -and $rel -notlike 'data\*' -and $rel -notlike 'app\data\*' -and
-        $rel -ne '住醫小幫手.ps1' -and $_.Extension -notin '.log', '.lnk', '.csv'
+        $_.Extension -notin '.log', '.lnk', '.csv'
     }
 }
 function Copy-Program([string]$From, [string]$To) {

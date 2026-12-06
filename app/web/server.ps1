@@ -137,9 +137,9 @@ function Invoke-Update([string]$Flag, [int]$MaxSec = 300) {
     $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NonInteractive -File `"$(Join-Path $Dir 'update.ps1')`" $Flag" -WindowStyle Hidden -PassThru
     $null = $p.WaitForExit($MaxSec * 1000)
 }
-function Get-UpdateCheck {
+$CheckUpdate = {   # 也丟到背景工作跑（開啟時檢查），所以參數都從外面傳進來
+    param($Repo, $Branch, $local)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $local = (Get-VersionInfo).sha
     try {
         $c = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/$Branch" -TimeoutSec 15
         $list = @()
@@ -149,6 +149,17 @@ function Get-UpdateCheck {
         if (-not $list) { $list = @("$("$($c.commit.author.date)".Substring(0, 10))　$(($c.commit.message -split "`n")[0])") }
         [ordered]@{ ok = $true; latest = ($c.sha -eq $local); list = $list }
     } catch { [ordered]@{ ok = $false; err = $_.Exception.Message } }
+}
+function Get-UpdateCheck { & $CheckUpdate $Repo $Branch (Get-VersionInfo).sha }
+# 開啟時在背景查一次，網頁用 /api/update/peek 來拿結果（GitHub 慢也不會卡住其他請求）
+$UpdPeek = $null; $UpdJob = try { Start-Job -ScriptBlock $CheckUpdate -ArgumentList $Repo, $Branch, (Get-VersionInfo).sha } catch { $null }
+function Get-UpdatePeek {
+    if ($script:UpdJob) {
+        if ($script:UpdJob.State -eq 'Running' -or $script:UpdJob.State -eq 'NotStarted') { return [ordered]@{ pending = $true } }
+        $r = @(Receive-Job $script:UpdJob -ErrorAction SilentlyContinue)[0]; Remove-Job $script:UpdJob -Force -ErrorAction SilentlyContinue; $script:UpdJob = $null
+        $script:UpdPeek = if ($r) { [ordered]@{ ok = [bool]$r.ok; latest = [bool]$r.latest; list = @($r.list); err = "$($r.err)" } } else { [ordered]@{ ok = $false; err = '背景檢查沒有結果' } }
+    }
+    if ($script:UpdPeek) { $script:UpdPeek } else { [ordered]@{ ok = $false; err = '沒有檢查' } }
 }
 
 # ── HTTP ──
@@ -290,6 +301,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
+        'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }
         'POST /api/update/rollback' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再還原' }; Invoke-Update '-Rollback'; return (Get-VersionInfo) }
         'POST /api/update/auto' { Invoke-Update $(if ((Read-Body $Ctx).on) { '-Install' } else { '-Uninstall' }) 30; return (Get-VersionInfo) }
