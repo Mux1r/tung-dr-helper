@@ -68,7 +68,7 @@ try {
     Connect-MoAdmission ([int64]$d.TargetHwnd) ([string]$d.Chart)
     $pt = Get-MoPatient $MoTop
     Log "入院記錄已找到（病歷號 $($pt.Chart)），開始貼上（執行中請勿動滑鼠鍵盤）"
-    if (-not (Enter-AdmTop)) { throw '無法點進主訴欄位' }
+    [void](Enter-AdmTop)   # 失敗時會丟出原因（叫不到最前面、被蓋住、游標沒停在主訴）
 
     # 0 主訴
     Step 0 running
