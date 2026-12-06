@@ -141,7 +141,7 @@ try {
         Log '開啟門急診就醫管理系統（Alt+4），載入需要一點時間…'
         # 從住院醫囑系統的病人主畫面按 Alt+4
         $ipd = $frame.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoipdfrm')))
-        if ($ipd) { [MoW32]::SendMessage($MdiH, 0x222, [IntPtr]$ipd.Current.NativeWindowHandle, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 300 }   # WM_MDIACTIVATE
+        if ($ipd) { [void](Set-MoMdiActive ([IntPtr]$ipd.Current.NativeWindowHandle)) }
         Send-MoShortcut '%4'
         for ($i = 0; $i -lt 60 -and -not $vw; $i++) { Start-Sleep -Milliseconds 500; $vw = Find-Viewer }
     }
@@ -150,16 +150,18 @@ try {
         function Get-Visit { $t = [MoW32]::Text($vw.Re); $m = [regex]::Match($t, '科別:\s*(\S+).*?(\d{4}/\d{2}/\d{2})'); @{ Text = $t; Dept = $m.Groups[1].Value; Date = $m.Groups[2].Value } }
         function Send-GridKey([int]$Vk, [int]$Times = 1) { for ($k = 0; $k -lt $Times; $k++) { [void][CollectW32]::PostMessage($vw.Grid, 0x100, [IntPtr]$Vk, [IntPtr]1); [void][CollectW32]::PostMessage($vw.Grid, 0x101, [IntPtr]$Vk, [IntPtr]0xC0000001) }; Start-Sleep -Milliseconds 1500 }
         function Move-Top { Send-GridKey 0x28; Send-GridKey 0x21 5 }   # 先下一筆再 PageUp 到最上面，確保右側內容跟著更新
-        $isChecked = { if ($vw.Ck -ne [IntPtr]::Zero) { [int][MoW32]::SendMessage($vw.Ck, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 } }
+        $isChecked = { if ($vw.Ck -ne [IntPtr]::Zero) { [int][MoW32]::SendMessage($vw.Ck, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 } }   # BM_GETCHECK 只是查詢
+        # 切換本科：BM_CLICK 會讓系統重新讀資料，用 PostMessage 排進佇列，等勾選狀態真的改變
+        function Switch-Dept { $was = & $isChecked; [void][MoW32]::PostMessage($vw.Ck, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); for ($t = 0; $t -lt 30 -and (& $isChecked) -eq $was; $t++) { Start-Sleep -Milliseconds 200 }; Start-Sleep -Milliseconds 1500 }
         $ck0 = & $isChecked
-        if ($ck0 -eq 1) { [void][MoW32]::SendMessage($vw.Ck, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500 }   # 先取消本科，看全部的最新一筆
+        if ($ck0 -eq 1) { Switch-Dept }   # 先取消本科，看全部的最新一筆
         Move-Top; $v = Get-Visit; $src = ''
         if ($v.Dept -match '^急' -and $v.Date -eq $today) { $src = '今天急診' }
         elseif ($vw.Ck -ne [IntPtr]::Zero) {
-            [void][MoW32]::SendMessage($vw.Ck, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500   # 勾本科
+            Switch-Dept   # 勾本科
             Move-Top; $v = Get-Visit; $src = '本科最新一筆'
         } else { $src = '最新一筆（找不到「本科」勾選框）' }
-        if ((& $isChecked) -ne $ck0 -and $ck0 -ge 0) { [void][MoW32]::SendMessage($vw.Ck, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }   # 本科勾選恢復原狀
+        if ((& $isChecked) -ne $ck0 -and $ck0 -ge 0) { Switch-Dept }   # 本科勾選恢復原狀
         # 第一行的病歷號、姓名不給 AI
         $body = ($v.Text -replace '病歷號:\s*\S+\s*', '' -replace '姓名:\s*\S+\s*', '').Trim()
         [void]$out.AppendLine(); [void]$out.AppendLine("【門急診紀錄】（$src：$($v.Dept) $($v.Date)）"); [void]$out.AppendLine($body)

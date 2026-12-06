@@ -45,6 +45,9 @@ public class MoW32 {
   public static IntPtr RootAt(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; IntPtr w = WindowFromPoint(p); return w == IntPtr.Zero ? w : GetAncestor(w, 2); }   // GA_ROOT
   public static IntPtr At(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; return WindowFromPoint(p); }   // 這一點最上層的子視窗
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  // 會讓系統讀資料庫的動作（切換表單、按鈕、勾選框、下拉選單）一律用 PostMessage 排進佇列：
+  // 用 SendMessage 的話系統是在「處理別的程式同步送來的訊息」中讀資料庫，Windows 不允許這時對外連線，會卡住甚至當機
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
   public static string Text(IntPtr h) {
@@ -151,6 +154,17 @@ function Set-MoFront {
     Start-Sleep -Milliseconds 200
     $script:MoFrontOk = [MoW32]::GetForegroundWindow() -eq $MoTopH   # 不從管線回傳：其他函式直接呼叫 Set-MoFront，回傳值會混進它們的結果
 }
+# 把主視窗內某張表單切到最上層（WM_MDIACTIVATE 用 PostMessage 排進佇列），等它真的變成作用中的表單；回傳是否成功
+function Set-MoMdiActive([IntPtr]$Form, [int]$TimeoutMs = 8000) {
+    $client = [MoW32]::GetAncestor($Form, 1)   # GA_PARENT = MDIClient
+    if ([MoW32]::SendMessage($client, 0x229, [IntPtr]::Zero, [IntPtr]::Zero) -eq $Form) { return $true }   # WM_MDIGETACTIVE 只是查詢，不會讀資料
+    [void][MoW32]::PostMessage($client, 0x222, $Form, [IntPtr]::Zero)
+    for ($t = 0; $t -lt $TimeoutMs; $t += 200) {
+        Start-Sleep -Milliseconds 200
+        if ([MoW32]::SendMessage($client, 0x229, [IntPtr]::Zero, [IntPtr]::Zero) -eq $Form) { Start-Sleep -Milliseconds 300; return $true }
+    }
+    $false
+}
 function Invoke-MoClick([int]$X, [int]$Y) {
     [MoW32]::SetCursorPos($X, $Y) | Out-Null; Start-Sleep -Milliseconds 60
     [MoW32]::mouse_event(2,0,0,0,[IntPtr]::Zero); [MoW32]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 80
@@ -210,7 +224,7 @@ function Set-AdmCheck([string]$Key, [string]$After, [int]$Count = 0) {
 function Enter-AdmTop {
     # 把入院記錄表單切到主視窗內最上層（WM_MDIACTIVATE），避免被同一視窗裡的其他表單蓋住
     $fh = [IntPtr]$MoForm.Current.NativeWindowHandle
-    [MoW32]::SendMessage([MoW32]::GetAncestor($fh, 1), 0x222, $fh, [IntPtr]::Zero) | Out-Null   # GA_PARENT = MDIClient
+    [void](Set-MoMdiActive $fh)
     $sb = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($MoAE::FromHandle($AdmSec.CC.Box))
     [MoW32]::SendMessage([IntPtr]$sb.Current.NativeWindowHandle, 0x115, [IntPtr]6, [IntPtr]::Zero) | Out-Null   # WM_VSCROLL, SB_TOP
     Start-Sleep -Milliseconds 400
