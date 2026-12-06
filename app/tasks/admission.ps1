@@ -214,12 +214,20 @@ try {
     [void](Enter-AdmSection PLAN)
     if ($Txt.PLAN) { Set-AdmAll PLAN $Txt.PLAN; Step 10 ok '全選覆蓋' } else { Step 10 skip '沒有內容' }
 
-    # 最後再核對一次 PE：後面的步驟（檢驗匯入等）期間若被系統改掉，提醒使用者
+    # 最後再核對一次 PE：實測系統會在游標離開 PE 後，從生命徵象之後刪掉一段（剛好切掉填入內容的開頭）。
+    # 此時焦點已在其他段落，直接重新寫入（用訊息寫，不會再觸發離開事件），再核對一次
     if ($PeWant -and -not (Test-AdmSame PE $PeWant)) {
         $now = Get-AdmText PE; $want = ($PeWant -replace "`r`n", "`r").TrimEnd("`r")
         $i = 0; while ($i -lt $now.Length -and $i -lt $want.Length -and $now[$i] -eq $want[$i]) { $i++ }
-        Step 6 fail "PE 在後續步驟被系統改動（應為 $($want.Length) 字，實際 $($now.Length) 字，自第 $i 字起不同），請檢查 PE"
-        Log "⚠ PE 內容在填寫後被系統改動（應為 $($want.Length) 字，實際 $($now.Length) 字，自第 $i 字起不同），請檢查 PE。"
+        $diff = "應為 $($want.Length) 字，實際 $($now.Length) 字，自第 $i 字起不同"
+        Set-AdmAll PE $PeWant -Raw; Start-Sleep -Milliseconds 800
+        if (Test-AdmSame PE $PeWant) {
+            Step 6 ok "已帶入；PE 填寫後被系統刪去一段（$diff），已重新寫入"
+            Log "PE 填寫後被系統刪去一段（$diff），已重新寫入。如再點進 PE 後離開，請再確認 PE 內容完整。"
+        } else {
+            Step 6 fail "PE 被系統改動且重寫失敗（$diff），請檢查 PE"
+            Log "⚠ PE 內容被系統改動且重新寫入失敗（$diff），請手動檢查 PE。"
+        }
     }
     Log '完成。請在入院記錄檢查內容，確認後自己按「暫存」或「完成」。'
     Emit 'STATE' 'done'
