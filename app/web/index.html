@@ -293,8 +293,8 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         
       </div>
       <div class="tabs" role="tablist" aria-label="加班與班表">
-        <button role="tab" data-tab="ot" aria-selected="true" title="找出值班日，自動填加班單">值班加班申請</button>
-        <button role="tab" data-tab="sch" aria-selected="false" title="讀取這個月的班表、匯出 CSV">班表</button>
+        <button role="tab" data-tab="ot" aria-selected="true" title="找出值班日並自動填寫加班單">值班加班申請</button>
+        <button role="tab" data-tab="sch" aria-selected="false" title="讀取當月班表並匯出 CSV">班表</button>
       </div>
       <div data-tabpanel="ot" style="display:flex;flex-direction:column;gap:12px">
         <ol class="stepper" id="stepsOt" aria-label="步驟"></ol>
@@ -306,16 +306,16 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
             <div class="tile" id="tStateTile" style="color:var(--ink2)"><div class="ic"><svg class="i"><use href="#clock"/></svg></div><div><small>狀態</small><b class="t" id="tState">待命</b></div></div>
           </div>
           <div class="btns" style="margin-top:16px">
-            <button class="btn" id="otRun"><svg class="i"><use href="#play"/></svg>執行</button>
-            <button class="btn2" id="otPause" disabled><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
-            <button class="btn2" id="otStop" disabled><svg class="i"><use href="#square"/></svg>停止</button>
-            <button class="btn2" id="otPreview" title="讀取班表、列出要申請的日子，不會送出"><svg class="i"><use href="#search"/></svg>找值班日</button>
+            <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
+            <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
+            <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
+            <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
           </div>
-          <div class="hint">出勤系統要先開啟並最大化；執行中請勿動滑鼠鍵盤。暫停和停止會在目前這一筆做完後生效。</div>
+          <div class="hint">執行前請開啟出勤系統並將視窗最大化；執行期間請勿操作滑鼠與鍵盤。暫停與停止於目前這一筆完成後生效。</div>
         </div>
         <div class="grid2">
           <div class="glass card"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
-            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「找值班日」後，這裡會列出要申請的每一筆。</div></div></div>
+            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">讀取班表後，將列出應申請的各筆項目。</div></div></div>
           <div class="glass card"><div class="label">執行紀錄<button class="small" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
         </div>
         <details class="more"><summary>加班設定</summary>
@@ -326,14 +326,14 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
             <label>值班隔天</label><div class="times"><input type="text" id="sNextS" aria-label="值班隔天開始"> ~ <input type="text" id="sNextE" aria-label="值班隔天結束"></div>
             <span></span><div class="btns"><button class="btn" type="submit"><svg class="i"><use href="#save"/></svg>套用</button><span class="msg" id="setMsg"></span></div>
           </form>
-          <div class="hint">時間格式 17:30 或 1730；24:00 代表當天午夜。設定只在這次開啟有效，關閉後恢復預設。值班日的判斷：當天是 9076，且隔天是 906 或 908。</div>
+          <div class="hint">時間格式為 17:30 或 1730，24:00 表示當日午夜。設定僅於本次開啟有效，關閉後恢復預設值。值班日判定：當天為 9076，且隔天為 906 或 908。</div>
         </details>
       </div>
       <div data-tabpanel="sch" hidden style="flex-direction:column;gap:12px">
         <ol class="stepper" id="stepsSch" aria-label="步驟"></ol>
         <div class="glass card">
           <div class="row"><div class="t"><b>從出勤系統讀取班表</b><small>讀取「排班申請」畫面目前顯示的月份（不會修改班表）</small></div><button class="btn" id="schRead"><svg class="i"><use href="#refresh"/></svg>讀取班表</button></div>
-          <div class="row" style="margin-top:14px"><div class="t"><b>匯出到下載資料夾</b><small id="schExportMsg">讀取後可匯出成「班表_年-月.csv」，存到自己的下載資料夾</small></div><button class="btn2" id="schExport" disabled><svg class="i"><use href="#dl"/></svg>匯出</button></div>
+          <div class="row" style="margin-top:14px"><div class="t"><b>匯出到下載資料夾</b><small id="schExportMsg">讀取後可匯出為「班表_年-月.csv」，存至下載資料夾</small></div><button class="btn2" id="schExport" disabled><svg class="i"><use href="#dl"/></svg>匯出</button></div>
           <div class="msg" id="schMsg" style="margin-top:8px"></div>
         </div>
         <div class="glass card"><div class="label">班表<span class="r" id="schMonth">尚未讀取（關閉程式後不保留）</span></div>
@@ -462,10 +462,10 @@ function updateSteps() {
   var hot = null, tab = (main.querySelector('[data-tab][aria-selected=true]') || {}).dataset;
   // 加班申請
   var ot = running && taskName === '值班加班申請' ? (lastOt === 'Apply' ? 1 : 0) : otState === 'done' || otState === 'stopped' ? (lastOt === 'Apply' ? 2 : 1) : 0;
-  stepper($('#stepsOt'), [['找值班日', '出勤系統開好並最大化，按「找值班日」，看列出的日子對不對（只讀取，不會送出）'], ['執行', '沒問題就按「執行」，過程中別動滑鼠鍵盤'], ['核對', '做完會打開「已申請資料」，有誤可按「取消申請」']], ot);
+  stepper($('#stepsOt'), [['讀取班表', '開啟出勤系統並最大化視窗後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
   // 班表
   var sch = S.schedule.rows.length ? 1 : 0;
-  stepper($('#stepsSch'), [['讀取班表', '出勤系統打開「排班申請」切到要的月份，按「讀取班表」'], ['匯出', '需要的話按「匯出」存到下載資料夾']], sch);
+  stepper($('#stepsSch'), [['讀取班表', '於出勤系統開啟「排班申請」並切換至目標月份後讀取'], ['匯出', '如需留存，按「匯出」存至下載資料夾']], sch);
   // 入院記錄
   var ad = running && taskName === '入院記錄' ? 2 : admDone ? 3 : !patient ? 0 : admTouched() ? 2 : 1;
   stepper($('#stepsAdm'), [['打開病人', '住院醫囑系統打開病人的「入院記錄」，按「重新整理」'], ['填內容', '逐欄填寫，或「從剪貼簿匯入」AI 整理好的內容'], ['貼上', '確認自動帶入的勾選，按「貼到入院記錄」'], ['檢查、下一位', '在系統檢查後自己按暫存／完成；換人按「下一位病人」']], ad);
@@ -527,7 +527,7 @@ function admView(step) {
   if (step === 2 && running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
     return { title: '貼上中 ' + done + ' / ' + (admSteps.length || '…'), bar: admSteps.length ? done / admSteps.length : 0,
-             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>請勿動滑鼠鍵盤' };
+             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>請勿操作滑鼠與鍵盤' };
   }
   if (step === 2) {
     var opts = main.querySelectorAll('[data-o]:checked').length;
@@ -546,33 +546,33 @@ function otNat() {
   if (lastOt === 'Apply' && (otState === 'done' || otState === 'stopped')) return 2;
   return lastOt === 'Preview' && otState === 'done' && otRows.length ? 1 : 0;
 }
-var OF_HINT = '打開出勤系統（<b>OF00</b>）並登入，視窗最大化';
+var OF_HINT = '開啟出勤系統（<b>OF00</b>）並登入，將視窗最大化';
 function otView(step) {
   var month = S.schedule.month || '', days = otRows.filter(function (r) { return r.type === '值班當天'; });
   var last = $('#otLog').lastElementChild, lastTxt = last ? last.textContent.replace(/^\d\d:\d\d:\d\d\s+/, '') : '';
   var msg = otState === 'error' && last ? { text: lastTxt, cls: 'bad' } : null;
   if (step === 0) {
-    if (running) return { title: '讀取中…', data: esc(taskName === '讀取班表' ? $('#schMsg').textContent : lastTxt) + '<br>請勿動滑鼠鍵盤' };
+    if (running) return { title: '讀取中…', data: esc(taskName === '讀取班表' ? $('#schMsg').textContent : lastTxt) + '<br>請勿操作滑鼠與鍵盤' };
     if (lastOt === 'Preview' && otState === 'done' && !otRows.length)
-      return { title: '沒有找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出班表 CSV')],
-               data: '<b>' + esc(month) + '</b><br>沒有「當天 9076、隔天 906／908」的日子。月份不對的話，在出勤系統切換月份後重新讀取' };
-    return { title: '讀取班表、找值班日', msg: msg, primary: B('click:#otPreview', '找值班日', 'search'),
-             data: OF_HINT + '<br>打開「排班申請」，切到要的月份' + (month ? '<br>上次讀到：' + esc(month) : '') + '<br>只讀取，不會送出任何東西' };
+      return { title: '未找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出班表 CSV')],
+               data: '<b>' + esc(month) + '</b><br>本月沒有「當天 9076、隔天 906／908」的日期。如月份有誤，請於出勤系統切換月份後重新讀取' };
+    return { title: '讀取班表', msg: msg, primary: B('click:#otPreview', '讀取班表', 'refresh'),
+             data: OF_HINT + '<br>開啟「排班申請」並切換至目標月份' + (month ? '<br>上次讀取：' + esc(month) : '') + '<br>僅讀取，不會送出任何資料' };
   }
   if (step === 1 && running) {
     var done = otRows.filter(finished).length, cur = otRows.filter(function (r) { return r.st === 'running'; })[0];
     return { title: '申請中 ' + done + ' / ' + (otRows.length || '…'), bar: otRows.length ? done / otRows.length : 0,
-             data: (cur ? esc(shortDate(cur.date) + ' ' + cur.type) + ' 填寫中' : esc(lastTxt)) + '<br>請勿動滑鼠鍵盤；暫停、停止會在這一筆做完後生效',
+             data: (cur ? esc(shortDate(cur.date) + ' ' + cur.type) + ' 填寫中' : esc(lastTxt)) + '<br>請勿操作滑鼠與鍵盤；暫停與停止於目前這一筆完成後生效',
              secondary: [B('click:#otPause', $('#otPause span').textContent, 'pause'), B('click:#otStop', '停止', 'square')] };
   }
-  if (step === 1) return { title: '確認後執行', primary: B('click:#otRun', '執行', 'play'), links: [L('click:#schExport', '匯出班表 CSV'), L('fullot', '看明細')],
-    data: '<b>' + esc(month) + '</b> · 值班 ' + days.length + ' 天，要申請 ' + otRows.length + ' 筆<br>' + esc(days.map(function (r) { return shortDate(r.date); }).join('、')) +
-          '<br>出勤系統（OF00）保持最大化，執行中請勿動滑鼠鍵盤' +
-          (lastOt === 'Apply' ? '<br><span class="warn">已經申請過一次，再執行會重複申請，重複的要到「已申請資料」取消</span>' : '') };
+  if (step === 1) return { title: '確認後執行', primary: B('click:#otRun', '執行', 'play'), links: [L('click:#schExport', '匯出班表 CSV'), L('fullot', '檢視明細')],
+    data: '<b>' + esc(month) + '</b> · 值班 ' + days.length + ' 天，共 ' + otRows.length + ' 筆<br>' + esc(days.map(function (r) { return shortDate(r.date); }).join('、')) +
+          '<br>出勤系統（OF00）請保持最大化，執行期間請勿操作滑鼠與鍵盤' +
+          (lastOt === 'Apply' ? '<br><span class="warn">已申請過一次，再次執行將重複申請；重複項目須至「已申請資料」取消</span>' : '') };
   var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length, not = otRows.filter(function (r) { return r.st !== 'ok'; });
-  return { title: otState === 'stopped' ? '已停止，請核對' : '核對結果', links: [L('otReset', '重新開始'), L('fullot', '看明細')],
+  return { title: otState === 'stopped' ? '已停止，請核對' : '核對結果', links: [L('otReset', '重新開始'), L('fullot', '檢視明細')],
            data: '<span class="ok">已送出 ' + ok + ' 筆</span>' + (not.length ? '<br><span class="bad">未送出 ' + not.length + ' 筆：' + esc(not.map(function (r) { return shortDate(r.date) + (r.type === '值班隔天' ? ' 隔天' : ''); }).join('、')) + '</span>' : '') +
-                 '<br>在出勤系統的「已申請資料」核對，有誤可按「取消申請」' };
+                 '<br>請至出勤系統「已申請資料」核對，如有錯誤請按「取消申請」' };
 }
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
 function cdpNat() { return bmInstalled() ? 1 : 0; }
@@ -684,7 +684,16 @@ function updateButtons(isRunning) {
   $('#otPause').disabled = !(mineOt && (otState === 'running' || otState === 'paused'));
   $('#otStop').disabled = !mineOt;
   $('#otPause span').textContent = otState === 'paused' ? '繼續' : '暫停';
+  otShowButtons();
   renderGuide();
+}
+// 加班每一步只顯示該步的按鈕：讀取班表 → 執行（可重新讀取）→ 執行中只有暫停、停止
+function otShowButtons() {
+  var mine = running && taskName === '值班加班申請', step = otNat();
+  var show = mine ? (lastOt === 'Apply' ? ['otPause', 'otStop'] : ['otStop'])
+           : running ? ['otPreview']
+           : step === 1 ? ['otPreview', 'otRun'] : ['otPreview'];
+  ['otPreview', 'otRun', 'otPause', 'otStop'].forEach(function (id) { $('#' + id).hidden = show.indexOf(id) < 0; });
 }
 function startTask(body) { return api('POST', '/api/task', body).then(startPolling); }
 
@@ -698,6 +707,7 @@ function setOtState(s) {
   var c = STATE_COLOR[s] || '--ink2';
   $('#tStateTile').style.color = 'var(' + c + ')';
   $('#tState').innerHTML = (s === 'running' ? '<i class="dot pulse"></i>' : '') + esc(STATE_TEXT[s] || s);
+  otShowButtons();
   renderGuide();
 }
 function otLog(text) {
@@ -710,6 +720,7 @@ function renderOtRows() {
   var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length;
   $('#tCount').textContent = otRows.length ? ok + ' / ' + otRows.length : '—';
   $('#otSum').textContent = otRows.length ? ok + ' / ' + otRows.length + ' 已送出' : '';
+  otShowButtons();
 }
 function onOtLine(type, p) {
   if (taskName === '讀取班表') {   // 班表分頁
@@ -743,9 +754,9 @@ $('#otRun').onclick = function () { startOt('Apply'); };
 $('#otPreview').onclick = function () { startOt('Preview'); };
 $('#otPause').onclick = function () {
   var resume = otState === 'paused';
-  api('POST', '/api/task/control', { value: resume ? 'run' : 'pause' }).then(function () { otLog(resume ? '要求繼續…' : '要求暫停，這一筆做完後暫停…'); if (!resume) $('#tState').textContent = '暫停中…'; });
+  api('POST', '/api/task/control', { value: resume ? 'run' : 'pause' }).then(function () { otLog(resume ? '已要求繼續…' : '已要求暫停，將於目前這一筆完成後暫停…'); if (!resume) $('#tState').textContent = '暫停中…'; });
 };
-$('#otStop').onclick = function () { api('POST', '/api/task/control', { value: 'stop' }).then(function () { otLog('要求停止，這一筆做完後停止…'); $('#tState').textContent = '停止中…'; }); };
+$('#otStop').onclick = function () { api('POST', '/api/task/control', { value: 'stop' }).then(function () { otLog('已要求停止，將於目前這一筆完成後停止…'); $('#tState').textContent = '停止中…'; }); };
 $('#otClear').onclick = function () { $('#otLog').textContent = ''; };
 
 // ── 班表 ──
@@ -759,7 +770,7 @@ function renderSchedule() {
       (r.oncall ? '<span class="chip" style="--c:var(--accent)">值班</span>' : '') + '</td><td class="m" style="' + (r.code ? '' : 'color:var(--warn)') + '">' + esc(r.text) + '</td></tr>';
   }).join('') : '<tr><td colspan="5" class="empty">按「讀取班表」從出勤系統讀進來。</td></tr>';
 }
-$('#schRead').onclick = function () { taskName = '讀取班表'; setMsg($('#schMsg'), '讀取中…（請勿動滑鼠鍵盤）'); startTask({ kind: 'schedule' }).catch(function (e) { setMsg($('#schMsg'), e.message, 'bad'); }); };
+$('#schRead').onclick = function () { taskName = '讀取班表'; setMsg($('#schMsg'), '讀取中…（請勿操作滑鼠與鍵盤）'); startTask({ kind: 'schedule' }).catch(function (e) { setMsg($('#schMsg'), e.message, 'bad'); }); };
 $('#schExport').onclick = function () { api('POST', '/api/schedule/export').then(function (r) { setMsg($('#schExportMsg'), '已匯出：' + r.path, 'ok'); }, function (e) { setMsg($('#schExportMsg'), '匯出失敗：' + e.message, 'bad'); }); };
 
 // ── 入院記錄 ──
@@ -804,9 +815,9 @@ $('#admRun').onclick = function () {
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
     var filled = Object.keys(S.adm.fields).filter(function (k) { return adm[k].trim(); });
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有內容要貼'); return; }
-    if (!win().confirm('要貼到這位病人的入院記錄嗎？\n\n病人：' + pt.label + '\n有內容的欄位：' + (filled.map(function (k) { return S.adm.fields[k]; }).join('、') || '（無）') + '\n\n執行中請勿動滑鼠鍵盤。不會按暫存或完成。')) return;
+    if (!win().confirm('要貼到這位病人的入院記錄嗎？\n\n病人：' + pt.label + '\n有內容的欄位：' + (filled.map(function (k) { return S.adm.fields[k]; }).join('、') || '（無）') + '\n\n執行中請勿操作滑鼠與鍵盤。不會按暫存或完成。')) return;
     admSteps = []; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
-    setMsg($('#admMsg'), '執行中…請勿動滑鼠鍵盤', '');
+    setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
     startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
