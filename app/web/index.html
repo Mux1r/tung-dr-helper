@@ -360,11 +360,6 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
       <div class="glass card"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
       <div class="glass card" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
-      <div class="glass card"><div class="label">院內 AI（GenLab）</div>
-        <div class="checks"><label><input type="checkbox" id="admNoGmr">不匯入GMR，用空白資料產生（出院病人叫不出 GMR 時）</label></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><input id="genlabUrl" style="flex:1;min-width:260px" placeholder="空白資料網址：https://gmr.sltung.com.tw/genlab/?his_data_id=…" spellcheck="false">
-          <button class="small" id="genlabSave"><svg class="i"><use href="#save"/></svg>儲存</button></div>
-        <div class="msg" id="genlabMsg" style="margin-top:6px">空白資料＝沒有匯入任何病人資料的 GenLab 網址；出院病人和「作業填寫」的院內 AI 都用它。</div></div>
     </section>
 
     <!-- ── 作業填寫 ── -->
@@ -373,10 +368,14 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       <div class="steps">
         <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝（僅需一次，兩種方式擇一）</h3><p><b>書籤</b>：開啟安裝頁，將「作業填寫」按鈕拖曳至 Chrome 書籤列（未顯示書籤列請按 Ctrl+Shift+B；曾安裝舊版者請先刪除舊書籤）。<br><b>擴充功能</b>（表單面板自動開啟、導師名單自動更新）：按「安裝擴充功能」，於 Chrome 擴充功能頁開啟「開發人員模式」→「載入未封裝項目」→ 選擇同時開啟的 extension 資料夾。詳細步驟請見安裝頁。</p><div class="btns"><button class="btn" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>安裝書籤</button><button class="btn2" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button></div></div></div>
         <div class="glass card step wide" data-step="2"><div class="n">2</div><div><h3>開啟待填表單</h3><p>於職涯作業系統開啟待辦中的表單，待頁面載入完成。登入需驗證碼時，請至院內信箱查看。</p><div class="btns"><button class="btn" data-open="cdp" id="cdpSite"><svg class="i"><use href="#globe"/></svg>職涯作業系統</button><button class="btn2" data-open="mail"><svg class="i"><use href="#mail"/></svg>院內信箱</button></div></div></div>
-        <div class="glass card step"><div class="n">3</div><div><h3>開啟面板並詢問 AI</h3><p>點書籤後，面板顯示於頁面右下角（擴充功能會自動開啟）。首次使用請填寫個人資訊與科別提示（之後會保留），選擇表單種類，按「複製 AI 提示詞」貼至 AI，並接續貼上病人資訊。</p></div></div>
-        <div class="glass card step"><div class="n">4</div><div><h3>貼回 JSON 並確認預覽</h3><p>將 AI 回覆的 JSON 貼回面板，下方會逐題列出填入內容（無法對應的選項會標示），確認後按「確認無誤，填入」。</p></div></div>
+        <div class="glass card step"><div class="n">3</div><div><h3>開啟面板並產生內容</h3><p>點書籤後，面板顯示於頁面右下角（擴充功能會自動開啟）。首次使用請填寫個人資訊與科別提示（之後會保留），選擇表單種類，貼上病人資訊後按「院內 AI 產生」；或按「複製 AI 提示詞」貼至其他 AI。</p></div></div>
+        <div class="glass card step"><div class="n">4</div><div><h3>確認預覽</h3><p>院內 AI 產生的 JSON 會自動放入面板（使用其他 AI 時請貼回），下方逐題列出填入內容（無法對應的選項會標示），確認後按「確認無誤，填入」。</p></div></div>
         <div class="glass card step wide"><div class="n">5</div><div><h3>檢查後自行送出</h3><p>暫存與送出均須自行按下。已有內容的欄位不會被覆蓋；教師職級一律為主治醫師；表單種類選擇錯誤時會阻止填入。</p></div></div>
         <div class="glass card wide"><div class="label">導師名單（導師輔導紀錄表用）<button class="small" data-open="eip" style="margin-left:auto"><svg class="i"><use href="#dl"/></svg>更新導師名單</button></div><div style="font-size:13px;color:var(--ink2)"><span id="rosterInfo">尚未下載</span><br>按「更新導師名單」將開啟 EIP 員工手機查詢，於該頁點書籤即可下載全院名單，僅存於本機，不會上傳。之後於導師輔導紀錄表點書籤，會依導師姓名帶入導師代號與聯絡分機；查無資料時將自動開啟 EIP 更新。</div></div>
+        <div class="glass card wide"><div class="label">院內 AI（GenLab）空白資料</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="genlabUrl" style="flex:1;min-width:260px" placeholder="https://gmr.sltung.com.tw/genlab/?his_data_id=…" spellcheck="false">
+            <button class="small" id="genlabSave"><svg class="i"><use href="#save"/></svg>儲存</button></div>
+          <div class="msg" id="genlabMsg" style="margin-top:6px">面板的「院內 AI 產生」使用這筆沒有匯入任何病人資料的 GenLab 網址；儲存時會確認它是空白的。產生時童童醫師助手須開著。</div></div>
         <div class="glass card wide"><div class="label">注意事項</div><div style="font-size:13px;color:var(--ink2)">面板上的「浮動視窗」可固定於最上層；CDP 分頁關閉或換頁時會一併關閉。<br><span style="color:var(--warn)">CDP 頁面每 10 秒自動儲存變更，按下「填入」後內容即已存入 CDP。</span></div></div>
       </div>
     </section>
@@ -520,7 +519,7 @@ function admView(step) {
   var pt = (patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>') + '<br>', msg = errMsg($('#admMsg'));
   var reread = L('click:#ptRefresh', '重新讀取病人');
   if (step === 0 && running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集病人資料中', data: pt + esc(collectNow || '準備中…') + '<br>請勿操作滑鼠與鍵盤' };
-  var bAi = B('click:#admAi', $('#admNoGmr').checked ? '院內 AI 產生（不匯入GMR）' : '院內 AI 產生', 'spark'), bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
+  var bAi = B('click:#admAi', '院內 AI 產生', 'spark'), bCollect = B('click:#admCollect', '收集病人資料並複製', 'search'), bImport = B('click:#admImport', '從剪貼簿匯入', 'clipplus');
   if (step === 0) return { title: '填寫內容', msg: msg, primary: admCollected ? bImport : bAi, secondary: admCollected ? [bAi, bCollect] : [bCollect, bImport],
     data: pt + '已填寫：' + esc(filled.join('、') || '（無）') + '<br>按「院內 AI 產生」自動完成；或「收集病人資料並複製」貼到其他 AI，複製回覆後按「從剪貼簿匯入」<br>' + promptChecks(),
     links: [L('edit', '逐欄編輯'), L('skip', '不填寫，直接貼上'), reread] };
@@ -663,6 +662,14 @@ function togglePip() {
   }, function (e) { alert('開不了懸浮視窗：' + e.message); });
 }
 document.getElementById('btnFloat').onclick = togglePip;
+// 開始執行時自動開懸浮視窗（已開著就不動）
+function autoPin() { if (!pip && window.documentPictureInPicture) togglePip(); }
+// Windows 通知（Chrome 的網頁通知會顯示成 Windows 通知）：第一次按執行時問權限
+function askNotify() { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }
+function notify(title, body) {
+  if (!window.Notification || Notification.permission !== 'granted') return;
+  try { var n = new Notification(title, { body: body || '', tag: 'tung-' + Date.now() }); n.onclick = function () { window.focus(); n.close(); }; } catch (e) {}
+}
 
 // ── 背景工作進度：一次只跑一個，伺服器把 run.log 的新行給我們 ──
 var taskPos = 0, polling = false, taskName = '';
@@ -893,15 +900,14 @@ $('#admCollect').onclick = function () {
 };
 // 院內 AI 產生：同一支背景工作多做「匯入GMR → GenLab AI 摘要」，完成時結果在剪貼簿，接著自動匯入
 $('#admAi').onclick = function () {
-  var noGmr = $('#admNoGmr').checked;
-  (noGmr ? Promise.resolve(true) : refreshPatient()).then(function (pt) {   // 不匯入GMR 不需要開入院記錄
+  autoPin(); askNotify();
+  refreshPatient().then(function (pt) {
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」', 'bad'); return; }
     collectNow = ''; collectNotes = []; taskName = '院內 AI 產生';
     setMsg($('#admMsg'), '院內 AI 產生中…請勿操作滑鼠與鍵盤', '');
-    startTask({ kind: 'genlab', noGmr: noGmr }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    startTask({ kind: 'genlab' }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
-$('#admNoGmr').onchange = renderGuide;
 api('GET', '/api/genlab').then(function (c) { if (c.blankId) $('#genlabUrl').value = 'https://gmr.sltung.com.tw/genlab/?his_data_id=' + c.blankId; }, function () {});
 $('#genlabSave').onclick = function () {
   $('#genlabSave').disabled = true; setMsg($('#genlabMsg'), '檢查中…', '');
@@ -917,7 +923,7 @@ function onCollectLine(type, p) {
     if (f[1] === 'running') collectNow = name + '…';
     else if (name !== '複製到剪貼簿' && name !== 'AI 摘要') collectNotes.push(name + '：' + (f[2] || (STEP[f[1]] || STEP.wait)[0]));
     renderGuide();
-  } else if (type === 'LOG') { if (/✗|⚠/.test(p)) setMsg($('#admMsg'), p, 'bad'); }
+  } else if (type === 'LOG') { if (/✗|⚠/.test(p)) { setMsg($('#admMsg'), p, 'bad'); if (/✗/.test(p)) notify(taskName + '：失敗', p.replace(/^\S+\s+✗\s*/, '')); } }
   else if (type === 'STATE' && p === 'done' && taskName === '院內 AI 產生') {
     api('POST', '/api/adm/import').then(function (found) {
       Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
@@ -925,7 +931,8 @@ function onCollectLine(type, p) {
       selectAdm(admCur); updateSteps();
       setMsg($('#admMsg'), '院內 AI 已產生並匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') +
         (note ? '；' + note : '') + '（請逐欄檢查；' + collectNotes.join('；') + '）', 'ok');
-    }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '（結果在剪貼簿）', 'warn'); });
+      notify('院內 AI：已產生並匯入', '請逐欄檢查後再貼到入院記錄。');
+    }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '（結果在剪貼簿）', 'warn'); notify('院內 AI：匯入失敗', e.message); });
   }
   else if (type === 'STATE' && p === 'done') {
     admCollected = true;
@@ -934,11 +941,12 @@ function onCollectLine(type, p) {
 }
 renderPromptChecks();
 $('#admNext').onclick = function () {
-  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admNoGmr').checked = false; $('#admStepsCard').hidden = true; selectAdm('CC');
+  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admStepsCard').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空（個人歷史恢復預設）。請於住院醫囑系統開啟下一位病人的入院記錄，填寫內容後按「貼到入院記錄」。');
   refreshPatient();
 };
 $('#admRun').onclick = function () {
+  autoPin(); askNotify();   // 要在按下的當下開（瀏覽器只允許使用者操作後馬上開懸浮視窗、問通知權限）
   refreshPatient().then(function (pt) {   // 每次貼之前重讀，確定是現在畫面上的病人
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
@@ -957,10 +965,17 @@ function renderAdmSteps() {
 function onAdmLine(type, p) {
   if (type === 'LOG') setMsg($('#admMsg'), p, /✗|⚠/.test(p) ? 'warn' : '');
   else if (type === 'PLAN') { admSteps = JSON.parse(p).map(function (n) { return { name: n, st: 'wait', note: '' }; }); renderAdmSteps(); }
-  else if (type === 'ITEM') { var f = p.split('\t'), s = admSteps[+f[0]]; if (s) { s.st = f[1]; s.note = f[2] || ''; renderAdmSteps(); } }
+  else if (type === 'ITEM') {
+    var f = p.split('\t'), s = admSteps[+f[0]];
+    if (s) { s.st = f[1]; s.note = f[2] || ''; renderAdmSteps(); if (f[1] === 'fail') notify('入院記錄：' + s.name + ' 須手動處理', s.note); }
+  }
   else if (type === 'STATE') {
-    if (p === 'error') $('#admMsg').className = 'msg bad';
-    else if (p === 'done') admDone = true, setMsg($('#admMsg'), '完成。請於入院記錄檢查後自行按暫存或完成；下一位請按「下一位病人」。', 'ok');
+    var bad = admSteps.filter(function (x) { return x.st === 'fail'; }).map(function (x) { return x.name; });
+    if (p === 'error') { $('#admMsg').className = 'msg bad'; notify('入院記錄：執行失敗', $('#admMsg').textContent); }
+    else if (p === 'done') {
+      admDone = true; setMsg($('#admMsg'), '完成。請於入院記錄檢查後自行按暫存或完成；下一位請按「下一位病人」。', 'ok');
+      notify('入院記錄：貼上完成', (bad.length ? '須手動處理：' + bad.join('、') + '。' : '') + '請填寫職業與家族史，檢查後自行暫存。');
+    }
   }
 }
 

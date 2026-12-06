@@ -244,7 +244,7 @@ function Invoke-Roster($Ctx, [string]$Route, [string]$Origin) {
             if ($Origin -ne 'https://cdp.sltung.com.tw') { throw '只能從職涯作業系統使用' }
             $b = Read-Body $Ctx
             $id = (Get-GenLabCfg).blankId
-            if (-not $id) { throw '還沒設定院內 AI 的空白資料網址：請到童童醫師助手「入院記錄」頁最下方設定。' }
+            if (-not $id) { throw '還沒設定院內 AI 的空白資料網址：請到童童醫師助手「作業填寫」頁設定。' }
             if (-not ([string]$b.input).Trim()) { throw '請先貼上病人資訊' }
             return @{ text = (Invoke-GenLabSummary $id ([string]$b.input) -PromptText ([string]$b.prompt) -Blank) }
         }
@@ -303,15 +303,9 @@ function Invoke-Api($Ctx, [string]$Route) {
                 }
                 'genlab' {
                     # 院內 AI：收集病人資料 → 匯入GMR → GenLab 產生入院病歷，完成時結果放進剪貼簿，網頁接著自動匯入
-                    if ($b.noGmr) {   # 出院病人：不匯入GMR，用空白資料
-                        $id = (Get-GenLabCfg).blankId
-                        if (-not $id) { throw '還沒設定空白資料網址（入院記錄頁最下方「院內 AI」）' }
-                        Start-Task '院內 AI 產生' 'tasks\collect.ps1' "-GenLab -HisDataId $id"
-                    } else {
-                        $pt = @(Get-AdmPatients)[0]
-                        if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
-                        Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
-                    }
+                    $pt = @(Get-AdmPatients)[0]
+                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
+                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
                 }
                 default { throw '不認得的工作' }
             }

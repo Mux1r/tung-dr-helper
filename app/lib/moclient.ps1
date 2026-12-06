@@ -145,7 +145,8 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
             if ($edit) { $AdmSec[$k] = @{ Box = [IntPtr]$c.NativeWindowHandle; Edit = [IntPtr]$edit.Current.NativeWindowHandle } }
         }
     }
-    $missing = @($AdmSectionDefs.Keys | Where-Object { -not $AdmSec.Contains($_) })
+    # 家族史不貼東西（只在最後放游標），有時那段沒有文字框，缺了也照常進行
+    $missing = @($AdmSectionDefs.Keys | Where-Object { $_ -ne 'FH' -and -not $AdmSec.Contains($_) })
     if ($missing.Count) { throw ('入院記錄找不到這些段落：' + (($missing | ForEach-Object { $AdmSectionDefs[$_] }) -join '、')) }
 }
 

@@ -11,11 +11,11 @@
     過去病史  插在最前面，後面換行
     用藥記錄  進入時跳出「雲端藥歷匯入」→ Enter（預設就是匯入）；不匯入就按取消
     個人歷史  全選覆蓋
-    家族史    跳過
+    家族史    跳過（全部貼完後游標停回個人歷史的 Occupation 行尾，沒有這行就停在家族史，讓使用者自己填）
     ROS       全選覆蓋
     PE        游標放最前面 → 護理評估 → Shift+Tab 兩次、空白鍵（確定）帶入生命徵象；再把空白的「Vital signs:」那行起到最後覆蓋成 UI 內容（已帶入有數值的生命徵象時，UI 開頭的預設 v/s 兩行不貼）
     營養風險  五個 [ ]否 打勾
-    檢查檢驗  近期檢驗結果（兩個月內，全選、匯入）、近期檢查報告（一個月內，全選、確定）
+    檢查檢驗  近期檢驗結果（兩個月內，等資料讀完、點全選、匯入）、近期檢查報告（一個月內，全選、確定）
     疾病診斷  接在最後
     住院診療計畫  全選覆蓋
   進度寫到 <WorkDir>\run.log（LOG / STATE / ITEM 序號<TAB>狀態<TAB>說明），格式同 overtime.ps1。
@@ -28,6 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot
 . (Join-Path $Root 'lib\moclient.ps1')
+. (Join-Path $Root 'lib\genlab.ps1')   # Wait-WinIdle：等彈出視窗讀完資料
 if (-not (Test-Path $WorkDir)) { New-Item -ItemType Directory -Force $WorkDir | Out-Null }
 $RunLog = Join-Path $WorkDir 'run.log'
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -52,6 +53,31 @@ function Get-NonBig5([string]$S) {
     $bad = @()
     foreach ($ch in $S.ToCharArray()) { if ($ch -eq "`r" -or $ch -eq "`n") { continue }; try { [void]$enc.GetBytes([string]$ch) } catch { $bad += $ch } }
     ($bad | Select-Object -Unique) -join ' '
+}
+
+# 檢驗結果／檢查報告：雙擊時間範圍後等資料讀完（視窗讀資料時不回應），點「全選」，再等一下點匯入（確定），等視窗關掉。
+# 以前用 Tab 數格子按全選，資料多的時候焦點會跑掉而沒選到，改成直接點按鈕
+function Select-MoPopupAll($Pop, [string]$Go) {
+    Start-Sleep -Milliseconds 800
+    [void](Wait-WinIdle $Pop.H 2000 60)
+    [void](Invoke-MoPopupButton $Pop '全選'); Start-Sleep -Milliseconds 500
+    [void](Wait-WinIdle $Pop.H 1000 20)
+    [void](Invoke-MoPopupButton $Pop $Go)
+    for ($w = 0; $w -lt 40 -and (Test-MoPopupOpen $Pop); $w++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Milliseconds 800
+}
+# 最後把游標放回個人歷史的「Occupation:」那行最後（沒有這行就放家族歷史開頭），讓使用者接著填
+function Set-AdmCaretForUser {
+    $key = 'PSH'; $raw = Get-AdmRaw PSH
+    $m = [regex]::Match($raw, '(?im)^[^\r\n]*Occupation:[^\r\n]*')
+    if (-not $m.Success -and $AdmSec.Contains('FH')) { $key = 'FH' }
+    Show-AdmBox $key; Set-MoFront
+    $r = [MoW32]::Rect($AdmSec[$key].Edit); Invoke-MoClick ($r.L + 20) ($r.T + 10); Start-Sleep -Milliseconds 300
+    # RichEdit 的位置以 Big5 位元組計（換行 2 個位元組），所以用 Big5 編碼算 Occupation 行尾的位置
+    $pos = if ($m.Success) { [Text.Encoding]::GetEncoding(950).GetByteCount($raw.Substring(0, $m.Index + $m.Length)) } else { 0 }
+    [MoW32]::Select($AdmSec[$key].Edit, $pos, $pos)
+    [void][MoW32]::SendMessage($AdmSec[$key].Edit, 0xB7, [IntPtr]::Zero, [IntPtr]::Zero)   # EM_SCROLLCARET
+    $AdmSectionDefs[$key] + $(if ($m.Success) { '的 Occupation' } else { '' })
 }
 
 try {
@@ -136,10 +162,21 @@ try {
         # 已經勾過的話不能再按空白鍵（會取消勾選）。結果存在系統裡，不會出現在 PE 文字中；按確定後要等幾秒存檔
         $pop = Invoke-AdmButton 'DifTub'
         if ($pop) {
-            $cb = Get-MoDescendants $pop.El | Where-Object { $_.Current.ClassName -eq 'TCheckBox' -and $_.Current.Name -eq '不符合困難插管' } | Select-Object -First 1
-            $cbh = if ($cb) { [IntPtr]$cb.Current.NativeWindowHandle } else { [IntPtr]::Zero }
-            $isChecked = { if ($cbh -ne [IntPtr]::Zero) { [int][MoW32]::SendMessage($cbh, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 } }
-            if ((& $isChecked) -eq 0) { Send-MoPopupKeys $pop ' ' }
+            # 視窗剛開時還在讀資料，先等它閒下來；勾選框可能晚一點才出現
+            [void](Wait-WinIdle $pop.H 1500 20)
+            $cbh = [IntPtr]::Zero
+            for ($w = 0; $w -lt 12 -and $cbh -eq [IntPtr]::Zero; $w++) {
+                $cb = Get-MoDescendants $pop.El | Where-Object { $_.Current.ClassName -eq 'TCheckBox' -and $_.Current.Name -match '不符合困難插管' } | Select-Object -First 1
+                if ($cb) { $cbh = [IntPtr]$cb.Current.NativeWindowHandle } else { Start-Sleep -Milliseconds 250 }
+            }
+            $isChecked = { if ($cbh -ne [IntPtr]::Zero) { [int][MoW32]::SendMessage($cbh, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 } }   # BM_GETCHECK 只是查詢
+            $waitChecked = { for ($w = 0; $w -lt 12 -and (& $isChecked) -eq 0; $w++) { Start-Sleep -Milliseconds 250 } }
+            # 依序試：空白鍵（焦點預設在勾選框）→ 直接點勾選框。已經勾過就不動（再按會取消勾選）
+            if ((& $isChecked) -eq 0) { Send-MoPopupKeys $pop ' '; & $waitChecked }
+            if ((& $isChecked) -eq 0) {
+                $r = $cb.Current.BoundingRectangle; [void][MoW32]::Front($pop.H); Start-Sleep -Milliseconds 150
+                Invoke-MoClick ([int]($r.X + 8)) ([int]($r.Y + $r.Height / 2)); & $waitChecked
+            }
             if ((& $isChecked) -ne 1) { $msg += '困難插管：勾不到「不符合困難插管」，請手動處理'; [void](Invoke-MoPopupButton $pop '取消') }
             else {
                 Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '
@@ -182,11 +219,7 @@ try {
         $before = (Get-AdmText LAB).Length
         $pop = Invoke-AdmButton 'LabResults'
         if ($pop -and (Open-MoTreeRange $pop '兩個月內')) {
-            Start-Sleep -Milliseconds 4000                                   # 等資料載入
-            Send-MoPopupKeys $pop '{TAB 3}'; Send-MoPopupKeys $pop ' '       # Tab 3 次到全選
-            Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '      # Shift+Tab 2 次回到匯入
-            Start-Sleep -Milliseconds 2000
-            if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '全選'); Start-Sleep -Milliseconds 600; [void](Invoke-MoPopupButton $pop '匯入'); Start-Sleep -Milliseconds 2000 }
+            Select-MoPopupAll $pop '匯入'
             $err = Close-MoMessages
             if (Test-MoPopupOpen $pop) { $fail = $true; $msg += '檢驗結果視窗沒關，請手動處理' }
             else { $msg += "檢驗結果匯入 $((Get-AdmText LAB).Length - $before) 字" + $(if ($err) { "（系統訊息：$err）" }) }
@@ -196,11 +229,7 @@ try {
         $before = (Get-AdmText LAB).Length
         $pop = Invoke-AdmButton 'Reports'
         if ($pop -and (Open-MoTreeRange $pop '一個月內')) {
-            Start-Sleep -Milliseconds 4000
-            Send-MoPopupKeys $pop '+{TAB}'; Send-MoPopupKeys $pop ' '        # Shift+Tab 1 次到全選
-            Send-MoPopupKeys $pop '+{TAB 2}'; Send-MoPopupKeys $pop ' '      # 再 Shift+Tab 2 次到確定（匯入）
-            Start-Sleep -Milliseconds 2000
-            if (Test-MoPopupOpen $pop) { [void](Invoke-MoPopupButton $pop '全選'); Start-Sleep -Milliseconds 600; [void](Invoke-MoPopupButton $pop '確定'); Start-Sleep -Milliseconds 2000 }
+            Select-MoPopupAll $pop '確定'
             $err = Close-MoMessages
             if (Test-MoPopupOpen $pop) { $fail = $true; $msg += '檢查報告視窗沒關，請手動處理' }
             else { $msg += "檢查報告匯入 $((Get-AdmText LAB).Length - $before) 字" + $(if ($err) { "（系統訊息：$err）" }) }
@@ -232,7 +261,8 @@ try {
             Log "⚠ PE 內容被系統改動且重新寫入失敗（$diff），請手動檢查 PE。"
         }
     }
-    Log '完成。請在入院記錄檢查內容，確認後自己按「暫存」或「完成」。'
+    $where = ''; try { $where = Set-AdmCaretForUser } catch {}
+    Log "完成。$(if ($where) { "游標已停在$where，請填寫職業與家族史；" })檢查內容後自己按「暫存」或「完成」。"
     Emit 'STATE' 'done'
 } catch {
     Log "✗ 錯誤：$($_.Exception.Message)"
