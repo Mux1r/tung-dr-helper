@@ -76,9 +76,9 @@
 <div class="card">
   <h2 id="ext">方式二：Chrome 擴充功能（全自動）</h2>
   <ol>
-    <li>Chrome 網址列輸入 <b>chrome://extensions</b> 按 Enter（童童醫師助手「作業填寫」頁的「安裝擴充功能」會幫你打開這頁並複製資料夾路徑）。</li>
+    <li>按 <button type="button" class="lk" id="extUrl" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製網址</button>，Ctrl+T 開新分頁，Ctrl+V、Enter，開啟 <b>chrome://extensions</b>（Chrome 不允許網頁直接開啟此頁）。</li>
     <li>打開右上角的<b>「開發人員模式」</b>。</li>
-    <li>按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」（路徑如下）：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
+    <li>回到這頁按「複製路徑」，再到擴充功能頁按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
     <li>清單出現「童童醫師助手：作業填寫」就裝好了。點拼圖圖示把它<b>釘選</b>到工具列，按它＝點書籤。</li>
   </ol>
   <div class="sub" style="font-size:14px">裝好之後：打開 CDP 表單，面板自動出現；輔導紀錄表找不到導師時，會自動打開 EIP 下載名單、下載完自己關掉；童童醫師助手更新後，到 chrome://extensions 按擴充功能上的重新整理（↻），或重開 Chrome。<br>
@@ -126,6 +126,7 @@
   var extPath = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/cdp\/[^\/]*$/, '/extension').replace(/\//g, '\\');
   document.getElementById('extPath').textContent = /^[A-Za-z]:/.test(extPath) ? extPath : '童童醫師助手資料夾裡的 app\\extension';
   document.getElementById('extCopy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('extPath').textContent).then(function () { document.getElementById('extCopy').textContent = '已複製'; }); });
+document.getElementById('extUrl').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText('chrome://extensions').then(function () { document.getElementById('extUrl').textContent = '已複製'; }); });
   bm.href = 'javascript:' + encodeURIComponent('(' + window.__cdpFill.toString() + ')("bookmark")');
   // 拖曳中：上方提示放大，提醒放到書籤列；放開後提示去看書籤列
   bm.addEventListener('dragstart', function () { document.body.classList.add('dragging'); });

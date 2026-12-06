@@ -366,7 +366,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會開啟 Chrome 擴充功能頁並複製資料夾路徑：開啟右上角「開發人員模式」→ 按「載入未封裝項目」→ 於視窗上方路徑列按 Ctrl+V、Enter → 按「選擇資料夾」。<br>無法安裝擴充功能時，改用書籤：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>無法安裝擴充功能時，改用書籤：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
         <div class="glass card step wide" data-step="2"><div class="n">2</div><div><h3>開啟待填表單</h3><p>於職涯作業系統開啟待辦中的表單，待頁面載入完成。登入需驗證碼時，請至院內信箱查看。</p><div class="btns"><button class="btn" data-open="cdp" id="cdpSite"><svg class="i"><use href="#globe"/></svg>職涯作業系統</button><button class="btn2" data-open="mail"><svg class="i"><use href="#mail"/></svg>院內信箱</button></div></div></div>
         <div class="glass card step"><div class="n">3</div><div><h3>開啟面板並產生內容</h3><p>點書籤後，面板顯示於頁面右下角（擴充功能會自動開啟）。首次使用請填寫個人資訊與科別提示（之後會保留），貼上病人資訊後按「院內 AI 產生」（表單種類與住診／門診由系統判斷）；或按「複製 AI 提示詞」貼至其他 AI。</p></div></div>
         <div class="glass card step"><div class="n">4</div><div><h3>確認預覽</h3><p>院內 AI 產生的 JSON 會自動放入面板（使用其他 AI 時請貼回），下方逐題列出填入內容（無法對應的選項會標示），確認後按「確認無誤，填入」。</p></div></div>
@@ -576,7 +576,7 @@ function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; 
 function cdpNat() { return bmInstalled() ? 1 : 0; }
 function cdpView(step) {
   if (step === 0) return { title: '安裝擴充功能', primary: B('click:#cdpExt', '安裝擴充功能', 'dl'), links: [L('click:#cdpBm', '改用書籤')].concat(bmInstalled() ? [] : [L('bmDone', '已安裝')]),
-                           data: '僅需一次。按下後會開啟 Chrome 擴充功能頁並複製資料夾路徑：<br>開啟「開發人員模式」→「載入未封裝項目」→ 路徑列 Ctrl+V、Enter →「選擇資料夾」' };
+                           data: '僅需一次。按下後以 Chrome 開啟安裝說明，依頁面步驟：<br>複製網址開啟擴充功能頁 →「開發人員模式」→「載入未封裝項目」→ 貼上資料夾路徑 →「選擇資料夾」' };
   return { title: '開啟表單', primary: B('click:#cdpSite', '職涯作業系統', 'globe'), links: [L('open:mail', '院內信箱（驗證碼）'), L('open:eip', '更新導師名單')],
            data: '於職涯作業系統開啟待辦中的表單，面板會自動顯示於右下角（使用書籤者請點書籤）<br>貼上病人資訊 →「院內 AI 產生」→ 確認預覽 → 填入；表單種類與住診／門診由系統判斷<br><span class="warn">送出須自行按下</span>' };
 }

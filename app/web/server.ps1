@@ -184,14 +184,12 @@ function Open-Thing([string]$What) {
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
         'bookmark' { Start-Process (Join-Path $Dir 'cdp\install.html') }
         'eip'      { Start-Process $EipRosterUrl }   # 員工手機查詢：點書籤下載導師名單
-        'extension' {   # 安裝擴充功能：複製擴充功能資料夾路徑，用 Chrome 打開擴充功能頁和安裝說明（預設瀏覽器打不開 chrome://）
-            try { Set-Clipboard -Value (Join-Path $Dir 'extension') } catch { Start-Process explorer.exe (Join-Path $Dir 'extension') }   # 複製不了就改開資料夾
+        'extension' {   # 安裝擴充功能：用 Chrome 打開安裝說明的擴充功能段落（Chrome 不允許從外部開 chrome://，由說明頁提供複製網址）
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $guide = ([Uri](Join-Path $Dir 'cdp\install.html')).AbsoluteUri + '#ext'
-            Start-Process $chrome 'chrome://extensions'; Start-Sleep -Milliseconds 600
-            Start-Process $chrome "`"$guide`""   # 說明頁後開，停在前面
+            Start-Process $chrome "`"$guide`""
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
