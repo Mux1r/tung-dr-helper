@@ -57,14 +57,29 @@ function Get-NonBig5([string]$S) {
 
 # 檢驗結果／檢查報告：雙擊時間範圍後等資料讀完（視窗讀資料時不回應），點「全選」，再等一下點匯入（確定），等視窗關掉。
 # 以前用 Tab 數格子按全選，資料多的時候焦點會跑掉而沒選到，改成直接點按鈕
+#   按鈕是真的視窗（TButton），用 PostMessage BM_CLICK 直接按，不靠滑鼠位置和焦點；沒反應才改用滑鼠點。
+#   回傳清單裡有幾筆資料（TCheckListBox，-1＝讀不到），給呼叫端判斷「有資料卻沒匯入」
 function Select-MoPopupAll($Pop, [string]$Go) {
     Start-Sleep -Milliseconds 800
     [void](Wait-WinIdle $Pop.H 2000 60)
-    [void](Invoke-MoPopupButton $Pop '全選'); Start-Sleep -Milliseconds 500
+    $els = @(Get-MoDescendants $Pop.El)
+    $btn = { param($n) $els | Where-Object { $_.Current.ClassName -eq 'TButton' -and $_.Current.Name -eq $n } | Select-Object -First 1 }
+    $lb = $els | Where-Object { $_.Current.ClassName -match 'ListBox' } | Select-Object -First 1
+    $count = if ($lb) { [int][MoW32]::SendMessage([IntPtr]$lb.Current.NativeWindowHandle, 0x18B, [IntPtr]::Zero, [IntPtr]::Zero) } else { -1 }   # LB_GETCOUNT（已讀完才查）
+    if ($count -eq 0) { [void](Invoke-MoPopupButton $Pop '取消'); Start-Sleep -Milliseconds 800; return 0 }
+    $all = & $btn '全選'
+    if ($all) { [void][MoW32]::PostMessage([IntPtr]$all.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) } else { [void](Invoke-MoPopupButton $Pop '全選') }
+    Start-Sleep -Milliseconds 600
     [void](Wait-WinIdle $Pop.H 1000 20)
-    [void](Invoke-MoPopupButton $Pop $Go)
+    $go = & $btn $Go
+    if ($go) { [void][MoW32]::PostMessage([IntPtr]$go.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
     for ($w = 0; $w -lt 40 -and (Test-MoPopupOpen $Pop); $w++) { Start-Sleep -Milliseconds 250 }
+    if (Test-MoPopupOpen $Pop) {   # 沒反應：改用滑鼠
+        [void](Invoke-MoPopupButton $Pop '全選'); Start-Sleep -Milliseconds 600; [void](Invoke-MoPopupButton $Pop $Go)
+        for ($w = 0; $w -lt 40 -and (Test-MoPopupOpen $Pop); $w++) { Start-Sleep -Milliseconds 250 }
+    }
     Start-Sleep -Milliseconds 800
+    $count
 }
 # 最後把游標放回個人歷史的「Occupation:」那行最後（沒有這行就放家族歷史開頭），讓使用者接著填
 function Set-AdmCaretForUser {
@@ -219,20 +234,24 @@ try {
         $before = (Get-AdmText LAB).Length
         $pop = Invoke-AdmButton 'LabResults'
         if ($pop -and (Open-MoTreeRange $pop '兩個月內')) {
-            Select-MoPopupAll $pop '匯入'
-            $err = Close-MoMessages
+            $n = Select-MoPopupAll $pop '匯入'
+            $err = Close-MoMessages; $add = (Get-AdmText LAB).Length - $before
             if (Test-MoPopupOpen $pop) { $fail = $true; $msg += '檢驗結果視窗沒關，請手動處理' }
-            else { $msg += "檢驗結果匯入 $((Get-AdmText LAB).Length - $before) 字" + $(if ($err) { "（系統訊息：$err）" }) }
+            elseif ($n -eq 0) { $msg += '兩個月內沒有檢驗結果' }
+            elseif ($add -le 0) { $fail = $true; $msg += "檢驗結果有 $n 筆但沒有匯入任何內容（全選可能沒按到），請手動匯入" }
+            else { $msg += "檢驗結果匯入 $add 字" + $(if ($err) { "（系統訊息：$err）" }) }
         } else { $fail = $true; $msg += '開不了近期檢驗結果，請手動匯入'; if ($pop) { [void](Invoke-MoPopupButton $pop '取消') } }
     }
     if ($d.ReportImport) {
         $before = (Get-AdmText LAB).Length
         $pop = Invoke-AdmButton 'Reports'
         if ($pop -and (Open-MoTreeRange $pop '一個月內')) {
-            Select-MoPopupAll $pop '確定'
-            $err = Close-MoMessages
+            $n = Select-MoPopupAll $pop '確定'
+            $err = Close-MoMessages; $add = (Get-AdmText LAB).Length - $before
             if (Test-MoPopupOpen $pop) { $fail = $true; $msg += '檢查報告視窗沒關，請手動處理' }
-            else { $msg += "檢查報告匯入 $((Get-AdmText LAB).Length - $before) 字" + $(if ($err) { "（系統訊息：$err）" }) }
+            elseif ($n -eq 0) { $msg += '一個月內沒有檢查報告' }
+            elseif ($add -le 0) { $fail = $true; $msg += '檢查報告沒有匯入任何內容（可能一個月內沒有報告，或全選沒按到），請確認' }   # 清單是表格，讀不到筆數
+            else { $msg += "檢查報告匯入 $add 字" + $(if ($err) { "（系統訊息：$err）" }) }
         } else { $fail = $true; $msg += '開不了近期檢查報告，請手動匯入'; if ($pop) { [void](Invoke-MoPopupButton $pop '取消') } }
     }
     Step 8 $(if ($fail) { 'fail' } elseif ($msg) { 'ok' } else { 'skip' }) ($msg -join '；')
