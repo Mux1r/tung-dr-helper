@@ -561,8 +561,10 @@ function admView(step) {
   if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>勿動滑鼠鍵盤' };
   if (running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
+    if (admPaused) return { title: '已暫停 ' + done + ' / ' + admSteps.length, bar: admSteps.length ? done / admSteps.length : 0, data: pt + '按「繼續」接著貼',
+                            secondary: [B('admctl:stop', '停止', 'square')], primary: B('admctl:run', '繼續', 'play') };
     return { title: '貼上中 ' + done + ' / ' + (admSteps.length || '…'), bar: admSteps.length ? done / admSteps.length : 0,
-             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>勿動滑鼠鍵盤' };
+             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>勿動滑鼠鍵盤 · Esc 暫停' };
   }
   if (step === 0) {
     var rows = Object.keys(names).map(function (k, i) {   // 每一欄有沒有資料，兩欄一列
@@ -607,7 +609,7 @@ function otView(step) {
   if (step === 1 && running) {
     var done = otRows.filter(finished).length, cur = otRows.filter(function (r) { return r.st === 'running'; })[0];
     return { title: '申請中 ' + done + ' / ' + (otRows.length || '…'), bar: otRows.length ? done / otRows.length : 0,
-             data: (cur ? esc(shortDate(cur.date) + ' ' + cur.type) + ' 填寫中' : esc(lastTxt)) + '<br>勿動滑鼠鍵盤',
+             data: (cur ? esc(shortDate(cur.date) + ' ' + cur.type) + ' 填寫中' : esc(lastTxt)) + '<br>勿動滑鼠鍵盤' + (otState === 'paused' ? '' : ' · Esc 暫停'),
              secondary: [B('click:#otPause', $('#otPause span').textContent, 'pause'), B('click:#otStop', '停止', 'square')] };
   }
   if (step === 1) return { title: '執行', primary: B('click:#otRun', '執行', 'play'), links: [L('click:#schExport', '匯出 CSV'), L('fullot', '明細')],
@@ -667,6 +669,7 @@ function guideAct(a) {
   if (k === 'fn') { guideFn = v; try { localStorage.setItem('guideFn', v); } catch (e) {} updateSteps(); return; }
   guideBack[fn] = null;   // 其他動作（包含「回到目前進度」）都回到實際進度
   if (k === 'click') { t = $(v); if (t && !t.disabled) t.click(); }
+  else if (k === 'admctl') api('POST', '/api/task/control', { value: v }).then(function () { setMsg($('#admMsg'), v === 'stop' ? '停止中…' : '繼續中…', ''); });
   else if (k === 'full') setLayout('full');
   else if (k === 'pip') togglePip();
   else if (k === 'edit') { if (pip) { pip.close(); bringFront(); } setLayout('full'); showPage('adm'); }
@@ -715,7 +718,14 @@ function togglePip() {
     applyTheme(document.documentElement.dataset.theme);
     renderGuide();
     w.addEventListener('pagehide', function () { pip = null; });
+    setTimeout(function () { fitPip(w); }, 300);
   }, function (e) { note(null, '開不了懸浮視窗：' + e.message); });
+}
+// Chrome 常沿用上次的懸浮視窗大小：量內容實際大小，差多少請伺服器用視窗 API 補（實際像素 = CSS 像素 × 縮放）
+function fitPip(w) {
+  if (pip !== w) return;
+  var r = w.devicePixelRatio || 1, dw = Math.round((320 - w.innerWidth) * r), dh = Math.round((160 - w.innerHeight) * r);
+  if (Math.abs(dw) > 2 || Math.abs(dh) > 2) api('POST', '/api/pipsize', { dw: dw, dh: dh }).catch(function () {});
 }
 // 開始執行時自動開懸浮視窗（已開著就不動）
 // 主視窗叫到最前面（從懸浮視窗回來時）：瀏覽器的 focus 常被 Windows 擋，再請伺服器用視窗 API 叫一次
@@ -1008,7 +1018,7 @@ $('#admRun').onclick = function () {
     if (!anchor.isConnected) anchor = anchorDoc.querySelector('[data-act="click:#admRun"]') || $('#admRun');   // 讀病人時畫面可能重畫過
     ask(anchor, '貼到 ' + pt.label + '？\n執行中勿動滑鼠鍵盤', '貼上').then(function (ok) { if (!ok) return;
     autoPin();   // 按「貼上」確定才開懸浮視窗（按確定就是使用者操作，瀏覽器允許開）
-    admSteps = []; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
+    admSteps = []; admPaused = false; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
     setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
     startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
     });
@@ -1018,6 +1028,7 @@ function renderAdmSteps() {
   $('#admStepsCard').hidden = !admSteps.length;
   $('#admSteps').innerHTML = admSteps.map(function (s) { var st = STEP[s.st] || STEP.wait; return '<tr><td>' + esc(s.name) + '</td><td><span class="chip" style="--c:var(' + st[1] + ')">' + st[0] + '</span></td><td class="m">' + esc(s.note) + '</td></tr>'; }).join('');
 }
+var admPaused = false;
 function onAdmLine(type, p) {
   if (type === 'LOG') setMsg($('#admMsg'), p, /✗|⚠/.test(p) ? 'warn' : '');
   else if (type === 'PLAN') { admSteps = JSON.parse(p).map(function (n) { return { name: n, st: 'wait', note: '' }; }); renderAdmSteps(); }
@@ -1026,6 +1037,8 @@ function onAdmLine(type, p) {
     if (s) { s.st = f[1]; s.note = f[2] || ''; renderAdmSteps(); if (f[1] === 'fail') notify('入院記錄：' + s.name + ' 須手動處理', s.note); }
   }
   else if (type === 'STATE') {
+    admPaused = p === 'paused'; if (p === 'paused') notify('入院記錄：已暫停', '按「繼續」接著貼');
+    if (p === 'stopped') setMsg($('#admMsg'), '已停止，後面的段落沒有貼。', 'warn');
     var bad = admSteps.filter(function (x) { return x.st === 'fail'; }).map(function (x) { return x.name; });
     if (p === 'error') { $('#admMsg').className = 'msg bad'; notify('入院記錄：執行失敗', $('#admMsg').textContent); }
     else if (p === 'done') {

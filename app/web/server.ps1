@@ -32,6 +32,60 @@ public static class AppFront {
     try { BringWindowToTop(h); SetForegroundWindow(h); } finally { if (att) AttachThreadInput(me, fgT, false); }
     return GetForegroundWindow() == h;
   }
+  // 懸浮視窗（Chrome 子母畫面）改大小：Chrome 常沿用上次的大小，不照網頁要求的。
+  // 找童童醫師助手那個 Chrome（pid）底下、永遠在最上層的可見視窗，就是懸浮視窗（標題跟主視窗一樣，不能用標題分）；寬高各加 dw、dh（實際像素）
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  public static string Resize(uint chromePid, int dw, int dh) {
+    string res = "notfound";
+    EnumWindows((h, l) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (pid != chromePid || !IsWindowVisible(h)) return true;
+      var c = new System.Text.StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
+      if ((GetWindowLong(h, -20) & 0x8) == 0) return true;   // GWL_EXSTYLE 沒有 WS_EX_TOPMOST = 不是懸浮視窗
+      RECT r; GetWindowRect(h, out r); int w = r.R - r.L, hh = r.B - r.T; if (w < 50 || hh < 30) return true;
+      // 右下角不動（懸浮視窗通常放右下），往左上長或縮
+      SetWindowPos(h, IntPtr.Zero, r.R - (w + dw), r.B - (hh + dh), w + dw, hh + dh, 0x0014);   // SWP_NOZORDER | SWP_NOACTIVATE
+      res = (w + dw) + "x" + (hh + dh); return false;
+    }, IntPtr.Zero);
+    return res;
+  }
+}
+// 執行中按 Esc 暫停：全域鍵盤攔截（只在有工作在跑時攔 Esc，其他鍵都不擋），只認實體鍵盤按的 Esc，不認程式送的（貼上時程式自己也會送 Esc 關視窗）
+public static class EscWatch {
+  public static volatile string ControlFile = null;   // 有值 = 有工作在跑，按 Esc 就把它寫成 pause
+  delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc f, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint t; public int x, y; }
+  static HookProc proc; static IntPtr hook;
+  public static void Start() {
+    if (proc != null) return;
+    proc = OnKey;
+    var th = new System.Threading.Thread(() => { hook = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0); MSG m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { } });
+    th.IsBackground = true; th.Start();
+  }
+  static IntPtr OnKey(int code, IntPtr w, IntPtr l) {
+    try {
+      if (code >= 0 && (int)w == 0x100) {   // WM_KEYDOWN
+        int vk = Marshal.ReadInt32(l), flags = Marshal.ReadInt32(l, 8);
+        string f = ControlFile;
+        if (vk == 0x1B && (flags & 0x10) == 0 && f != null) {   // VK_ESCAPE，不是 LLKHF_INJECTED
+          if (System.IO.File.ReadAllText(f).Trim() == "run") System.IO.File.WriteAllText(f, "pause");
+          return (IntPtr)1;   // 這個 Esc 不傳給住院醫囑系統（不然會關掉正在處理的視窗）
+        }
+      }
+    } catch { }
+    return CallNextHookEx(hook, code, w, l);
+  }
 }
 '@
 . (Join-Path $Dir 'lib\shift-rules.ps1')
@@ -67,8 +121,9 @@ function Start-Task([string]$Name, [string]$Script, [string]$ArgLine) {
     $psi.Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $Dir $Script)`" $ArgLine -WorkDir `"$WorkDir`" -SettingsB64 $b64"
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $script:Task = @{ Name = $Name; Proc = [System.Diagnostics.Process]::Start($psi) }
+    [EscWatch]::ControlFile = $ControlFile
 }
-function Test-TaskRunning { $Task -and -not $Task.Proc.HasExited }
+function Test-TaskRunning { $r = $Task -and -not $Task.Proc.HasExited; if (-not $r) { [EscWatch]::ControlFile = $null }; $r }
 # 從 run.log 第 Pos 個位元組起讀新的完整行；順便把班表存進記憶體（匯出用）
 function Read-TaskLines([long]$Pos) {
     $lines = @(); $new = $Pos
@@ -301,6 +356,11 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
+        'POST /api/pipsize' {
+            $b = Read-Body $Ctx; $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
+            if (-not $cp) { return @{ ok = $false; size = 'nochrome' } }
+            return @{ ok = $true; size = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.dw, [int]$b.dh) }
+        }
         'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
         'GET /api/update/peek' { return (Get-UpdatePeek) }
@@ -315,6 +375,8 @@ function Invoke-Api($Ctx, [string]$Route) {
 # 固定 port：Chrome 的通知權限、懸浮視窗、主題和版面設定都是跟著網址（含 port）記的，port 每次不同就每次都要重設。
 # 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
+$ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
+[EscWatch]::Start()
 $Port = 47616
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
@@ -335,7 +397,7 @@ else {
     # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
     # 用獨立的 Chrome 設定檔開：每次都是新的 Chrome 程序，--window-size 一定生效（平常的 Chrome 開著時會被忽略）；
     # 這個設定檔沒有平常 Chrome 的登入和擴充功能，童童醫師助手用不到
-    $profileDir = Join-Path $Dir 'data\chrome'   # 放在程式資料夾的 data\（不進 GitHub、更新不會蓋掉）
+    $profileDir = $ChromeProfile   # 放在程式資料夾的 data\（不進 GitHub、更新不會蓋掉）
     if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$Url --window-size=460,680" } else { Start-Process $Url }
 }
 

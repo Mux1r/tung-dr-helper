@@ -41,6 +41,19 @@ function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now,
 # 步驟清單（ITEM 序號對應這個順序，畫面上顯示每一步的狀態）
 $Steps = @('主訴', '現病史', '過去病史', '用藥記錄', '個人歷史', 'ROS', 'PE', '營養風險', '檢查檢驗', '疾病診斷', '住院診療計畫')
 function Step([int]$I, [string]$State, [string]$Msg = '') { Emit 'ITEM' "$I`t$State`t$Msg" }
+# 暫停／停止（control.txt：run / pause / stop）：每一段開始前檢查，不會停在一段的中間。
+# 按 Esc（童童醫師助手偵測實體鍵盤的 Esc）或畫面上的「暫停」都會寫 pause
+$Control = Join-Path $WorkDir 'control.txt'
+function Get-Control { try { ([IO.File]::ReadAllText($Control)).Trim() } catch { 'run' } }
+function Wait-AdmControl {
+    $ctl = Get-Control
+    if ($ctl -eq 'pause') {
+        Emit 'STATE' 'paused'; Log '已暫停，按「繼續」接著貼'
+        while (($ctl = Get-Control) -eq 'pause') { Start-Sleep -Milliseconds 300 }
+        if ($ctl -ne 'stop') { Emit 'STATE' 'running'; Log '繼續'; Set-MoFront }
+    }
+    if ($ctl -eq 'stop') { Log '已停止，後面的段落沒有貼'; Emit 'STATE' 'stopped'; exit 0 }
+}
 
 # 這套系統是 Big5（ANSI）文字框：先把常見的全形／特殊符號換成 Big5 有的，其他打不出來的字列出來提醒
 function ConvertTo-Big5Safe([string]$S) {
@@ -111,21 +124,21 @@ try {
     [void](Enter-AdmTop)   # 失敗時會丟出原因（叫不到最前面、被蓋住、游標沒停在主訴）
 
     # 0 主訴
-    Step 0 running
+    Wait-AdmControl; Step 0 running
     if ($Txt.CC) { [void](Set-AdmCheck CC 'patient' 1); Add-AdmEnd CC $Txt.CC -NewLine; Step 0 ok '勾 patient，接在最後' } else { Step 0 skip '沒有內容' }
 
     # 1 現病史
-    Step 1 running
+    Wait-AdmControl; Step 1 running
     [void](Enter-AdmSection PI)
     if ($Txt.PI) { Add-AdmEnd PI $Txt.PI -NewLine; Step 1 ok '接在最後' } else { Step 1 skip '沒有內容' }
 
     # 2 過去病史
-    Step 2 running
+    Wait-AdmControl; Step 2 running
     [void](Enter-AdmSection PH)
     if ($Txt.PH) { Add-AdmStart PH $Txt.PH; Step 2 ok '插在最前面' } else { Step 2 skip '沒有內容' }
 
     # 3 用藥記錄：進入就會跳出「雲端藥歷匯入」
-    Step 3 running
+    Wait-AdmControl; Step 3 running
     [void](Enter-AdmSection DH)
     $pop = Wait-MoPopup '雲端藥歷匯入' 6
     if ($pop) {
@@ -147,17 +160,17 @@ try {
     }
 
     # 4 個人歷史
-    Step 4 running
+    Wait-AdmControl; Step 4 running
     [void](Enter-AdmSection PSH)
     if ($Txt.PSH) { Set-AdmAll PSH $Txt.PSH; Step 4 ok '全選覆蓋' } else { Step 4 skip '沒有內容' }
 
     # 5 ROS（中間經過家族史，跳過）
-    Step 5 running
+    Wait-AdmControl; Step 5 running
     [void](Enter-AdmSection ROS)
     if ($Txt.ROS) { Set-AdmAll ROS $Txt.ROS; Step 5 ok '全選覆蓋' } else { Step 5 skip '沒有內容' }
 
     # 6 PE
-    Step 6 running
+    Wait-AdmControl; Step 6 running
     [void](Enter-AdmSection PE)
     [MoW32]::Select($AdmSec.PE.Edit, 0, 0)                                  # 游標放最前面，生命徵象會插在這裡
     $msg = @()
@@ -218,7 +231,7 @@ try {
     Step 6 $(if ($peFail) { 'fail' } elseif ($msg) { 'ok' } else { 'skip' }) ($msg -join '；')
 
     # 7 營養風險
-    Step 7 running
+    Wait-AdmControl; Step 7 running
     [void](Enter-AdmSection NRS)
     # 成人版 5 題、18 歲以下 4 題：所有「[ ]否」都勾，勾完沒有剩下未勾的、而且至少有一個「[v]否」就算成功
     if ($d.Nutrition) {
@@ -228,7 +241,7 @@ try {
     } else { Step 7 skip '' }
 
     # 8 檢查檢驗
-    Step 8 running
+    Wait-AdmControl; Step 8 running
     [void](Enter-AdmSection LAB)
     $msg = @(); $fail = $false
     if ($d.LabImport) {
@@ -258,12 +271,12 @@ try {
     Step 8 $(if ($fail) { 'fail' } elseif ($msg) { 'ok' } else { 'skip' }) ($msg -join '；')
 
     # 9 疾病診斷
-    Step 9 running
+    Wait-AdmControl; Step 9 running
     [void](Enter-AdmSection DX)
     if ($Txt.DX) { Add-AdmEnd DX $Txt.DX -NewLine; Step 9 ok '接在最後' } else { Step 9 skip '沒有內容' }
 
     # 10 住院診療計畫
-    Step 10 running
+    Wait-AdmControl; Step 10 running
     [void](Enter-AdmSection PLAN)
     if ($Txt.PLAN) { Set-AdmAll PLAN $Txt.PLAN; Step 10 ok '全選覆蓋' } else { Step 10 skip '沒有內容' }
 
