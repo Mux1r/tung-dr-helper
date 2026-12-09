@@ -228,7 +228,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gt{font-size:23px;font-weight:700;line-height:1.3;letter-spacing:.3px}
 .gbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;flex:none}.gbar i{display:block;height:100%;width:0;background:var(--accent);transition:width 300ms}
 .gd{font-size:16px;color:var(--ink);line-height:1.7;overflow:auto;min-height:0}
-.gact.col{flex-direction:column}.gact .btn.gfull{width:100%;flex:none}
+.gact.col{flex-direction:column}.gact .btn.gfull{width:100%;flex:none}.gact .btn.gfull.off{background:color-mix(in srgb,var(--accent) 14%,transparent);color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:none;cursor:default}
 .gsplit{display:grid;grid-template-columns:auto 1fr;gap:16px}
 .gai{height:46px;border-radius:14px;border:0;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font:inherit;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer}
 .gai:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 24%,transparent)}.gai.on{background:var(--accent);color:var(--accfg)}
@@ -243,6 +243,12 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gedit{width:30px;height:30px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;padding:0;border-radius:8px;cursor:pointer}.gedit svg.i{display:block}
 .gedit.del:not(:disabled):hover{color:var(--bad,#e5484d);background:color-mix(in srgb,var(--bad,#e5484d) 12%,transparent)}.gedit:disabled{opacity:.4;cursor:default}
 .gedit:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.pop-wrap{position:fixed;inset:0;z-index:2147483000;background:transparent;isolation:isolate}
+.pop{position:fixed;z-index:1;max-width:250px;padding:12px 14px;border-radius:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 32px -10px rgba(0,0,0,.45);font-size:14px;line-height:1.5;animation:popin .12s ease-out}
+.pop-t{white-space:pre-line}.pop-b{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.pop-b button{height:32px;padding:0 14px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer;line-height:1}.pop-no{border:1px solid var(--line);background:none;color:var(--ink2)}
+.pop-ok{border:0;background:var(--accent);color:var(--accfg);font-weight:700}.pop-ok.danger{background:var(--bad);color:#fff}
+@keyframes popin{from{opacity:0;transform:translateY(4px)}}
 .gpt{display:flex;align-items:center;gap:6px}.gpt .gre{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border:0;background:none;color:var(--ink2);cursor:pointer;border-radius:8px}.gpt .gre:hover{color:var(--accent);background:var(--glass2,rgba(127,127,127,.12))}
 .gchk td svg.i{width:15px;height:15px;stroke-width:2.6;vertical-align:-2px}
 .gchk{border-collapse:collapse;margin-top:4px;font-size:14px;line-height:1.5}.gchk td{padding:1px 8px 1px 0;border:0}.gchk td.ok{color:var(--ok);font-weight:700}.gchk td.no{color:var(--ink2)}
@@ -415,6 +421,33 @@ function api(method, path, body) {
 var main = document.getElementById('main');
 function $(s) { return main.querySelector(s); }                       // 頁面內容都在 main 裡
 function win() { return pip || window; }                            // 確認框跳在使用者正在看的視窗（開著懸浮視窗就跳在那裡）
+// 自訂的小確認框／提示：貼在按鈕旁邊（上方，放不下就下方），不蓋整頁；點外面或 Esc 等於取消
+//   ask(按鈕, 文字, 確定鍵文字, 危險?) → Promise<true/false>；note(按鈕或 null, 文字) 只有「知道了」
+function popup(anchor, text, okLabel, danger, noCancel) {
+  return new Promise(function (done) {
+    var doc = anchor && anchor.ownerDocument || win().document, w = doc.defaultView;
+    var old = doc.querySelector('.pop-wrap'); if (old) old.remove();
+    var wrap = doc.createElement('div'); wrap.className = 'pop-wrap';
+    wrap.innerHTML = '<div class="pop" role="alertdialog" aria-modal="false"><div class="pop-t"></div><div class="pop-b">' +
+      (noCancel ? '' : '<button type="button" class="pop-no">取消</button>') + '<button type="button" class="pop-ok' + (danger ? ' danger' : '') + '"></button></div></div>';
+    wrap.querySelector('.pop-t').textContent = text; wrap.querySelector('.pop-ok').textContent = okLabel || '確定';
+    doc.body.appendChild(wrap);
+    var box = wrap.querySelector('.pop'), vw = w.innerWidth, vh = w.innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
+    var r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : { left: (vw - bw) / 2, right: (vw + bw) / 2, top: vh / 2, bottom: vh / 2 };
+    var top = r.top - bh - 8 >= 8 ? r.top - bh - 8 : Math.min(vh - bh - 8, r.bottom + 8);
+    box.style.left = Math.max(8, Math.min(vw - bw - 8, r.right - bw)) + 'px'; box.style.top = Math.max(8, top) + 'px';
+    var finish = function (v) { doc.removeEventListener('keydown', key, true); wrap.remove(); done(v); };
+    var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); finish(false); } };
+    doc.addEventListener('keydown', key, true);
+    wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) finish(false); });
+    wrap.querySelector('.pop-ok').onclick = function () { finish(true); };
+    if (!noCancel) wrap.querySelector('.pop-no').onclick = function () { finish(false); };
+    wrap.querySelector('.pop-ok').focus();
+  });
+}
+function ask(anchor, text, okLabel, danger) { return popup(anchor, text, okLabel, danger, false); }
+function note(anchor, text) { return popup(anchor, text, '知道了', false, true); }
+var guideBtn = null;   // 精簡版面／懸浮視窗裡剛按的那顆（確認框貼在它旁邊）
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function setMsg(el, text, cls) { el.textContent = text || ''; el.className = 'msg' + (cls ? ' ' + cls : ''); renderGuide(); }
 var S = null;   // /api/state
@@ -457,7 +490,7 @@ main.querySelectorAll('[data-tab]').forEach(function (b) {
 main.querySelectorAll('[data-open]').forEach(function (b) {
   b.onclick = function () {
     if (b.dataset.open === 'extension') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} updateSteps(); }
-    api('POST', '/api/open', { what: b.dataset.open }).catch(function (e) { win().alert(e.message); });
+    api('POST', '/api/open', { what: b.dataset.open }).catch(function (e) { note(b, e.message); });
   };
 });
 
@@ -547,7 +580,7 @@ function admView(step) {
         '<button data-act="click:#admCollect"' + dis('#admCollect') + '>' + ico('search') + '收集</button><span class="gsep">›</span>' +
         '<button' + (hotImp ? ' class="on hot"' : '') + ' data-act="click:#admImport"' + dis('#admImport') + '>' + ico('clipplus') + '匯入</button></div>' +
       '<button class="gai' + (hotAi ? ' on hot' : '') + '" data-act="click:#admAi" title="院內 AI 產生並自動匯入"' + dis('#admAi') + '>' + ico('spark') + '院內 AI</button></div>' +
-      (ready ? '<button class="btn hot gfull" data-act="click:#admRun"' + dis('#admRun') + '>' + ico('play') + '<span class="bl">貼上</span></button>' : '');
+      '<button class="btn gfull' + (ready ? ' hot' : ' off') + '" data-act="click:#admRun"' + (ready ? dis('#admRun') : ' disabled title="還沒有內容"') + '>' + ico('play') + '<span class="bl">貼上</span></button>';
     var reread = '<button class="ib gre" data-act="click:#ptRefresh" title="重新讀取病人" aria-label="重新讀取病人"' + dis('#ptRefresh') + '>' + ico('refresh') + '</button>';
     return { title: '填寫與貼上', msg: msg, actHtml: act,
       data: '<div class="gpt">' + who + reread + '</div><div class="gtbl"><table class="gchk">' + rows + '</table>' +
@@ -640,18 +673,18 @@ function guideAct(a) {
   else if (k === 'edit') { if (pip) pip.close(); setLayout('full'); showPage('adm'); }
   else if (k === 'fullot') { if (pip) pip.close(); setLayout('full'); showPage('work'); }
   else if (k === 'copyPrompt') copyAdmPrompt();
-  else if (k === 'clear') { if ((guideFromPip && pip ? pip : window).confirm('清空所有欄位？')) $('#admNext').click(); }   // 跟「下一位病人」一樣清空
+  else if (k === 'clear') ask(guideBtn, '清空所有欄位？', '清空', true).then(function (ok) { if (ok) $('#admNext').click(); });   // 跟「下一位病人」一樣清空
   else if (k === 'otReset') { lastOt = ''; otRows = []; renderOtRows(); setOtState('idle'); }
   else if (k === 'bmDone') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} }
-  else if (k === 'open') api('POST', '/api/open', { what: v }).catch(function (e) { win().alert(e.message); });
+  else if (k === 'open') { var ob = guideBtn; api('POST', '/api/open', { what: v }).catch(function (e) { note(ob, e.message); }); }
   updateSteps();
 }
 var guideFromPip = false;   // 這次按鈕是不是在懸浮視窗裡按的
 function onGuideClick(e) {
   var b = e.target.closest('[data-act]');
   if (!b || b.disabled || !b.closest('[data-guide]')) return;
-  guideFromPip = b.ownerDocument !== document;
-  try { guideAct(b.dataset.act); } finally { guideFromPip = false; }
+  guideFromPip = b.ownerDocument !== document; guideBtn = b;
+  try { guideAct(b.dataset.act); } finally { guideFromPip = false; guideBtn = null; }
 }
 document.addEventListener('click', onGuideClick);
 
@@ -669,7 +702,7 @@ setLayout(layout);
 
 // 懸浮視窗：Chrome 子母畫面，永遠在最上層，內容跟精簡版面一樣；拉大拉小都會重新排
 function togglePip() {
-  if (!window.documentPictureInPicture) { win().alert('這個瀏覽器不支援懸浮視窗，請用新版 Chrome 或 Edge。'); return; }
+  if (!window.documentPictureInPicture) { note(null, '這個瀏覽器不支援懸浮視窗，請用新版 Chrome 或 Edge。'); return; }
   if (pip) { pip.close(); return; }
   documentPictureInPicture.requestWindow({ width: 320, height: 260 }).then(function (w) {
     pip = w;
@@ -682,7 +715,7 @@ function togglePip() {
     applyTheme(document.documentElement.dataset.theme);
     renderGuide();
     w.addEventListener('pagehide', function () { pip = null; });
-  }, function (e) { alert('開不了懸浮視窗：' + e.message); });
+  }, function (e) { note(null, '開不了懸浮視窗：' + e.message); });
 }
 // 開始執行時自動開懸浮視窗（已開著就不動）
 function autoPin() { if (!pip && window.documentPictureInPicture) togglePip(); }
@@ -962,17 +995,19 @@ $('#admNext').onclick = function () {
 };
 $('#admRun').onclick = function () {
   // 確認框跳在按下的那個視窗：在完整版面按的時候懸浮視窗才剛打開、沒被點過，Chrome 會直接略過它的確認框（等於按取消），看起來只重新讀取了病人
-  var dlg = guideFromPip && pip ? pip : window;
+  var anchor = guideBtn || $('#admRun'), anchorDoc = anchor.ownerDocument;
   autoPin(); askNotify();   // 要在按下的當下開（瀏覽器只允許使用者操作後馬上開懸浮視窗、問通知權限）
   refreshPatient().then(function (pt) {   // 每次貼之前重讀，確定是現在畫面上的病人
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
     var filled = Object.keys(S.adm.fields).filter(function (k) { return adm[k].trim(); });
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有可貼上的內容', 'warn'); return; }
-    if (!dlg.confirm('確定貼到此病人的入院記錄？\n\n病人：' + pt.label + '\n有內容的欄位：' + (filled.map(function (k) { return S.adm.fields[k]; }).join('、') || '（無）') + '\n\n執行期間請勿操作滑鼠與鍵盤。不會按暫存或完成。')) return;
+    if (!anchor.isConnected) anchor = anchorDoc.querySelector('[data-act="click:#admRun"]') || $('#admRun');   // 讀病人時畫面可能重畫過
+    ask(anchor, '貼到 ' + pt.label + '？\n執行中勿動滑鼠鍵盤', '貼上').then(function (ok) { if (!ok) return;
     admSteps = []; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
     setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
     startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    });
   });
 };
 function renderAdmSteps() {
@@ -1049,7 +1084,7 @@ function runUpdate(path, text) {
   }, function (e) { updBusy(false); setMsg($('#updMsg'), e.message, 'bad'); });
 }
 $('#updApply').onclick = function () { runUpdate('/api/update/apply', '更新中…'); };
-$('#updRollback').onclick = function () { if (win().confirm('確定要還原至上一版本？已還原的版本不會再自動安裝。')) runUpdate('/api/update/rollback', '還原中…'); };
+$('#updRollback').onclick = function () { ask(this, '還原至上一版本？\n已還原的版本不會再自動安裝。', '還原', true).then(function (ok) { if (ok) runUpdate('/api/update/rollback', '還原中…'); }); };
 $('#updAuto').onclick = function () {
   var want = this.getAttribute('aria-checked') !== 'true';
   api('POST', '/api/update/auto', { on: want }).then(function (v) { S.version = v; renderVersion(v); if (want && !v.auto) setMsg($('#updMsg'), '排程建立失敗（可能權限不足）', 'bad'); }, function (e) { setMsg($('#updMsg'), e.message, 'bad'); });
