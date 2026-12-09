@@ -228,6 +228,8 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gt{font-size:23px;font-weight:700;line-height:1.3;letter-spacing:.3px}
 .gbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;flex:none}.gbar i{display:block;height:100%;width:0;background:var(--accent);transition:width 300ms}
 .gd{font-size:16px;color:var(--ink);line-height:1.7;overflow:auto;min-height:0}
+.gpt{display:flex;align-items:center;gap:6px}.gpt .gre{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border:0;background:none;color:var(--ink2);cursor:pointer;border-radius:8px}.gpt .gre:hover{color:var(--accent);background:var(--glass2,rgba(127,127,127,.12))}
+.gchk td svg.i{width:15px;height:15px;stroke-width:2.6;vertical-align:-2px}
 .gchk{border-collapse:collapse;margin-top:4px;font-size:14px;line-height:1.5}.gchk td{padding:1px 8px 1px 0;border:0}.gchk td.ok{color:var(--ok);font-weight:700}.gchk td.no{color:var(--ink2)}
 .gd b{color:var(--ink);font-weight:700}.gd .ok{color:var(--ok)}.gd .bad{color:var(--bad)}.gd .warn{color:var(--warn)}
 .gmsg{font-size:15px;line-height:1.5;font-weight:500}.gmsg:empty{display:none}.gmsg.warn{color:var(--warn)}.gmsg.bad{color:var(--bad)}
@@ -270,7 +272,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
   <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></symbol>
   <symbol id="dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
-  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="dash" viewBox="0 0 24 24"><path d="M8 12h8"/></symbol>
   <symbol id="undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></symbol>
   <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
@@ -508,7 +510,8 @@ function isCollectTask(n) { return n === '收集病人資料' || n === '院內 A
 function admNat() { return !running && admDone ? 1 : 0; }
 function admView(step) {
   var names = S.adm.fields;
-  var pt = (patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>') + '<br>', msg = errMsg($('#admMsg'));
+  var who = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>', msg = errMsg($('#admMsg'));
+  var pt = who + '<br>';
   if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>勿動滑鼠鍵盤' };
   if (running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
@@ -518,11 +521,16 @@ function admView(step) {
   if (step === 0) {
     var rows = Object.keys(names).map(function (k, i) {   // 每一欄有沒有資料，兩欄一列
       var on = (adm[k] || '').trim();
-      return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '">' + (on ? '✓' : '–') + '</td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : '');
+      return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '"><svg class="i"><use href="#' + (on ? 'check' : 'dash') + '"/></svg></td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : '');
     }).join('');
-    return { title: '填寫與貼上', msg: msg, primary: B('click:#admRun', '貼上', 'play'),
-      secondary: [B('click:#admAi', '院內 AI', 'spark'), B('click:#admCollect', '收集', 'search'), B('click:#admImport', '匯入', 'clipplus')],
-      data: pt + '<table class="gchk">' + rows + '</table>', links: [L('edit', '編輯')] };
+    // 主按鈕看進度：還沒有內容 → 院內 AI（收集過、等匯入 → 匯入）；有內容 → 貼上
+    var bAi = B('click:#admAi', '院內 AI', 'spark'), bCol = B('click:#admCollect', '收集', 'search'), bImp = B('click:#admImport', '匯入', 'clipplus');
+    var ready = admTouched();
+    var reread = '<button class="ib gre" data-act="click:#ptRefresh" title="重新讀取病人" aria-label="重新讀取病人"' + ($('#ptRefresh').disabled ? ' disabled' : '') + '><svg class="i"><use href="#refresh"/></svg></button>';
+    return { title: '填寫與貼上', msg: msg,
+      primary: ready ? B('click:#admRun', '貼上', 'play') : admCollected ? bImp : bAi,
+      secondary: ready ? [bAi, bCol, bImp] : admCollected ? [bAi, bCol] : [bCol, bImp],
+      data: '<div class="gpt">' + who + reread + '</div><table class="gchk">' + rows + '</table>', links: [L('edit', '編輯')] };
   }
   var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
   return { title: '檢查後暫存', primary: B('click:#admNext', '下一位', 'refresh'),
