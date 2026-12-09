@@ -608,7 +608,7 @@ function cdpFill(mode) {
     el.hidden = false; el.className = 'dup' + (draft ? ' ok' : '');
     el.innerHTML = draft
       ? '<b>這位病人的' + formName + '已於 ' + hm + ' 填入</b>，這頁就是那一份（尚未送出或已暫存）：檢查後暫存或送出即可。'
-      : '<b>這位病人的' + formName + '已於 ' + hm + ' 填過一份。</b>同一位病人只能各填一份教學指導紀錄表和 mini-CEX。上一份如果還沒送出，請回到那一份送出，不要再開新的；要填下一位病人，請按「重置（換病人）」。';
+      : '<b>這位病人的' + formName + '已於 ' + hm + ' 填過一份。</b>同一位病人只能各填一份教學指導紀錄表和 mini-CEX。上一份已暫存但未送出：請回到那一份送出，不要再開新的。上一份沒暫存也沒送出就離開了：直接在這頁填入即可。要填下一位病人：請按「重置（換病人）」。';
   }
   function card(n) { return $('[data-s="' + n + '"]'); }
   function msg(t, err, n) { var m = n === 1 ? $('[data-m1]') : n === 2 ? $('[data-m2]') : $('[data-m]'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
