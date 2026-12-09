@@ -56,11 +56,12 @@ function cdpFill(mode) {
       { q: '靈性層面教學重點', type: 'check', json: '靈性', opts: ['病患或家屬參與治療決策', '宗教支持(靈性照護)', '安寧照護', '生命教育'] },
       { q: '學員心得', type: 'rich', json: '學員心得' },
       { q: '是否瞭解教師給予的回饋意見', type: 'radio', fixed: '是' },
-      { q: '對於教師給予的回饋想表達的內容', type: 'rich', json: REPLY, hint: '文字，1–3 句，學員第一人稱回應老師的指導（學到什麼、之後怎麼做）；會填到紀錄表最後的回覆和 mini-CEX 的學員意見' }
+      { q: '對於教師給予的回饋想表達的內容', type: 'rich', json: REPLY, hint: '文字，1–3 句，學員第一人稱回應老師的指導（學到什麼、之後怎麼做）；會填到紀錄表最後的回覆和 mini-CEX 的學員意見' },
+      { q: '簽核日期', type: 'date', dflt: 'today', optional: true, loose: true }
     ];
     var cex = [
-      { q: '學員姓名', type: 'text', cfg: 'name' },
-      { q: '學員ID No', type: 'text', cfg: 'empId' },
+      { q: '學員姓名', type: 'text' },   // 頁面會帶入
+      { q: '學員ID No', type: 'text' },
       { q: '實施日期', type: 'date', json: ['日期', '實施日期'], dflt: 'today' },
       { q: '學員類別', type: 'radio', cfg: 'rank' },
       { q: '教師姓名', type: 'text', json: '教師姓名', hint: '文字，頁面通常已帶入，沒講就省略' },
@@ -74,7 +75,8 @@ function cdpFill(mode) {
       { q: '病情複雜度', type: 'radio', json: '病情複雜度', opts: ['低度', '中度', '高度'] },
       { q: '演練與評估重點', type: 'radio', json: '演練與評估重點', opts: ['醫療面談', '身體檢查', '其他臨床技能', '臨床判讀', '治療決定', '諮商衛教', '其他'] },
       { q: '學員意見', type: 'rich', json: REPLY },
-      { q: '對此次學習評估的滿意度', type: 'radio', fixed: '≧90' }
+      { q: '對此次學習評估的滿意度', type: 'radio', fixed: '≧90' },
+      { q: '簽核日期', type: 'date', dflt: 'today', optional: true, loose: true }
     ];
     return {
       ipd: { label: '住診紀錄', title: /臨床教學指導/, fields: rec },
@@ -277,7 +279,7 @@ function cdpFill(mode) {
       if (!cur) { $('[data-r]').innerHTML = ''; $('[data-f]').disabled = true; return; }
       var all = rows();
       res = res || fields(cur).map(function (x) { return [x[0]].concat(fillField({ type: 'text' }, findRow(all, x[0]), x[1], {}, true)).concat([x[1]]); });
-      var name = { '✅': done ? '已填入' : '會填入', '⏭': '略過', '❌': '填不了', '⚠': '注意' }, cls = { '✅': 's-ok', '⏭': 's-skip', '❌': 's-bad', '⚠': 's-warn' };
+      var name = { '✅': done ? '已填入' : '會填入', '☑': '已有', '⏭': '鎖著', '❗': '缺資料', '❌': '填不了', '⚠': '注意' }, cls = { '✅': 's-ok', '☑': 's-ok', '⏭': 's-skip', '❗': 's-bad', '❌': 's-bad', '⚠': 's-bad' };
       $('[data-r]').innerHTML = res.map(function (r) {
         return '<tr><td>' + esc(r[0]) + '</td><td class="' + cls[r[1]] + '">' + name[r[1]] + '</td><td class="cp" title="點一下複製" data-v="' + esc(r[3] || '') + '">' + esc(r[1] === '❌' ? (r[3] || '') + '（' + r[2] + '）' : r[2]) + '</td></tr>';
       }).join('');
@@ -372,35 +374,58 @@ function cdpFill(mode) {
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
   function toHtml(v) { return String(v).split(/\n+/).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''); }
 
+  // 頁面上這題目前的內容（已經有就不覆蓋，預覽直接顯示它）
+  function currentText(f, tr) {
+    if (f.type === 'text' || f.type === 'date') { var el = tr.querySelector('input[type=text]'); return el ? el.value.trim() : ''; }
+    if (f.type === 'rich') {
+      var ed = editorOf(tr);
+      if (ed) return ed.getContent({ format: 'text' }).trim();
+      var b = tr.querySelector('textarea, input[type=text]'); return b ? b.value.trim() : '';
+    }
+    return options(tr).filter(function (o) { return o.input.checked; }).map(function (o) {
+      return o.label.replace(/\(.*$/, '') + (o.text && o.text.value.trim() ? '（' + o.text.value.trim() + '）' : '');
+    }).join('、');
+  }
+  // 不在題目列裡的欄位（例如簽核日期）：找寫著題目文字、同一列有輸入框的那一列
+  function findLoose(q) {
+    var w = norm(q), els = document.querySelectorAll('td, th, label, span, div'), i, tr;
+    for (i = 0; i < els.length; i++) {
+      if (els[i].closest && els[i].closest('#cdp-fill')) continue;
+      if (norm(ownText(els[i])).indexOf(w) < 0) continue;
+      tr = els[i].closest('tr');
+      if (tr && tr.querySelector('input[type=text]')) return tr;
+    }
+    return null;
+  }
+  function isEmpty(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); }
+
+  // 回傳 [狀態, 說明]：✅ 會填入／已填入、☑ 頁面已有（顯示內容，不覆蓋）、❗ 缺資料、❌ 填不了、⚠ 部分對不到、⏭ 鎖著
   // dry = 只預覽：判斷完全一樣，但不寫進頁面
   function fillField(f, tr, value, data, dry) {
-    if (!tr) return ['⚠', '找不到這題'];
-    var first = tr.querySelector('[name^="form_question"]');
-    if (first && first.disabled) return ['⏭', '這題現在鎖著（老師填的，或還沒輪到學員），略過'];
-    if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) return ['⏭', '沒有資料'];
+    if (!tr) return ['❗', '頁面上找不到這題'];
+    var first = tr.querySelector('[name^="form_question"]'), now = currentText(f, tr);
+    if (now) return ['☑', now];
+    if (first && first.disabled) return ['⏭', '這題現在鎖著（老師填的，或還沒輪到學員）'];
+    if (isEmpty(value)) return ['❗', '沒有資料'];
 
     if (f.type === 'text' || f.type === 'date') {
       var el = tr.querySelector('input[type=text]');
       if (!el) return ['❌', '找不到輸入框'];
-      if (el.value.trim()) return ['⏭', '已有內容「' + el.value.trim() + '」，不覆蓋'];
       if (!dry) setText(el, String(value));
       return ['✅', String(value)];
     }
     if (f.type === 'rich') {
-      var ed = editorOf(tr), t = String(value).replace(/\s+/g, ' ');
+      var ed = editorOf(tr), t = String(value);
       if (!ed) {   // 沒有編輯器的文字題：直接填框框
         var box2 = tr.querySelector('textarea, input[type=text]');
         if (!box2) return ['❌', '找不到編輯器'];
-        if (box2.value.trim()) return ['⏭', '已有內容，不覆蓋'];
-        if (!dry) setText(box2, String(value));
-        return ['✅', t.length > 60 ? t.slice(0, 60) + '…' : t];
+        if (!dry) setText(box2, t);
+        return ['✅', t];
       }
-      if (ed.getContent({ format: 'text' }).trim()) return ['⏭', '已有內容，不覆蓋'];
       if (!dry) { ed.setContent(toHtml(value)); ed.save(); }
-      return ['✅', t.length > 60 ? t.slice(0, 60) + '…' : t];
+      return ['✅', t];
     }
     var opts = options(tr), labels = opts.map(function (o) { return o.label; });
-    if (opts.some(function (o) { return o.input.checked; })) return ['⏭', '已經勾過，不覆蓋'];
     var wants = Array.isArray(value) ? value : [value], done = [], bad = [];
     if (f.type === 'radio') wants = wants.slice(0, 1); // 單選只取第一個
     wants.forEach(function (w) {
@@ -414,17 +439,22 @@ function cdpFill(mode) {
     return ['✅', done.join('、')];
   }
 
-  function fill(kind, data, cfg, dry) {
+  // edits：預覽裡手動改過的值（題目 → 值），優先於 JSON
+  // 回傳 [題目, 狀態, 說明, 欄位規格, 頁面那一列, 要填的值]
+  function fill(kind, data, cfg, dry, edits) {
     if (kind !== 'cex') kind = recKind(data); // 紀錄表：住診／門診照 JSON 的「類別」
     var spec = forms(kind);
     if (!spec.title.test(document.title)) throw new Error('這頁看起來不是「' + spec.label + '」表單（頁面標題：' + document.title + '），沒有填。');
     var all = rows();
     if (!all.length) throw new Error('頁面上找不到題目，等表單完全載入再試。');
+    edits = edits || {};
     return spec.fields.map(function (f) {
-      var r;
-      try { r = fillField(f, findRow(all, f.q), valueFor(f, data, cfg), data, dry); } catch (e) { r = ['❌', e.message]; }
-      return [f.q].concat(r);
-    });
+      var tr = findRow(all, f.q) || (f.loose ? findLoose(f.q) : null);
+      if (!tr && f.optional) return null;   // 這張表沒有這題
+      var v = Object.prototype.hasOwnProperty.call(edits, f.q) ? edits[f.q] : valueFor(f, data, cfg), r;
+      try { r = fillField(f, tr, v, data, dry); } catch (e) { r = ['❌', e.message]; }
+      return [f.q, r[0], r[1], f, tr, v];
+    }).filter(Boolean);
   }
 
   // 給 AI 的提示詞：一份 JSON 同時給紀錄表（住診或門診由 AI 判斷）和 mini-CEX 用。選項先從這一頁讀（換科也對得上），這頁沒有的題目用預設選項
@@ -519,121 +549,207 @@ function cdpFill(mode) {
     '#cdp-fill .msg{font-size:14px;color:var(--fg2);margin:8px 0 0}#cdp-fill .msg.err{color:var(--crit);font-weight:500}' +
     '#cdp-fill .pick{display:block;width:100%;text-align:left;border-radius:12px;padding:8px 12px;margin:0 0 6px}#cdp-fill .pick[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}' +
     '#cdp-fill .pick small{display:block;color:var(--fg2);font-size:13px}#cdp-fill td.cp{cursor:copy}' +
+    '#cdp-fill .card h4{cursor:pointer;margin:0}#cdp-fill .card.open h4{margin:0 0 10px}#cdp-fill .card .bd{display:none}#cdp-fill .card.open .bd{display:block}' +
+    '#cdp-fill h4 .st{margin-left:auto;font-size:13px;font-weight:500;color:var(--good)}#cdp-fill .card.done h4 .n{background:var(--good);color:#fff}' +
+    '#cdp-fill .nav{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}#cdp-fill .nav .sp{flex:1}#cdp-fill .nav button{padding:5px 12px;font-size:13px}' +
+    '#cdp-fill .ic{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;color:#fff}#cdp-fill .ic.ok{background:var(--good)}#cdp-fill .ic.bad{background:var(--crit)}#cdp-fill .ic.lock{background:var(--mute)}' +
+    '#cdp-fill td .ed{margin:0;font-size:13px;padding:5px 8px}#cdp-fill td textarea.ed{height:72px;font-family:inherit}#cdp-fill td small{display:block;color:var(--crit);font-size:12px;margin-top:2px}' +
+    '#cdp-fill td .ck{display:flex;flex-wrap:wrap;gap:2px 10px}#cdp-fill td .ck label{display:flex;align-items:center;gap:4px;color:var(--fg);font-size:13px}#cdp-fill td .ck input{width:auto;margin:0}#cdp-fill td .has{white-space:pre-wrap}' +
     '</style>';
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
+  // 三個步驟摺疊：目前這步打開，做完收起來換下一步；每步都能上一步、略過到下一步、重置
+  function nav(n) {
+    return '<div class="nav">' + (n > 1 ? '<button type="button" data-prev>上一步</button>' : '') + '<span class="sp"></span>' +
+      (n < 3 ? '<button type="button" data-next>略過，下一步</button>' : '') + '<button type="button" data-reset>重置</button></div>';
+  }
   box.innerHTML = CSS +
-    '<div class="hd"><span class="lg">作</span><b>作業填寫</b><button type="button" data-pip title="開成永遠在最上層的小視窗">浮動視窗</button><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
-    '<details class="card" data-info><summary>個人資訊（會記住）</summary><div class="grid">' +
+    '<div class="hd"><span class="lg" data-lg>作</span><b>作業填寫</b><button type="button" data-pip title="開成永遠在最上層的小視窗">浮動視窗</button><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
+    '<details class="card" data-info open><summary>個人資訊（會記住）</summary><div class="grid">' +
     '<label>科室（mini-CEX 科別）<input data-c="dept" placeholder="例如 ENT"></label>' +
-    '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label>' +
-    '<label>姓名（頁面沒帶入才用）<input data-c="name"></label>' +
-    '<label>工號（頁面沒帶入才用）<input data-c="empId"></label>' +
-    '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label>' +
-    '<label class="wide">院內 AI 空白資料網址（沒有匯入任何病人資料的 GenLab 網址）<input data-c="genlab" spellcheck="false" placeholder="https://gmr.sltung.com.tw/genlab/?his_data_id=…"></label><div class="msg wide" data-gmsg style="margin:0"></div></div>' +
+    '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label></div>' +
     '</details>' +
-    '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI</h4>' +
-    '<label>病人資訊（院內 AI 用）<textarea data-in spellcheck="false" style="height:70px;font-family:inherit" placeholder="貼上病人資訊，按「院內 AI 產生」直接產生 JSON"></textarea></label>' +
-    '<div class="row" style="margin-top:8px"><button type="button" data-ai>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button>' +
-    '<select data-c="lang" style="width:auto;margin:0 0 0 auto;padding:6px 8px" aria-label="AI 產生內容的語言" title="AI 產生內容的語言"><option value="zh">中文</option><option value="en">English</option></select></div></div>' +
-    '<div class="card" data-s="2"><h4><span class="n">2</span>貼上 AI 回的 JSON</h4><textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea>' +
-    '<div class="row" data-lastrow hidden style="margin-top:8px"><button type="button" data-last>貼上剛才的 JSON</button><span class="msg" style="margin:0" data-lastinfo></span></div></div>' +
-    '<div class="card" data-s="3"><h4><span class="n">3</span><span data-th>預覽：每一題會填什麼</span></h4><table data-r></table>' +
-    '<div class="row"><button type="button" class="go" data-f disabled>確認無誤，填入</button><button type="button" data-clr>清空</button></div>' +
-    '<div class="msg" data-m role="status"></div></div>';
+    '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI<span class="st" data-st></span></h4><div class="bd">' +
+    '<label>病人資訊<textarea data-in spellcheck="false" style="height:80px;font-family:inherit" placeholder="貼上病人資訊"></textarea></label>' +
+    '<label style="margin-top:8px">科別提示（會加進提示詞，會記住，可不填）<textarea data-c="focus" rows="2" style="height:56px;font-family:inherit" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label>' +
+    '<div class="row" style="margin-top:8px"><button type="button" data-ai hidden>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button>' +
+    '<select data-c="lang" style="width:auto;margin:0 0 0 auto;padding:6px 8px" aria-label="AI 產生內容的語言" title="AI 產生內容的語言"><option value="zh">中文</option><option value="en">English</option></select></div>' +
+    '<div class="msg" data-m1 role="status"></div>' + nav(1) + '</div></div>' +
+    '<div class="card" data-s="2"><h4><span class="n">2</span>貼上 AI 回的 JSON<span class="st" data-st></span></h4><div class="bd">' +
+    '<textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea>' +
+    '<div class="row" data-lastrow hidden style="margin-top:8px"><button type="button" data-last>貼上剛才的 JSON</button><span class="msg" style="margin:0" data-lastinfo></span></div>' +
+    '<div class="msg" data-m2 role="status"></div>' + nav(2) + '</div></div>' +
+    '<div class="card" data-s="3"><h4><span class="n">3</span><span data-th>預覽與填入</span><span class="st" data-st></span></h4><div class="bd">' +
+    '<table data-r></table><div class="row"><button type="button" class="go" data-f disabled>確認無誤，填入</button></div>' +
+    '<div class="msg" data-m role="status"></div>' + nav(3) + '</div></div>';
   document.body.appendChild(box);
 
   var $ = function (s) { return box.querySelector(s); };
-  var closed = false, copied = false;
-  $('[data-info]').open = !cfg.dept || !cfg.genlab;   // 第一次用才展開個人資訊
-  // 空白資料網址：改完就確認一次是不是空白的
-  function checkGenlab() {
-    var g = $('[data-gmsg]'), id = genlabId(cfg.genlab);
-    var say = function (t, err) { g.textContent = t; g.className = 'msg wide' + (err ? ' err' : ''); };
-    if (!cfg.genlab) { say('「院內 AI 產生」需要這個網址；不填仍可用「複製 AI 提示詞」。'); return; }
-    if (!id) { say('網址裡找不到 his_data_id。', true); return; }
-    say('確認中…');
-    genlabCheck(id).then(function () { say('可以使用：這筆資料是空白的。'); }, function (e) { say(e.message, true); });
+  var $$ = function (s) { return Array.prototype.slice.call(box.querySelectorAll(s)); };
+  var closed = false, cur = 1, edits = {}, res = [];
+  function card(n) { return $('[data-s="' + n + '"]'); }
+  function msg(t, err, n) { var m = n === 1 ? $('[data-m1]') : n === 2 ? $('[data-m2]') : $('[data-m]'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+  function done(n, on, t) { var c = card(n); c.classList.toggle('done', !!on); c.querySelector('[data-st]').textContent = on ? (t || '完成') : ''; }
+  // 下一個要按的按鈕旁邊亮一個點（跟童童醫師助手一樣）
+  function hot() {
+    $$('.hot').forEach(function (b) { b.classList.remove('hot'); });
+    var h = cur === 1 ? (aiReady() ? '[data-ai]' : '[data-p]') : cur === 2 ? (!$('[data-lastrow]').hidden ? '[data-last]' : null) : '[data-f]';
+    if (h && !$(h).disabled && !$(h).hidden) $(h).classList.add('hot');
   }
-  // 目前這一步的卡片亮起來，下一個要按的按鈕旁邊亮一個點（跟童童醫師助手一樣）
-  function stepUi(n, hot) {
-    Array.prototype.forEach.call(box.querySelectorAll('[data-s]'), function (c) { c.classList.toggle('cur', +c.dataset.s === n); });
-    Array.prototype.forEach.call(box.querySelectorAll('.hot'), function (b) { b.classList.remove('hot'); });
-    if (hot && !$(hot).disabled) $(hot).classList.add('hot');
+  function go(n) {
+    cur = Math.max(1, Math.min(3, n));
+    [1, 2, 3].forEach(function (i) { card(i).classList.toggle('open', i === cur); card(i).classList.toggle('cur', i === cur); });
+    if (cur === 2) updateLast();
+    if (cur === 3) preview();
+    hot();
   }
-  function msg(t, err) { var m = $('[data-m]'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+  $$('[data-s] h4').forEach(function (h) { h.addEventListener('click', function () { go(+h.parentNode.dataset.s); }); });
+  $$('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { go(cur - 1); }); });
+  $$('[data-next]').forEach(function (b) { b.addEventListener('click', function () { go(cur + 1); }); });
+  $$('[data-reset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $('[data-in]').value = ''; $('[data-j]').value = ''; edits = {}; res = [];
+      [1, 2, 3].forEach(function (i) { done(i, false); msg('', false, i); });
+      go(1);
+    });
+  });
 
-  Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (el) {
+  // 個人資訊、科別提示、語言：改了就記住；預覽跟著更新（職級會影響學員類別）
+  $$('[data-c]').forEach(function (el) {
     el.value = cfg[el.dataset.c] || '';
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg[el.dataset.c] = el.value; } // 沒設過或舊值不在選單裡就用第一個
-    el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
+    el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); if (cur === 3) preview(); });
   });
-  $('[data-c="genlab"]').addEventListener('change', checkGenlab);
-  checkGenlab();
 
-  var STATE = { '✅': ['s-ok', '會填入', '已填入'], '⏭': ['s-skip', '略過', '略過'], '⚠': ['s-warn', '注意', '注意'], '❌': ['s-bad', '填不了', '填不了'] };
-  function render(res, done) {
-    $('[data-th]').textContent = done ? '填入結果' : '預覽：每一題會填什麼';
-    $('[data-r]').innerHTML = res.map(function (r) {
-      var s = STATE[r[1]] || ['', r[1], r[1]];
-      return '<tr><td>' + esc(r[0]) + '</td><td class="' + s[0] + '">' + (done ? s[2] : s[1]) + '</td><td>' + esc(r[2]) + '</td></tr>';
-    }).join('');
-    return res.filter(function (r) { return r[1] === '❌' || r[1] === '⚠'; }).length;
+  // 院內 AI 空白資料網址：不顯示在面板上；雙擊左上角「作」設定（只有知道的人會用）
+  function aiReady() { return !!genlabId(cfg.genlab); }
+  function updateAi() { $('[data-ai]').hidden = !aiReady(); hot(); }
+  $('[data-lg]').addEventListener('dblclick', function () {
+    var w = box.ownerDocument.defaultView || window;
+    var v = w.prompt('院內 AI 空白資料網址（沒有匯入任何病人資料的 GenLab 網址；清空＝不用院內 AI）', cfg.genlab || '');
+    if (v === null) return;
+    v = v.trim();
+    if (v && !genlabId(v)) { msg('網址裡找不到 his_data_id，沒有儲存。', true, 1); return; }
+    if (!v) { cfg.genlab = ''; saveCfg(cfg); updateAi(); msg('已移除院內 AI 設定。', false, 1); return; }
+    msg('確認中…', false, 1);
+    genlabCheck(genlabId(v)).then(function () { cfg.genlab = v; saveCfg(cfg); updateAi(); msg('院內 AI 已設定：這筆資料是空白的。', false, 1); },
+                                  function (e) { msg(e.message, true, 1); });
+  });
+
+  // ---------- 第 3 步：預覽（可編輯） ----------
+  function dateVal(v) {
+    var m = String(v || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
+    return m ? m[1] + '-' + (m[2].length < 2 ? '0' : '') + m[2] + '-' + (m[3].length < 2 ? '0' : '') + m[3] : '';
   }
-  // 預覽：用頁面上真正的題目和選項比對，但不寫進去；確認後才按「填入」
-  // 剛才在另一張表填過的 JSON（同一個網站共用 localStorage），3 小時內可以一鍵貼上，填搭配的那張
+  function escA(s) { return esc(s).replace(/"/g, '&quot;'); }
+  function labelsOf(r) { return r[4] ? options(r[4]).map(function (o) { return o.label; }) : (r[3].opts || []); }
+  function editor(r, i) {
+    var f = r[3], v = r[5];
+    if (f.type === 'date') return '<input class="ed" type="date" data-e="' + i + '" value="' + escA(dateVal(v)) + '">';
+    if (f.type === 'text') return '<input class="ed" type="text" data-e="' + i + '" value="' + escA(isEmpty(v) ? '' : v) + '">';
+    if (f.type === 'rich') return '<textarea class="ed" data-e="' + i + '">' + esc(isEmpty(v) ? '' : v) + '</textarea>';
+    var labels = labelsOf(r), sel = (isEmpty(v) ? [] : [].concat(v)).map(function (w) { return pickOption(labels, w); }).filter(function (x) { return x >= 0; });
+    if (f.type === 'radio') return '<select class="ed" data-e="' + i + '"><option value="">（未選）</option>' +
+      labels.map(function (l, j) { return '<option value="' + j + '"' + (sel[0] === j ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>';
+    return '<div class="ck" data-e="' + i + '">' + labels.map(function (l, j) {
+      return '<label><input type="checkbox" value="' + j + '"' + (sel.indexOf(j) >= 0 ? ' checked' : '') + '>' + esc(l) + '</label>';
+    }).join('') + '</div>';
+  }
+  var ICON = { '✅': ['ok', '✓'], '☑': ['ok', '✓'], '⏭': ['lock', '–'], '❗': ['bad', '!'], '❌': ['bad', '!'], '⚠': ['bad', '!'] };
+  function isBad(r) { return r[1] === '❗' || r[1] === '❌' || r[1] === '⚠'; }
+  function render(list, after) {
+    res = list;
+    $('[data-th]').textContent = after ? '填入結果' : '預覽與填入';
+    $('[data-r]').innerHTML = list.map(function (r, i) {
+      var ic = ICON[r[1]] || ['lock', '–'], body;
+      var canEdit = !after && r[4] && (r[1] === '✅' || isBad(r));
+      if (canEdit) body = editor(r, i) + (r[1] !== '✅' && r[2] !== '沒有資料' ? '<small>' + esc(r[2]) + '</small>' : '');
+      else body = '<span class="has">' + esc(r[1] === '✅' && after ? r[2] : r[2]) + '</span>';
+      return '<tr><td>' + esc(r[0]) + '</td><td><span class="ic ' + ic[0] + '" title="' + (ic[0] === 'ok' ? '有資料' : ic[0] === 'bad' ? '缺資料' : '鎖著') + '">' + ic[1] + '</span></td><td>' + body + '</td></tr>';
+    }).join('');
+    $$('[data-e]').forEach(function (el) {
+      var r = res[+el.dataset.e], f = r[3];
+      el.addEventListener('change', function () {
+        var v, labels = labelsOf(r);
+        if (f.type === 'radio') v = el.value === '' ? '' : labels[+el.value];
+        else if (f.type === 'check') v = Array.prototype.filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return labels[+c.value]; });
+        else v = el.value.trim();
+        edits[r[0]] = v;
+        preview();
+      });
+    });
+    return list.filter(isBad).length;
+  }
+  function preview() {
+    var t = $('[data-j]').value.trim();
+    $('[data-f]').disabled = true;
+    if (!t) { $('[data-r]').innerHTML = ''; msg('還沒有 JSON：到第 1 步問 AI，或第 2 步貼上。', false, 3); hot(); return; }
+    try {
+      var bad = render(fill(kind, parseJson(t), cfg, true, edits), false);
+      $('[data-f]').disabled = false;
+      msg(bad ? '紅色驚嘆號 ' + bad + ' 題缺資料或對不到選項，可直接在上面補上；沒補的填入時會跳過。' : '內容可直接修改，確認後按「填入」。頁面已有內容的欄位不會覆蓋。', false, 3);
+    } catch (e) { $('[data-r]').innerHTML = ''; msg(e.message, true, 3); }
+    hot();
+  }
+
+  // ---------- 第 2 步：JSON ----------
+  // 「貼上剛才的 JSON」：在另一張表按過「填入」後 3 小時內（同一個網站共用 localStorage），JSON 框是空的就出現，填同一位病人的搭配表單
   var LAST = 'cdpFill.last';
   function loadLast() {
     try { var o = JSON.parse(localStorage.getItem(LAST)); return o && o.json && Date.now() - o.t < 3 * 3600e3 ? o : null; } catch (e) { return null; }
   }
-  function preview() {
-    var t = $('[data-j]').value, last = loadLast();
-    $('[data-lastrow]').hidden = !(last && !t.trim());
+  function updateLast() {
+    var last = loadLast();
+    $('[data-lastrow]').hidden = !(last && !$('[data-j]').value.trim());
     if (last) $('[data-lastinfo]').textContent = Math.max(1, Math.round((Date.now() - last.t) / 60000)) + ' 分鐘前填過' + (last.kind ? '「' + forms(last.kind).label + '」' : '');
-    $('[data-f]').disabled = true; $('[data-r]').innerHTML = ''; $('[data-th]').textContent = '預覽：每一題會填什麼';
-    if (!t.trim()) {
-      msg(last ? '要填同一位病人的搭配表單，按「貼上剛才的 JSON」；新病人就重新問 AI。' : '貼上 JSON 後，這裡會先列出每一題要填的內容。');
-      if (last) stepUi(2, '[data-last]'); else stepUi(copied ? 2 : 1, copied ? null : '[data-ai]');
-      return;
-    }
-    try {
-      var bad = render(fill(kind, parseJson(t), cfg, true), false);
-      $('[data-f]').disabled = false; stepUi(3, '[data-f]');
-      msg(bad ? '有 ' + bad + ' 題要注意，填入時對不到的部分會跳過。' : '確認沒問題再按「填入」。已經有內容的欄位不會覆蓋。');
-    } catch (e) { msg(e.message, true); stepUi(2); }
   }
-  preview();
+  function jsonReady(how) { edits = {}; done(2, true, how); updateLast(); go(3); }
+  $('[data-j]').addEventListener('input', function () {
+    edits = {}; updateLast();
+    var ok = false; try { parseJson($('[data-j]').value); ok = true; } catch (e) { /* 還沒貼完 */ }
+    if (ok) jsonReady('已貼上'); else { done(2, false); msg($('[data-j]').value.trim() ? '還不是完整的 JSON。' : '', false, 2); hot(); }
+  });
+  $('[data-last]').addEventListener('click', function () { var o = loadLast(); if (o) { $('[data-j]').value = o.json; jsonReady('剛才的 JSON'); } });
 
-  $('[data-j]').addEventListener('input', preview);
-  $('[data-clr]').addEventListener('click', function () { $('[data-j]').value = ''; preview(); });
-  $('[data-last]').addEventListener('click', function () { var o = loadLast(); if (o) { $('[data-j]').value = o.json; preview(); } });
+  // ---------- 第 1 步：問 AI ----------
+  // 複製提示詞：有貼病人資訊就一起複製，直接貼給 AI
   $('[data-p]').addEventListener('click', function () {
-    var t = prompt(kind, cfg), nav = box.ownerDocument.defaultView.navigator; // 在浮動視窗裡要用那個視窗的剪貼簿
-    var manual = function () { $('[data-j]').value = t; preview(); msg('沒辦法自動複製，提示詞放在上面框裡，請手動複製。', true); };
-    if (nav.clipboard) nav.clipboard.writeText(t).then(function () { copied = true; if (!$('[data-j]').value.trim()) stepUi(2); msg('已複製提示詞，貼到 AI 後面接上病人資訊，再把 AI 回的 JSON 貼到第 2 步。'); }, manual);
-    else manual();
+    var input = $('[data-in]').value.trim(), t = prompt(kind, cfg) + (input ? '\n' + input : ''), nav2 = box.ownerDocument.defaultView.navigator; // 在浮動視窗裡要用那個視窗的剪貼簿
+    var ok = function () {
+      done(1, true, '已複製');
+      go(2);
+      msg(input ? '已複製提示詞和病人資訊：貼到 AI，再把 AI 回的 JSON 貼到這裡。' : '已複製提示詞：貼到 AI、後面接上病人資訊，再把 AI 回的 JSON 貼到這裡。', false, 2);
+    };
+    if (nav2.clipboard) nav2.clipboard.writeText(t).then(ok, function () { msg('沒辦法自動複製，請再按一次。', true, 1); });
+    else msg('這個瀏覽器不能自動複製。', true, 1);
   });
-  // 院內 AI：提示詞 + 病人資訊交給童童醫師助手，由它呼叫 GenLab（用設定的空白資料），回來的 JSON 直接放進第 2 步
+  // 院內 AI：面板直接呼叫 GenLab（用設定的空白資料），回來的 JSON 放進第 2 步、直接到預覽
   $('[data-ai]').addEventListener('click', function () {
-    var input = $('[data-in]').value.trim(), b = $('[data-ai]'), id = genlabId(cfg.genlab);
-    if (!id) { $('[data-info]').open = true; $('[data-c="genlab"]').focus(); msg('請先在「個人資訊」填院內 AI 空白資料網址。', true); return; }
-    if (!input) { msg('請先貼上病人資訊。', true); return; }
-    b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…');
-    genlabRun(id, prompt(kind, cfg), input).then(function (text) {
+    var input = $('[data-in]').value.trim(), b = $('[data-ai]');
+    if (!input) { msg('請先貼上病人資訊。', true, 1); return; }
+    b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…', false, 1);
+    genlabRun(genlabId(cfg.genlab), prompt(kind, cfg), input).then(function (text) {
       var m = text.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
-      $('[data-j]').value = m ? m[0] : text; preview();
-    }, function (e) { msg('院內 AI 失敗：' + e.message, true); }).then(function () { b.disabled = false; });
+      $('[data-j]').value = m ? m[0] : text;
+      msg('', false, 1); done(1, true, '院內 AI');
+      jsonReady('院內 AI 產生');
+    }, function (e) { msg('院內 AI 失敗：' + e.message, true, 1); }).then(function () { b.disabled = false; hot(); });
   });
+
+  // ---------- 填入 ----------
   $('[data-f]').addEventListener('click', function () {
     try {
-      var text = $('[data-j]').value, res = fill(kind, parseJson(text), cfg, false), bad = render(res, true);
-      var ok = res.filter(function (r) { return r[1] === '✅'; }).length;
-      $('[data-f]').disabled = true; stepUi(0); // 改了 JSON 才能再填，避免連按
+      var text = $('[data-j]').value, list = fill(kind, parseJson(text), cfg, false, edits), bad = render(list, true);
+      var ok = list.filter(function (r) { return r[1] === '✅'; }).length;
+      $('[data-f]').disabled = true; done(3, true, '已填入'); hot();
       try { localStorage.setItem(LAST, JSON.stringify({ t: Date.now(), kind: kind === 'cex' ? 'cex' : recKind(parseJson(text)), json: text })); } catch (e) { /* 存不了就算了 */ }
       var next = kind === 'cex' ? '住診／門診紀錄' : 'mini-CEX';
-      msg((!ok && !bad ? '一題都沒填：都已經有內容或沒有資料。' : bad ? '有 ' + bad + ' 題要手動看一下。暫存／送出請自己按。' : '填好了，檢查後自己按暫存或送出。') +
-        '同一位病人的' + next + '：打開那張表點書籤，按「貼上剛才的 JSON」。', !!bad);
-    } catch (e) { msg(e.message, true); }
+      msg((!ok && !bad ? '沒有要填的：都已經有內容。' : bad ? '有 ' + bad + ' 題沒填（紅色驚嘆號），請手動補上。' : '填好了。') +
+        '檢查後自己按暫存或送出。同一位病人的' + next + '：打開那張表，第 2 步按「貼上剛才的 JSON」；換病人按「重置」。', !!bad, 3);
+    } catch (e) { msg(e.message, true, 3); }
   });
+
+  updateAi();
+  go(loadLast() ? 2 : 1);   // 剛在另一張表填過：直接到第 2 步貼上剛才的 JSON
 
   // 浮動視窗：Chrome 的 Document Picture-in-Picture，永遠在最上層；跟 CDP 同一個分頁，所以照樣能填表
   var pipBtn = $('[data-pip]');
