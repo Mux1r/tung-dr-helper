@@ -819,7 +819,7 @@ $('#admImport').onclick = function () {
     Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
     var note = admAgeTemplate();
     selectAdm(admCur); updateSteps();
-    setMsg($('#admMsg'), '已匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') + (note ? '；' + note : '') + '（請逐欄檢查）', 'ok');
+    setMsg($('#admMsg'), note || '', note ? 'ok' : '');   // 匯入了哪些欄位看貼上前的表格就知道，不另外說
   }, function (e) { setMsg($('#admMsg'), e.message, 'warn'); });
 };
 // 複製給 AI 的提示詞：格式規範（讓「從剪貼簿匯入」認得每一段）、內容規範（預設的入院病歷寫作規範）可以分開勾，
@@ -914,8 +914,8 @@ function onCollectLine(type, p) {
       Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
       var note = admAgeTemplate();
       selectAdm(admCur); updateSteps();
-      setMsg($('#admMsg'), '院內 AI 已產生並匯入：' + Object.keys(S.adm.fields).filter(function (k) { return k in found; }).map(function (k) { return S.adm.fields[k]; }).join('、') +
-        (note ? '；' + note : '') + '（請逐欄檢查；' + collectNotes.join('；') + '）', 'ok');
+      var extra = [note].concat(collectNotes).filter(Boolean).join('；');   // 只留需要注意的（年齡範本、收集時的提醒）
+      setMsg($('#admMsg'), extra, extra ? 'ok' : '');
       notify('院內 AI：已產生並匯入', '請逐欄檢查後再貼到入院記錄。');
     }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '（結果在剪貼簿）', 'warn'); notify('院內 AI：匯入失敗', e.message); });
   }
