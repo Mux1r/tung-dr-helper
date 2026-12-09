@@ -565,6 +565,7 @@ function cdpFill(mode) {
     '#cdp-fill .ic{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;color:#fff}#cdp-fill .ic.ok{background:var(--good)}#cdp-fill .ic.bad{background:var(--crit)}#cdp-fill .ic.lock{background:var(--mute)}' +
     '#cdp-fill td .ed{margin:0;font-size:13px;padding:5px 8px}#cdp-fill td textarea.ed{height:72px;font-family:inherit}#cdp-fill td small{display:block;color:var(--crit);font-size:12px;margin-top:2px}' +
     '#cdp-fill td .ck{display:flex;flex-wrap:wrap;gap:2px 10px}#cdp-fill td .ck label{display:flex;align-items:center;gap:4px;color:var(--fg);font-size:13px}#cdp-fill td .ck input{width:auto;margin:0}#cdp-fill td .has{white-space:pre-wrap}' +
+    '#cdp-fill .dup{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.55;border:1.5px solid var(--crit);background:color-mix(in srgb,var(--crit) 10%,var(--card));color:var(--fg)}#cdp-fill .dup.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--card))}#cdp-fill .dup b{color:var(--crit)}#cdp-fill .dup.ok b{color:var(--good)}' +
     '#cdp-fill .row.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cdp-fill .row.two .go{width:100%;margin:0}#cdp-fill .go.rs{background:var(--card);color:var(--crit);border:1.5px solid var(--crit)}#cdp-fill .go.rs:hover{background:color-mix(in srgb,var(--crit) 10%,var(--card))}' +
     '</style>';
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
@@ -575,6 +576,7 @@ function cdpFill(mode) {
   }
   box.innerHTML = CSS +
     '<div class="hd"><span class="lg" data-lg>作</span><b>作業填寫</b><button type="button" data-pip title="開成永遠在最上層的小視窗">浮動視窗</button><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
+    '<div class="dup" data-dup role="alert" hidden></div>' +
     '<details class="card" data-info open><summary>個人資訊（會記住）</summary><div class="grid">' +
     '<label>科室（mini-CEX 科別）<input data-c="dept" placeholder="例如 ENT"></label>' +
     '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label></div>' +
@@ -595,7 +597,19 @@ function cdpFill(mode) {
 
   var $ = function (s) { return box.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(box.querySelectorAll(s)); };
-  var closed = false, cur = 1, edits = {}, res = [];
+  var closed = false, cur = 1, edits = {}, res = [], filled = {};   // filled：這位病人已按過「填入」的表單 { rec: 時間, cex: 時間 }
+  var formKey = kind === 'cex' ? 'cex' : 'rec', formName = kind === 'cex' ? 'mini-CEX' : '教學指導紀錄表';
+  // 同一位病人每種表單只能填一份：這種表單已經填過，頁面又是空白的 → 紅色提醒；頁面已有內容（暫存過、還沒送出的那一份）→ 綠色說明
+  function dupCheck(justFilled) {
+    var el = $('[data-dup]'), t = filled[formKey];
+    if (!t) { el.hidden = true; return; }
+    var d = new Date(t), hm = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+    var draft = justFilled || res.some(function (r) { return r[1] === '☑' && r[3].type === 'rich'; });
+    el.hidden = false; el.className = 'dup' + (draft ? ' ok' : '');
+    el.innerHTML = draft
+      ? '<b>這位病人的' + formName + '已於 ' + hm + ' 填入</b>，這頁就是那一份（尚未送出或已暫存）：檢查後暫存或送出即可。'
+      : '<b>這位病人的' + formName + '已於 ' + hm + ' 填過一份。</b>同一位病人只能各填一份教學指導紀錄表和 mini-CEX。上一份如果還沒送出，請回到那一份送出，不要再開新的；要填下一位病人，請按「重置（換病人）」。';
+  }
   function card(n) { return $('[data-s="' + n + '"]'); }
   function msg(t, err, n) { var m = n === 1 ? $('[data-m1]') : n === 2 ? $('[data-m2]') : $('[data-m]'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
   function done(n, on, t) { var c = card(n); c.classList.toggle('done', !!on); c.querySelector('[data-st]').textContent = on ? (t || '完成') : ''; }
@@ -616,7 +630,7 @@ function cdpFill(mode) {
   $$('[data-next]').forEach(function (b) { b.addEventListener('click', function () { go(cur + 1); }); });
   $$('[data-reset]').forEach(function (b) {
     b.addEventListener('click', function () {
-      $('[data-in]').value = ''; $('[data-j]').value = ''; edits = {}; res = []; clearSes();
+      $('[data-in]').value = ''; $('[data-j]').value = ''; edits = {}; res = []; filled = {}; clearSes(); dupCheck();
       [1, 2, 3].forEach(function (i) { done(i, false); msg('', false, i); });
       go(1);
     });
@@ -697,7 +711,7 @@ function cdpFill(mode) {
       $('[data-f]').disabled = false;
       msg(bad ? '紅色驚嘆號 ' + bad + ' 題缺資料或對不到選項，可直接在上面補上；沒補的填入時會跳過。' : '內容可直接修改，確認後按「填入」。頁面已有內容的欄位不會覆蓋。', false, 3);
     } catch (e) { $('[data-r]').innerHTML = ''; msg(e.message, true, 3); }
-    hot();
+    dupCheck(); hot();
   }
 
   // ---------- 第 2 步：JSON ----------
@@ -705,7 +719,7 @@ function cdpFill(mode) {
   // 填完紀錄表打開 mini-CEX（或反過來），面板直接停在預覽
   var SES = 'cdpFill.session';
   function loadSes() { try { return JSON.parse(localStorage.getItem(SES)) || null; } catch (e) { return null; } }
-  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits })); } catch (e) { /* 存不了就算了 */ } }
+  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits, filled: filled })); } catch (e) { /* 存不了就算了 */ } }
   function clearSes() { try { localStorage.removeItem(SES); localStorage.removeItem('cdpFill.last'); } catch (e) { /* 舊版的也一起清 */ } }
   function jsonReady(how) { edits = {}; saveSes(); done(2, true, how); go(3); }
   $('[data-in]').addEventListener('input', saveSes);
@@ -745,6 +759,7 @@ function cdpFill(mode) {
     try {
       var text = $('[data-j]').value, list = fill(kind, parseJson(text), cfg, false, edits), bad = render(list, true);
       var ok = list.filter(function (r) { return r[1] === '✅'; }).length;
+      filled[formKey] = Date.now(); saveSes(); dupCheck(true);
       $('[data-f]').disabled = true; done(3, true, '已填入'); hot();
       saveSes();
       var next = kind === 'cex' ? '住診／門診紀錄' : 'mini-CEX';
@@ -757,10 +772,10 @@ function cdpFill(mode) {
   // 還原上次的內容（到按「重置」為止都留著）
   var ses = loadSes();
   if (ses) {
-    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {};
+    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {}; filled = ses.filled || {};
     var okJson = false; try { parseJson(ses.json); okJson = true; } catch (e) { /* 沒有或不完整 */ }
     if (okJson) { done(1, true, '已帶入'); done(2, true, '已帶入'); }
-    go(okJson ? 3 : ses.json ? 2 : 1);
+    go(okJson ? 3 : ses.json ? 2 : 1); dupCheck();
   } else go(1);
 
   // 浮動視窗：Chrome 的 Document Picture-in-Picture，永遠在最上層；跟 CDP 同一個分頁，所以照樣能填表
