@@ -237,8 +237,11 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gseg button:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}.gseg button.on{background:var(--accent);color:var(--accfg);font-weight:700}
 .gseg .gsep{align-self:center;color:var(--ink2);font-size:15px;padding:0 1px}
 .gai:disabled,.gseg button:disabled{opacity:.45;cursor:default}
+.gai,.gseg button,.gact .btn{line-height:1}.gai svg.i,.gseg svg.i,.gact .btn svg.i{display:block}.gact .btn .bl{display:block;line-height:1}
 .gtbl{display:flex;align-items:flex-start;gap:6px}.gtbl table{flex:1}
-.gedit{flex:none;border:0;background:none;color:var(--ink2);font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;cursor:pointer;margin-top:2px}
+.gtools{flex:none;display:flex;flex-direction:column;gap:4px}
+.gedit{width:30px;height:30px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;padding:0;border-radius:8px;cursor:pointer}.gedit svg.i{display:block}
+.gedit.del:not(:disabled):hover{color:var(--bad,#e5484d);background:color-mix(in srgb,var(--bad,#e5484d) 12%,transparent)}.gedit:disabled{opacity:.4;cursor:default}
 .gedit:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .gpt{display:flex;align-items:center;gap:6px}.gpt .gre{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border:0;background:none;color:var(--ink2);cursor:pointer;border-radius:8px}.gpt .gre:hover{color:var(--accent);background:var(--glass2,rgba(127,127,127,.12))}
 .gchk td svg.i{width:15px;height:15px;stroke-width:2.6;vertical-align:-2px}
@@ -284,7 +287,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
   <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></symbol>
   <symbol id="dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
-  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="dash" viewBox="0 0 24 24"><path d="M8 12h8"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="dash" viewBox="0 0 24 24"><path d="M8 12h8"/></symbol><symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
   <symbol id="undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></symbol>
   <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
@@ -548,7 +551,8 @@ function admView(step) {
     var reread = '<button class="ib gre" data-act="click:#ptRefresh" title="重新讀取病人" aria-label="重新讀取病人"' + dis('#ptRefresh') + '>' + ico('refresh') + '</button>';
     return { title: '填寫與貼上', msg: msg, actHtml: act,
       data: '<div class="gpt">' + who + reread + '</div><div class="gtbl"><table class="gchk">' + rows + '</table>' +
-            '<button class="gedit" data-act="edit" title="在完整版面逐欄編輯">' + ico('pen') + '編輯</button></div>' };
+            '<div class="gtools"><button class="gedit" data-act="edit" title="編輯（完整版面逐欄修改）" aria-label="編輯">' + ico('pen') + '</button>' +
+            '<button class="gedit del" data-act="clear" title="清空所有欄位" aria-label="清空所有欄位"' + dis('#admNext') + '>' + ico('trash') + '</button></div></div>' };
   }  var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
   return { title: '檢查後暫存', primary: B('click:#admNext', '下一位', 'refresh'),
            data: pt + '<span class="ok">完成 ' + ok + ' 項</span>' + (fail.length ? '　<span class="bad">須手動處理：' + esc(fail.map(function (s) { return s.name; }).join('、')) + '</span>' : ''), links: [L('edit', '明細')] };
@@ -636,6 +640,7 @@ function guideAct(a) {
   else if (k === 'edit') { if (pip) pip.close(); setLayout('full'); showPage('adm'); }
   else if (k === 'fullot') { if (pip) pip.close(); setLayout('full'); showPage('work'); }
   else if (k === 'copyPrompt') copyAdmPrompt();
+  else if (k === 'clear') { if ((guideFromPip && pip ? pip : window).confirm('清空所有欄位？')) $('#admNext').click(); }   // 跟「下一位病人」一樣清空
   else if (k === 'otReset') { lastOt = ''; otRows = []; renderOtRows(); setOtState('idle'); }
   else if (k === 'bmDone') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} }
   else if (k === 'open') api('POST', '/api/open', { what: v }).catch(function (e) { win().alert(e.message); });
