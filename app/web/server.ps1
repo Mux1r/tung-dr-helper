@@ -10,6 +10,30 @@ param([switch]$NoBrowser)   # 測試用：不開瀏覽器，只在主控台印�
 $ErrorActionPreference = 'Stop'
 $Dir = Split-Path -Parent $PSScriptRoot
 Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
+# 把童童醫師助手的主視窗叫到最前面（從懸浮視窗回來時）。伺服器在背景，Windows 不讓它直接搶前景，借目前前景視窗的輸入佇列切過去
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class AppFront {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  public static bool Front(string title) {
+    IntPtr h = FindWindow("Chrome_WidgetWin_1", title);
+    if (h == IntPtr.Zero) return false;
+    if (IsIconic(h)) ShowWindow(h, 9);
+    IntPtr fg = GetForegroundWindow(); uint pid; uint fgT = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid), me = GetCurrentThreadId();
+    bool att = fgT != 0 && fgT != me && AttachThreadInput(me, fgT, true);
+    try { BringWindowToTop(h); SetForegroundWindow(h); } finally { if (att) AttachThreadInput(me, fgT, false); }
+    return GetForegroundWindow() == h;
+  }
+}
+'@
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
 . (Join-Path $Dir 'lib\genlab.ps1')
@@ -277,6 +301,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
+        'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
         'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }

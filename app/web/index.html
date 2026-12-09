@@ -209,6 +209,7 @@ body.compact #guideMain{display:flex;justify-content:center;align-items:center;h
 body.compact #guideMain .guide{width:100%;max-width:480px;height:100%;max-height:620px}
 body.pipdoc{min-height:0;overflow:hidden}
 body.pipdoc .guide{height:100vh;border:0;border-radius:0}
+.guide.pipv .gh,.guide.pipv .gdots,.guide.pipv .glinks{display:none}
 .guide{container-type:size;min-height:0}
 .gin{display:flex;flex-direction:column;gap:10px;height:100%;padding:12px 14px 14px}
 .gh{display:flex;align-items:center;gap:4px}
@@ -528,7 +529,7 @@ try { guideFn = localStorage.getItem('guideFn') || 'adm'; } catch (e) {}
 var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 2, ot: 3, cdp: 1 };
 function docs() { return pip ? [document, pip.document] : [document]; }
 function guideHtml(inPip) {
-  return '<div class="guide glass" data-guide><div class="gin">' +
+  return '<div class="guide glass' + (inPip ? ' pipv' : '') + '" data-guide><div class="gin">' +
     '<div class="gh"><div class="gfn" role="tablist" aria-label="功能">' +
       '<button role="tab" data-act="fn:adm" style="--fc:var(--c-adm)">入院</button>' +
       '<button role="tab" data-act="fn:ot" style="--fc:var(--c-work)">加班</button>' +
@@ -655,8 +656,9 @@ function renderGuide() {
     put(q('data'), m.data || '');
     put(q('msg'), m.msg ? m.msg.text : '', true); q('msg').className = 'gmsg ' + (m.msg ? m.msg.cls : '');
     q('act').classList.toggle('many', !!(m.secondary && m.secondary.length && m.primary)); q('act').classList.toggle('col', !!m.actHtml);
-    put(q('act'), m.actHtml || (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
-    put(q('links'), (m.links || []).map(function (l) { return '<button data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>'; }).join(''));
+    var pv = g.classList.contains('pipv');   // 懸浮視窗只顯示進度：不放填寫用的按鈕和連結（執行中的暫停／停止、完成後的「下一位」照樣有）
+    put(q('act'), pv && m.actHtml ? '' : m.actHtml || (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
+    put(q('links'), pv ? '' : (m.links || []).map(function (l) { return '<button data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>'; }).join(''));
   }); });
 }
 function guideAct(a) {
@@ -667,8 +669,8 @@ function guideAct(a) {
   if (k === 'click') { t = $(v); if (t && !t.disabled) t.click(); }
   else if (k === 'full') setLayout('full');
   else if (k === 'pip') togglePip();
-  else if (k === 'edit') { if (pip) pip.close(); setLayout('full'); showPage('adm'); }
-  else if (k === 'fullot') { if (pip) pip.close(); setLayout('full'); showPage('work'); }
+  else if (k === 'edit') { if (pip) { pip.close(); bringFront(); } setLayout('full'); showPage('adm'); }
+  else if (k === 'fullot') { if (pip) { pip.close(); bringFront(); } setLayout('full'); showPage('work'); }
   else if (k === 'copyPrompt') copyAdmPrompt();
   else if (k === 'clear') ask(guideBtn, '清空所有欄位？', '清空', true).then(function (ok) { if (ok) $('#admNext').click(); });   // 跟「下一位病人」一樣清空
   else if (k === 'otReset') { lastOt = ''; otRows = []; renderOtRows(); setOtState('idle'); }
@@ -704,7 +706,7 @@ function togglePip() {
   documentPictureInPicture.requestWindow({ width: 320, height: 260 }).then(function (w) {
     pip = w;
     document.querySelectorAll('style, link[rel=stylesheet]').forEach(function (n) { w.document.head.appendChild(n.cloneNode(true)); });
-    w.document.title = '童童醫師助手';
+    w.document.title = '童童醫師助手（進度）';   // 跟主視窗不同名，叫主視窗到最前面時才找得到對的
     w.document.body.className = 'pipdoc';
     w.document.body.appendChild(document.querySelector('svg[aria-hidden]').cloneNode(true));   // 圖示定義
     w.document.body.insertAdjacentHTML('beforeend', guideHtml(true));
@@ -715,6 +717,8 @@ function togglePip() {
   }, function (e) { note(null, '開不了懸浮視窗：' + e.message); });
 }
 // 開始執行時自動開懸浮視窗（已開著就不動）
+// 主視窗叫到最前面（從懸浮視窗回來時）：瀏覽器的 focus 常被 Windows 擋，再請伺服器用視窗 API 叫一次
+function bringFront() { try { window.focus(); } catch (e) {} api('POST', '/api/front').catch(function () {}); }
 function autoPin() { if (!pip && window.documentPictureInPicture) togglePip(); }
 // Windows 通知（Chrome 的網頁通知會顯示成 Windows 通知）：第一次按執行時問權限
 function askNotify() { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }
@@ -986,6 +990,7 @@ function onCollectLine(type, p) {
 }
 renderPromptChecks();
 $('#admNext').onclick = function () {
+  if (pip) { pip.close(); bringFront(); }
   admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admStepsCard').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空（個人歷史恢復預設）。請於住院醫囑系統開啟下一位病人的入院記錄，填寫內容後按「貼到入院記錄」。');
   refreshPatient();
@@ -993,7 +998,7 @@ $('#admNext').onclick = function () {
 $('#admRun').onclick = function () {
   // 確認框跳在按下的那個視窗：在完整版面按的時候懸浮視窗才剛打開、沒被點過，Chrome 會直接略過它的確認框（等於按取消），看起來只重新讀取了病人
   var anchor = guideBtn || $('#admRun'), anchorDoc = anchor.ownerDocument;
-  autoPin(); askNotify();   // 要在按下的當下開（瀏覽器只允許使用者操作後馬上開懸浮視窗、問通知權限）
+  askNotify();   // 要在按下的當下問（瀏覽器只允許使用者操作後馬上問通知權限）
   refreshPatient().then(function (pt) {   // 每次貼之前重讀，確定是現在畫面上的病人
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
@@ -1001,6 +1006,7 @@ $('#admRun').onclick = function () {
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有可貼上的內容', 'warn'); return; }
     if (!anchor.isConnected) anchor = anchorDoc.querySelector('[data-act="click:#admRun"]') || $('#admRun');   // 讀病人時畫面可能重畫過
     ask(anchor, '貼到 ' + pt.label + '？\n執行中勿動滑鼠鍵盤', '貼上').then(function (ok) { if (!ok) return;
+    autoPin();   // 按「貼上」確定才開懸浮視窗（按確定就是使用者操作，瀏覽器允許開）
     admSteps = []; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
     setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
     startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
