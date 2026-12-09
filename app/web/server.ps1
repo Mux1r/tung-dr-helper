@@ -12,6 +12,7 @@ $Dir = Split-Path -Parent $PSScriptRoot
 Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
+. (Join-Path $Dir 'lib\genlab.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
 $AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value
 
@@ -94,10 +95,11 @@ function Get-AdmPatients {
     Remove-Job $job -Force -ErrorAction SilentlyContinue
     @($r | Where-Object { $_ })
 }
-function Get-AdmDefaults {
+# 預設內容 defaults\<欄位名稱><Suffix>.txt；Suffix '-18歲以下' 是 PI 年齡未滿 18 歲時用的版本（目前只有個人歷史）
+function Get-AdmDefaults([string]$Suffix = '') {
     $d = [ordered]@{}
     foreach ($k in $AdmFieldNames.Keys) {
-        $f = Join-Path $Dir "defaults\$($AdmFieldNames[$k]).txt"
+        $f = Join-Path $Dir "defaults\$($AdmFieldNames[$k])$Suffix.txt"
         $d[$k] = if (Test-Path $f) { ([IO.File]::ReadAllText($f, $Utf8) -replace "`r?`n", "`n").TrimEnd("`n") } else { '' }
     }
     $d
@@ -127,7 +129,7 @@ function Get-VersionInfo {
     $sha = if ($v) { "$($v[0])".Trim() } else { '' }
     $log = Join-Path $UpdDir 'update.log'
     [ordered]@{
-        app = $AppVersion; sha = $sha; label = $(if (-not $v) { "v$AppVersion（還沒透過更新功能裝過）" } elseif ($v.Count -ge 2 -and $v[1]) { "$($v[1])（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" } else { $sha })
+        app = $AppVersion; sha = $sha; label = $(if (-not $v) { "v$AppVersion（還沒透過更新功能裝過）" } elseif ($v.Count -ge 2 -and $v[1]) { "v$AppVersion · $($v[1])（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" } else { "v$AppVersion（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" })
         canRollback = (Test-Path (Join-Path $UpdDir 'backup')) -and (Test-Path (Join-Path $UpdDir 'backup-version.txt'))
         auto = [bool](Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue)
         log = $(if (Test-Path $log) { (Get-Content $log -Encoding UTF8 -Tail 30) -join "`n" } else { '' })
@@ -137,9 +139,9 @@ function Invoke-Update([string]$Flag, [int]$MaxSec = 300) {
     $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NonInteractive -File `"$(Join-Path $Dir 'update.ps1')`" $Flag" -WindowStyle Hidden -PassThru
     $null = $p.WaitForExit($MaxSec * 1000)
 }
-function Get-UpdateCheck {
+$CheckUpdate = {   # 也丟到背景工作跑（開啟時檢查），所以參數都從外面傳進來
+    param($Repo, $Branch, $local)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $local = (Get-VersionInfo).sha
     try {
         $c = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/$Branch" -TimeoutSec 15
         $list = @()
@@ -149,6 +151,17 @@ function Get-UpdateCheck {
         if (-not $list) { $list = @("$("$($c.commit.author.date)".Substring(0, 10))　$(($c.commit.message -split "`n")[0])") }
         [ordered]@{ ok = $true; latest = ($c.sha -eq $local); list = $list }
     } catch { [ordered]@{ ok = $false; err = $_.Exception.Message } }
+}
+function Get-UpdateCheck { & $CheckUpdate $Repo $Branch (Get-VersionInfo).sha }
+# 開啟時在背景查一次，網頁用 /api/update/peek 來拿結果（GitHub 慢也不會卡住其他請求）
+$UpdPeek = $null; $UpdJob = try { Start-Job -ScriptBlock $CheckUpdate -ArgumentList $Repo, $Branch, (Get-VersionInfo).sha } catch { $null }
+function Get-UpdatePeek {
+    if ($script:UpdJob) {
+        if ($script:UpdJob.State -eq 'Running' -or $script:UpdJob.State -eq 'NotStarted') { return [ordered]@{ pending = $true } }
+        $r = @(Receive-Job $script:UpdJob -ErrorAction SilentlyContinue)[0]; Remove-Job $script:UpdJob -Force -ErrorAction SilentlyContinue; $script:UpdJob = $null
+        $script:UpdPeek = if ($r) { [ordered]@{ ok = [bool]$r.ok; latest = [bool]$r.latest; list = @($r.list); err = "$($r.err)" } } else { [ordered]@{ ok = $false; err = '背景檢查沒有結果' } }
+    }
+    if ($script:UpdPeek) { $script:UpdPeek } else { [ordered]@{ ok = $false; err = '沒有檢查' } }
 }
 
 # ── HTTP ──
@@ -169,14 +182,12 @@ function Open-Thing([string]$What) {
     switch ($What) {   # 只開這幾個固定的東西，網頁不能叫伺服器開任意網址或程式
         'cdp'      { Start-Process 'https://cdp.sltung.com.tw/' }
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
-        'bookmark' { Start-Process (Join-Path $Dir 'cdp\install.html') }
-        'eip'      { Start-Process $EipRosterUrl }   # 員工手機查詢：點書籤下載導師名單
-        'extension' {   # 安裝擴充功能：打開擴充功能資料夾和 Chrome 的擴充功能頁（要用 Chrome 開，預設瀏覽器打不開 chrome://）
-            Start-Process explorer.exe (Join-Path $Dir 'extension')
+        'extension' {   # 安裝擴充功能：用 Chrome 打開擴充功能資料夾裡的安裝說明（Chrome 不允許從外部開 chrome://，由說明頁提供複製網址）
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
-            Start-Process $chrome 'chrome://extensions'
+            $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
+            Start-Process $chrome "`"$guide`""
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
@@ -184,58 +195,14 @@ function Open-Thing([string]$What) {
     }
 }
 
-# ── 導師名單（填導師輔導紀錄表用）：在 EIP「員工手機查詢」點書籤下載全院名單，存在這台電腦的 app\data（不進 GitHub） ──
-# 書籤在 CDP／EIP 的網頁裡跑，碰不到上面那個隨機 port 加通關碼的 API，所以另外開一個固定 port，只做名單、只回這兩個網站
-$RosterPort = 47615
-$RosterOrigins = @('https://cdp.sltung.com.tw', 'https://eip.sltung.com.tw')
-$EipRosterUrl = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001'
-$RosterFile = Join-Path $Dir 'data\roster.json'
-function Get-Roster {
-    if (-not (Test-Path $RosterFile)) { return $null }
-    try { ConvertFrom-Json ([IO.File]::ReadAllText($RosterFile, $Utf8)) } catch { $null }
-}
-function Get-RosterInfo { $r = Get-Roster; [ordered]@{ count = $(if ($r) { @($r.rows).Count } else { 0 }); updated = $(if ($r) { $r.updated } else { '' }) } }
-function Find-Roster([string]$Q) {
-    $q = ($Q -replace '\s', ''); $r = Get-Roster
-    if (-not $q -or -not $r) { return }
-    $rows = @($r.rows)
-    $hit = @($rows | Where-Object { $_.name -eq $q })
-    if (-not $hit) { $hit = @($rows | Where-Object { $_.name -like "*$q*" -or $_.id -eq $q }) }
-    $hit | Select-Object -First 12   # 呼叫的地方用 @() 包成陣列
-}
-function Save-Roster($Body) {
-    $rows = @($Body.rows | Where-Object { $_.name } | ForEach-Object {
-        [ordered]@{ name = [string]$_.name; id = [string]$_.id; ext = [string]$_.ext; mobile = [string]$_.mobile; deptId = [string]$_.deptId; dept = [string]$_.dept; title = [string]$_.title }
-    })
-    if ($rows.Count -lt 50) { throw "只抓到 $($rows.Count) 筆，不像全院名單，沒有存（舊名單保留）" }
-    New-Item -ItemType Directory -Force (Split-Path $RosterFile) | Out-Null
-    $data = [ordered]@{ updated = (Get-Date).ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture); rows = $rows }
-    [IO.File]::WriteAllText($RosterFile, (ConvertTo-Json -InputObject $data -Depth 4 -Compress), $Utf8)
-    Get-RosterInfo
-}
-function Invoke-Roster($Ctx, [string]$Route, [string]$Origin) {
-    switch ($Route) {
-        'GET /roster/info' { return (Get-RosterInfo) }
-        'GET /roster/find' {
-            # 自己解析網址（HttpListener 的 QueryString 不一定用 UTF-8 解中文）
-            $q = ''; $raw = $Ctx.Request.Url.Query.TrimStart('?')
-            foreach ($kv in $raw.Split('&')) { $p = $kv.Split('=', 2); if ($p[0] -eq 'q' -and $p.Count -gt 1) { $q = [Uri]::UnescapeDataString($p[1].Replace('+', ' ')) } }
-            return [ordered]@{ info = (Get-RosterInfo); rows = @(Find-Roster $q) }
-        }
-        'POST /roster' {
-            if ($Origin -ne 'https://eip.sltung.com.tw') { throw '名單只能從 EIP 更新' }
-            return (Save-Roster (Read-Body $Ctx))
-        }
-    }
-    $null
-}
+
 
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
-                               adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults) }
+                               adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
         }
         'POST /api/ping' { return @{ ok = $true } }
@@ -247,7 +214,17 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/task' {
             $b = Read-Body $Ctx
             switch ([string]$b.kind) {
-                'overtime' { $a = if ($b.action -eq 'Apply') { 'Apply' } else { 'Preview' }; Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a" }
+                'overtime' {
+                    $a = if ($b.action -eq 'Apply') { 'Apply' } else { 'Preview' }
+                    $extra = ''
+                    if ($a -eq 'Apply' -and $ScheduleMonth) {   # 已經讀過班表：直接用，不再重讀
+                        $sf = Join-Path $WorkDir 'schedule.json'
+                        $json = ConvertTo-Json -Compress -InputObject @{ Year = $ScheduleMonth.Year; Month = $ScheduleMonth.Month
+                            Rows = @($Schedule.GetEnumerator() | Sort-Object Key | ForEach-Object { @{ D = $_.Key; C = $_.Value } }) }
+                        [IO.File]::WriteAllText($sf, $json, $Utf8); $extra = " -ScheduleFile `"$sf`""
+                    }
+                    Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a$extra"
+                }
                 'schedule' { Start-Task '讀取班表' 'tasks\overtime.ps1' '-Action Schedule' }
                 'admission' {
                     # 送出前再讀一次病人，而且要跟網頁確認框顯示的是同一位，避免貼錯人
@@ -260,6 +237,18 @@ function Invoke-Api($Ctx, [string]$Route) {
                     $file = Join-Path $WorkDir ('admission-{0}.json' -f [guid]::NewGuid().ToString('N'))
                     [IO.File]::WriteAllText($file, (ConvertTo-Json ([pscustomobject]$data)), $Utf8)
                     try { Start-Task '入院記錄' 'tasks\admission.ps1' "-DataFile `"$file`"" } catch { Remove-Item $file -Force -ErrorAction SilentlyContinue; throw }
+                }
+                'collect' {
+                    # 收集給 AI 的病人資料：提示詞由網頁組好傳來，工作完成時連同病人資料一起放進剪貼簿
+                    $file = Join-Path $WorkDir 'collect-prompt.txt'
+                    [IO.File]::WriteAllText($file, [string]$b.prompt, $Utf8)
+                    Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`""
+                }
+                'genlab' {
+                    # 院內 AI：收集病人資料 → 匯入GMR → GenLab 產生入院病歷，完成時結果放進剪貼簿，網頁接著自動匯入
+                    $pt = @(Get-AdmPatients)[0]
+                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
+                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
                 }
                 default { throw '不認得的工作' }
             }
@@ -286,10 +275,10 @@ function Invoke-Api($Ctx, [string]$Route) {
             if (-not $found.Count) { throw '剪貼簿的文字裡找不到「主訴」「現病史」這類標題' }
             return $found
         }
-        'GET /api/roster' { return (Get-RosterInfo) }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
+        'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }
         'POST /api/update/rollback' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再還原' }; Invoke-Update '-Rollback'; return (Get-VersionInfo) }
         'POST /api/update/auto' { Invoke-Update $(if ((Read-Body $Ctx).on) { '-Install' } else { '-Uninstall' }) 30; return (Get-VersionInfo) }
@@ -303,13 +292,7 @@ $Token = [guid]::NewGuid().ToString('N')
 $HostOk = "127.0.0.1:$Port"
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-$listener.Prefixes.Add("http://127.0.0.1:$RosterPort/")
-try { $listener.Start() } catch {
-    # 名單的固定 port 被占用（例如開了兩個童童醫師助手）：照樣啟動，只是這個視窗不提供名單
-    $listener = New-Object System.Net.HttpListener
-    $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-    $listener.Start(); $RosterPort = 0
-}
+$listener.Start()
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
 if ($NoBrowser) { Write-Host $Url }
@@ -343,22 +326,6 @@ try {
         try {
             $req = $ctx.Request
             $path = $req.Url.AbsolutePath
-            if ($RosterPort -and $req.Url.Port -eq $RosterPort) {
-                # 名單 port：只回 CDP／EIP 兩個網站（CORS），要帶自訂標頭（別的網站送不過預檢，改不了名單）
-                $origin = [string]$req.Headers['Origin']
-                if ($req.Headers['Host'] -ne "127.0.0.1:$RosterPort" -or $origin -notin $RosterOrigins -or $path -notlike '/roster*') { Send $ctx 403 '' 'text/plain'; continue }
-                $h = $ctx.Response.Headers
-                $h['Access-Control-Allow-Origin'] = $origin; $h['Vary'] = 'Origin'
-                if ($req.HttpMethod -eq 'OPTIONS') {
-                    $h['Access-Control-Allow-Methods'] = 'GET, POST'; $h['Access-Control-Allow-Headers'] = 'X-Roster, Content-Type'
-                    $h['Access-Control-Allow-Private-Network'] = 'true'; $h['Access-Control-Max-Age'] = '600'
-                    Send $ctx 204 '' 'text/plain'; continue
-                }
-                if ($req.Headers['X-Roster'] -ne '1') { Send $ctx 403 @{ error = '缺少標頭' }; continue }
-                $res = Invoke-Roster $ctx "$($req.HttpMethod) $path" $origin
-                if ($null -eq $res) { Send $ctx 404 @{ error = '沒有這個功能' } } else { Send $ctx 200 $res }
-                continue
-            }
             if ($req.Headers['Host'] -ne $HostOk) { Send $ctx 403 '' 'text/plain'; continue }   # 擋 DNS rebinding
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
                 if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }

@@ -1,6 +1,6 @@
 ﻿# ── 作業填寫：職涯作業系統（CDP）的教學表單（臨床教學指導紀錄表、mini-CEX） ──
-# 小幫手碰不到瀏覽器裡的 CDP 分頁（同源政策），所以提示詞、預覽、填入都在書籤（cdp\install.html）裡做，
-# 書籤直接讀頁面上的題目和選項；這頁只放步驟說明、連結和安裝書籤。
+# 小幫手碰不到瀏覽器裡的 CDP 分頁（同源政策），所以提示詞、預覽、填入都在 Chrome 擴充功能（extension\）裡做，
+# 擴充功能直接讀頁面上的題目和選項；這頁只放步驟說明、連結和安裝說明。
 $script:pgCdp = New-Page '作業填寫' $Icon.Doc $null
 
 $script:CdpSiteUrl = 'https://cdp.sltung.com.tw/'
@@ -15,9 +15,9 @@ function New-CdpStep([int]$N, [int]$Y, [string]$Title, [string]$Desc, [int]$Desc
     $c
 }
 
-$st1 = New-CdpStep 1 72 '安裝書籤（只要做一次）' '打開安裝頁，把「作業填寫」按鈕拖到 Chrome 的書籤列。看不到書籤列按 Ctrl+Shift+B；裝過舊版的先把舊書籤刪掉。'
-$btnCdpBm = New-Btn $st1 '安裝書籤' 534 26 140 32 $Icon.Download -Accent
-$btnCdpBm.Add_Click({ Start-Process (Join-Path $Dir 'cdp\install.html') })
+$st1 = New-CdpStep 1 72 '安裝擴充功能（只要做一次）' '打開安裝說明，依步驟在 chrome://extensions 載入 extension 資料夾。'
+$btnCdpBm = New-Btn $st1 '安裝擴充功能' 534 26 140 32 $Icon.Download -Accent
+$btnCdpBm.Add_Click({ Start-Process (Join-Path $Dir 'extension\install.html') })
 
 $st2 = New-CdpStep 2 164 '打開要填的表單' '到職涯作業系統打開待辦裡的表單，等頁面載完。登入要驗證碼的話，到院內信箱看。' 316
 $btnCdpSite = New-Btn $st2 '職涯作業系統' 388 26 140 32 $Icon.Globe -Accent
@@ -25,9 +25,9 @@ $btnCdpMail = New-Btn $st2 '院內信箱' 534 26 140 32 $Icon.Mail
 $btnCdpSite.Add_Click({ Start-Process $CdpSiteUrl })
 $btnCdpMail.Add_Click({ Start-Process $CdpMailUrl })
 
-$null = New-CdpStep 3 256 '點書籤，問 AI' '右下角會出現面板。第一次先填個人資訊（之後會記住），選表單種類，按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。'
+$null = New-CdpStep 3 256 '在面板問 AI' '右下角會自動出現面板。第一次先填個人資訊（之後會記住），按「複製 AI 提示詞」貼到 AI，後面接上病人資訊。'
 $null = New-CdpStep 4 348 '貼回 JSON，看預覽再填入' '把 AI 回的 JSON 貼回面板，下面會列出每一題要填什麼（對不到的選項會標出來），確認後按「確認無誤，填入」。'
-$null = New-CdpStep 5 440 '自己檢查，自己送出' '填完看一遍，暫存和送出都要自己按。已經有內容的欄位不會被覆蓋；教師職級一律主治醫師；選錯表單種類會擋下。'
+$null = New-CdpStep 5 440 '自己檢查，自己送出' '填完看一遍，暫存和送出都要自己按。已經有內容的欄位不會被覆蓋；教師職級一律主治醫師。'
 
 $cardCdpNote = New-Card $pgCdp 24 532 690 148
 Add-CardHead $cardCdpNote $Icon.Info '小提醒'

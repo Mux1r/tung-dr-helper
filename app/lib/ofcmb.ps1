@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 # 操作「出勤系統」(O:\runtime\exe\OFCMB.EXE) 的共用函式
-# 讀取：班表格子用「雙擊 → Ctrl+C → Enter 跳下一格」；表單欄位用 Windows 訊息讀寫（不靠截圖、不用 AI）
+# 讀取：班表格子用「雙擊 → 讀格子編輯框 → ↓+F2 跳下一格」；表單欄位用 Windows 訊息讀寫（不靠截圖、不用 AI）
 # 輸入：文字用 WM_CHAR 直接送進欄位，不經鍵盤，不受注音輸入法影響
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -104,29 +104,45 @@ function Close-OfcDialogs {
 
 # ---------- 讀班表 ----------
 # 回傳 @{ Year; Month; RocYear; Rows = @(@{ Date = [datetime]; Code = '9076' }) }
-function Read-OfcSchedule {
+# 班表格子：點第一列「班別代號」→ 雙擊顯示格子編輯框，直接讀編輯框文字（不用剪貼簿）；
+# 往下一天用「↓ + F2」（班表核准後 Enter 不會跳下一格、編輯框換列後會關閉，F2 重新打開）。
+# 每一天都確認編輯框真的往下移了一列；$ShouldStop 傳回 $true 時中止並回傳 $null。
+function Get-OfcGridEditor($GridEl) {
+    $e = Get-UiDescendants $GridEl | Where-Object { $_.Current.ClassName -eq 'TDBGridInplaceEdit' } | Select-Object -First 1
+    if ($e) { $i = Get-UiInfo $e; if ($i.W -gt 0 -and $i.Hh -gt 0) { return $i } }
+    $null
+}
+function Read-OfcSchedule([scriptblock]$ShouldStop) {
     $sched = Open-OfcMenu '排班申請'
     $kids = Get-UiDescendants $sched | ForEach-Object { Get-UiInfo $_ }
     $ym = ($kids | Where-Object { $_.Cls -eq 'TMaskEdit' -and $_.Name -match '^\d{3}/\d{2}$' } | Select-Object -First 1).Name
     if (-not $ym) { throw '讀不到排班年月' }
     $roc = [int]$ym.Split('/')[0]; $mon = [int]$ym.Split('/')[1]; $year = $roc + 1911
     $days = [DateTime]::DaysInMonth($year, $mon)
-    $grid = $kids | Where-Object { $_.Cls -eq 'TDBGrid' } | Sort-Object { $_.W * $_.Hh } -Descending | Select-Object -First 1
+    $gridEl = Get-UiDescendants $sched | Where-Object { $_.Current.ClassName -eq 'TDBGrid' } |
+              Sort-Object { $r = $_.Current.BoundingRectangle; $r.Width * $r.Height } -Descending | Select-Object -First 1
+    $grid = Get-UiInfo $gridEl
     $sc = Get-OfcScale
     $row1Y = [int]($grid.T + 30 * $sc); $codeX = [int]($grid.L + 124 * $sc)   # 第一列「班別代號」格（100% 時：表頭下 30px、左邊 124px）
-    $clip = $null; try { $clip = [System.Windows.Forms.Clipboard]::GetText() } catch {}
+    Set-OfcFront
     Invoke-OfcClick $codeX $row1Y; Start-Sleep -Milliseconds 400
     Invoke-OfcClick $codeX $row1Y -Double; Start-Sleep -Milliseconds 300
-    $rows = @()
-    for ($d = 1; $d -le $days; $d++) {
-        [System.Windows.Forms.Clipboard]::Clear()
-        Send-OfcKeys '^c'; Start-Sleep -Milliseconds 120
-        $code = ([System.Windows.Forms.Clipboard]::GetText()).Trim()
-        if ($d -lt $days) { Send-OfcKeys '{ENTER}'; Start-Sleep -Milliseconds 200 }
-        $rows += [pscustomobject]@{ Date = [DateTime]::new($year, $mon, $d); Code = $code }
+    $rows = @(); $prevT = $null; $stopped = $false
+    try {
+        for ($d = 1; $d -le $days; $d++) {
+            if ($ShouldStop -and (& $ShouldStop)) { $stopped = $true; break }
+            if ($d -gt 1) { Send-OfcKeys '{DOWN}'; Start-Sleep -Milliseconds 150 }
+            $ed = Get-OfcGridEditor $gridEl
+            for ($k = 0; -not $ed -and $k -lt 3; $k++) { Send-OfcKeys '{F2}'; Start-Sleep -Milliseconds 200; $ed = Get-OfcGridEditor $gridEl }
+            if (-not $ed) { throw "第 $d 天的班別格打不開（點不到班表格子），請手動點一下班表第一列再重試。" }
+            if ($null -ne $prevT -and $ed.T -le $prevT) { throw "班表停在第 $($d - 1) 天，無法跳到第 $d 天。" }
+            $prevT = $ed.T
+            $rows += [pscustomobject]@{ Date = [DateTime]::new($year, $mon, $d); Code = ([OfcW32]::Text($ed.H)).Trim() }
+        }
+    } finally {
+        Send-OfcKeys '{ESC}'; Start-Sleep -Milliseconds 150; Send-OfcKeys '{ESC}'   # 離開編輯，不改班表
     }
-    Send-OfcKeys '{ESC}'; Start-Sleep -Milliseconds 150; Send-OfcKeys '{ESC}'   # 離開編輯，不改班表
-    if ($clip) { try { [System.Windows.Forms.Clipboard]::SetText($clip) } catch {} }
+    if ($stopped) { return $null }
     # 確認讀到的是班別代碼（點錯格會讀到別的欄位或空白）
     $good = @($rows | Where-Object { $_.Code -match '^\d{3,4}$' }).Count
     if ($good -lt [math]::Ceiling($days * 0.8)) {

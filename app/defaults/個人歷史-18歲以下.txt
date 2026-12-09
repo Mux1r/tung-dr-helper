@@ -1,0 +1,20 @@
+﻿(1) Birth history:
+    [v]Not available
+    [ ]Term  [ ]Preterm
+    Gestational age  weeks and  days
+    [ ]Spontaneous vaginal delivery [ ]Vacuum-assisted vaginal delivery
+    [ ]Cesarean section due to
+    Birth weight  grams
+    Other specific conditions of birth history:
+    Mother's medical record number:
+(2) Allergy: None
+(3) Daily diet:[v]一般飲食 [ ]管灌飲食 [ ]其他: 
+(4) Travel history:最近三個月內有無國外旅遊[v]無 [ ]有，地點:None
+                                                        日期:None
+(5) Contact with animals or sick people: None
+(6) 心理:[ ]是 [v]否 需身心科心理協助
+(7) 社會:[ ]是 [v]否 是否需社工人員協助?
+(8) 經濟:(1)[v]有 [ ]無 家中主要經濟負責人有無固定工作?
+         (2)[ ]是 [v]否 是否需社會福利資源協助?
+(9) History of Developmental Milestones
+(10)Immunization: as scheduled

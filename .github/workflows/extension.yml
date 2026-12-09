@@ -1,0 +1,34 @@
+# 作業填寫擴充功能：main 上 app/extension 有變動時，打包成壓縮檔放到 Release「extension」
+# 給別人用的下載網址固定：https://github.com/Mux1r/tung-dr-helper/releases/download/extension/tung-cdp-extension.zip
+name: 打包作業填寫擴充功能
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/extension/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 打包
+        run: |
+          VER=$(jq -r .version app/extension/manifest.json)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          cd app/extension && zip -r -X "$GITHUB_WORKSPACE/tung-cdp-extension.zip" . -x '.*'
+      - name: 上傳到 Release「extension」
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="作業填寫 v$VER。下載 tung-cdp-extension.zip，解壓縮後打開裡面的 install.html 照步驟安裝；更新時解壓縮覆蓋同一個資料夾，再到 chrome://extensions 按重新整理。"
+          if gh release view extension >/dev/null 2>&1; then
+            gh release edit extension --title "作業填寫 v$VER" --notes "$NOTES" --latest=false
+          else
+            gh release create extension --title "作業填寫 v$VER" --notes "$NOTES" --target "$GITHUB_SHA" --latest=false
+          fi
+          gh release upload extension tung-cdp-extension.zip --clobber

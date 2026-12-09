@@ -43,7 +43,11 @@ public class MoW32 {
   }
   // 螢幕上這一點最上層是哪個頂層視窗（用來確認要點的地方沒被別的視窗蓋住）
   public static IntPtr RootAt(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; IntPtr w = WindowFromPoint(p); return w == IntPtr.Zero ? w : GetAncestor(w, 2); }   // GA_ROOT
+  public static IntPtr At(int x, int y) { var p = new POINT(); p.X = x; p.Y = y; return WindowFromPoint(p); }   // 這一點最上層的子視窗
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  // 會讓系統讀資料庫的動作（切換表單、按鈕、勾選框、下拉選單）一律用 PostMessage 排進佇列：
+  // 用 SendMessage 的話系統是在「處理別的程式同步送來的訊息」中讀資料庫，Windows 不允許這時對外連線，會卡住甚至當機
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
   public static string Text(IntPtr h) {
@@ -123,9 +127,13 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
         if ($now -and $now -ne $Chart) { throw "這個視窗現在的病人（病歷號 $now）跟選的不一樣，已停止，避免貼錯病人。" }
     }
     $script:MoTopH = [IntPtr]$MoTop.Current.NativeWindowHandle
+    # 主視窗是多文件介面，裡面同時開著好幾張表單（出院病摘也有「主訴」），只在入院記錄表單（TfmMoadmnot）裡找
+    $cn = New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')
+    $script:MoForm = $MoTop.FindFirst('Descendants', $cn)
+    if (-not $MoForm) { throw '住院醫囑系統裡找不到「入院記錄」表單。' }
     # 找每一段的 GroupBox 和裡面的 RichEdit
     $script:AdmSec = [ordered]@{}
-    $all = Get-MoDescendants $MoTop
+    $all = Get-MoDescendants $MoForm
     foreach ($e in $all) {
         $c = $e.Current
         if ($c.ClassName -ne 'TGroupBox') { continue }
@@ -137,7 +145,8 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
             if ($edit) { $AdmSec[$k] = @{ Box = [IntPtr]$c.NativeWindowHandle; Edit = [IntPtr]$edit.Current.NativeWindowHandle } }
         }
     }
-    $missing = @($AdmSectionDefs.Keys | Where-Object { -not $AdmSec.Contains($_) })
+    # 家族史不貼東西（只在最後放游標），有時那段沒有文字框，缺了也照常進行
+    $missing = @($AdmSectionDefs.Keys | Where-Object { $_ -ne 'FH' -and -not $AdmSec.Contains($_) })
     if ($missing.Count) { throw ('入院記錄找不到這些段落：' + (($missing | ForEach-Object { $AdmSectionDefs[$_] }) -join '、')) }
 }
 
@@ -145,6 +154,17 @@ function Set-MoFront {
     for ($i = 0; $i -lt 3; $i++) { if ([MoW32]::Front($MoTopH)) { break }; Start-Sleep -Milliseconds 300 }
     Start-Sleep -Milliseconds 200
     $script:MoFrontOk = [MoW32]::GetForegroundWindow() -eq $MoTopH   # 不從管線回傳：其他函式直接呼叫 Set-MoFront，回傳值會混進它們的結果
+}
+# 把主視窗內某張表單切到最上層（WM_MDIACTIVATE 用 PostMessage 排進佇列），等它真的變成作用中的表單；回傳是否成功
+function Set-MoMdiActive([IntPtr]$Form, [int]$TimeoutMs = 8000) {
+    $client = [MoW32]::GetAncestor($Form, 1)   # GA_PARENT = MDIClient
+    if ([MoW32]::SendMessage($client, 0x229, [IntPtr]::Zero, [IntPtr]::Zero) -eq $Form) { return $true }   # WM_MDIGETACTIVE 只是查詢，不會讀資料
+    [void][MoW32]::PostMessage($client, 0x222, $Form, [IntPtr]::Zero)
+    for ($t = 0; $t -lt $TimeoutMs; $t += 200) {
+        Start-Sleep -Milliseconds 200
+        if ([MoW32]::SendMessage($client, 0x229, [IntPtr]::Zero, [IntPtr]::Zero) -eq $Form) { Start-Sleep -Milliseconds 300; return $true }
+    }
+    $false
 }
 function Invoke-MoClick([int]$X, [int]$Y) {
     [MoW32]::SetCursorPos($X, $Y) | Out-Null; Start-Sleep -Milliseconds 60
@@ -157,6 +177,20 @@ function Send-MoKeys([string]$K) { [System.Windows.Forms.SendKeys]::SendWait($K)
 #   全選後取代 / 移到最前面插入 / 移到最後面插入。要改中間某處，就在這裡算好整段新文字再全選取代。
 function Get-AdmRaw([string]$Key) { [MoW32]::Text($AdmSec[$Key].Edit) }                       # 原樣（\r\n）
 function Get-AdmText([string]$Key) { (Get-AdmRaw $Key) -replace "`r`n", "`r" -replace "`n", "`r" }   # 給人看／算長度用
+# 等某段文字連續 $StableMs 毫秒沒變動（最多等 $MaxMs），回傳原樣文字
+function Wait-AdmStable([string]$Key, [int]$StableMs = 1500, [int]$MaxMs = 8000) {
+    $last = Get-AdmRaw $Key; $same = 0
+    for ($t = 0; $t -lt $MaxMs -and $same -lt $StableMs; $t += 250) {
+        Start-Sleep -Milliseconds 250
+        $now = Get-AdmRaw $Key
+        if ($now -ceq $last) { $same += 250 } else { $same = 0; $last = $now }
+    }
+    $last
+}
+# 某段目前內容是否等於預期（忽略換行寫法與結尾空行）
+function Test-AdmSame([string]$Key, [string]$Want) {
+    (Get-AdmText $Key).TrimEnd("`r") -ceq ($Want -replace "`r`n", "`r" -replace "`n", "`r").TrimEnd("`r")
+}
 function ConvertTo-AdmText([string]$S) { ($S -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd("`n") -replace "`n", "`r`n" }
 function Set-AdmAll([string]$Key, [string]$New, [switch]$Raw) {
     $h = $AdmSec[$Key].Edit
@@ -189,7 +223,9 @@ function Set-AdmCheck([string]$Key, [string]$After, [int]$Count = 0) {
 }
 # 捲到最上面，點主訴的文字框讓它取得焦點
 function Enter-AdmTop {
-    $box = [MoW32]::Rect($AdmSec.CC.Box)
+    # 把入院記錄表單切到主視窗內最上層（WM_MDIACTIVATE），避免被同一視窗裡的其他表單蓋住
+    $fh = [IntPtr]$MoForm.Current.NativeWindowHandle
+    [void](Set-MoMdiActive $fh)
     $sb = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($MoAE::FromHandle($AdmSec.CC.Box))
     [MoW32]::SendMessage([IntPtr]$sb.Current.NativeWindowHandle, 0x115, [IntPtr]6, [IntPtr]::Zero) | Out-Null   # WM_VSCROLL, SB_TOP
     Start-Sleep -Milliseconds 400
@@ -198,6 +234,9 @@ function Enter-AdmTop {
     $x = $r.R - 30; $y = $r.B - 12
     # 點之前先確認那一點最上面真的是住院醫囑系統，不然會點到蓋在上面的視窗（例如童童醫師助手的懸浮視窗）
     $hit = [MoW32]::RootAt($x, $y)
+    if ($hit -eq $MoTopH -and [MoW32]::At($x, $y) -ne $AdmSec.CC.Edit) {
+        throw '無法點進主訴欄位：主訴欄位被住院醫囑系統內的其他表單蓋住。請切換至「入院記錄」表單後再試一次。'
+    }
     if ($hit -ne $MoTopH) {
         $who = if ($hit -ne [IntPtr]::Zero) { try { $MoAE::FromHandle($hit).Current.Name } catch { '' } } else { '' }
         $why = if (-not $front) { '住院醫囑系統叫不到最前面' } else { '主訴欄位被別的視窗蓋住' }
@@ -271,13 +310,24 @@ function Send-MoPopupKeys($Pop, [string]$Keys) {
     [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 200
     Send-MoKeys $Keys; Start-Sleep -Milliseconds 300
 }
-# 備援：鍵盤沒反應時，點有名字的按鈕（位置向系統查，不是寫死）
-function Invoke-MoPopupButton($Pop, [string]$Name) {
-    $b = Get-MoDescendants $Pop.El | Where-Object { $_.Current.ClassName -match 'Button' -and $_.Current.Name -eq $Name } | Select-Object -First 1
+# 按彈出視窗裡有名字的按鈕（TButton、TBitBtn、TCheckBox 這類真的視窗）：
+#   預設用 PostMessage BM_CLICK 直接按，不靠滑鼠位置、焦點、Tab 順序，也不會等對方處理完（避免卡住）；
+#   -Mouse 改用滑鼠點按鈕中央（位置向系統查，不是寫死），給 BM_CLICK 沒反應時備援
+function Invoke-MoPopupButton($Pop, [string]$Name, [switch]$Mouse) {
+    $b = Get-MoDescendants $Pop.El | Where-Object { $_.Current.ClassName -match 'Button|CheckBox' -and $_.Current.Name -eq $Name } | Select-Object -First 1
     if (-not $b) { return $false }
+    if (-not $Mouse) { return [MoW32]::PostMessage([IntPtr]$b.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }   # BM_CLICK
     $r = $b.Current.BoundingRectangle
     [void][MoW32]::Front($Pop.H); Start-Sleep -Milliseconds 150
     Invoke-MoClick ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); $true
+}
+# 按按鈕並等視窗關掉：BM_CLICK → 沒關就滑鼠點 →（有給 $Keys）再用鍵盤。回傳視窗是否已關
+function Close-MoPopupBy($Pop, [string]$Name, [string]$Keys = '', [int]$WaitMs = 4000) {
+    $wait = { for ($t = 0; $t -lt $WaitMs -and (Test-MoPopupOpen $Pop); $t += 250) { Start-Sleep -Milliseconds 250 }; -not (Test-MoPopupOpen $Pop) }
+    if ((Invoke-MoPopupButton $Pop $Name) -and (& $wait)) { return $true }
+    if ((Test-MoPopupOpen $Pop) -and (Invoke-MoPopupButton $Pop $Name -Mouse) -and (& $wait)) { return $true }
+    if ($Keys -and (Test-MoPopupOpen $Pop)) { Send-MoPopupKeys $Pop $Keys; return (& $wait) }
+    -not (Test-MoPopupOpen $Pop)
 }
 # 「重要檢驗資料」「檢查報告」左邊的時間範圍樹：向樹狀清單查「兩個月內」那一列的位置後雙擊（雙擊才會載入）
 function Open-MoTreeRange($Pop, [string]$Text) {
@@ -294,8 +344,13 @@ function Open-MoTreeRange($Pop, [string]$Text) {
 function Close-MoMessages {
     $msgs = @()
     foreach ($p in @(Get-MoPopups | Where-Object { $_.Cls -eq '#32770' })) {
-        $msgs += ((Get-MoDescendants $p.El | Where-Object { $_.Current.ClassName -eq 'Static' } | ForEach-Object { $_.Current.Name }) -join ' ')
-        [void][MoW32]::Front($p.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}'; Start-Sleep -Milliseconds 400
+        $els = @(Get-MoDescendants $p.El)
+        $msgs += (($els | Where-Object { $_.Current.ClassName -eq 'Static' } | ForEach-Object { $_.Current.Name }) -join ' ')
+        # 直接按訊息框的確定（OK／是）；找不到按鈕或沒關才按 Enter
+        $ok = $els | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.Name -match '^(確定|OK|是|Yes)' } | Select-Object -First 1
+        if ($ok) { [void][MoW32]::PostMessage([IntPtr]$ok.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); for ($t = 0; $t -lt 8 -and (Test-MoPopupOpen $p); $t++) { Start-Sleep -Milliseconds 150 } }
+        if (Test-MoPopupOpen $p) { [void][MoW32]::Front($p.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ENTER}' }
+        Start-Sleep -Milliseconds 400
     }
     ($msgs | Where-Object { $_ }) -join ' / '
 }

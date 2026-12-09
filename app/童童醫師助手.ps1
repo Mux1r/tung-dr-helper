@@ -6,14 +6,13 @@
   需要操作出勤系統的工作放在 tasks\，用 Start-Task 在背景執行，視窗不會卡住，可以暫停/停止。
 
   桌面版先隱藏（2026-11-30 使用者只要網頁版）：預設開網頁版（web\server.ps1），加 -Desktop 才開這個桌面版。
-  舊的「住醫小幫手」「出勤小幫手」捷徑會經過外層的 住醫小幫手.ps1 轉到這支，所以更新後自動變成網頁版。
 #>
 param([switch]$Desktop, [switch]$NoBrowser)   # NoBrowser：網頁版測試用，不開瀏覽器
 $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 try { . (Join-Path $Dir 'lib\migrate-layout.ps1'); Update-Layout $Dir } catch {}   # 整理失敗也照樣開程式
 if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser; return }
-$script:AppVersion = '2.0.0'
+$script:AppVersion = '2.1.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')

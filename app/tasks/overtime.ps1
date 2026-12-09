@@ -9,12 +9,13 @@
   程式資料夾裡不寫任何檔案（多人共用）：班表只回報給童童醫師助手，由使用者按「匯出」才存到「下載」資料夾。
   進度寫到 <WorkDir>\run.log（暫存資料夾，童童醫師助手關閉時刪掉），一行一筆「TYPE<TAB>內容」：
     LOG 訊息 / STATE running|paused|done|stopped|error / SCHEDULE 班表 json / PLAN json / ITEM 序號<TAB>狀態<TAB>說明
-  控制檔 <WorkDir>\control.txt：run / pause / stop（每筆之間檢查，不會停在一筆的中間）
+  控制檔 <WorkDir>\control.txt：run / pause / stop（讀班表時每天檢查、申請時每筆之間檢查，不會停在一筆的中間）
 #>
 param(
     [ValidateSet('Schedule', 'Preview', 'Apply')][string]$Action = 'Preview',
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = '',   # 設定（JSON 再 Base64），由童童醫師助手傳入；沒給就用預設
+    [string]$ScheduleFile = '',  # 已讀過的班表（{Year,Month,Rows:[{D,C}]}）；有給就不再讀出勤系統的班表
     [switch]$NoSave   # 測試用：填好第一筆就停，不存檔
 )
 $ErrorActionPreference = 'Stop'
@@ -51,8 +52,16 @@ try {
     Connect-Ofcmb
 
     # ---------- 1. 讀班表 ----------
-    Log '讀取排班表…'
-    $s = Read-OfcSchedule
+    if ($ScheduleFile -and (Test-Path $ScheduleFile)) {
+        $o = [IO.File]::ReadAllText($ScheduleFile, $Utf8) | ConvertFrom-Json
+        $s = @{ Year = [int]$o.Year; Month = [int]$o.Month; RocYear = [int]$o.Year - 1911
+                Rows = @($o.Rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.D, 'yyyy-MM-dd', $null); Code = [string]$_.C } } | Sort-Object Date) }
+        Log ("使用剛才讀取的班表 {0}/{1:D2}" -f $s.RocYear, $s.Month)
+    } else {
+        Log '讀取排班表…'
+        $s = Read-OfcSchedule { (Get-Control) -eq 'stop' }
+        if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
+    }
     $codes = @{}; foreach ($r in $s.Rows) { $codes[(Format-IsoDate $r.Date)] = $r.Code }
     $blank = @($s.Rows | Where-Object { -not $_.Code })
     if ($blank.Count) { Log ('⚠ 讀不到班別：' + (($blank | ForEach-Object { Format-Roc $_.Date }) -join '、')) }
@@ -91,6 +100,7 @@ try {
     }
     function Set-RoundTime($It) { Set-OtTime $c.Start $It.Start; Set-OtTime $c.End $It.End; $script:curRound = $It.Round }
 
+    if ((Get-Control) -eq 'stop') { Log '已停止'; Emit 'STATE' 'stopped'; return }
     Log '開啟加班申請…'
     Initialize-Form
     $curRound = 0; $ok = 0; $fail = 0
