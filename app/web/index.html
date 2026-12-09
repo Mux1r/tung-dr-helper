@@ -22,10 +22,7 @@
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
 body{margin:0;font-family:"Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
-body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
-  radial-gradient(70% 70% at 12% 15%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 65%),
-  radial-gradient(60% 60% at 32% 95%,color-mix(in srgb,var(--accent2) 14%,transparent),transparent 65%),
-  radial-gradient(45% 55% at 80% 40%,color-mix(in srgb,var(--accent2) 9%,transparent),transparent 70%),var(--bg)}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:var(--bg)}   /* 純色背景，不用漸層 */
 button,input,select,textarea{font:inherit;color:inherit;transition:color,background-color,border-color,box-shadow,opacity,transform;transition-duration:150ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
 button{cursor:pointer}button:disabled{cursor:default;opacity:.45}
 button:not(:disabled):active{transform:scale(.98)}
