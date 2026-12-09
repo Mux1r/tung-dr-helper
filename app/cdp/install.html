@@ -8,7 +8,7 @@
   /* 外觀比照童童醫師助手（作業填寫的顏色：粉紅） */
   :root{--fg:#1B2230;--sub:#64708A;--bg:#F5F6F8;--card:#fff;--line:rgba(27,34,48,.10);--track:#E8ECF2;--accent:#D9467E;--accent2:#F08A5D;--accfg:#fff}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fg:#EEF1F6;--sub:#9AA3B5;--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--track:rgba(255,255,255,.07);--accent:#F483B2;--accent2:#FDBA74;--accfg:#0B0C10}}
-  body{font:16px/1.75 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;color:var(--fg);background:var(--bg);max-width:720px;margin:40px auto;padding:0 16px}
+  body{font:16px/1.75 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;color:var(--fg);background:var(--bg);max-width:1100px;margin:40px auto;padding:0 16px}
   body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 60% at 15% 10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%),radial-gradient(50% 50% at 85% 80%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 65%)}
   h1{font-size:28px;margin:0 0 4px;letter-spacing:.5px} h2{font-size:18px;margin:0 0 10px}
   .sub{color:var(--sub)}
@@ -19,6 +19,10 @@
   .lk.main{background:var(--accent);color:var(--accfg);font-weight:700}
   .bm{display:inline-block;padding:12px 34px;background:var(--accent);color:var(--accfg);text-decoration:none;border-radius:14px;font-weight:700;font-size:18px;cursor:grab;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
   ol{padding-left:22px;margin:0} li{margin:6px 0}
+  /* 兩種裝法左右並排，窄螢幕改上下 */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin:16px 0}.two .card{margin:0;height:100%}
+  .ext{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
   /* 頁面最上方的提示：書籤列就在這條線上面（網址列下方） */
   body{margin-top:84px}
   .topcue{position:fixed;top:0;left:0;right:0;z-index:5;height:58px;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;
@@ -52,10 +56,22 @@
 <div class="topcue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="t1">書籤列在這條線上面（網址列下方），把粉紅按鈕拖上去</span><span class="t2">放到網址列下方的書籤列，再放開滑鼠</span><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
 <h1>作業填寫</h1>
 <div class="sub">職涯作業系統（CDP）教學表單：臨床教學指導教學紀錄表（住診／門診）・小型臨床演練與評量 mini-CEX・導師輔導紀錄表</div>
-<div class="sub" style="font-size:14px">兩種裝法擇一（也可以都裝）：<b>書籤</b>拖一下就好，要用時點它；<b>擴充功能</b>裝一次，打開表單面板就自動出現，導師名單也自動更新。</div>
+<div class="sub" style="font-size:14px">兩種裝法擇一：<b>擴充功能</b>（建議）裝一次，打開表單面板就自動出現，不用開童童醫師助手；不能裝擴充功能時用<b>書籤</b>，拖一下就好，要用時點它。</div>
 
+<div class="two">
+<div class="card ext">
+  <h2 id="ext">方式一：Chrome 擴充功能（建議）</h2>
+  <ol>
+    <li>按 <button type="button" class="lk" id="extUrl" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製網址</button>，Ctrl+T 開新分頁，Ctrl+V、Enter，開啟 <b>chrome://extensions</b>（Chrome 不允許網頁直接開啟此頁）。</li>
+    <li>打開右上角的<b>「開發人員模式」</b>。</li>
+    <li>回到這頁按「複製路徑」，再到擴充功能頁按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
+    <li>清單出現「童童醫師助手：作業填寫」就裝好了。點拼圖圖示把它<b>釘選</b>到工具列。按它會出現選單：打開／關閉填寫面板、職涯作業系統、院內信箱、更新導師名單。</li>
+  </ol>
+  <div class="sub" style="font-size:14px">裝好之後是獨立工具，不用開童童醫師助手：打開 CDP 表單，面板自動出現；導師名單存在擴充功能裡；輔導紀錄表找不到導師時，會自動打開 EIP 下載名單、下載完自己關掉；童童醫師助手更新後，到 chrome://extensions 按擴充功能上的重新整理（↻），或重開 Chrome。<br>
+  Chrome 跳出「停用開發人員模式的擴充功能」時按<b>保留</b>（或直接關掉提示）。醫院電腦如果不能裝擴充功能，就用右邊的書籤。</div>
+</div>
 <div class="card drop">
-  <h2>方式一：書籤（拖到書籤列，最簡單）</h2>
+  <h2>方式二：書籤（拖到書籤列）</h2>
   <a class="bm" id="bm" href="#" draggable="true">作業填寫</a>
   <div class="how">
     <div class="win" aria-hidden="true">
@@ -72,17 +88,6 @@
   <div class="sub" style="font-size:14px;margin-top:8px">看不到書籤列：按 <b>Ctrl+Shift+B</b>。之前裝過舊版的，把舊書籤刪掉再拖一次。</div>
   <div class="sub" id="bmDone" style="font-size:15px;margin-top:8px;color:var(--accent);font-weight:700" hidden>看看書籤列有沒有出現「作業填寫」，有就裝好了，可以關掉這頁。</div>
 </div>
-
-<div class="card">
-  <h2 id="ext">方式二：Chrome 擴充功能（全自動）</h2>
-  <ol>
-    <li>按 <button type="button" class="lk" id="extUrl" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製網址</button>，Ctrl+T 開新分頁，Ctrl+V、Enter，開啟 <b>chrome://extensions</b>（Chrome 不允許網頁直接開啟此頁）。</li>
-    <li>打開右上角的<b>「開發人員模式」</b>。</li>
-    <li>回到這頁按「複製路徑」，再到擴充功能頁按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」：<br><code id="extPath" style="user-select:all;word-break:break-all"></code> <button type="button" class="lk" id="extCopy" style="padding:2px 12px;font:inherit;font-size:13px;cursor:pointer">複製路徑</button></li>
-    <li>清單出現「童童醫師助手：作業填寫」就裝好了。點拼圖圖示把它<b>釘選</b>到工具列。按它會出現選單：打開／關閉填寫面板、職涯作業系統、院內信箱、更新導師名單。</li>
-  </ol>
-  <div class="sub" style="font-size:14px">裝好之後是獨立工具，不用開童童醫師助手：打開 CDP 表單，面板自動出現；導師名單存在擴充功能裡；輔導紀錄表找不到導師時，會自動打開 EIP 下載名單、下載完自己關掉；童童醫師助手更新後，到 chrome://extensions 按擴充功能上的重新整理（↻），或重開 Chrome。<br>
-  Chrome 跳出「停用開發人員模式的擴充功能」時按<b>保留</b>（或直接關掉提示）。醫院電腦如果不能裝擴充功能，就用書籤。</div>
 </div>
 <div class="card">
   <h2>網站</h2>

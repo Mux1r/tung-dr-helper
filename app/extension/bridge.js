@@ -1,6 +1,13 @@
 // 轉送：fill.js 跑在頁面裡（world: MAIN）碰不到 chrome.runtime，透過這支（擴充功能自己的環境）把導師名單的請求送到 background.js
 // 在 <html> 標上 data-tung-ext，fill.js 看到就改用擴充功能，不連童童醫師助手
 document.documentElement.setAttribute('data-tung-ext', '1');
+// 主題（擴充功能選單切換）：標在 <html data-tung-theme>，面板跟著換
+function tungTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-tung-theme', t);
+  else document.documentElement.removeAttribute('data-tung-theme');
+}
+chrome.storage.local.get('theme').then(function (o) { tungTheme(o.theme); });
+chrome.storage.onChanged.addListener(function (c, area) { if (area === 'local' && c.theme) tungTheme(c.theme.newValue); });
 window.addEventListener('message', function (e) {
   if (e.source !== window || !e.data || typeof e.data.tungReq !== 'number') return;
   var id = e.data.tungReq;

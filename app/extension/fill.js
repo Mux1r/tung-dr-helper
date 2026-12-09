@@ -520,11 +520,16 @@ function cdpFill(mode) {
   box.id = 'cdp-fill';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', '作業填寫');
+  // 主題：擴充功能選單切換的淺色／深色（bridge.js 標在 <html data-tung-theme>），沒設就跟隨系統
+  function syncTheme() { var th = document.documentElement.getAttribute('data-tung-theme'); if (th === 'light' || th === 'dark') box.setAttribute('data-theme', th); else box.removeAttribute('data-theme'); }
+  syncTheme();
+  if (window.MutationObserver) new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tung-theme'] });
   var CSS =
     '<style>' +
     '#cdp-fill{--bg:#F5F6F8;--card:#fff;--line:rgba(27,34,48,.10);--ctl:#F5F6F8;--ctll:rgba(27,34,48,.14);--track:#E8ECF2;--fg:#1B2230;--fg2:#64708A;--mute:#8A94A8;--acc:#D9467E;--accfg:#fff;--good:#1E9E6A;--warn:#B57A08;--crit:#D6453D;' +
     'position:fixed;right:16px;bottom:16px;z-index:2147483647;width:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(20,30,60,.06),0 18px 44px -12px rgba(20,30,60,.30);font:15px/1.6 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;padding:14px;text-align:left}' +
-    '@media (prefers-color-scheme:dark){#cdp-fill{--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--ctl:#0B0C10;--ctll:rgba(255,255,255,.16);--track:rgba(255,255,255,.07);--fg:#EEF1F6;--fg2:#9AA3B5;--mute:#7C8597;--acc:#F483B2;--accfg:#0B0C10;--good:#4CC38A;--warn:#F2B544;--crit:#FF7468}}' +
+    '#cdp-fill[data-theme=dark]{--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--ctl:#0B0C10;--ctll:rgba(255,255,255,.16);--track:rgba(255,255,255,.07);--fg:#EEF1F6;--fg2:#9AA3B5;--mute:#7C8597;--acc:#F483B2;--accfg:#0B0C10;--good:#4CC38A;--warn:#F2B544;--crit:#FF7468}' +
+    '@media (prefers-color-scheme:dark){#cdp-fill:not([data-theme=light]){--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--ctl:#0B0C10;--ctll:rgba(255,255,255,.16);--track:rgba(255,255,255,.07);--fg:#EEF1F6;--fg2:#9AA3B5;--mute:#7C8597;--acc:#F483B2;--accfg:#0B0C10;--good:#4CC38A;--warn:#F2B544;--crit:#FF7468}}' +
     '#cdp-fill.pip{position:static;width:auto;max-width:none;max-height:none;min-height:100vh;border:0;border-radius:0;box-shadow:none}' +
     '#cdp-fill *{box-sizing:border-box}' +
     '#cdp-fill .hd{display:flex;align-items:center;gap:8px;margin:0 2px 12px}#cdp-fill .hd b{flex:1;font-size:19px;letter-spacing:.5px}' +
