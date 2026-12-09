@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
   "name": "童童醫師助手：作業填寫",
-  "version": "1.1.0",
-  "description": "職涯作業系統（CDP）教學表單和導師輔導紀錄表自動出現填寫面板；EIP 員工手機查詢自動下載導師名單到童童醫師助手。",
-  "permissions": ["scripting"],
+  "version": "2.0.0",
+  "description": "職涯作業系統（CDP）教學表單和導師輔導紀錄表自動出現填寫面板；院內 AI 產生內容；EIP 員工手機查詢下載導師名單。不用開童童醫師助手。",
+  "permissions": ["scripting", "storage"],
   "host_permissions": ["https://cdp.sltung.com.tw/*", "https://eip.sltung.com.tw/*"],
+  "background": { "service_worker": "background.js" },
   "action": { "default_title": "作業填寫", "default_popup": "popup.html" },
   "content_scripts": [
+    {
+      "matches": ["https://cdp.sltung.com.tw/*", "https://eip.sltung.com.tw/EIP/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
     {
       "matches": ["https://cdp.sltung.com.tw/*", "https://eip.sltung.com.tw/EIP/*"],
       "js": ["fill.js"],

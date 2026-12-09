@@ -107,16 +107,79 @@ function cdpFill(mode) {
 
   if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, forms: forms, today: today, valueFor: valueFor }; return; }
 
-  // ---------- 導師名單：存在童童醫師助手（這台電腦的 app\data），書籤透過本機的固定 port 讀寫 ----------
+  // ---------- 導師名單：有擴充功能就存在擴充功能裡（bridge.js → background.js）；書籤沒有地方跨網站存，改由童童醫師助手（本機固定 port）保管 ----------
   var ROSTER = 'http://127.0.0.1:47615/roster';
   var EIP_URL = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001';
+  function hasExt() { return document.documentElement.getAttribute('data-tung-ext') === '1'; }
+  function extReq(req) {
+    return new Promise(function (ok, bad) {
+      var id = Math.random(), done = false;
+      var on = function (e) {
+        if (e.source !== window || !e.data || e.data.tungRes !== id) return;
+        window.removeEventListener('message', on); done = true;
+        if (e.data.res.ok) ok(e.data.res.value); else bad(new Error(e.data.res.error));
+      };
+      window.addEventListener('message', on);
+      window.postMessage({ tungReq: id, req: req }, location.origin);
+      setTimeout(function () { if (!done) { window.removeEventListener('message', on); bad(new Error('擴充功能沒有回應，請到 chrome://extensions 重新整理它')); } }, 15000);
+    });
+  }
+  function rosterSave(rows) { return hasExt() ? extReq({ type: 'rosterSave', rows: rows }) : rosterReq('', { rows: rows }); }
+  function rosterFind(q) { return hasExt() ? extReq({ type: 'rosterFind', q: q }) : rosterReq('/find?q=' + encodeURIComponent(q)); }
   function rosterReq(path, body) {
     var opt = { method: body ? 'POST' : 'GET', headers: { 'X-Roster': '1' } };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     return fetch(ROSTER + path, opt).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; });
     }, function () {
-      throw new Error('連不到童童醫師助手：請先打開它再試。第一次 Chrome 可能會問「要不要允許存取區域網路上的裝置」，請按允許。');
+      throw new Error('使用書籤時導師名單存在童童醫師助手，請先打開它再試（安裝擴充功能就不用）。第一次 Chrome 可能會問「要不要允許存取區域網路上的裝置」，請按允許。');
+    });
+  }
+
+  // ---------- 院內 AI（GenLab）：頁面直接呼叫後台 API（允許任何網站呼叫，通行碼在公開的 config.json），書籤和擴充功能都不用開童童醫師助手 ----------
+  // 用一筆「空白資料」（沒有匯入任何病人資料的 his_data）：每次先確認真的是空的（免得混進別人的資料），用完把 User Input 清回空白
+  var GENLAB = 'https://gmr.sltung.com.tw/genlab', genlabKey = null;
+  function genlabId(text) { var m = String(text || '').match(/(^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/); return m ? m[2] : ''; }
+  function gl(path, body, ms) {
+    var key = genlabKey ? Promise.resolve(genlabKey) : fetch(GENLAB + '/config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) { return (genlabKey = c.X_API_KEY); });
+    return key.then(function (k) {
+      var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms || 30000);
+      return fetch(GENLAB + '/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', 'x-api-key': k }, body: JSON.stringify(body), signal: ac.signal })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(t); if (j.status !== 'success') throw new Error('院內 AI 回應錯誤：' + (j.message || path)); return j.value; },
+              function (e) { clearTimeout(t); throw new Error(e.name === 'AbortError' ? '院內 AI 逾時' : '連不到院內 AI（' + e.message + '）'); });
+    });
+  }
+  function genlabBlank(v) {
+    var full = (v.reference_documents || []).filter(function (d) { return d.title !== 'User Input' && String(d.text || '').trim().length > 50; });
+    if (full.length) throw new Error('這筆院內 AI 資料不是空白的（含 ' + full.map(function (d) { return d.title; }).join('、') + '），會混進那位病人的資料。請改用沒有匯入任何資料的網址。');
+    return v;
+  }
+  function genlabCheck(id) { return gl('/get_his_data', { his_data_id: id }).then(genlabBlank); }
+  function genlabRun(id, promptText, input) {
+    var docs, ui;
+    return genlabCheck(id).then(function (v) {
+      docs = (v.reference_documents || []).slice();
+      ui = docs.filter(function (d) { return d.title === 'User Input'; })[0];
+      if (!ui) { ui = { title: 'User Input', text: '' }; docs.unshift(ui); }
+      return gl('/get_available_prompts', { user_id: v.user_id, medical_specialty: v.medical_specialty, generation_preset: v.generation_preset });
+    }).then(function (prompts) {
+      var pr = (prompts || [])[0];   // 後台照送去的提示詞全文執行，prompt_id 只要有效就好
+      if (!pr) throw new Error('院內 AI 這筆資料沒有可用的提示詞。');
+      ui.text = input;
+      return gl('/update_his_data', { his_data_id: id, reference_documents: docs, prompt_text: promptText, prompt_id: pr._id });
+    }).then(function () {
+      var clear = function () { ui.text = ''; return gl('/update_his_data', { his_data_id: id, reference_documents: docs, prompt_text: '', prompt_id: '' }).then(null, function () {}); };
+      return gl('/get_generative_result', { his_data_id: id, citation_enable: 0, citation_override: 0, use_default_prompt: 0, pii_annotation: 1 }, 300000)
+        .then(function (out) { return clear().then(function () { return decodeHtml(String(out || '')); }); },
+              function (e) { return clear().then(function () { throw e; }); });
+    });
+  }
+  // 輸出層做了 HTML 轉義（' → &#x27;），還原成原本的字
+  function decodeHtml(t) {
+    var named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return t.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos|nbsp);/g, function (m, c) {
+      return c[0] === '#' ? String.fromCharCode(c[1] === 'x' ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10)) : named[c];
     });
   }
 
@@ -146,7 +209,7 @@ function cdpFill(mode) {
   function eipOffer() {
     if (document.getElementById('cdp-roster')) return;
     var b = document.createElement('button');
-    b.id = 'cdp-roster'; b.type = 'button'; b.textContent = '下載導師名單到童童醫師助手';
+    b.id = 'cdp-roster'; b.type = 'button'; b.textContent = '下載導師名單';
     b.style.cssText = 'position:fixed;top:12px;right:16px;z-index:2147483647;padding:10px 18px;border-radius:999px;border:0;background:#D9467E;color:#fff;font:600 15px "Microsoft JhengHei UI","Microsoft JhengHei",sans-serif;cursor:pointer;box-shadow:0 8px 24px -8px rgba(20,30,60,.4)';
     b.addEventListener('click', function () { b.remove(); eipRoster(false); });
     document.body.appendChild(b);
@@ -180,7 +243,7 @@ function cdpFill(mode) {
         Object.keys(col).forEach(function (k) { var i = head.indexOf(col[k]); o[k] = i >= 0 && tr.cells[i] ? tr.cells[i].textContent.trim() : ''; });
         return o;
       }).filter(function (o) { return o.name; });
-      return rosterReq('', { rows: rows });
+      return rosterSave(rows);
     }).then(function (info) {
       if (closeAfter) { say('已更新導師名單：' + info.count + ' 人，這頁馬上關掉，回到輔導紀錄表會自動重查。'); setTimeout(function () { window.close(); }, 1500); }
       else say('已更新導師名單：' + info.count + ' 人。可以關掉這頁，回 CDP 的輔導紀錄表。');
@@ -231,7 +294,7 @@ function cdpFill(mode) {
       cur = null; show(false); $('[data-list]').innerHTML = ''; msg('[data-m]', '');
       if (!q) { msg('[data-info]', '輸入導師姓名再查詢。'); step(1, '[data-find]'); return; }
       msg('[data-info]', '查詢中…');
-      rosterReq('/find?q=' + encodeURIComponent(q)).then(function (r) {
+      rosterFind(q).then(function (r) {
         list = r.rows || [];
         msg('[data-info]', r.info.count ? '名單 ' + r.info.count + ' 人（' + r.info.updated + ' 更新）' : '名單還是空的，先到 EIP 下載一次。');
         if (!list.length) {
@@ -465,7 +528,8 @@ function cdpFill(mode) {
     '<label>職級（學員類別）<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label>' +
     '<label>姓名（頁面沒帶入才用）<input data-c="name"></label>' +
     '<label>工號（頁面沒帶入才用）<input data-c="empId"></label>' +
-    '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label></div>' +
+    '<label class="wide">科別提示（會加進提示詞，可不填）<textarea data-c="focus" rows="2" placeholder="例：教學重點放在內視鏡與理學檢查、術前術後衛教；心得用學員第一人稱寫"></textarea></label>' +
+    '<label class="wide">院內 AI 空白資料網址（沒有匯入任何病人資料的 GenLab 網址）<input data-c="genlab" spellcheck="false" placeholder="https://gmr.sltung.com.tw/genlab/?his_data_id=…"></label><div class="msg wide" data-gmsg style="margin:0"></div></div>' +
     '</details>' +
     '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI</h4>' +
     '<label>病人資訊（院內 AI 用）<textarea data-in spellcheck="false" style="height:70px;font-family:inherit" placeholder="貼上病人資訊，按「院內 AI 產生」直接產生 JSON"></textarea></label>' +
@@ -480,7 +544,16 @@ function cdpFill(mode) {
 
   var $ = function (s) { return box.querySelector(s); };
   var closed = false, copied = false;
-  $('[data-info]').open = !cfg.dept;   // 第一次用才展開個人資訊
+  $('[data-info]').open = !cfg.dept || !cfg.genlab;   // 第一次用才展開個人資訊
+  // 空白資料網址：改完就確認一次是不是空白的
+  function checkGenlab() {
+    var g = $('[data-gmsg]'), id = genlabId(cfg.genlab);
+    var say = function (t, err) { g.textContent = t; g.className = 'msg wide' + (err ? ' err' : ''); };
+    if (!cfg.genlab) { say('「院內 AI 產生」需要這個網址；不填仍可用「複製 AI 提示詞」。'); return; }
+    if (!id) { say('網址裡找不到 his_data_id。', true); return; }
+    say('確認中…');
+    genlabCheck(id).then(function () { say('可以使用：這筆資料是空白的。'); }, function (e) { say(e.message, true); });
+  }
   // 目前這一步的卡片亮起來，下一個要按的按鈕旁邊亮一個點（跟童童醫師助手一樣）
   function stepUi(n, hot) {
     Array.prototype.forEach.call(box.querySelectorAll('[data-s]'), function (c) { c.classList.toggle('cur', +c.dataset.s === n); });
@@ -494,6 +567,8 @@ function cdpFill(mode) {
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg[el.dataset.c] = el.value; } // 沒設過或舊值不在選單裡就用第一個
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
   });
+  $('[data-c="genlab"]').addEventListener('change', checkGenlab);
+  checkGenlab();
 
   var STATE = { '✅': ['s-ok', '會填入', '已填入'], '⏭': ['s-skip', '略過', '略過'], '⚠': ['s-warn', '注意', '注意'], '❌': ['s-bad', '填不了', '填不了'] };
   function render(res, done) {
@@ -539,12 +614,13 @@ function cdpFill(mode) {
   });
   // 院內 AI：提示詞 + 病人資訊交給童童醫師助手，由它呼叫 GenLab（用設定的空白資料），回來的 JSON 直接放進第 2 步
   $('[data-ai]').addEventListener('click', function () {
-    var input = $('[data-in]').value.trim(), b = $('[data-ai]');
+    var input = $('[data-in]').value.trim(), b = $('[data-ai]'), id = genlabId(cfg.genlab);
+    if (!id) { $('[data-info]').open = true; $('[data-c="genlab"]').focus(); msg('請先在「個人資訊」填院內 AI 空白資料網址。', true); return; }
     if (!input) { msg('請先貼上病人資訊。', true); return; }
     b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…');
-    rosterReq('/genlab', { prompt: prompt(kind, cfg), input: input }).then(function (r) {
-      var m = String(r.text || '').match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
-      $('[data-j]').value = m ? m[0] : String(r.text || ''); preview();
+    genlabRun(id, prompt(kind, cfg), input).then(function (text) {
+      var m = text.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
+      $('[data-j]').value = m ? m[0] : text; preview();
     }, function (e) { msg('院內 AI 失敗：' + e.message, true); }).then(function () { b.disabled = false; });
   });
   $('[data-f]').addEventListener('click', function () {

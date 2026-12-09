@@ -366,12 +366,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，其餘操作皆於面板進行，送出須自行按下。<br>無法安裝擴充功能時，改用書籤：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
-        <div class="glass card wide"><div class="label">導師名單（導師輔導紀錄表用）<button class="small" data-open="eip" style="margin-left:auto"><svg class="i"><use href="#dl"/></svg>更新導師名單</button></div><div style="font-size:13px;color:var(--ink2)"><span id="rosterInfo">尚未下載</span><br>由擴充功能自動下載（開啟 EIP 員工手機查詢即下載），僅存於本機，不會上傳；導師輔導紀錄表會依導師姓名帶入導師代號與聯絡分機，查無資料時自動更新。</div></div>
-        <div class="glass card wide"><div class="label">院內 AI（GenLab）空白資料</div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="genlabUrl" style="flex:1;min-width:260px" placeholder="https://gmr.sltung.com.tw/genlab/?his_data_id=…" spellcheck="false">
-            <button class="small" id="genlabSave"><svg class="i"><use href="#save"/></svg>儲存</button></div>
-          <div class="msg" id="genlabMsg" style="margin-top:6px">面板的「院內 AI 產生」使用這筆沒有匯入任何病人資料的 GenLab 網址；儲存時會確認它是空白的。產生時童童醫師助手須開著。</div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，個人資訊、院內 AI 與導師名單皆於面板設定與使用，不需開啟童童醫師助手；送出須自行按下。<br>無法安裝擴充功能時，改用書籤（導師名單需開啟童童醫師助手）：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
       </div>
     </section>
 
@@ -903,13 +898,6 @@ $('#admAi').onclick = function () {
     startTask({ kind: 'genlab' }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
-api('GET', '/api/genlab').then(function (c) { if (c.blankId) $('#genlabUrl').value = 'https://gmr.sltung.com.tw/genlab/?his_data_id=' + c.blankId; }, function () {});
-$('#genlabSave').onclick = function () {
-  $('#genlabSave').disabled = true; setMsg($('#genlabMsg'), '檢查中…', '');
-  api('POST', '/api/genlab', { url: $('#genlabUrl').value }).then(function (c) {
-    setMsg($('#genlabMsg'), c.blankId ? '已儲存，確認是空白資料。' : '已清除。', 'ok');
-  }, function (e) { setMsg($('#genlabMsg'), e.message, 'bad'); }).then(function () { $('#genlabSave').disabled = false; });
-};
 var COLLECT_STEPS = [];
 function onCollectLine(type, p) {
   if (type === 'PLAN') COLLECT_STEPS = JSON.parse(p);
@@ -1041,14 +1029,6 @@ function loadState() {
     if (first) { admReset(); selectAdm('CC'); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
   }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
 }
-// 導師名單：存在這台電腦，從 EIP 下載（書籤）；切回這個視窗時重讀，剛在 EIP 更新完就看得到
-function loadRoster() {
-  api('GET', '/api/roster').then(function (r) {
-    document.getElementById('rosterInfo').textContent = r.count ? '已下載 ' + r.count + ' 人（' + r.updated + ' 更新）' : '尚未下載';
-  }).catch(function () {});
-}
-window.addEventListener('focus', loadRoster);
-loadRoster();
 loadState().then(function () { showPage('work'); if (layout === 'compact' && guideFn === 'adm') refreshPatient(); });   // 精簡版面打開就先讀病人，少按一下
 setInterval(function () { api('POST', '/api/ping').catch(function () {}); }, 5000);   // 心跳
 // 視窗關掉（或重新整理）時通知伺服器；重新整理的話新頁面一連上，伺服器就會取消結束
