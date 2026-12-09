@@ -282,6 +282,12 @@ try {
         }
     }
     $where = ''; try { $where = Set-AdmCaretForUser } catch {}
+    # 收尾：開護理紀錄（住院醫囑系統選單 Alt+V → N）
+    try {
+        Set-MoFront
+        if ($MoFrontOk) { Send-MoKeys '%v'; Start-Sleep -Milliseconds 500; Send-MoKeys 'n'; Log '已開啟護理紀錄（Alt+V、N）。' }
+        else { Log '⚠ 住院醫囑系統叫不到最前面，未開啟護理紀錄，請手動按 Alt+V、N。' }
+    } catch { Log "⚠ 開啟護理紀錄失敗：$($_.Exception.Message)" }
     Log "完成。$(if ($where) { "游標已停在$where，請填寫職業與家族史；" })檢查內容後自己按「暫存」或「完成」。"
     Emit 'STATE' 'done'
 } catch {
