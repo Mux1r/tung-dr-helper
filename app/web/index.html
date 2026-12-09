@@ -233,7 +233,8 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gmsg{font-size:15px;line-height:1.5;font-weight:500}.gmsg:empty{display:none}.gmsg.warn{color:var(--warn)}.gmsg.bad{color:var(--bad)}
 .gact{display:flex;gap:8px}.gact:empty{display:none}
 .gact .btn{flex:1;justify-content:center;height:52px;font-size:17px}
-.gact .btn2{flex:1;justify-content:center;height:52px;font-size:16px}
+.gact .btn2{flex:1;justify-content:center;height:52px;font-size:15px;white-space:nowrap;min-width:0;padding:0 8px}
+.gact.many{flex-wrap:wrap}.gact.many .btn{flex-basis:100%}.gact.many .btn2{height:44px}
 .glinks{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap}.glinks:empty{display:none}
 .glinks button{border:0;background:none;padding:2px 0;font-size:14px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
 .glinks button:hover{color:var(--accent)}
@@ -477,7 +478,7 @@ function updateSteps() {
 // 按鈕大多是「代按」完整版面裡對應的按鈕（click:#id），所以流程、確認框、檢查都跟完整版面一樣
 var pip = null, guideFn = 'adm', admSkip = false;
 try { guideFn = localStorage.getItem('guideFn') || 'adm'; } catch (e) {}
-var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 3, ot: 3, cdp: 1 };
+var FN_NAME = { adm: '入院', ot: '加班', cdp: '作業' }, FN_COLOR = { adm: 'adm', ot: 'work', cdp: 'cdp' }, FN_STEPS = { adm: 2, ot: 3, cdp: 1 };
 function docs() { return pip ? [document, pip.document] : [document]; }
 function guideHtml(inPip) {
   return '<div class="guide glass" data-guide><div class="gin">' +
@@ -503,26 +504,25 @@ function errMsg(el) { var m = /\b(ok|warn|bad)\b/.exec(el.className); return m &
 // 在那一步按了按鈕（或開始執行）就回到實際進度
 var guideBack = { adm: null, ot: null, cdp: null }, guideShown = { adm: 0, ot: 0, cdp: 0 };
 function isCollectTask(n) { return n === '收集病人資料' || n === '院內 AI 產生'; }
-function admNat() { return running && isCollectTask(taskName) ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : (!admTouched() && !admSkip) ? 0 : 1; }
+// 入院只有兩步：1 填寫與貼上（同一個畫面，不會自己跳）、2 完成；不提供「上一步」
+function admNat() { return !running && admDone ? 1 : 0; }
 function admView(step) {
-  var names = S.adm.fields, filled = Object.keys(names).filter(function (k) { return (adm[k] || '').trim(); }).map(function (k) { return names[k]; });   // 剛載入時 adm 可能還沒初始化
+  var names = S.adm.fields;
   var pt = (patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>') + '<br>', msg = errMsg($('#admMsg'));
-  var reread = L('click:#ptRefresh', '重讀病人');
-  if (step === 0 && running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集病人資料中', data: pt + esc(collectNow || '準備中…') + '<br>勿動滑鼠鍵盤' };
-  var bAi = B('click:#admAi', '院內 AI', 'spark'), bCollect = B('click:#admCollect', '收集複製', 'search'), bImport = B('click:#admImport', '匯入', 'clipplus');
-  if (step === 0) return { title: '填寫內容', msg: msg, primary: admCollected ? bImport : bAi, secondary: admCollected ? [bAi, bCollect] : [bCollect, bImport],
-    data: pt + '已填：' + esc(filled.join('、') || '無') + '<br>' + promptChecks(),
-    links: [L('edit', '編輯'), L('skip', '直接貼上'), reread] };
-  if (step === 1 && running && taskName === '入院記錄') {
+  if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>勿動滑鼠鍵盤' };
+  if (running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
     return { title: '貼上中 ' + done + ' / ' + (admSteps.length || '…'), bar: admSteps.length ? done / admSteps.length : 0,
              data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>勿動滑鼠鍵盤' };
   }
-  if (step === 1) {
-    return { title: '貼上', msg: msg, primary: B('click:#admRun', '貼上', 'play'),
-      data: pt + '<table class="gchk">' + Object.keys(names).map(function (k, i) { var on = (adm[k] || '').trim(); return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '">' + (on ? '✓' : '–') + '</td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : ''); }).join('') + '</table>' +
-            (admDone ? '<br><span class="warn">已貼過，再貼會重複</span>' : ''),
-      links: [L('edit', '編輯'), reread] };
+  if (step === 0) {
+    var rows = Object.keys(names).map(function (k, i) {   // 每一欄有沒有資料，兩欄一列
+      var on = (adm[k] || '').trim();
+      return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '">' + (on ? '✓' : '–') + '</td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : '');
+    }).join('');
+    return { title: '填寫與貼上', msg: msg, primary: B('click:#admRun', '貼上', 'play'),
+      secondary: [B('click:#admAi', '院內 AI', 'spark'), B('click:#admCollect', '收集', 'search'), B('click:#admImport', '匯入', 'clipplus')],
+      data: pt + '<table class="gchk">' + rows + '</table>', links: [L('edit', '編輯')] };
   }
   var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
   return { title: '檢查後暫存', primary: B('click:#admNext', '下一位', 'refresh'),
@@ -588,13 +588,14 @@ function renderGuide() {
     g.style.setProperty('--accent', 'var(--c-' + FN_COLOR[fn] + ')'); g.style.setProperty('--accent2', 'var(--c-' + FN_COLOR[fn] + '2)'); g.style.setProperty('--mark', 'var(--c-' + FN_COLOR[fn] + '3)');
     g.querySelectorAll('[data-act^="fn:"]').forEach(function (b) { var on = b.dataset.act === 'fn:' + fn; b.setAttribute('aria-selected', String(on)); b.disabled = running && !on; });
     put(q('tag'), FN_NAME[fn] + ' ' + (step + 1) + '/' + total, true);
-    var dots = !running && step > 0 ? '<button class="gback" data-act="back"><svg class="i"><use href="#undo"/></svg>上一步</button>' : '';
+    var dots = !running && step > 0 && fn !== 'adm' ? '<button class="gback" data-act="back"><svg class="i"><use href="#undo"/></svg>上一步</button>' : '';
     for (var i = 0; i < total; i++) dots += '<i' + (i <= step ? ' class="y"' : '') + '></i>';
     put(q('dots'), dots + '<span>步驟 ' + (step + 1) + ' / ' + total + '</span>');
     put(q('title'), m.title, true);
     q('bar').hidden = m.bar == null; q('bar').firstChild.style.width = Math.round((m.bar || 0) * 100) + '%';
     put(q('data'), m.data || '');
     put(q('msg'), m.msg ? m.msg.text : '', true); q('msg').className = 'gmsg ' + (m.msg ? m.msg.cls : '');
+    q('act').classList.toggle('many', !!(m.secondary && m.secondary.length && m.primary));
     put(q('act'), (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
     put(q('links'), (m.links || []).map(function (l) { return '<button data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>'; }).join(''));
   }); });
@@ -609,7 +610,6 @@ function guideAct(a) {
   else if (k === 'pip') togglePip();
   else if (k === 'edit') { if (pip) pip.close(); setLayout('full'); showPage('adm'); }
   else if (k === 'fullot') { if (pip) pip.close(); setLayout('full'); showPage('work'); }
-  else if (k === 'skip') admSkip = true;
   else if (k === 'copyPrompt') copyAdmPrompt();
   else if (k === 'otReset') { lastOt = ''; otRows = []; renderOtRows(); setOtState('idle'); }
   else if (k === 'bmDone') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} }
