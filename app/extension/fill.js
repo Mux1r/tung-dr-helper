@@ -48,15 +48,15 @@ function cdpFill(mode) {
       { q: '病歷號', type: 'text', json: '病歷號' },
       { q: '類別', type: 'radio', fixed: kind === 'opd' ? '教學門診' : '住診教學', extra: kind === 'opd' ? '個案數與診間' : '病床號' },
       { q: '學員類別', type: 'radio', cfg: 'rank' },
-      { q: '教學病例之疾病診斷、處置、手術、主訴', type: 'rich', json: ['主訴', '診斷主訴'], hint: '文字，1–3 句：診斷、處置／手術、主訴' },
-      { q: '教學目標與計畫', type: 'rich', json: '教學目標與計畫' },
-      { q: '生理層面教學重點', type: 'check', json: '生理', opts: ['理學檢查', '相關檢驗', '鑑別診斷', '新知'] },
-      { q: '心理層面教學重點', type: 'check', json: '心理', opts: ['病患或家屬參與治療決策', '心理支持', '壓力調適', '哀傷輔導'] },
-      { q: '社會層面教學重點', type: 'check', json: '社會', opts: ['醫法倫', '社會醫療資源(周全性、整合性)', '家庭會議'] },
-      { q: '靈性層面教學重點', type: 'check', json: '靈性', opts: ['病患或家屬參與治療決策', '宗教支持(靈性照護)', '安寧照護', '生命教育'] },
-      { q: '學員心得', type: 'rich', json: '學員心得' },
+      { q: '教學病例之疾病診斷、處置、手術、主訴', type: 'rich', json: ['主訴', '診斷主訴'], hint: '1–3 句：診斷、處置／手術、主訴' },
+      { q: '教學目標與計畫', type: 'rich', json: '教學目標與計畫', hint: '學員第一人稱，2–4 句：本次學習目標與執行計畫' },
+      { q: '生理層面教學重點', type: 'check', min1: true, json: '生理', opts: ['理學檢查', '相關檢驗', '鑑別診斷', '新知'] },
+      { q: '心理層面教學重點', type: 'check', min1: true, json: '心理', opts: ['病患或家屬參與治療決策', '心理支持', '壓力調適', '哀傷輔導'] },
+      { q: '社會層面教學重點', type: 'check', min1: true, json: '社會', opts: ['醫法倫', '社會醫療資源(周全性、整合性)', '家庭會議'] },
+      { q: '靈性層面教學重點', type: 'check', min1: true, json: '靈性', opts: ['病患或家屬參與治療決策', '宗教支持(靈性照護)', '安寧照護', '生命教育'] },
+      { q: '學員心得', type: 'rich', json: '學員心得', hint: '學員第一人稱，2–4 句：本次學習收穫與反思' },
       { q: '是否瞭解教師給予的回饋意見', type: 'radio', fixed: '是' },
-      { q: '對於教師給予的回饋想表達的內容', type: 'rich', json: REPLY, hint: '文字，1–3 句，學員第一人稱回應老師的指導（學到什麼、之後怎麼做）；會填到紀錄表最後的回覆和 mini-CEX 的學員意見' },
+      { q: '對於教師給予的回饋想表達的內容', type: 'rich', json: REPLY, hint: '學員第一人稱，1–3 句：回應教師指導，含所學與後續作法' },
       { q: '簽核日期', type: 'date', dflt: 'today', optional: true, loose: true }
     ];
     var cex = [
@@ -64,9 +64,9 @@ function cdpFill(mode) {
       { q: '學員ID No', type: 'text' },
       { q: '實施日期', type: 'date', json: ['日期', '實施日期'], dflt: 'today' },
       { q: '學員類別', type: 'radio', cfg: 'rank' },
-      { q: '教師姓名', type: 'text', json: '教師姓名', hint: '文字，頁面通常已帶入，沒講就省略' },
+      { q: '教師姓名', type: 'text', json: '教師姓名', hint: '頁面多已帶入；未提及則省略' },
       { q: '教師職級', type: 'radio', fixed: TEACHER_RANK },
-      { q: '病人主要問題/診斷', type: 'rich', json: '病人主要問題', combine: [['主訴', '診斷主訴'], '教學目標與計畫'] },
+      { q: '病人主要問題/診斷', type: 'rich', json: '病人主要問題', combine: [['主訴', '診斷主訴']] },
       { q: '病歷號', type: 'text', json: '病歷號' },
       { q: '年齡', type: 'text', json: '年齡' },
       { q: '性別', type: 'text', json: '性別' },
@@ -387,15 +387,18 @@ function cdpFill(mode) {
     }).join('、');
   }
   // 不在題目列裡的欄位（例如簽核日期）：找寫著題目文字、同一列有輸入框的那一列
-  function findLoose(q) {
-    var w = norm(q), els = document.querySelectorAll('td, th, label, span, div'), i, tr;
+  // 同名欄位可能有好幾個（簽核日期：老師的鎖著、學員的可填），取第一個能填的
+  function findLoose(all, q) {
+    var w = norm(q), els = document.querySelectorAll('td, th, label, span, div'), i, tr, list = [];
+    all.forEach(function (r) { if (norm(r.title).indexOf(w) >= 0) list.push(r.tr); });
     for (i = 0; i < els.length; i++) {
       if (els[i].closest && els[i].closest('#cdp-fill')) continue;
       if (norm(ownText(els[i])).indexOf(w) < 0) continue;
       tr = els[i].closest('tr');
-      if (tr && tr.querySelector('input[type=text]')) return tr;
+      if (tr && tr.querySelector('input[type=text]') && list.indexOf(tr) < 0) list.push(tr);
     }
-    return null;
+    var open = list.filter(function (t) { var el = t.querySelector('input[type=text]'); return el && !el.disabled && !el.readOnly; });
+    return open[0] || list[0] || null;
   }
   function isEmpty(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); }
 
@@ -449,9 +452,10 @@ function cdpFill(mode) {
     if (!all.length) throw new Error('頁面上找不到題目，等表單完全載入再試。');
     edits = edits || {};
     return spec.fields.map(function (f) {
-      var tr = findRow(all, f.q) || (f.loose ? findLoose(f.q) : null);
+      var tr = f.loose ? findLoose(all, f.q) : findRow(all, f.q);
       if (!tr && f.optional) return null;   // 這張表沒有這題
       var v = Object.prototype.hasOwnProperty.call(edits, f.q) ? edits[f.q] : valueFor(f, data, cfg), r;
+      if (f.min1 && isEmpty(v) && tr) { var o = options(tr); if (o.length) v = [o[0].label]; }   // 四個層面至少勾一項：AI 沒給就勾第一個
       try { r = fillField(f, tr, v, data, dry); } catch (e) { r = ['❌', e.message]; }
       return [f.q, r[0], r[1], f, tr, v];
     }).filter(Boolean);
@@ -460,9 +464,9 @@ function cdpFill(mode) {
   // 給 AI 的提示詞：一份 JSON 同時給紀錄表（住診或門診由 AI 判斷）和 mini-CEX 用。選項先從這一頁讀（換科也對得上），這頁沒有的題目用預設選項
   function prompt(kind, cfg) {
     var all = rows(), keys = {};
-    keys['類別'] = '單選，擇一：住診／門診（依病人資訊判斷：門診看診的寫門診，住院或手術的寫住診）';
-    keys['病床號'] = '文字，住診才寫：病床號或手術室';
-    keys['個案數與診間'] = '文字，門診才寫，例如「3人/5診間」';
+    keys['類別'] = '單選：住診／門診（門診看診為門診；住院或手術為住診）';
+    keys['病床號'] = '住診時填：病床號或手術室';
+    keys['個案數與診間'] = '門診時填，如「3人/5診間」';
     forms('ipd').fields.concat(forms('cex').fields).forEach(function (f) {
       var k = f.json && [].concat(f.json)[0];
       if (!k || keys[k] || f.combine) return;   // combine 的題目由別的鍵接起來，不用問 AI
@@ -470,26 +474,27 @@ function cdpFill(mode) {
       if (f.type === 'radio' || f.type === 'check') {
         if (tr) labels = options(tr).map(function (o) { return o.label; });
         if (!labels.length) labels = f.opts || [];
-        hint = (f.type === 'check' ? '陣列，可複選：' : '單選，擇一：') + labels.join('／');
+        hint = (f.type === 'check' ? '複選陣列' + (f.min1 ? '，至少一項' : '') + '：' : '單選：') + labels.join('／');
       } else if (f.hint) hint = f.hint;
-      else if (f.type === 'rich') hint = '文字，2–5 句';
-      else if (f.type === 'date') hint = 'yyyy-mm-dd，沒講就省略（自動帶今天）';
+      else if (f.type === 'rich') hint = '2–5 句';
+      else if (f.type === 'date') hint = 'yyyy-mm-dd；未提及則省略';
       else hint = '文字';
       keys[k] = hint;
     });
-    var dept = cfg.dept || '本科', form = '臨床教學指導教學紀錄表（住診或門診）」和搭配的「小型臨床演練與評量 mini-CEX';
+    var dept = cfg.dept || '本科';
     return [
-      '你是' + dept + '的臨床教師助理，要幫一位' + (cfg.rank || '住院醫師') + '填醫院的兩張教學表單「' + form + '」，同一位病人，兩張共用同一份 JSON。',
-      '請根據我在最後提供的病人資訊，從' + dept + '的臨床角度寫出一筆具體的教學紀錄。'
-    ].concat(cfg.focus ? ['', '本科的寫法與教學重點（請遵守）：', cfg.focus] : []).concat([
+      '角色：' + dept + '臨床教師助理。',
+      '任務：依文末病人資訊，為' + (cfg.rank || '住院醫師') + '撰寫一筆教學紀錄，供「臨床教學指導教學紀錄表（住診／門診）」與「mini-CEX」共用。',
       '',
       '規則：',
-      '- 只輸出一行 JSON，不要其他文字。',
-      '- 病歷號、床號、年齡、性別這類事實只能用我給的，沒給就省略那個鍵，絕對不要編。',
-      '- 選項題的值必須逐字使用下面列出的選項文字。',
+      '- 僅輸出單行 JSON，不含其他文字。',
+      '- 病歷號、床號、年齡、性別等事實僅取自病人資訊；未提供者省略該鍵，不得杜撰。',
+      '- 選項題須逐字使用所列選項。',
+      '- 教學目標與計畫、學員心得、回饋回覆以學員第一人稱撰寫。',
       cfg.lang === 'en'
-        ? '- 內容符合臨床實際。文字欄位的內容一律用英文撰寫；JSON 的鍵和選項題的值仍逐字使用下面列出的中文原文。'
-        : '- 內容符合臨床實際、繁體中文（醫學名詞可保留英文）。',
+        ? '- 內容符合臨床實務；文字欄位以英文撰寫，JSON 鍵與選項值維持所列中文。'
+        : '- 內容符合臨床實務；以繁體中文撰寫，醫學名詞可用英文。'
+    ].concat(cfg.focus ? ['', '科別要求：', cfg.focus] : []).concat([
       '',
       '鍵與格式：',
       JSON.stringify(keys, null, 1),

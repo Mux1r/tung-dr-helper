@@ -26,7 +26,7 @@ assert.strictEqual(forms('cex').fields.find(f => f.q === '教師職級').fixed, 
 // 一份 JSON 兩張共用
 const data = { 類別: '門診', 日期: '2026-12-01', 主訴: 'A', 教學目標與計畫: 'B', 回饋回覆: 'C' };
 const cex = forms('cex').fields, f = q => cex.find(x => x.q === q);
-assert.strictEqual(valueFor(f('病人主要問題/診斷'), data, {}), 'A\nB');
+assert.strictEqual(valueFor(f('病人主要問題/診斷'), data, {}), 'A');
 assert.strictEqual(valueFor(f('病人狀態'), data, {}), '門診');
 assert.strictEqual(valueFor(f('病人狀態'), {}, {}), '病房');
 assert.strictEqual(valueFor(f('實施日期'), data, {}), '2026-12-01');
