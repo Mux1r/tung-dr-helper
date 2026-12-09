@@ -564,7 +564,7 @@ function admView(step) {
     if (admPaused) return { title: '已暫停 ' + done + ' / ' + admSteps.length, bar: admSteps.length ? done / admSteps.length : 0, data: pt + '按「繼續」接著貼',
                             secondary: [B('admctl:stop', '停止', 'square')], primary: B('admctl:run', '繼續', 'play') };
     return { title: '貼上中 ' + done + ' / ' + (admSteps.length || '…'), bar: admSteps.length ? done / admSteps.length : 0,
-             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>勿動滑鼠鍵盤 · Esc 暫停' };
+             data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>' + (taskCtl === 'pause' ? '<b>暫停中…這一段貼完就停</b>' : taskCtl === 'stop' ? '<b>停止中…</b>' : '勿動滑鼠鍵盤 · Esc 暫停') };
   }
   if (step === 0) {
     var rows = Object.keys(names).map(function (k, i) {   // 每一欄有沒有資料，兩欄一列
@@ -718,7 +718,7 @@ function togglePip() {
     applyTheme(document.documentElement.dataset.theme);
     renderGuide();
     w.addEventListener('pagehide', function () { pip = null; });
-    setTimeout(function () { fitPip(w); }, 300);
+    [300, 1000, 2500].forEach(function (ms) { setTimeout(function () { fitPip(w); }, ms); });   // Chrome 有時晚一點才套上它自己的大小，多量幾次
   }, function (e) { note(null, '開不了懸浮視窗：' + e.message); });
 }
 // Chrome 常沿用上次的懸浮視窗大小：量內容實際大小，差多少請伺服器用視窗 API 補（實際像素 = CSS 像素 × 縮放）
@@ -739,11 +739,11 @@ function notify(title, body) {
 }
 
 // ── 背景工作進度：一次只跑一個，伺服器把 run.log 的新行給我們 ──
-var taskPos = 0, polling = false, taskName = '';
+var taskPos = 0, polling = false, taskName = '', taskCtl = '';   // taskCtl：控制檔（按 Esc 或暫停後是 pause，要等這一段貼完才真的停）
 function startPolling() { if (polling) return; polling = true; taskPos = 0; poll(); }
 function poll() {
   api('GET', '/api/task?pos=' + taskPos).then(function (r) {
-    taskPos = r.pos; taskName = r.name;
+    taskPos = r.pos; taskName = r.name; taskCtl = r.ctl || '';
     r.lines.forEach(function (l) { (r.name === '入院記錄' ? onAdmLine : isCollectTask(r.name) ? onCollectLine : onOtLine)(l[0], l[1]); });
     if (r.running) setTimeout(poll, 400);
     else { polling = false; onTaskEnd(r.name); }

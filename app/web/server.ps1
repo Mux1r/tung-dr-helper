@@ -60,6 +60,8 @@ public static class AppFront {
 // 執行中按 Esc 暫停：全域鍵盤攔截（只在有工作在跑時攔 Esc，其他鍵都不擋），只認實體鍵盤按的 Esc，不認程式送的（貼上時程式自己也會送 Esc 關視窗）
 public static class EscWatch {
   public static volatile string ControlFile = null;   // 有值 = 有工作在跑，按 Esc 就把它寫成 pause
+  public static string LogFile = null;   // 記下偵測到的 Esc（查「按了沒反應」用）
+  static void Note(string s) { try { if (LogFile != null) System.IO.File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  Esc：" + s + Environment.NewLine); } catch { } }
   delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc f, IntPtr mod, uint tid);
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
@@ -78,6 +80,7 @@ public static class EscWatch {
       if (code >= 0 && (int)w == 0x100) {   // WM_KEYDOWN
         int vk = Marshal.ReadInt32(l), flags = Marshal.ReadInt32(l, 8);
         string f = ControlFile;
+        if (vk == 0x1B && (flags & 0x10) == 0) Note(f == null ? "沒有工作在跑，不處理" : "暫停（控制檔原本是 " + System.IO.File.ReadAllText(f).Trim() + "）");
         if (vk == 0x1B && (flags & 0x10) == 0 && f != null) {   // VK_ESCAPE，不是 LLKHF_INJECTED
           if (System.IO.File.ReadAllText(f).Trim() == "run") System.IO.File.WriteAllText(f, "pause");
           return (IntPtr)1;   // 這個 Esc 不傳給住院醫囑系統（不然會關掉正在處理的視窗）
@@ -286,9 +289,10 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'POST /api/ping' { return @{ ok = $true } }
         'GET /api/task' {
+            $script:CtlNow = try { ([IO.File]::ReadAllText($ControlFile)).Trim() } catch { '' }
             $pos = 0L; [void][long]::TryParse($Ctx.Request.QueryString['pos'], [ref]$pos)
             $r = Read-TaskLines $pos
-            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); running = [bool](Test-TaskRunning); pos = $r.Pos; lines = @($r.Lines) }
+            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); running = [bool](Test-TaskRunning); ctl = $CtlNow; pos = $r.Pos; lines = @($r.Lines) }
         }
         'POST /api/task' {
             $b = Read-Body $Ctx
@@ -358,8 +362,9 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/pipsize' {
             $b = Read-Body $Ctx; $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
-            if (-not $cp) { return @{ ok = $false; size = 'nochrome' } }
-            return @{ ok = $true; size = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.dw, [int]$b.dh) }
+            if (-not $cp) { Write-ServerLog '懸浮視窗改大小：找不到童童醫師助手的 Chrome'; return @{ ok = $false; size = 'nochrome' } }
+            $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.dw, [int]$b.dh); Write-ServerLog "懸浮視窗改大小（差 $($b.dw)×$($b.dh)）：$sz"
+            return @{ ok = $true; size = $sz }
         }
         'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
@@ -376,7 +381,7 @@ function Invoke-Api($Ctx, [string]$Route) {
 # 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
 $ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
-[EscWatch]::Start()
+[EscWatch]::LogFile = Join-Path $env:TEMP '童童醫師助手.log'; [EscWatch]::Start()
 $Port = 47616
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
