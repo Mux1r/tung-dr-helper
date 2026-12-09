@@ -700,10 +700,11 @@ document.getElementById('btnCompact').onclick = function () { setLayout('compact
 setLayout(layout);
 
 // 懸浮視窗：Chrome 子母畫面，永遠在最上層，內容跟精簡版面一樣；拉大拉小都會重新排
+// 懸浮視窗只顯示進度，320×160 矮一點（再矮會切成一行，看不到目前段落和失敗項目）；preferInitialWindowPlacement：每次都用這個大小（不沿用上次拉的）
 function togglePip() {
   if (!window.documentPictureInPicture) { note(null, '這個瀏覽器不支援懸浮視窗，請用新版 Chrome 或 Edge。'); return; }
   if (pip) { pip.close(); return; }
-  documentPictureInPicture.requestWindow({ width: 320, height: 260 }).then(function (w) {
+  documentPictureInPicture.requestWindow({ width: 320, height: 160, preferInitialWindowPlacement: true }).then(function (w) {
     pip = w;
     document.querySelectorAll('style, link[rel=stylesheet]').forEach(function (n) { w.document.head.appendChild(n.cloneNode(true)); });
     w.document.title = '童童醫師助手（進度）';   // 跟主視窗不同名，叫主視窗到最前面時才找得到對的
