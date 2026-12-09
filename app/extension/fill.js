@@ -394,7 +394,9 @@ function cdpFill(mode) {
       '- 只輸出一行 JSON，不要其他文字。',
       '- 病歷號、床號、年齡、性別這類事實只能用我給的，沒給就省略那個鍵，絕對不要編。',
       '- 選項題的值必須逐字使用下面列出的選項文字。',
-      '- 內容符合臨床實際、繁體中文。',
+      cfg.lang === 'en'
+        ? '- 內容符合臨床實際。文字欄位的內容一律用英文撰寫；JSON 的鍵和選項題的值仍逐字使用下面列出的中文原文。'
+        : '- 內容符合臨床實際、繁體中文（醫學名詞可保留英文）。',
       '',
       '鍵與格式：',
       JSON.stringify(keys, null, 1),
@@ -467,7 +469,8 @@ function cdpFill(mode) {
     '</details>' +
     '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI</h4>' +
     '<label>病人資訊（院內 AI 用）<textarea data-in spellcheck="false" style="height:70px;font-family:inherit" placeholder="貼上病人資訊，按「院內 AI 產生」直接產生 JSON"></textarea></label>' +
-    '<div class="row" style="margin-top:8px"><button type="button" data-ai>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button><span class="msg" style="margin:0">紀錄表和 mini-CEX 共用</span></div></div>' +
+    '<div class="row" style="margin-top:8px"><button type="button" data-ai>院內 AI 產生</button><button type="button" data-p>複製 AI 提示詞</button>' +
+    '<select data-c="lang" style="width:auto;margin:0 0 0 auto;padding:6px 8px" aria-label="AI 產生內容的語言" title="AI 產生內容的語言"><option value="zh">中文</option><option value="en">English</option></select></div></div>' +
     '<div class="card" data-s="2"><h4><span class="n">2</span>貼上 AI 回的 JSON</h4><textarea data-j spellcheck="false" aria-label="AI 回的 JSON"></textarea>' +
     '<div class="row" data-lastrow hidden style="margin-top:8px"><button type="button" data-last>貼上剛才的 JSON</button><span class="msg" style="margin:0" data-lastinfo></span></div></div>' +
     '<div class="card" data-s="3"><h4><span class="n">3</span><span data-th>預覽：每一題會填什麼</span></h4><table data-r></table>' +
@@ -488,7 +491,7 @@ function cdpFill(mode) {
 
   Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (el) {
     el.value = cfg[el.dataset.c] || '';
-    if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg.rank = el.value; } // 舊版存的職級不在選單裡就用第一個
+    if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg[el.dataset.c] = el.value; } // 沒設過或舊值不在選單裡就用第一個
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); preview(); });
   });
 
