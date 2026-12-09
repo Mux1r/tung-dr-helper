@@ -33,7 +33,7 @@ public static class AppFront {
     return GetForegroundWindow() == h;
   }
   // 懸浮視窗（Chrome 子母畫面）改大小：Chrome 常沿用上次的大小，不照網頁要求的。
-  // 找童童醫師助手那個 Chrome（pid）底下、永遠在最上層的可見視窗，就是懸浮視窗（標題跟主視窗一樣，不能用標題分）；寬高各加 dw、dh（實際像素）
+  // 找童童醫師助手那個 Chrome（pid）底下、永遠在最上層的可見視窗，就是懸浮視窗（標題跟主視窗一樣，不能用標題分）
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -42,17 +42,25 @@ public static class AppFront {
   [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
-  public static string Resize(uint chromePid, int dw, int dh) {
+  [StructLayout(LayoutKind.Sequential)] struct MONINFO { public int cb; public RECT mon, work; public uint flags; }
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONINFO i);
+  // 直接設成 w×h（實際像素，含外框）：重複呼叫結果一樣（以前用「差多少補多少」，量到舊大小會補兩次，視窗縮到不見）。
+  // 右下角對齊原本的位置，但一定留在螢幕工作區內
+  public static string Resize(uint chromePid, int w, int h) {
     string res = "notfound";
-    EnumWindows((h, l) => {
-      uint pid; GetWindowThreadProcessId(h, out pid);
-      if (pid != chromePid || !IsWindowVisible(h)) return true;
-      var c = new System.Text.StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
-      if ((GetWindowLong(h, -20) & 0x8) == 0) return true;   // GWL_EXSTYLE 沒有 WS_EX_TOPMOST = 不是懸浮視窗
-      RECT r; GetWindowRect(h, out r); int w = r.R - r.L, hh = r.B - r.T; if (w < 50 || hh < 30) return true;
-      // 右下角不動（懸浮視窗通常放右下），往左上長或縮
-      SetWindowPos(h, IntPtr.Zero, r.R - (w + dw), r.B - (hh + dh), w + dw, hh + dh, 0x0014);   // SWP_NOZORDER | SWP_NOACTIVATE
-      res = (w + dw) + "x" + (hh + dh); return false;
+    if (w < 200) w = 200; if (h < 100) h = 100;
+    EnumWindows((hw, l) => {
+      uint pid; GetWindowThreadProcessId(hw, out pid);
+      if (pid != chromePid || !IsWindowVisible(hw)) return true;
+      var c = new System.Text.StringBuilder(64); GetClassName(hw, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
+      if ((GetWindowLong(hw, -20) & 0x8) == 0) return true;   // GWL_EXSTYLE 沒有 WS_EX_TOPMOST = 不是懸浮視窗
+      RECT r; GetWindowRect(hw, out r);
+      var mi = new MONINFO(); mi.cb = Marshal.SizeOf(mi); GetMonitorInfo(MonitorFromWindow(hw, 2), ref mi);   // MONITOR_DEFAULTTONEAREST
+      int right = Math.Min(Math.Max(r.R, mi.work.L + w), mi.work.R), bottom = Math.Min(Math.Max(r.B, mi.work.T + h), mi.work.B);
+      if (r.R - r.L < 50 || r.B - r.T < 50) { right = mi.work.R - 16; bottom = mi.work.B - 16; }   // 之前被縮壞的：放回右下角
+      SetWindowPos(hw, IntPtr.Zero, right - w, bottom - h, w, h, 0x0014);   // SWP_NOZORDER | SWP_NOACTIVATE
+      res = w + "x" + h + " @" + (right - w) + "," + (bottom - h); return false;
     }, IntPtr.Zero);
     return res;
   }
@@ -363,7 +371,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/pipsize' {
             $b = Read-Body $Ctx; $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
             if (-not $cp) { Write-ServerLog '懸浮視窗改大小：找不到童童醫師助手的 Chrome'; return @{ ok = $false; size = 'nochrome' } }
-            $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.dw, [int]$b.dh); Write-ServerLog "懸浮視窗改大小（差 $($b.dw)×$($b.dh)）：$sz"
+            $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.w, [int]$b.h); Write-ServerLog "懸浮視窗改大小：$sz"
             return @{ ok = $true; size = $sz }
         }
         'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }

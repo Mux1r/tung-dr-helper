@@ -724,8 +724,10 @@ function togglePip() {
 // Chrome 常沿用上次的懸浮視窗大小：量內容實際大小，差多少請伺服器用視窗 API 補（實際像素 = CSS 像素 × 縮放）
 function fitPip(w) {
   if (pip !== w) return;
-  var r = w.devicePixelRatio || 1, dw = Math.round((320 - w.innerWidth) * r), dh = Math.round((160 - w.innerHeight) * r);
-  if (Math.abs(dw) > 2 || Math.abs(dh) > 2) api('POST', '/api/pipsize', { dw: dw, dh: dh }).catch(function () {});
+  // 外框（標題列、邊框）= 外部大小 − 內容大小，不管有沒有量到最新大小都一樣，所以送「絕對大小」，重複送也不會越縮越小
+  var r = w.devicePixelRatio || 1, fw = w.outerWidth - w.innerWidth, fh = w.outerHeight - w.innerHeight;
+  if (!(fw >= 0 && fw < 80)) fw = 16; if (!(fh >= 0 && fh < 120)) fh = 42;
+  if (Math.abs(w.innerWidth - 320) > 2 || Math.abs(w.innerHeight - 160) > 2) api('POST', '/api/pipsize', { w: Math.round((320 + fw) * r), h: Math.round((160 + fh) * r) }).catch(function () {});
 }
 // 開始執行時自動開懸浮視窗（已開著就不動）
 // 主視窗叫到最前面（從懸浮視窗回來時）：瀏覽器的 focus 常被 Windows 擋，再請伺服器用視窗 API 叫一次
