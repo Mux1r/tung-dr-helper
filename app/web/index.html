@@ -366,7 +366,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
       <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，個人資訊、院內 AI 與導師名單皆於面板設定與使用，不需開啟童童醫師助手；送出須自行按下。<br>無法安裝擴充功能時，改用書籤（導師名單需開啟童童醫師助手）：開啟安裝頁，將「作業填寫」按鈕拖曳至書籤列。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" data-open="bookmark" id="cdpBm"><svg class="i"><use href="#dl"/></svg>改用書籤</button></div></div></div>
+        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，個人資訊、院內 AI 與導師名單皆於面板設定與使用，不需開啟童童醫師助手；送出須自行按下。<br>分享給同事：按「複製分享網址」，對方下載壓縮檔、解壓縮後開啟裡面的 install.html 依步驟安裝，不需要童童醫師助手。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" id="cdpShare" title="作業填寫擴充功能的下載網址（GitHub）"><svg class="i"><use href="#dl"/></svg>複製分享網址</button></div></div></div>
       </div>
     </section>
 
@@ -438,7 +438,7 @@ main.querySelectorAll('[data-tab]').forEach(function (b) {
 });
 main.querySelectorAll('[data-open]').forEach(function (b) {
   b.onclick = function () {
-    if (b.dataset.open === 'bookmark' || b.dataset.open === 'extension') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} updateSteps(); }
+    if (b.dataset.open === 'extension') { try { localStorage.setItem('bmOpened', '1'); } catch (e) {} updateSteps(); }
     api('POST', '/api/open', { what: b.dataset.open }).catch(function (e) { win().alert(e.message); });
   };
 });
@@ -563,11 +563,16 @@ function otView(step) {
                  '<br>請至出勤系統「已申請資料」核對，如有錯誤請按「取消申請」' };
 }
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
+// 分享給同事：作業填寫擴充功能單獨的下載網址（GitHub Actions 打包到 Release「extension」）
+document.getElementById('cdpShare').addEventListener('click', function () {
+  var b = this, url = 'https://github.com/Mux1r/tung-dr-helper/releases/download/extension/tung-cdp-extension.zip';
+  navigator.clipboard.writeText(url).then(function () { var t = b.lastChild.textContent; b.lastChild.textContent = '已複製'; setTimeout(function () { b.lastChild.textContent = t; }, 1500); });
+});
 function cdpNat() { return 0; }   // 只有安裝一步，其餘在網頁的擴充功能裡做
 function cdpView() {
-  if (!bmInstalled()) return { title: '安裝擴充功能', primary: B('click:#cdpExt', '安裝擴充功能', 'dl'), links: [L('click:#cdpBm', '改用書籤'), L('bmDone', '已安裝')],
+  if (!bmInstalled()) return { title: '安裝擴充功能', primary: B('click:#cdpExt', '安裝擴充功能', 'dl'), links: [L('bmDone', '已安裝')],
                                data: '僅需一次。按下後以 Chrome 開啟安裝說明，依頁面步驟：<br>複製網址開啟擴充功能頁 →「開發人員模式」→「載入未封裝項目」→ 貼上資料夾路徑 →「選擇資料夾」' };
-  return { title: '已安裝', links: [L('click:#cdpExt', '重新安裝'), L('click:#cdpBm', '改用書籤')],
+  return { title: '已安裝', links: [L('click:#cdpExt', '重新安裝'), L('click:#cdpShare', '複製分享網址')],
            data: '於 Chrome 工具列按擴充功能圖示，開啟職涯作業系統或院內信箱；開啟教學表單後面板自動顯示，其餘操作皆於面板進行<br><span class="warn">送出須自行按下</span>' };
 }
 var GUIDE = { adm: [admNat, admView], ot: [otNat, otView], cdp: [cdpNat, cdpView] };

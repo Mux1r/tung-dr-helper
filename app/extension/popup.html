@@ -21,10 +21,13 @@ button.small{font-size:13px;padding:7px 10px;color:var(--fg2)}
 svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 small{display:block;font-size:12px;font-weight:400;opacity:.8}
 .t{min-width:0;white-space:nowrap}
+.ver{margin-left:auto;font-size:12px;font-weight:400;color:var(--fg2)}
+button.upd{border-color:var(--acc);color:var(--acc);font-weight:700;margin-bottom:6px;background:var(--hover)}
 </style>
 </head>
 <body>
-<h1><span class="lg">作</span>作業填寫</h1>
+<h1><span class="lg">作</span>作業填寫<span class="ver" id="ver"></span></h1>
+<button type="button" class="upd" id="upd" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t" id="updText">有新版</span></button>
 <button type="button" class="main" id="panel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M17 9h1M17 13h1"/></svg><span class="t">打開／關閉填寫面板<small id="panelHint">請先開啟教學表單頁面</small></span></button>
 <div class="grid">
   <button type="button" data-url="https://cdp.sltung.com.tw/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="t">職涯作業系統</span></button>

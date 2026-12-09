@@ -1,8 +1,6 @@
 // 童童醫師助手：作業填寫（CDP 教學表單、導師輔導紀錄表）＋導師名單（EIP 員工手機查詢）
-// 兩種用法共用這一個檔：
-//   1. Chrome 擴充功能（app\extension）：當 content script 跑在頁面上（world: MAIN），表單頁自動打開面板、EIP 自動下載名單
-//   2. 書籤（app\cdp\install.html）：把 cdpFill 整個函式轉成 javascript: 網址，點書籤時用 'bookmark' 模式跑
-// 所以 cdpFill 裡面不能用到外面的變數。
+// Chrome 擴充功能的 content script（world: MAIN）：表單頁自動打開面板、EIP 自動下載名單。
+// 模式：'auto' 頁面載入時、'show' 自動打開面板、'toggle' 從擴充功能選單打開／關閉。
 (function (root) {
 function cdpFill(mode) {
   'use strict';
@@ -109,8 +107,7 @@ function cdpFill(mode) {
 
   if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, forms: forms, today: today, valueFor: valueFor }; return; }
 
-  // ---------- 導師名單：有擴充功能就存在擴充功能裡（bridge.js → background.js）；書籤沒有地方跨網站存，改由童童醫師助手（本機固定 port）保管 ----------
-  var ROSTER = 'http://127.0.0.1:47615/roster';
+  // ---------- 導師名單：存在擴充功能裡（bridge.js → background.js） ----------
   var EIP_URL = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001';
   function hasExt() { return document.documentElement.getAttribute('data-tung-ext') === '1'; }
   function extReq(req) {
@@ -126,19 +123,10 @@ function cdpFill(mode) {
       setTimeout(function () { if (!done) { window.removeEventListener('message', on); bad(new Error('擴充功能沒有回應，請到 chrome://extensions 重新整理它')); } }, 15000);
     });
   }
-  function rosterSave(rows) { return hasExt() ? extReq({ type: 'rosterSave', rows: rows }) : rosterReq('', { rows: rows }); }
-  function rosterFind(q) { return hasExt() ? extReq({ type: 'rosterFind', q: q }) : rosterReq('/find?q=' + encodeURIComponent(q)); }
-  function rosterReq(path, body) {
-    var opt = { method: body ? 'POST' : 'GET', headers: { 'X-Roster': '1' } };
-    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(ROSTER + path, opt).then(function (r) {
-      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; });
-    }, function () {
-      throw new Error('使用書籤時導師名單存在童童醫師助手，請先打開它再試（安裝擴充功能就不用）。第一次 Chrome 可能會問「要不要允許存取區域網路上的裝置」，請按允許。');
-    });
-  }
+  function rosterSave(rows) { return extReq({ type: 'rosterSave', rows: rows }); }
+  function rosterFind(q) { return extReq({ type: 'rosterFind', q: q }); }
 
-  // ---------- 院內 AI（GenLab）：頁面直接呼叫後台 API（允許任何網站呼叫，通行碼在公開的 config.json），書籤和擴充功能都不用開童童醫師助手 ----------
+  // ---------- 院內 AI（GenLab）：頁面直接呼叫後台 API（允許任何網站呼叫，通行碼在公開的 config.json），不用開童童醫師助手 ----------
   // 用一筆「空白資料」（沒有匯入任何病人資料的 his_data）：每次先確認真的是空的（免得混進別人的資料），用完把 User Input 清回空白
   var GENLAB = 'https://gmr.sltung.com.tw/genlab', genlabKey = null;
   function genlabId(text) { var m = String(text || '').match(/(^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/); return m ? m[2] : ''; }
@@ -185,9 +173,9 @@ function cdpFill(mode) {
     });
   }
 
-  // EIP：用「員工手機查詢」查全院（%），整份交給童童醫師助手存起來
-  //   書籤：點了就下載；擴充功能：網址帶 #tung-roster（輔導紀錄表找不到導師時打開的）就自動下載、完成後關掉這頁，
-  //   自己打開查詢頁則在上方放一顆「下載導師名單」
+  // EIP：用「員工手機查詢」查全院（%），整份存進擴充功能
+  //   網址帶 #tung-roster（輔導紀錄表找不到導師、或選單「更新導師名單」打開的）就自動下載、完成後關掉這頁；
+  //   自己打開查詢頁則在上方放一顆「下載導師名單」；從選單按「打開／關閉填寫面板」＝立刻下載
   if (location.hostname === 'eip.sltung.com.tw') {
     if (!auto) eipRoster(false);
     else if (/TEMS0001/i.test(location.search)) { if (/tung-roster/.test(location.hash)) eipRoster(true); else eipOffer(); }
@@ -220,7 +208,7 @@ function cdpFill(mode) {
     var doc = findEipDoc(window);
     if (!doc && closeAfter && (tries || 0) < 30) { setTimeout(function () { eipRoster(true, (tries || 0) + 1); }, 500); return; }   // 查詢頁的框還在載入
     if (!doc) {
-      if (confirm('這頁不是 EIP 的「員工手機查詢」。要打開它嗎？打開後再點一次書籤。')) location.href = EIP_URL;
+      if (confirm('這頁不是 EIP 的「員工手機查詢」。要打開它嗎？會自動下載。')) location.href = EIP_URL + '#tung-roster';
       return;
     }
     var note = document.getElementById('cdp-roster') || document.createElement('div');
@@ -300,7 +288,7 @@ function cdpFill(mode) {
         list = r.rows || [];
         msg('[data-info]', r.info.count ? '名單 ' + r.info.count + ' 人（' + r.info.updated + ' 更新）' : '名單還是空的，先到 EIP 下載一次。');
         if (!list.length) {
-          $('[data-list]').innerHTML = '<div class="msg" style="margin:0 0 8px">名單裡找不到「' + esc(q) + '」。按「到 EIP 更新名單」，在那頁點書籤，回來這裡會自動重查。</div>';
+          $('[data-list]').innerHTML = '<div class="msg" style="margin:0 0 8px">名單裡找不到「' + esc(q) + '」。按「到 EIP 更新名單」，那頁會自動下載，回來這裡會自動重查。</div>';
           step(2, '[data-eip]');
           if (!opened) { opened = true; window.open(EIP_URL + '#tung-roster', '_blank'); }   // 找不到就直接打開 EIP（被擋就按按鈕）；有擴充功能會自動下載
           return;
@@ -507,7 +495,7 @@ function cdpFill(mode) {
   function loadCfg() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 無痕視窗存不了就算了，只是下次要重填 */ } }
 
-  // 再點一次書籤 = 關閉（面板在頁面上或在浮動視窗裡都一樣）
+  // 從選單再按一次 = 關閉（面板在頁面上或在浮動視窗裡都一樣）
   // 擴充功能自動打開（show）時，已經有面板就不動
   if (mode === 'show' && (window.__cdpFillPip || document.getElementById('cdp-fill'))) return;
   if (window.__cdpFillPip) { window.__cdpFillPip.close(); return; }
@@ -801,5 +789,5 @@ function cdpFill(mode) {
   });
 }
 root.__cdpFill = cdpFill;
-if (!root.__CDP_FILL_DEFINE_ONLY && !root.__CDP_FILL_TEST__) cdpFill('auto');   // 擴充功能：頁面載入就跑
+if (!root.__CDP_FILL_TEST__) cdpFill('auto');   // 擴充功能：頁面載入就跑
 })(typeof window !== 'undefined' ? window : globalThis);

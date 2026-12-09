@@ -13,7 +13,7 @@ panel.addEventListener('click', function () {
   chrome.scripting.executeScript({
     target: { tabId: tabId },
     world: 'MAIN',
-    func: function () { if (window.__cdpFill) window.__cdpFill('bookmark'); }
+    func: function () { if (window.__cdpFill) window.__cdpFill('toggle'); }
   }, function () { window.close(); });
 });
 Array.prototype.forEach.call(document.querySelectorAll('[data-url]'), function (b) {
@@ -35,3 +35,22 @@ chrome.storage.local.get('theme').then(function (o) {
     chrome.storage.local.set({ theme: cur });
   });
 });
+
+// 新版檢查：比對 GitHub 上的 manifest.json 版本；有新版就出現「有新版」，按了下載壓縮檔（解壓縮覆蓋同一個資料夾，再到 chrome://extensions 按 ↻）
+var REPO = 'Mux1r/tung-dr-helper', ZIP = 'https://github.com/' + REPO + '/releases/download/extension/tung-cdp-extension.zip';
+var mine = chrome.runtime.getManifest().version;
+document.getElementById('ver').textContent = 'v' + mine;
+function newer(a, b) {
+  a = a.split('.').map(Number); b = b.split('.').map(Number);
+  for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
+  return false;
+}
+fetch('https://raw.githubusercontent.com/' + REPO + '/main/app/extension/manifest.json', { cache: 'no-store' })
+  .then(function (r) { return r.json(); })
+  .then(function (m) {
+    if (!m.version || !newer(m.version, mine)) return;
+    var b = document.getElementById('upd');
+    document.getElementById('updText').textContent = '有新版 v' + m.version + '：下載';
+    b.hidden = false;
+    b.addEventListener('click', function () { chrome.tabs.create({ url: ZIP }); window.close(); });
+  }, function () { /* 連不上 GitHub 就不檢查 */ });

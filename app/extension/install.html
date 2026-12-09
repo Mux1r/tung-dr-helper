@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業填寫：安裝說明</title>
+<style>
+  /* 外觀比照童童醫師助手（作業填寫的顏色：粉紅） */
+  :root{--fg:#1B2230;--sub:#64708A;--bg:#F5F6F8;--card:#fff;--line:rgba(27,34,48,.10);--accent:#D9467E;--accent2:#F08A5D;--accfg:#fff}
+  @media (prefers-color-scheme: dark){:root{--fg:#EEF1F6;--sub:#9AA3B5;--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--accent:#F483B2;--accent2:#FDBA74;--accfg:#0B0C10}}
+  body{font:16px/1.75 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;color:var(--fg);background:var(--bg);max-width:1100px;margin:40px auto;padding:0 16px}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 60% at 15% 10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%),radial-gradient(50% 50% at 85% 80%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 65%)}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:.5px} h2{font-size:18px;margin:0 0 10px}
+  .sub{color:var(--sub)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin:16px 0;box-shadow:0 1px 2px rgba(20,30,60,.04),0 10px 30px -12px rgba(20,30,60,.12)}
+  .main{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin:16px 0}.two .card{margin:0;height:100%;box-sizing:border-box}
+  @media (max-width:860px){.two{grid-template-columns:1fr}}
+  ol{padding-left:22px;margin:0} li{margin:6px 0}
+  .lk{display:inline-block;padding:8px 20px;border:1.5px solid var(--accent);border-radius:999px;color:var(--accent);text-decoration:none;font-weight:500}
+  .lk.main{background:var(--accent);color:var(--accfg);font-weight:700}
+  .links{display:flex;gap:10px;flex-wrap:wrap}
+  button.cp{padding:2px 12px;font:inherit;font-size:13px;cursor:pointer;border:1.5px solid var(--accent);border-radius:999px;background:none;color:var(--accent)}
+  code{user-select:all;word-break:break-all;background:color-mix(in srgb,var(--accent) 8%,transparent);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<h1>作業填寫</h1>
+<div class="sub">Chrome 擴充功能：職涯作業系統（CDP）的臨床教學指導教學紀錄表（住診／門診）、mini-CEX、導師輔導紀錄表，打開表單即出現填寫面板。</div>
+
+<div class="two">
+<div class="card main">
+  <h2>安裝（僅需一次）</h2>
+  <ol>
+    <li>把下載的壓縮檔<b>解壓縮</b>到固定的資料夾（例如「文件\作業填寫」），之後不要移動或刪除。這頁就是資料夾裡的「install.html」。從童童醫師助手開啟本頁的，略過這步。</li>
+    <li>按 <button type="button" class="cp" id="extUrl">複製網址</button>，按 Ctrl+T 開新分頁，Ctrl+V、Enter，開啟 <b>chrome://extensions</b>（Chrome 不允許網頁直接開啟此頁）。</li>
+    <li>打開右上角的<b>「開發人員模式」</b>。</li>
+    <li>按 <button type="button" class="cp" id="extCopy">複製路徑</button>，再到擴充功能頁按左上角<b>「載入未封裝項目」</b>，在視窗上方路徑列按 Ctrl+V、Enter，再按「選擇資料夾」：<br><code id="extPath"></code></li>
+    <li>清單出現「作業填寫」即完成。點工具列的拼圖圖示，把它<b>釘選</b>到工具列。</li>
+  </ol>
+  <div class="sub" style="font-size:14px;margin-top:10px">Chrome 跳出「停用開發人員模式的擴充功能」時按<b>保留</b>（或直接關掉提示）。</div>
+</div>
+
+<div class="card">
+  <h2>更新</h2>
+  <ol>
+    <li>擴充功能選單出現「有新版」時，按它下載新的壓縮檔。</li>
+    <li>解壓縮到<b>同一個資料夾</b>，覆蓋舊檔。</li>
+    <li>到 chrome://extensions，按「作業填寫」上的重新整理（↻）。</li>
+  </ol>
+  <div class="sub" style="font-size:14px;margin-top:10px">設定（科室、職級、院內 AI 網址）和導師名單會保留，不用重填。</div>
+</div>
+</div>
+
+<div class="card">
+  <h2>使用</h2>
+  <ol>
+    <li>到職涯作業系統打開要填的表單，面板會自動出現在右下角。也可以按工具列的「作業填寫」圖示，選「打開／關閉填寫面板」。</li>
+    <li>第一次先填個人資訊（科室、職級），之後會記住。</li>
+    <li>第 1 步貼上病人資訊，按「院內 AI 產生」；或按「複製 AI 提示詞」貼到其他 AI，再把回覆的 JSON 貼到第 2 步。第一次使用院內 AI 時，需輸入一次空白資料網址。</li>
+    <li>第 3 步預覽可直接修改：綠色勾勾＝有資料，紅色驚嘆號＝缺資料。確認後按「確認無誤，填入」。</li>
+    <li>內容會保留到按「重置（換病人）」為止：同一位病人的紀錄表與 mini-CEX 共用，打開另一張直接到預覽。同一位病人每種表單只能填一份，重複時面板會提醒。</li>
+    <li>自己檢查一遍，<b>自己</b>按暫存或送出。</li>
+    <li>導師輔導紀錄表：輸入導師姓名查名單，填入導師代號和分機。找不到時會自動開啟 EIP「員工手機查詢」下載全院名單，完成後自動關閉。</li>
+  </ol>
+  <div class="sub" style="font-size:14px;margin-top:10px">已經有內容的欄位不會覆蓋；教師職級一律主治醫師。CDP 頁面每 10 秒會自動存回伺服器，按「填入」後內容即已送到 CDP。</div>
+</div>
+
+<div class="card">
+  <h2>網站</h2>
+  <div class="links">
+    <a class="lk main" href="https://cdp.sltung.com.tw/" target="_blank" rel="noopener">職涯作業系統</a>
+    <a class="lk" href="https://ms3.sltung.com.tw/" target="_blank" rel="noopener">院內信箱（登入驗證碼）</a>
+  </div>
+</div>
+
+<script>
+  // 這頁在擴充功能資料夾裡，用 file:// 打開：資料夾路徑就是這頁所在的位置
+  var extPath = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '').replace(/\//g, '\\');
+  document.getElementById('extPath').textContent = /^[A-Za-z]:/.test(extPath) ? extPath : '解壓縮後的資料夾';
+  function copy(id, text) {
+    var b = document.getElementById(id);
+    b.addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(text()).then(function () { b.textContent = '已複製'; }); });
+  }
+  copy('extUrl', function () { return 'chrome://extensions'; });
+  copy('extCopy', function () { return document.getElementById('extPath').textContent; });
+</script>
+</body>
+</html>
