@@ -228,6 +228,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gt{font-size:23px;font-weight:700;line-height:1.3;letter-spacing:.3px}
 .gbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;flex:none}.gbar i{display:block;height:100%;width:0;background:var(--accent);transition:width 300ms}
 .gd{font-size:16px;color:var(--ink);line-height:1.7;overflow:auto;min-height:0}
+.gchk{border-collapse:collapse;margin-top:4px;font-size:14px;line-height:1.5}.gchk td{padding:1px 8px 1px 0;border:0}.gchk td.ok{color:var(--ok);font-weight:700}.gchk td.no{color:var(--ink2)}
 .gd b{color:var(--ink);font-weight:700}.gd .ok{color:var(--ok)}.gd .bad{color:var(--bad)}.gd .warn{color:var(--warn)}
 .gmsg{font-size:15px;line-height:1.5;font-weight:500}.gmsg:empty{display:none}.gmsg.warn{color:var(--warn)}.gmsg.bad{color:var(--bad)}
 .gact{display:flex;gap:8px}.gact:empty{display:none}
@@ -518,9 +519,8 @@ function admView(step) {
              data: pt + (cur ? esc(cur.name) + '…' : '準備中…') + '<br>勿動滑鼠鍵盤' };
   }
   if (step === 1) {
-    var opts = main.querySelectorAll('[data-o]:checked').length;
     return { title: '貼上', msg: msg, primary: B('click:#admRun', '貼上', 'play'),
-      data: pt + esc(filled.join('、') || '無') + '；自動帶入 ' + opts + ' 項' +
+      data: pt + '<table class="gchk">' + Object.keys(names).map(function (k, i) { var on = (adm[k] || '').trim(); return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '">' + (on ? '✓' : '–') + '</td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : ''); }).join('') + '</table>' +
             (admDone ? '<br><span class="warn">已貼過，再貼會重複</span>' : ''),
       links: [L('edit', '編輯'), reread] };
   }
@@ -931,17 +931,15 @@ $('#admNext').onclick = function () {
   refreshPatient();
 };
 $('#admRun').onclick = function () {
-  askNotify();   // 要在按下的當下問（瀏覽器只允許使用者操作後馬上問通知權限）
-  // 不是在懸浮視窗裡按的：只打開懸浮視窗，要在懸浮視窗按「貼上」才開始
-  if (window.documentPictureInPicture && !guideFromPip) {
-    admSkip = true; autoPin(); setMsg($('#admMsg'), '請在懸浮視窗按「貼上」開始。', 'ok'); updateSteps(); return;
-  }
+  // 確認框跳在按下的那個視窗：在完整版面按的時候懸浮視窗才剛打開、沒被點過，Chrome 會直接略過它的確認框（等於按取消），看起來只重新讀取了病人
+  var dlg = guideFromPip && pip ? pip : window;
+  autoPin(); askNotify();   // 要在按下的當下開（瀏覽器只允許使用者操作後馬上開懸浮視窗、問通知權限）
   refreshPatient().then(function (pt) {   // 每次貼之前重讀，確定是現在畫面上的病人
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
     var filled = Object.keys(S.adm.fields).filter(function (k) { return adm[k].trim(); });
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有可貼上的內容', 'warn'); return; }
-    if (!win().confirm('確定貼到此病人的入院記錄？\n\n病人：' + pt.label + '\n有內容的欄位：' + (filled.map(function (k) { return S.adm.fields[k]; }).join('、') || '（無）') + '\n\n執行期間請勿操作滑鼠與鍵盤。不會按暫存或完成。')) return;
+    if (!dlg.confirm('確定貼到此病人的入院記錄？\n\n病人：' + pt.label + '\n有內容的欄位：' + (filled.map(function (k) { return S.adm.fields[k]; }).join('、') || '（無）') + '\n\n執行期間請勿操作滑鼠與鍵盤。不會按暫存或完成。')) return;
     admSteps = []; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
     setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
     startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
