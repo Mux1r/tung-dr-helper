@@ -301,7 +301,10 @@ else {
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
     # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
-    if ($exe) { Start-Process $exe "--app=$Url --window-size=460,680" } else { Start-Process $Url }
+    # 用獨立的 Chrome 設定檔開：每次都是新的 Chrome 程序，--window-size 一定生效（平常的 Chrome 開著時會被忽略）；
+    # 這個設定檔沒有平常 Chrome 的登入和擴充功能，童童醫師助手用不到
+    $profileDir = Join-Path $env:LOCALAPPDATA 'tung-dr-helper\chrome'
+    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$Url --window-size=460,680" } else { Start-Process $Url }
 }
 
 # 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
