@@ -312,12 +312,19 @@ function Invoke-Api($Ctx, [string]$Route) {
 }
 
 # ── 啟動 ──
-$probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $probe.Start(); $Port = $probe.LocalEndpoint.Port; $probe.Stop()
+# 固定 port：Chrome 的通知權限、懸浮視窗、主題和版面設定都是跟著網址（含 port）記的，port 每次不同就每次都要重設。
+# 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
-$HostOk = "127.0.0.1:$Port"
+$Port = 47616
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-$listener.Start()
+try { $listener.Start() } catch {
+    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $probe.Start(); $Port = $probe.LocalEndpoint.Port; $probe.Stop()
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add("http://127.0.0.1:$Port/")
+    $listener.Start()
+}
+$HostOk = "127.0.0.1:$Port"
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
 if ($NoBrowser) { Write-Host $Url }
@@ -328,7 +335,7 @@ else {
     # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
     # 用獨立的 Chrome 設定檔開：每次都是新的 Chrome 程序，--window-size 一定生效（平常的 Chrome 開著時會被忽略）；
     # 這個設定檔沒有平常 Chrome 的登入和擴充功能，童童醫師助手用不到
-    $profileDir = Join-Path $env:LOCALAPPDATA 'tung-dr-helper\chrome'
+    $profileDir = Join-Path $Dir 'data\chrome'   # 放在程式資料夾的 data\（不進 GitHub、更新不會蓋掉）
     if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$Url --window-size=460,680" } else { Start-Process $Url }
 }
 
