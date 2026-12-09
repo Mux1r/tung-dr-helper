@@ -228,6 +228,18 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 .gt{font-size:23px;font-weight:700;line-height:1.3;letter-spacing:.3px}
 .gbar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;flex:none}.gbar i{display:block;height:100%;width:0;background:var(--accent);transition:width 300ms}
 .gd{font-size:16px;color:var(--ink);line-height:1.7;overflow:auto;min-height:0}
+.gact.col{flex-direction:column}.gact .btn.gfull{width:100%;flex:none}
+.gsplit{display:grid;grid-template-columns:1fr 1.35fr;gap:8px}
+.gai{height:46px;border-radius:14px;border:0;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font:inherit;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer}
+.gai:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 24%,transparent)}.gai.on{background:var(--accent);color:var(--accfg)}
+.gseg{display:flex;align-items:stretch;height:46px;border:1.5px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:999px;padding:3px}
+.gseg button{flex:1;min-width:0;border:0;border-radius:999px;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;cursor:pointer}
+.gseg button:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}.gseg button.on{background:var(--accent);color:var(--accfg);font-weight:700}
+.gseg .gsep{align-self:center;color:var(--ink2);font-size:15px;padding:0 1px}
+.gai:disabled,.gseg button:disabled{opacity:.45;cursor:default}
+.gtbl{display:flex;align-items:flex-start;gap:6px}.gtbl table{flex:1}
+.gedit{flex:none;border:0;background:none;color:var(--ink2);font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;cursor:pointer;margin-top:2px}
+.gedit:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .gpt{display:flex;align-items:center;gap:6px}.gpt .gre{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border:0;background:none;color:var(--ink2);cursor:pointer;border-radius:8px}.gpt .gre:hover{color:var(--accent);background:var(--glass2,rgba(127,127,127,.12))}
 .gchk td svg.i{width:15px;height:15px;stroke-width:2.6;vertical-align:-2px}
 .gchk{border-collapse:collapse;margin-top:4px;font-size:14px;line-height:1.5}.gchk td{padding:1px 8px 1px 0;border:0}.gchk td.ok{color:var(--ok);font-weight:700}.gchk td.no{color:var(--ink2)}
@@ -523,16 +535,21 @@ function admView(step) {
       var on = (adm[k] || '').trim();
       return (i % 2 ? '' : '<tr>') + '<td class="' + (on ? 'ok' : 'no') + '"><svg class="i"><use href="#' + (on ? 'check' : 'dash') + '"/></svg></td><td>' + esc(names[k]) + '</td>' + (i % 2 ? '</tr>' : '');
     }).join('');
-    // 主按鈕看進度：還沒有內容 → 院內 AI（收集過、等匯入 → 匯入）；有內容 → 貼上
-    var bAi = B('click:#admAi', '院內 AI', 'spark'), bCol = B('click:#admCollect', '收集', 'search'), bImp = B('click:#admImport', '匯入', 'clipplus');
-    var ready = admTouched();
-    var reread = '<button class="ib gre" data-act="click:#ptRefresh" title="重新讀取病人" aria-label="重新讀取病人"' + ($('#ptRefresh').disabled ? ' disabled' : '') + '><svg class="i"><use href="#refresh"/></svg></button>';
-    return { title: '填寫與貼上', msg: msg,
-      primary: ready ? B('click:#admRun', '貼上', 'play') : admCollected ? bImp : bAi,
-      secondary: ready ? [bAi, bCol, bImp] : admCollected ? [bAi, bCol] : [bCol, bImp],
-      data: '<div class="gpt">' + who + reread + '</div><table class="gchk">' + rows + '</table>', links: [L('edit', '編輯')] };
-  }
-  var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
+    // 兩種產生方式用外觀區分：院內 AI 一顆實心（一次完成）；收集 › 匯入 連在一起的膠囊（兩步、用其他 AI）。有內容才出現大的「貼上」
+    var ready = admTouched(), dis = function (id) { return $(id).disabled ? ' disabled' : ''; };
+    var ico = function (n) { return '<svg class="i"><use href="#' + n + '"/></svg>'; };
+    var hotAi = !ready && !admCollected, hotImp = !ready && admCollected;
+    var act = '<div class="gsplit">' +
+      '<button class="gai' + (hotAi ? ' on hot' : '') + '" data-act="click:#admAi" title="院內 AI 產生並自動匯入"' + dis('#admAi') + '>' + ico('spark') + '院內 AI</button>' +
+      '<div class="gseg" title="收集病人資料貼給其他 AI，複製回覆後匯入">' +
+        '<button data-act="click:#admCollect"' + dis('#admCollect') + '>' + ico('search') + '收集</button><span class="gsep">›</span>' +
+        '<button' + (hotImp ? ' class="on hot"' : '') + ' data-act="click:#admImport"' + dis('#admImport') + '>' + ico('clipplus') + '匯入</button></div></div>' +
+      (ready ? '<button class="btn hot gfull" data-act="click:#admRun"' + dis('#admRun') + '>' + ico('play') + '<span class="bl">貼上</span></button>' : '');
+    var reread = '<button class="ib gre" data-act="click:#ptRefresh" title="重新讀取病人" aria-label="重新讀取病人"' + dis('#ptRefresh') + '>' + ico('refresh') + '</button>';
+    return { title: '填寫與貼上', msg: msg, actHtml: act,
+      data: '<div class="gpt">' + who + reread + '</div><div class="gtbl"><table class="gchk">' + rows + '</table>' +
+            '<button class="gedit" data-act="edit" title="在完整版面逐欄編輯">' + ico('pen') + '編輯</button></div>' };
+  }  var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
   return { title: '檢查後暫存', primary: B('click:#admNext', '下一位', 'refresh'),
            data: pt + '<span class="ok">完成 ' + ok + ' 項</span>' + (fail.length ? '　<span class="bad">須手動處理：' + esc(fail.map(function (s) { return s.name; }).join('、')) + '</span>' : ''), links: [L('edit', '明細')] };
 }function otNat() {
@@ -603,8 +620,8 @@ function renderGuide() {
     q('bar').hidden = m.bar == null; q('bar').firstChild.style.width = Math.round((m.bar || 0) * 100) + '%';
     put(q('data'), m.data || '');
     put(q('msg'), m.msg ? m.msg.text : '', true); q('msg').className = 'gmsg ' + (m.msg ? m.msg.cls : '');
-    q('act').classList.toggle('many', !!(m.secondary && m.secondary.length && m.primary));
-    put(q('act'), (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
+    q('act').classList.toggle('many', !!(m.secondary && m.secondary.length && m.primary)); q('act').classList.toggle('col', !!m.actHtml);
+    put(q('act'), m.actHtml || (m.secondary || []).map(function (b) { return btnHtml(b, 'btn2'); }).join('') + (m.primary ? btnHtml(m.primary, 'btn hot') : ''));
     put(q('links'), (m.links || []).map(function (l) { return '<button data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>'; }).join(''));
   }); });
 }
