@@ -10,6 +10,95 @@ param([switch]$NoBrowser)   # 測試用：不開瀏覽器，只在主控台印�
 $ErrorActionPreference = 'Stop'
 $Dir = Split-Path -Parent $PSScriptRoot
 Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
+# 把童童醫師助手的主視窗叫到最前面（從懸浮視窗回來時）。伺服器在背景，Windows 不讓它直接搶前景，借目前前景視窗的輸入佇列切過去
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class AppFront {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  public static bool Front(string title) {
+    IntPtr h = FindWindow("Chrome_WidgetWin_1", title);
+    if (h == IntPtr.Zero) return false;
+    if (IsIconic(h)) ShowWindow(h, 9);
+    IntPtr fg = GetForegroundWindow(); uint pid; uint fgT = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid), me = GetCurrentThreadId();
+    bool att = fgT != 0 && fgT != me && AttachThreadInput(me, fgT, true);
+    try { BringWindowToTop(h); SetForegroundWindow(h); } finally { if (att) AttachThreadInput(me, fgT, false); }
+    return GetForegroundWindow() == h;
+  }
+  // 懸浮視窗（Chrome 子母畫面）改大小：Chrome 常沿用上次的大小，不照網頁要求的。
+  // 找童童醫師助手那個 Chrome（pid）底下、永遠在最上層的可見視窗，就是懸浮視窗（標題跟主視窗一樣，不能用標題分）
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [StructLayout(LayoutKind.Sequential)] struct MONINFO { public int cb; public RECT mon, work; public uint flags; }
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONINFO i);
+  // 直接設成 w×h（實際像素，含外框）：重複呼叫結果一樣（以前用「差多少補多少」，量到舊大小會補兩次，視窗縮到不見）。
+  // 右下角對齊原本的位置，但一定留在螢幕工作區內
+  public static string Resize(uint chromePid, int w, int h) {
+    string res = "notfound";
+    if (w < 200) w = 200; if (h < 100) h = 100;
+    EnumWindows((hw, l) => {
+      uint pid; GetWindowThreadProcessId(hw, out pid);
+      if (pid != chromePid || !IsWindowVisible(hw)) return true;
+      var c = new System.Text.StringBuilder(64); GetClassName(hw, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
+      if ((GetWindowLong(hw, -20) & 0x8) == 0) return true;   // GWL_EXSTYLE 沒有 WS_EX_TOPMOST = 不是懸浮視窗
+      RECT r; GetWindowRect(hw, out r);
+      var mi = new MONINFO(); mi.cb = Marshal.SizeOf(mi); GetMonitorInfo(MonitorFromWindow(hw, 2), ref mi);   // MONITOR_DEFAULTTONEAREST
+      int right = Math.Min(Math.Max(r.R, mi.work.L + w), mi.work.R), bottom = Math.Min(Math.Max(r.B, mi.work.T + h), mi.work.B);
+      if (r.R - r.L < 50 || r.B - r.T < 50) { right = mi.work.R - 16; bottom = mi.work.B - 16; }   // 之前被縮壞的：放回右下角
+      SetWindowPos(hw, IntPtr.Zero, right - w, bottom - h, w, h, 0x0014);   // SWP_NOZORDER | SWP_NOACTIVATE
+      res = w + "x" + h + " @" + (right - w) + "," + (bottom - h); return false;
+    }, IntPtr.Zero);
+    return res;
+  }
+}
+// 執行中按 Esc 暫停：全域鍵盤攔截（只在有工作在跑時攔 Esc，其他鍵都不擋），只認實體鍵盤按的 Esc，不認程式送的（貼上時程式自己也會送 Esc 關視窗）
+public static class EscWatch {
+  public static volatile string ControlFile = null;   // 有值 = 有工作在跑，按 Esc 就把它寫成 pause
+  public static string LogFile = null;   // 記下偵測到的 Esc（查「按了沒反應」用）
+  static void Note(string s) { try { if (LogFile != null) System.IO.File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  Esc：" + s + Environment.NewLine); } catch { } }
+  delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc f, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint t; public int x, y; }
+  static HookProc proc; static IntPtr hook;
+  public static void Start() {
+    if (proc != null) return;
+    proc = OnKey;
+    var th = new System.Threading.Thread(() => { hook = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0); MSG m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { } });
+    th.IsBackground = true; th.Start();
+  }
+  static IntPtr OnKey(int code, IntPtr w, IntPtr l) {
+    try {
+      if (code >= 0 && (int)w == 0x100) {   // WM_KEYDOWN
+        int vk = Marshal.ReadInt32(l), flags = Marshal.ReadInt32(l, 8);
+        string f = ControlFile;
+        if (vk == 0x1B && (flags & 0x10) == 0) Note(f == null ? "沒有工作在跑，不處理" : "暫停（控制檔原本是 " + System.IO.File.ReadAllText(f).Trim() + "）");
+        if (vk == 0x1B && (flags & 0x10) == 0 && f != null) {   // VK_ESCAPE，不是 LLKHF_INJECTED
+          if (System.IO.File.ReadAllText(f).Trim() == "run") System.IO.File.WriteAllText(f, "pause");
+          return (IntPtr)1;   // 這個 Esc 不傳給住院醫囑系統（不然會關掉正在處理的視窗）
+        }
+      }
+    } catch { }
+    return CallNextHookEx(hook, code, w, l);
+  }
+}
+'@
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
 . (Join-Path $Dir 'lib\genlab.ps1')
@@ -43,8 +132,9 @@ function Start-Task([string]$Name, [string]$Script, [string]$ArgLine) {
     $psi.Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $Dir $Script)`" $ArgLine -WorkDir `"$WorkDir`" -SettingsB64 $b64"
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $script:Task = @{ Name = $Name; Proc = [System.Diagnostics.Process]::Start($psi) }
+    [EscWatch]::ControlFile = $ControlFile
 }
-function Test-TaskRunning { $Task -and -not $Task.Proc.HasExited }
+function Test-TaskRunning { $r = $Task -and -not $Task.Proc.HasExited; if (-not $r) { [EscWatch]::ControlFile = $null }; $r }
 # 從 run.log 第 Pos 個位元組起讀新的完整行；順便把班表存進記憶體（匯出用）
 function Read-TaskLines([long]$Pos) {
     $lines = @(); $new = $Pos
@@ -207,9 +297,10 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'POST /api/ping' { return @{ ok = $true } }
         'GET /api/task' {
+            $script:CtlNow = try { ([IO.File]::ReadAllText($ControlFile)).Trim() } catch { '' }
             $pos = 0L; [void][long]::TryParse($Ctx.Request.QueryString['pos'], [ref]$pos)
             $r = Read-TaskLines $pos
-            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); running = [bool](Test-TaskRunning); pos = $r.Pos; lines = @($r.Lines) }
+            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); running = [bool](Test-TaskRunning); ctl = $CtlNow; pos = $r.Pos; lines = @($r.Lines) }
         }
         'POST /api/task' {
             $b = Read-Body $Ctx
@@ -277,6 +368,13 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
+        'POST /api/pipsize' {
+            $b = Read-Body $Ctx; $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
+            if (-not $cp) { Write-ServerLog '懸浮視窗改大小：找不到童童醫師助手的 Chrome'; return @{ ok = $false; size = 'nochrome' } }
+            $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.w, [int]$b.h); Write-ServerLog "懸浮視窗改大小：$sz"
+            return @{ ok = $true; size = $sz }
+        }
+        'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
         'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }
@@ -287,12 +385,21 @@ function Invoke-Api($Ctx, [string]$Route) {
 }
 
 # ── 啟動 ──
-$probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $probe.Start(); $Port = $probe.LocalEndpoint.Port; $probe.Stop()
+# 固定 port：Chrome 的通知權限、懸浮視窗、主題和版面設定都是跟著網址（含 port）記的，port 每次不同就每次都要重設。
+# 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
-$HostOk = "127.0.0.1:$Port"
+$ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
+[EscWatch]::LogFile = Join-Path $env:TEMP '童童醫師助手.log'; [EscWatch]::Start()
+$Port = 47616
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-$listener.Start()
+try { $listener.Start() } catch {
+    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $probe.Start(); $Port = $probe.LocalEndpoint.Port; $probe.Stop()
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add("http://127.0.0.1:$Port/")
+    $listener.Start()
+}
+$HostOk = "127.0.0.1:$Port"
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
 if ($NoBrowser) { Write-Host $Url }
@@ -301,7 +408,10 @@ else {
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
     # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
-    if ($exe) { Start-Process $exe "--app=$Url --window-size=460,680" } else { Start-Process $Url }
+    # 用獨立的 Chrome 設定檔開：每次都是新的 Chrome 程序，--window-size 一定生效（平常的 Chrome 開著時會被忽略）；
+    # 這個設定檔沒有平常 Chrome 的登入和擴充功能，童童醫師助手用不到
+    $profileDir = $ChromeProfile   # 放在程式資料夾的 data\（不進 GitHub、更新不會蓋掉）
+    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$Url --window-size=460,680" } else { Start-Process $Url }
 }
 
 # 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
