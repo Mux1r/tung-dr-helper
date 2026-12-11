@@ -20,12 +20,13 @@ jobs:
         run: |
           VER=$(jq -r .version app/extension/manifest.json)
           echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "{\"zip\": true, \"version\": \"$VER\"}" > app/extension/release.json   # 壓縮檔才有：選單看到它才顯示「有新版：下載」
           cd app/extension && zip -r -X "$GITHUB_WORKSPACE/tung-cdp-extension.zip" . -x '.*'
       - name: 上傳到 Release「extension」
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="作業填寫 v$VER。下載 tung-cdp-extension.zip，解壓縮後打開裡面的 install.html 照步驟安裝；更新時解壓縮覆蓋同一個資料夾，再按擴充功能選單的「重新載入」。"
+          NOTES="作業填寫 v$VER。下載 tung-cdp-extension.zip，解壓縮後打開裡面的 install.html 照步驟安裝；更新時解壓縮覆蓋同一個資料夾，幾分鐘內會自動套用（也可以按擴充功能選單的「重新載入」立即套用）。"
           if gh release view extension >/dev/null 2>&1; then
             gh release edit extension --title "作業填寫 v$VER" --notes "$NOTES" --latest=false
           else

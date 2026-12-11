@@ -36,7 +36,10 @@ chrome.storage.local.get('theme').then(function (o) {
   });
 });
 
-// 新版檢查：比對 GitHub 上的 manifest.json 版本；有新版就出現「有新版」，按了下載壓縮檔（解壓縮覆蓋同一個資料夾，再按選單的「重新載入」）
+// 更新有兩種來源：
+//   1. 資料夾的檔案已經換新（童童醫師助手自動更新 app\extension，或自己解壓縮覆蓋）→ 背景會自己重新載入；選單也直接出現「重新載入」
+//   2. 用壓縮檔裝的（資料夾裡有 GitHub Actions 打包時放的 release.json）→ GitHub 上有新版時出現「有新版：下載」
+//      童童醫師助手的資料夾沒有 release.json，不顯示下載（檔案由童童醫師助手更新）
 var REPO = 'Mux1r/tung-dr-helper', ZIP = 'https://github.com/' + REPO + '/releases/download/extension/tung-cdp-extension.zip';
 var mine = chrome.runtime.getManifest().version;
 document.getElementById('ver').textContent = 'v' + mine;
@@ -45,22 +48,21 @@ function newer(a, b) {
   for (var i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
   return false;
 }
-fetch('https://raw.githubusercontent.com/' + REPO + '/main/app/extension/manifest.json', { cache: 'no-store' })
-  .then(function (r) { return r.json(); })
-  .then(function (m) {
-    if (!m.version || !newer(m.version, mine)) return;
-    var b = document.getElementById('upd');
-    document.getElementById('updText').textContent = '有新版 v' + m.version + '：下載';
-    b.hidden = false;
-    b.addEventListener('click', function () { chrome.storage.local.set({ updPending: m.version }); chrome.tabs.create({ url: ZIP }); window.close(); });
-  }, function () { /* 連不上 GitHub 就不檢查 */ });
-
-// 更新：按「有新版」下載後，選單出現「重新載入」；解壓縮覆蓋同一個資料夾後按它就套用新版（不用再到 chrome://extensions 按 ↻）
-chrome.storage.local.get('updPending').then(function (o) {
-  var want = o.updPending;
-  if (!want) return;
-  if (!newer(want, mine)) { chrome.storage.local.remove('updPending'); return; }   // 已經是新版了
-  document.getElementById('reloadText').firstChild.textContent = '重新載入（套用 v' + want + '）';
-  var r = document.getElementById('reload'); r.hidden = false;
-  r.addEventListener('click', function () { chrome.runtime.reload(); });   // 從資料夾重新讀檔；檔案還沒覆蓋的話版本不變，按鈕會留著
-});
+function getJson(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+getJson(chrome.runtime.getURL('manifest.json')).then(function (disk) {
+  if (newer(disk.version, mine)) {   // 檔案已換新、還沒套用
+    document.getElementById('reloadText').firstChild.textContent = '重新載入（套用 v' + disk.version + '）';
+    var r = document.getElementById('reload'); r.hidden = false;
+    r.addEventListener('click', function () { chrome.runtime.reload(); });
+    return;
+  }
+  return getJson(chrome.runtime.getURL('release.json')).then(function () {
+    return getJson('https://raw.githubusercontent.com/' + REPO + '/main/app/extension/manifest.json').then(function (m) {
+      if (!m.version || !newer(m.version, mine)) return;
+      var b = document.getElementById('upd');
+      document.getElementById('updText').textContent = '有新版 v' + m.version + '：下載';
+      b.hidden = false;
+      b.addEventListener('click', function () { chrome.tabs.create({ url: ZIP }); window.close(); });
+    });
+  });
+}).catch(function () { /* 沒有 release.json（童童醫師助手的資料夾）或連不上 GitHub：不顯示下載 */ });
