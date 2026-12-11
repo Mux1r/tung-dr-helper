@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="作業填寫 v$VER。下載 tung-cdp-extension.zip，解壓縮後打開裡面的 install.html 照步驟安裝；更新時解壓縮覆蓋同一個資料夾，再到 chrome://extensions 按重新整理。"
+          NOTES="作業填寫 v$VER。下載 tung-cdp-extension.zip，解壓縮後打開裡面的 install.html 照步驟安裝；更新時解壓縮覆蓋同一個資料夾，再按擴充功能選單的「重新載入」。"
           if gh release view extension >/dev/null 2>&1; then
             gh release edit extension --title "作業填寫 v$VER" --notes "$NOTES" --latest=false
           else

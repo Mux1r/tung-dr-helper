@@ -36,7 +36,7 @@ chrome.storage.local.get('theme').then(function (o) {
   });
 });
 
-// 新版檢查：比對 GitHub 上的 manifest.json 版本；有新版就出現「有新版」，按了下載壓縮檔（解壓縮覆蓋同一個資料夾，再到 chrome://extensions 按 ↻）
+// 新版檢查：比對 GitHub 上的 manifest.json 版本；有新版就出現「有新版」，按了下載壓縮檔（解壓縮覆蓋同一個資料夾，再按選單的「重新載入」）
 var REPO = 'Mux1r/tung-dr-helper', ZIP = 'https://github.com/' + REPO + '/releases/download/extension/tung-cdp-extension.zip';
 var mine = chrome.runtime.getManifest().version;
 document.getElementById('ver').textContent = 'v' + mine;
@@ -52,5 +52,15 @@ fetch('https://raw.githubusercontent.com/' + REPO + '/main/app/extension/manifes
     var b = document.getElementById('upd');
     document.getElementById('updText').textContent = '有新版 v' + m.version + '：下載';
     b.hidden = false;
-    b.addEventListener('click', function () { chrome.tabs.create({ url: ZIP }); window.close(); });
+    b.addEventListener('click', function () { chrome.storage.local.set({ updPending: m.version }); chrome.tabs.create({ url: ZIP }); window.close(); });
   }, function () { /* 連不上 GitHub 就不檢查 */ });
+
+// 更新：按「有新版」下載後，選單出現「重新載入」；解壓縮覆蓋同一個資料夾後按它就套用新版（不用再到 chrome://extensions 按 ↻）
+chrome.storage.local.get('updPending').then(function (o) {
+  var want = o.updPending;
+  if (!want) return;
+  if (!newer(want, mine)) { chrome.storage.local.remove('updPending'); return; }   // 已經是新版了
+  document.getElementById('reloadText').firstChild.textContent = '重新載入（套用 v' + want + '）';
+  var r = document.getElementById('reload'); r.hidden = false;
+  r.addEventListener('click', function () { chrome.runtime.reload(); });   // 從資料夾重新讀檔；檔案還沒覆蓋的話版本不變，按鈕會留著
+});

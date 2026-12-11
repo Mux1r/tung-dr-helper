@@ -631,21 +631,10 @@ function cdpFill(mode) {
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); if (cur === 3) preview(); });
   });
 
-  // 院內 AI 空白資料網址：不顯示在面板上（存在這台電腦的瀏覽器）；第一次按「院內 AI 產生」或雙擊左上角「作」時設定
-  function aiReady() { return !!genlabId(cfg.genlab); }
+  // 院內 AI：固定用這份空白資料（使用者指定，2026-12-11）；不顯示在面板上
+  var AI_URL = 'https://gmr.sltung.com.tw/genlab/?his_data_id=6b1585828ff56e5666c87900';
+  function aiReady() { return true; }
   function updateAi() { hot(); }
-  function setAi(then) {
-    var w = box.ownerDocument.defaultView || window;
-    var v = w.prompt('院內 AI 空白資料網址（沒有匯入任何病人資料的 GenLab 網址，只要設定一次；清空＝移除）', '');
-    if (v === null) return;
-    v = v.trim();
-    if (v && !genlabId(v)) { msg('網址裡找不到 his_data_id，沒有儲存。', true, 1); return; }
-    if (!v) { cfg.genlab = ''; saveCfg(cfg); updateAi(); msg('已移除院內 AI 設定。', false, 1); return; }
-    msg('確認中…', false, 1);
-    genlabCheck(genlabId(v)).then(function () { cfg.genlab = v; saveCfg(cfg); updateAi(); msg('院內 AI 已設定。', false, 1); if (then) then(); },
-                                  function (e) { msg(e.message, true, 1); });
-  }
-  $('[data-lg]').addEventListener('dblclick', function () { setAi(); });
   // ---------- 第 3 步：預覽（可編輯） ----------
   function dateVal(v) {
     var m = String(v || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
@@ -732,9 +721,8 @@ function cdpFill(mode) {
   $('[data-ai]').addEventListener('click', function () {
     var input = $('[data-in]').value.trim(), b = $('[data-ai]');
     if (!input) { msg('請先貼上病人資訊。', true, 1); return; }
-    if (!aiReady()) { setAi(function () { b.click(); }); return; }
     b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…', false, 1);
-    genlabRun(genlabId(cfg.genlab), prompt(kind, cfg), input).then(function (text) {
+    genlabRun(genlabId(AI_URL), prompt(kind, cfg), input).then(function (text) {
       var m = text.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
       $('[data-j]').value = m ? m[0] : text;
       msg('', false, 1); done(1, true, '院內 AI');
