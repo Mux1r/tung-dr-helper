@@ -30,6 +30,16 @@
   code.path{display:block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink);font-size:12.5px;word-break:break-all;user-select:all}
   .tip{margin-top:16px;font-size:12.5px;color:var(--ink2);text-align:center}
 
+  /* 步驟 2：開發人員模式開關微動畫 */
+  .dev-demo{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 14px;border-radius:11px;background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--ink2)}
+  .dev-right{display:inline-flex;align-items:center;gap:8px;position:relative}
+  .dev-sw{width:34px;height:18px;border-radius:999px;background:var(--line);position:relative;animation:swBg 3s infinite ease-in-out}
+  .dev-sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);animation:swKnob 3s infinite cubic-bezier(.4,0,.2,1)}
+  .dev-ring{position:absolute;right:5px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none;animation:swRing 3s infinite ease-out}
+  @keyframes swBg{0%,22%{background:var(--line)}34%,78%{background:var(--accent)}90%,100%{background:var(--line)}}
+  @keyframes swKnob{0%,22%{transform:translateX(0)}34%,78%{transform:translateX(16px)}90%,100%{transform:translateX(0)}}
+  @keyframes swRing{0%,24%{transform:scale(.5);opacity:0}30%{transform:scale(1);opacity:.75}44%,100%{transform:scale(1.55);opacity:0}}
+
   /* 拖曳安裝微動畫提示 */
   .demo{position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:14px;margin-top:14px;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
   .dbox{padding:10px 12px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:11.5px;color:var(--ink2);min-height:68px;display:flex;flex-direction:column;justify-content:space-between}
@@ -55,7 +65,7 @@
     68%,84%{opacity:1;transform:translateY(0)}
     95%,100%{opacity:0;transform:translateY(0)}
   }
-  @media (prefers-reduced-motion:reduce){.dfolder-ghost,.dbox.drop,.dcheck{animation:none}.dfolder-ghost{display:none}}
+  @media (prefers-reduced-motion:reduce){.dfolder-ghost,.dbox.drop,.dcheck,.dev-sw,.dev-sw::after,.dev-ring{animation:none}.dfolder-ghost,.dev-ring{display:none}}
 </style>
 </head>
 <body>
@@ -80,6 +90,14 @@
       <div class="body">
         <b>開啟右上角「開發人員模式」</b>
         <p>把擴充功能管理頁右上角的開關打開。</p>
+        <div class="dev-demo" aria-hidden="true">
+          <span style="font-weight:600">chrome://extensions</span>
+          <span class="dev-right">
+            <span>開發人員模式</span>
+            <span class="dev-sw"></span>
+            <span class="dev-ring"></span>
+          </span>
+        </div>
       </div>
     </div>
 
