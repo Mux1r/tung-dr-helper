@@ -373,6 +373,10 @@ function Open-Thing([string]$What) {
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
             Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://cdp.sltung.com.tw/`""
         }
+        'extension-folder' {   # 打開檔案總管並直接選取 extension 資料夾，方便使用者拖曳進 chrome://extensions 安裝
+            $extDir = Join-Path $Dir 'extension'
+            Start-Process explorer.exe "/select,`"$extDir`""
+        }
         'chrome-ext-tab' {   # 由 install.html 按鈕觸發：此時該 Chrome 已在最前景，直接送 Ctrl+T → chrome://extensions → Enter，並預先複製擴充資料夾路徑
             $extDir = Join-Path $Dir 'extension'
             [System.Windows.Forms.Clipboard]::SetText('chrome://extensions')

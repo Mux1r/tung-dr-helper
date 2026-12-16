@@ -58,8 +58,9 @@
       <div class="num">3</div>
       <div class="body">
         <b>載入擴充功能資料夾</b>
-        <p id="extCopyHint">複製下方路徑 → 點左上「<b>載入未封裝項目</b>」→ 貼上按 Enter → 選擇資料夾。</p>
+        <p id="extCopyHint">複製下方路徑 → 點左上「<b>載入未封裝項目</b>」→ 貼上按 Enter → 選擇資料夾（或直接把資料夾拖曳進擴充功能頁）。</p>
         <div class="row">
+          <button type="button" class="cp" id="extOpenDir" hidden>開啟資料夾（拖曳安裝）</button>
           <button type="button" class="cp soft" id="extCopy">複製路徑</button>
         </div>
         <code id="extPath"></code>
@@ -80,11 +81,26 @@
 
   var urlBtn = document.getElementById('extUrl');
   var cpBtn = document.getElementById('extCopy');
+  var dirBtn = document.getElementById('extOpenDir');
   if (tok && location.protocol === 'http:') {
     urlBtn.textContent = '一鍵開啟擴充功能頁';
     document.getElementById('extUrlHint').style.display = 'none';
-    document.getElementById('extCopyHint').innerHTML = '第 1 步已自動複製路徑：點左上「<b>載入未封裝項目</b>」→ 路徑列按 <b>Ctrl+V</b>、<b>Enter</b> → 選擇資料夾。';
-    cpBtn.textContent = '重新複製路徑';
+    document.getElementById('extCopyHint').innerHTML = '點下方按鈕打開資料夾，直接把已選取的 <b>extension</b> 資料夾<b>拖曳</b>進 <code>chrome://extensions</code> 頁面即可完成安裝。';
+    dirBtn.hidden = false;
+    document.getElementById('extPath').style.display = 'none';
+    dirBtn.addEventListener('click', function () {
+      var orig = dirBtn.textContent;
+      dirBtn.disabled = true; dirBtn.textContent = '開啟中…';
+      fetch('/api/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Token': tok },
+        body: JSON.stringify({ what: 'extension-folder' })
+      }).then(function () {
+        dirBtn.textContent = '✓ 已開啟資料夾'; dirBtn.classList.add('ok');
+        setTimeout(function () { dirBtn.textContent = orig; dirBtn.classList.remove('ok'); dirBtn.disabled = false; }, 2000);
+      }).catch(function () { dirBtn.disabled = false; dirBtn.textContent = orig; });
+    });
+    cpBtn.textContent = '改用複製路徑';
     urlBtn.addEventListener('click', function () {
       var orig = urlBtn.textContent;
       urlBtn.disabled = true; urlBtn.textContent = '開啟中…';
