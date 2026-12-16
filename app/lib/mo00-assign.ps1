@@ -287,19 +287,25 @@ function Invoke-Mo00Fill([string]$AppDir) {
     if ($alloc.toFillCount -eq 0) {
         return [ordered]@{ ok = $true; filled = 0; aborted = $false; message = '目前沒有需要新增填寫的病患列。' }
     }
-    $tasks = New-Object 'System.Collections.Generic.List[Mo00ResidentTool.FillTask]'
-    foreach ($row in $script:Mo00LastScan.Rows) {
-        if (-not [string]::IsNullOrWhiteSpace($row.AssignedR)) {
-            $t = New-Object Mo00ResidentTool.FillTask
-            $t.ClickX = $row.ClickX
-            $t.ClickY = $row.ClickY
-            $t.TextToFill = $row.AssignedR
-            $tasks.Add($t)
-        }
+    $targets = @($script:Mo00LastScan.Rows | Where-Object { -not [string]::IsNullOrWhiteSpace($_.AssignedR) })
+    if ($targets.Count -eq 0) {
+        return [ordered]@{ ok = $true; filled = 0; total = 0; aborted = $false; message = '目前沒有需要新增填寫的病患列。' }
     }
+    $rCodeMap = @{}
+    foreach ($r in $cfg.residents) { if ($r.name) { $rCodeMap[$r.name] = $r.code } }
+    $fresh = [Mo00ResidentTool.Win32Helper]::FindMo00Grid()
+    $dx = if ($fresh) { $fresh.FormLeft - $script:Mo00LastScan.GridInfo.FormLeft } else { 0 }
+    $dy = if ($fresh) { $fresh.FormTop  - $script:Mo00LastScan.GridInfo.FormTop  } else { 0 }
+    $mainHwnd = if ($fresh) { $fresh.MainHwnd } else { $script:Mo00LastScan.GridInfo.MainHwnd }
+
+    $xs = [int[]]@($targets | ForEach-Object { [int]($_.ClickX + $dx) })
+    $ys = [int[]]@($targets | ForEach-Object { [int]($_.ClickY + $dy) })
+    $vals = [string[]]@($targets | ForEach-Object {
+        if ($cfg.fillMode -eq 'code' -and $rCodeMap[$_.AssignedR]) { [string]$rCodeMap[$_.AssignedR] } else { [string]$_.AssignedR }
+    })
     $delay = if ($cfg.delayMs -and [int]$cfg.delayMs -ge 100) { [int]$cfg.delayMs } else { 320 }
     $aborted = $false
-    $filled = [Mo00ResidentTool.Win32Helper]::FillResidentNames($script:Mo00LastScan.GridInfo.MainHwnd, $tasks, $delay, [ref]$aborted)
-    $msg = if ($aborted) { "已按 ESC 中止（已完成 $filled / $($tasks.Count) 筆）" } else { "已完成自動填寫 $filled 筆！請回 MO00 畫面確認後再按「完成」存檔。" }
-    return [ordered]@{ ok = $true; filled = $filled; total = $tasks.Count; aborted = $aborted; message = $msg }
+    $filled = [Mo00ResidentTool.Win32Helper]::FillCells($mainHwnd, $xs, $ys, $vals, $delay, [ref]$aborted)
+    $msg = if ($aborted) { "已按 ESC 中止（已完成 $filled / $($targets.Count) 筆）" } else { "已完成自動填寫 $filled 筆！請回 MO00 畫面確認後再按「完成」存檔。" }
+    return [ordered]@{ ok = $true; filled = $filled; total = $targets.Count; aborted = $aborted; message = $msg }
 }
