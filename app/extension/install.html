@@ -31,16 +31,18 @@
   .tip{margin-top:16px;font-size:12.5px;color:var(--ink2);text-align:center}
 
   /* 步驟 2：模擬 Chrome 視窗往右上角拉近並點擊「開發人員模式」 */
-  .dev-stage{position:relative;margin-top:12px;height:112px;border-radius:11px;background:var(--bg);border:1px solid var(--line);overflow:hidden;user-select:none;pointer-events:none}
-  .dev-win{width:100%;height:100%;background:var(--surface);transform-origin:90% 24%;animation:camZoom 4.2s infinite cubic-bezier(.4,0,.2,1)}
-  .dev-bar{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--bg)}
-  .dev-dots{display:inline-flex;gap:4px}.dev-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
-  .dev-url{font-size:10px;color:var(--ink2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
-  .dev-right{display:inline-flex;align-items:center;gap:6px;position:relative;font-size:10px;color:var(--ink)}
+  .dev-stage{position:relative;margin-top:12px;height:118px;border-radius:11px;background:var(--bg);border:1px solid var(--line);overflow:hidden;user-select:none;pointer-events:none}
+  .dev-win{width:100%;height:100%;background:var(--surface);transform-origin:99% 6%;animation:camZoom 4.2s infinite cubic-bezier(.4,0,.2,1)}
+  .dev-bar{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--bg);gap:6px}
+  .dev-dots{display:inline-flex;gap:4px;flex:none}.dev-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+  .dev-url{font-size:10px;color:var(--ink2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 10px;white-space:nowrap}
+  .dev-right{display:inline-flex;align-items:center;gap:6px;position:relative;font-size:10px;color:var(--ink);white-space:nowrap;flex:none}
   .dev-sw{width:26px;height:14px;border-radius:999px;background:var(--line);position:relative;animation:swBg 4.2s infinite ease-in-out}
   .dev-sw::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;animation:swKnob 4.2s infinite cubic-bezier(.4,0,.2,1)}
+  .dev-sw.on{background:var(--accent);animation:none}
+  .dev-sw.on::after{transform:translateX(12px);animation:none}
   .dev-ring{position:absolute;right:4px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:1.8px solid var(--accent);opacity:0;animation:swRing 4.2s infinite ease-out}
-  .dev-cur{position:absolute;right:8px;top:8px;width:12px;height:12px;opacity:0;animation:curTap 4.2s infinite ease-in-out}
+  .dev-cur{position:absolute;right:6px;top:7px;width:12px;height:12px;opacity:0;animation:curTap 4.2s infinite ease-in-out}
   .dev-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px}
   .mcard{padding:7px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:6px}
   .mcard-ic{width:16px;height:16px;border-radius:4px;background:var(--line);flex:none}
@@ -49,38 +51,42 @@
   .mcard-ln i:last-child{width:62%;opacity:.65}
   @keyframes camZoom{
     0%,14%{transform:scale(1)}
-    32%,74%{transform:scale(1.68)}
+    32%,74%{transform:scale(1.62)}
     90%,100%{transform:scale(1)}
   }
   @keyframes swBg{0%,42%{background:var(--line)}52%,84%{background:var(--accent)}94%,100%{background:var(--line)}}
   @keyframes swKnob{0%,42%{transform:translateX(0)}52%,84%{transform:translateX(12px)}94%,100%{transform:translateX(0)}}
   @keyframes swRing{0%,44%{transform:scale(.4);opacity:0}50%{transform:scale(1);opacity:.85}64%,100%{transform:scale(1.65);opacity:0}}
   @keyframes curTap{
-    0%,24%{transform:translate(14px,14px);opacity:0}
+    0%,24%{transform:translate(12px,14px);opacity:0}
     36%{transform:translate(2px,3px);opacity:1}
     46%{transform:translate(0,1px) scale(.86);opacity:1}
     54%,70%{transform:translate(2px,3px) scale(1);opacity:1}
-    82%,100%{transform:translate(14px,14px);opacity:0}
+    82%,100%{transform:translate(12px,14px);opacity:0}
   }
 
-  /* 步驟 3：拖曳安裝微動畫（含模擬 chrome://extensions 卡片） */
-  .demo{position:relative;display:grid;grid-template-columns:1fr 1.35fr;gap:14px;margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden;user-select:none;pointer-events:none}
-  .dbox{padding:9px 11px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:11px;color:var(--ink2);min-height:84px;display:flex;flex-direction:column;justify-content:space-between}
-  .dbox.drop{position:relative;padding:0;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));overflow:hidden;animation:dropGlow 3.4s infinite ease-in-out}
-  .dbox .dt{font-size:10.5px;font-weight:600;color:var(--ink2)}
-  .dmini-bar{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-bottom:1px solid var(--line);background:var(--bg);font-size:9.5px;color:var(--ink2)}
-  .dmini-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
-  .dbox.drop .mcard{padding:5px 6px}
-  .dbox.drop .mcard-ic{width:12px;height:12px}
+  /* 步驟 3：拖曳安裝微動畫（與步驟 2 相同規格的迷你 Chrome 視窗） */
+  .demo{position:relative;display:grid;grid-template-columns:138px 1fr;gap:12px;margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden;user-select:none;pointer-events:none}
+  .dexp{border-radius:9px;background:var(--surface);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+  .dexp-bar{display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-bottom:1px solid var(--line);background:var(--bg);font-size:10px;font-weight:600;color:var(--ink2)}
+  .dexp-bd{flex:1;padding:12px 10px;display:flex;align-items:center}
+  .dchr{position:relative;border-radius:9px;background:var(--surface);border:1.5px dashed color-mix(in srgb,var(--accent) 42%,var(--line));overflow:hidden;animation:dropGlow 3.4s infinite ease-in-out}
+  .dchr .dev-bar{height:24px;padding:0 8px}
+  .dchr .dev-url{font-size:9px;padding:1px 7px}
+  .dchr .dev-right{font-size:9px;gap:4px}
+  .dchr .dev-sw{width:22px;height:12px}
+  .dchr .dev-sw::after{width:8px;height:8px}
+  .dchr .dev-sw.on::after{transform:translateX(10px)}
+  .dchr .dev-cards{grid-template-columns:1fr 1fr;gap:7px;padding:9px 10px}
   .dfolder{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;background:var(--soft);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));color:var(--accent);font-size:11.5px;font-weight:600;width:max-content}
-  .dfolder-ghost{position:absolute;left:22px;top:48px;z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.14);animation:dragMove 3.4s infinite cubic-bezier(.4,0,.2,1)}
-  .doverlay{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 14%,var(--surface));font-size:11.5px;font-weight:700;color:var(--ok);opacity:0;animation:checkPop 3.4s infinite ease-in-out}
+  .dfolder-ghost{position:absolute;left:22px;top:52px;z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.14);animation:dragMove 3.4s infinite cubic-bezier(.4,0,.2,1)}
+  .doverlay{position:absolute;inset:24px 0 0 0;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 15%,var(--surface));font-size:11.5px;font-weight:700;color:var(--ok);opacity:0;animation:checkPop 3.4s infinite ease-in-out}
   @keyframes dragMove{
     0%,12%{transform:translate(0,0) scale(1);opacity:0}
     18%{transform:translate(0,0) scale(1.03);opacity:1}
-    54%{transform:translate(205px,-4px) scale(1.03);opacity:1}
-    66%{transform:translate(205px,-4px) scale(.92);opacity:0}
-    100%{transform:translate(205px,-4px) scale(.92);opacity:0}
+    54%{transform:translate(205px,4px) scale(1.03);opacity:1}
+    66%{transform:translate(205px,4px) scale(.92);opacity:0}
+    100%{transform:translate(205px,4px) scale(.92);opacity:0}
   }
   @keyframes dropGlow{
     0%,42%{border-color:color-mix(in srgb,var(--accent) 42%,var(--line))}
@@ -92,7 +98,7 @@
     66%,84%{opacity:1}
     94%,100%{opacity:0}
   }
-  @media (prefers-reduced-motion:reduce){.dfolder-ghost,.dbox.drop,.doverlay,.dev-win,.dev-sw,.dev-sw::after,.dev-ring,.dev-cur{animation:none}.dfolder-ghost,.dev-ring,.dev-cur{display:none}}
+  @media (prefers-reduced-motion:reduce){.dfolder-ghost,.dchr,.doverlay,.dev-win,.dev-sw,.dev-sw::after,.dev-ring,.dev-cur{animation:none}.dfolder-ghost,.dev-ring,.dev-cur{display:none}}
 </style>
 </head>
 <body>
@@ -149,13 +155,19 @@
           <button type="button" class="cp soft" id="extCopy">複製路徑</button>
         </div>
         <div class="demo" aria-hidden="true">
-          <div class="dbox">
-            <span class="dt">檔案總管</span>
-            <span class="dfolder">📁 extension</span>
+          <div class="dexp">
+            <div class="dexp-bar"><span class="dev-dots"><i></i><i></i></span><span>檔案總管</span></div>
+            <div class="dexp-bd"><span class="dfolder">📁 extension</span></div>
           </div>
-          <div class="dbox drop">
-            <div class="dmini-bar"><span>chrome://extensions</span><span style="color:var(--accent);font-weight:600">開發者 ON</span></div>
-            <div class="dmini-grid">
+          <div class="dchr">
+            <div class="dev-bar">
+              <span class="dev-dots"><i></i><i></i><i></i></span>
+              <span class="dev-url">chrome://extensions</span>
+              <span class="dev-right"><span class="dev-sw on"></span></span>
+            </div>
+            <div class="dev-cards">
+              <div class="mcard"><span class="mcard-ic"></span><span class="mcard-ln"><i></i><i></i></span></div>
+              <div class="mcard"><span class="mcard-ic"></span><span class="mcard-ln"><i></i><i></i></span></div>
               <div class="mcard"><span class="mcard-ic"></span><span class="mcard-ln"><i></i><i></i></span></div>
               <div class="mcard"><span class="mcard-ic"></span><span class="mcard-ln"><i></i><i></i></span></div>
             </div>
