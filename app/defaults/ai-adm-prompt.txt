@@ -263,8 +263,8 @@ PE：
       Septoplasty with turbinoplasty was planned for persistent nasal obstruction
       refractory to medical treatment.
 
-第五段｜收尾（固定一句）
-  Under the impression of {暫時診斷，不用 ICD-10 代碼}, he/she was admitted for
+第五段｜收尾（固定一句，必須獨立換段落，前空一行、首行四格縮排，不可接在第四段句尾）
+    Under the impression of {暫時診斷，不用 ICD-10 代碼}, he/she was admitted for
   further care／{surgery}.
 
 # 過去病史

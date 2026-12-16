@@ -641,8 +641,9 @@ function admView(step) {
             '<div class="gtools"><button class="gedit" data-act="edit" title="編輯（完整版面逐欄修改）" aria-label="編輯">' + ico('pen') + '</button>' +
             '<button class="gedit del" data-act="clear" title="清空所有欄位" aria-label="清空所有欄位"' + dis('#admNext') + '>' + ico('trash') + '</button></div></div>' };
   }  var ok = admSteps.filter(function (s) { return s.st === 'ok'; }).length, fail = admSteps.filter(function (s) { return s.st === 'fail'; });
+  var mrt = npMaritalBadge();
   return { title: '檢查後暫存', primary: B('click:#admNext', '下一位', 'refresh'),
-           data: pt + '<span class="ok">完成 ' + ok + ' 項</span>' + (fail.length ? '　<span class="bad">須手動處理：' + esc(fail.map(function (s) { return s.name; }).join('、')) + '</span>' : ''), links: [L('edit', '明細')] };
+           data: pt + (mrt ? '<div style="margin:2px 0 4px;font-weight:700;color:var(--accent)">' + esc(mrt) + '</div>' : '') + '<span class="ok">完成 ' + ok + ' 項</span>' + (fail.length ? '　<span class="bad">須手動處理：' + esc(fail.map(function (s) { return s.name; }).join('、')) + '</span>' : ''), links: [L('edit', '明細')] };
 }function otNat() {
   if (running) return taskName === '值班加班申請' && lastOt === 'Apply' ? 1 : 0;
   if (lastOt === 'Apply' && (otState === 'done' || otState === 'stopped')) return 2;
@@ -905,7 +906,15 @@ $('#schExport').onclick = function () { api('POST', '/api/schedule/export').then
 var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。已自動從 NPCLIENT 帶入職業、學歷、語言、居住狀況與菸酒檳榔；未滿 18 歲自動用兒科範本', ROS: '全選後覆蓋', PE: '已自動帶入 NP21 生命徵象，自空白的 Vital signs 行起覆蓋（不需再點旁邊的護理評估）', LAB: '接續於最後。已自動帶入 HIS Bridge 整理好的近 60 天 Lab 與影像／病理報告（不需再點旁邊的檢驗／檢查按鈕）', DX: '接續於最後', PLAN: '全選後覆蓋' };
 var ADM_OPTS = [['DrugImport', '用藥紀錄：匯入雲端藥歷', true], ['NurseVitals', 'PE：改點院內護理評估帶入 v/s', false], ['Nutrition', '營養風險：五項勾「否」', true], ['LabImport', '改點院內近期檢驗結果（兩個月內）', false], ['ReportImport', '改點院內近期檢查報告（一個月內）', false], ['DifficultIntubation', 'PE：困難插管評估「不符合」', true]];
 var STEP = { running: ['進行中', '--mark'], ok: ['完成', '--ok'], fail: ['須手動處理', '--bad'], skip: ['略過', '--ink2'], wait: ['等待', '--ink2'] };
-var adm = {}, admCur = 'CC', patient = null, admSteps = [], admDone = false, admCollected = false, collectNow = '', collectNotes = [];
+var adm = {}, admCur = 'CC', patient = null, admSteps = [], admDone = false, admCollected = false, collectNow = '', collectNotes = [], admMeta = null;
+function npMaritalBadge() {
+  if (!admMeta) return '';
+  var parts = [];
+  if (admMeta.maritalStatus) parts.push('婚姻：' + admMeta.maritalStatus);
+  if (admMeta.residence) parts.push('居住：' + admMeta.residence);
+  if (admMeta.caregivers) parts.push('照顧者：' + admMeta.caregivers);
+  return parts.join(' · ');
+}
 function admReset() { Object.keys(S.adm.fields).forEach(function (k) { adm[k] = S.adm.defaults[k] || ''; }); }
 // 從現病史讀年齡（15-year-old、15 y/o、15 yo、15歲；幾個月／幾週／幾天大算 0 歲），讀不到回傳 null
 function piAge(t) {
@@ -1036,6 +1045,11 @@ $('#admAi').onclick = function () {
 var COLLECT_STEPS = [];
 function onCollectLine(type, p) {
   if (type === 'PLAN') COLLECT_STEPS = JSON.parse(p);
+  else if (type === 'META') {
+    try { admMeta = JSON.parse(p); } catch (e) {}
+    var mrt = npMaritalBadge();
+    if (mrt && patient) $('#ptState').innerHTML = '<i class="dot" style="color:var(--ok)"></i>住院醫囑系統已開啟入院記錄 · <b style="color:var(--accent)">' + esc(mrt) + '</b>';
+  }
   else if (type === 'ITEM') {
     var f = p.split('\t'), name = COLLECT_STEPS[+f[0]] || '';
     if (f[1] === 'running') collectNow = name + '…';
@@ -1060,7 +1074,7 @@ function onCollectLine(type, p) {
 renderPromptChecks();
 $('#admNext').onclick = function () {
   if (pip) { pip.close(); bringFront(); }
-  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; $('#admStepsCard').hidden = true; selectAdm('CC');
+  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; admMeta = null; $('#admStepsCard').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空（個人歷史恢復預設）。請於住院醫囑系統開啟下一位病人的入院記錄，填寫內容後按「貼到入院記錄」。');
   refreshPatient();
 };
@@ -1100,8 +1114,9 @@ function onAdmLine(type, p) {
     var bad = admSteps.filter(function (x) { return x.st === 'fail'; }).map(function (x) { return x.name; });
     if (p === 'error') { $('#admMsg').className = 'msg bad'; notify('入院記錄：執行失敗', $('#admMsg').textContent); }
     else if (p === 'done') {
-      admDone = true; setMsg($('#admMsg'), '完成。請於入院記錄檢查後自行按暫存或完成；下一位請按「下一位病人」。', 'ok');
-      notify('入院記錄：貼上完成', (bad.length ? '須手動處理：' + bad.join('、') + '。' : '') + '請填寫職業與家族史，檢查後自行暫存。');
+      var mrt = npMaritalBadge();
+      admDone = true; setMsg($('#admMsg'), '完成。已點擊家族樹' + (mrt ? '（' + mrt + '）' : '') + '，請於入院記錄檢查後自行按暫存或完成；下一位請按「下一位病人」。', 'ok');
+      notify('入院記錄：貼上完成', (mrt ? mrt + '。' : '') + (bad.length ? '須手動處理：' + bad.join('、') + '。' : '') + '已點擊家族樹，請檢查後自行暫存。');
     }
   }
 }

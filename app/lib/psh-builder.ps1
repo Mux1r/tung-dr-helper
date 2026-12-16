@@ -233,6 +233,16 @@ function Merge-PshIntoAdmissionNote([string]$NoteText, $Bundle, [string]$AppRoot
     if (-not $NoteText) { return $NoteText }
     $out = $NoteText
 
+    # 0. 現病史：確保最後一段「Under the impression」獨立換段落（前有空行 + 四格縮排）
+    $mPi = [regex]::Match($out, '(?ms)^現病史[：:][ \t]*\r?\n(.*?)(?=\r?\n(?:過去病史|個人歷史|ROS|PE|檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')
+    if ($mPi.Success) {
+        $piBody = $mPi.Groups[1].Value
+        $piFixed = [regex]::Replace($piBody, '(?i)([^\r\n])[ \t]+(Under\s+the\s+impression\b)', "`$1`r`n`r`n    `$2")
+        $piFixed = [regex]::Replace($piFixed, '(?im)^[ \t]*(Under\s+the\s+impression\b)', '    $1')
+        $piFixed = [regex]::Replace($piFixed, '(?i)([^\r\n])\r?\n([ \t]*Under\s+the\s+impression\b)', "`$1`r`n`r`n`$2")
+        $out = $out.Substring(0, $mPi.Groups[1].Index) + $piFixed + $out.Substring($mPi.Groups[1].Index + $mPi.Groups[1].Length)
+    }
+
     # 1. 個人歷史：套用 NPCLIENT 精準表單
     $aiPsh = ''
     $mPsh = [regex]::Match($out, '(?ms)^個人歷史[：:]\s*\r?\n(.*?)(?=\r?\n(?:ROS|PE|檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')

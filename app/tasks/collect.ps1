@@ -139,6 +139,15 @@ try {
         $summaryMsg = "護理評估 $($st.npAssessmentFields) 欄 / 手術 $($st.surgeries) / OS21 $($st.os21) / Lab $($st.labs) / 檢查影像病理 $($st.exams)"
         Step 0 ok $summaryMsg
         Log "HIS Bridge 完成（$($bundle.elapsedMs) ms）：$summaryMsg"
+        if ($bundle.npAssessment) {
+            $npMeta = [ordered]@{
+                chart         = $chartNo
+                maritalStatus = if ($bundle.npAssessment.maritalStatus) { [string]$bundle.npAssessment.maritalStatus } else { '' }
+                residence     = if ($bundle.npAssessment.residence)     { [string]$bundle.npAssessment.residence }     else { '' }
+                caregivers    = if ($bundle.npAssessment.caregivers)    { (@($bundle.npAssessment.caregivers) -join '、') } else { '' }
+            }
+            Emit 'META' (ConvertTo-Json -Compress -InputObject $npMeta)
+        }
         if ($GenLab) {
             Step 1 running
             Log "直連院內 GMR（/upload_his_data）生成入院病歷，約需 15–25 秒…"
