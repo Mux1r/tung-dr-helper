@@ -97,14 +97,16 @@ function Build-PshFromNp($Bundle, [string]$AiPshText = '', [string]$AppRoot = ''
     $hasAlc    = ($habits | Where-Object { $_ -eq '酒' -or $_ -match '酒' }).Count -gt 0
     $hasBetel  = ($habits | Where-Object { $_ -match '檳榔' }).Count -gt 0
     $hasDrug   = ($habits | Where-Object { $_ -match '藥癮' }).Count -gt 0
+    # NPCLIENT npoth (itm_cls=1110) 可能有手打用量備註
+    $npHabitNote = (@($habits | Where-Object { $_ -notin @('菸', '酒', '檳榔', '藥癮', '其他', '同住家人/照顧者有抽菸') }) -join '; ').Trim()
 
-    $aiSmoke = Extract-PshHabitDetail $AiPshText '(?i)(smoking|smoker|pack-?year|菸|抽菸)'
-    $aiAlc   = Extract-PshHabitDetail $AiPshText '(?i)(alcohol|drinking|酒)'
+    $aiSmoke = Extract-PshHabitDetail $AiPshText '(?i)(smoking|smoker|pack-?year|ppd|菸|抽菸)'
+    $aiAlc   = Extract-PshHabitDetail $AiPshText '(?i)(alcohol|drinking|beer|wine|whisky|酒)'
     $aiBetel = Extract-PshHabitDetail $AiPshText '(?i)(betel\s*nut|betelnut|檳榔)'
 
-    $smokeVal = if ($aiSmoke) { $aiSmoke } elseif ($hasSmoke) { 'yes' } elseif ($hasSecond) { 'denied (secondhand smoke at home)' } else { 'denied' }
-    $alcVal   = if ($aiAlc)   { $aiAlc }   elseif ($hasAlc)   { 'yes' } else { 'denied' }
-    $betelVal = if ($aiBetel) { $aiBetel } elseif ($hasBetel) { 'yes' } else { 'denied' }
+    $smokeVal = if ($aiSmoke) { $aiSmoke } elseif ($hasSmoke) { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } elseif ($hasSecond) { 'denied (secondhand smoke at home)' } else { 'denied' }
+    $alcVal   = if ($aiAlc)   { $aiAlc }   elseif ($hasAlc)   { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } else { 'denied' }
+    $betelVal = if ($aiBetel) { $aiBetel } elseif ($hasBetel) { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } else { 'denied' }
     $drugVal  = if ($hasDrug) { 'yes' } else { 'denied' }
 
     $tpl = $tpl -replace '(?m)^(\(4\)[ \t]*Smoking:[ \t]*)[^\r\n]*', "`${1}$smokeVal"

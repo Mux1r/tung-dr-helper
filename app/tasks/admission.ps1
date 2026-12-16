@@ -298,14 +298,17 @@ try {
             Log "⚠ PE 內容被系統改動且重新寫入失敗（$diff），請手動檢查 PE。"
         }
     }
-    $where = ''; try { $where = Set-AdmCaretForUser } catch {}
-    # 收尾：開護理紀錄（住院醫囑系統選單 Alt+V → N）
+    # 收尾：直接點擊「家族樹」按鈕，不跳回 Occupation、不開啟護理紀錄
     try {
-        Set-MoFront
-        if ($MoFrontOk) { Send-MoKeys '%v'; Start-Sleep -Milliseconds 500; Send-MoKeys 'n'; Log '已開啟護理紀錄（Alt+V、N）。' }
-        else { Log '⚠ 住院醫囑系統叫不到最前面，未開啟護理紀錄，請手動按 Alt+V、N。' }
-    } catch { Log "⚠ 開啟護理紀錄失敗：$($_.Exception.Message)" }
-    Log "完成。$(if ($where) { "游標已停在$where，請填寫職業與家族史；" })檢查內容後自己按「暫存」或「完成」。"
+        if ($AdmSec.Contains('FH')) {
+            [void](Invoke-AdmButton 'FamilyTree')
+            Log '完成。已點擊「家族樹」，請完成家族史並確認內容後按「暫存」或「完成」。'
+        } else {
+            Log '完成。找不到家族歷史區段（未點家族樹），請檢查內容後按「暫存」或「完成」。'
+        }
+    } catch {
+        Log "⚠ 點擊家族樹失敗：$($_.Exception.Message)；請手動點家族樹並按「暫存」或「完成」。"
+    }
     Emit 'STATE' 'done'
 } catch {
     Log "✗ 錯誤：$($_.Exception.Message)"

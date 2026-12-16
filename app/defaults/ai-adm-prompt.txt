@@ -286,7 +286,9 @@ ENT 必列（有載者）：既往頭頸部手術與放射治療（部位、劑�
 須從【入院護理評估 (NPCLIENT)】與門急診 note 帶入對應欄位，其餘未記載項目維持預設值：
 - (2) Language：依 NP 語言勾選對應 [v]（預設 [v]國語）。
 - (3) Occupation：填入 NP 職業欄位（無則留空）。
-- (4) Smoking、(5) Alcohol、(6) Betelnut：有記載者寫出細節（pack-year、戒除時間或 yes）；
+- (4) Smoking、(5) Alcohol、(6) Betelnut：有記載者務必寫出用量、頻率、年數與戒除時間
+  （例：1 PPD for 20 years (20 pack-year), quitted 5 years ago；beer 2 bottles/week；
+  10 pieces/day for 10 years）；若僅記有使用但未載用量則寫 yes (amount/duration not specified)；
   無則填 denied。
 - (11) Education：依 NP 教育程度改勾對應 [v]（取消原預設之 [v]國中）。
 - (14) 社會：(1)居住狀況 依 NP 居住狀況改勾對應 [v]。

@@ -142,7 +142,7 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
             $w = [System.Windows.Automation.TreeWalker]::RawViewWalker
             $ch = $w.GetFirstChild($e); $edit = $null
             while ($ch) { if ($ch.Current.ClassName -eq 'TRichEdit') { $edit = $ch; break }; $ch = $w.GetNextSibling($ch) }
-            if ($edit) { $AdmSec[$k] = @{ Box = [IntPtr]$c.NativeWindowHandle; Edit = [IntPtr]$edit.Current.NativeWindowHandle } }
+            if ($edit -or $k -eq 'FH') { $AdmSec[$k] = @{ Box = [IntPtr]$c.NativeWindowHandle; Edit = $(if ($edit) { [IntPtr]$edit.Current.NativeWindowHandle } else { [IntPtr]::Zero }) } }
         }
     }
     # 家族史不貼東西（只在最後放游標），有時那段沒有文字框，缺了也照常進行
@@ -268,6 +268,7 @@ $script:AdmButtons = @{
     DifTub      = @{ Key = 'PE';  DesignW = 665; X = 511;   Y = 8; Popup = '困難插管' }       # 困難插管評估（sbDifTub：Left 280, Width 89；整排同樣右移 186.5）
     LabResults  = @{ Key = 'LAB'; DesignW = 669; X = 384.5; Y = 9; Popup = '重要檢驗資料' }   # 近期檢驗結果（sbLabRpt：Left 313, Width 143）
     Reports     = @{ Key = 'LAB'; DesignW = 669; X = 536.5; Y = 9; Popup = '檢查報告' }       # 近期檢查報告（sbExmRpt：Left 465, Width 143）
+    FamilyTree  = @{ Key = 'FH';  DesignW = 669; X = 224.5; Y = 9; Popup = '' }              # 家族樹（sbFamilyTree：Left 192, Width 65, Top 0, Height 18）
 }
 function Get-MoScrollBox { [IntPtr]([System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($MoAE::FromHandle($AdmSec.CC.Box)).Current.NativeWindowHandle) }
 # 把某一段捲到捲動框最上面（標題列和按鈕都看得到）
@@ -290,6 +291,7 @@ function Invoke-AdmButton([string]$Name) {
     $r = Get-AdmBoxRect $b.Key
     $scale = ($r.R - $r.L) / $b.DesignW
     Invoke-MoClick ([int]($r.L + $b.X * $scale)) ([int]($r.T + $b.Y * $scale))
+    if (-not $b.Popup) { return $true }
     $p = Wait-MoPopup $b.Popup 5
     if (-not $p) {
         foreach ($o in @(Get-MoPopups)) { [void][MoW32]::Front($o.H); Start-Sleep -Milliseconds 150; Send-MoKeys '{ESC}'; Start-Sleep -Milliseconds 300 }
