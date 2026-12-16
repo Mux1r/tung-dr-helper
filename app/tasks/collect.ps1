@@ -19,7 +19,7 @@ param(
     [switch]$GenLab,
     [string]$PromptName = 'AI_ADM',
     [string]$Chart = '',
-    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wbp005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net'),
+    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net'),
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = ''   # 童童醫師助手統一會傳，這支用不到
 )
@@ -119,7 +119,7 @@ try {
         }
         if (-not $bridgeOk) {
             if ($GenLab) {
-                throw $(if ($lastBridgeErr) { "HIS Bridge 擷取失敗：$lastBridgeErr" } else { '找不到運行中的 HIS Bridge（本機 127.0.0.1:8080 或 wbp005），請先啟動 HIS Bridge 後再試。' })
+                throw $(if ($lastBridgeErr) { "HIS Bridge 擷取失敗：$lastBridgeErr" } else { '找不到運行中的 HIS Bridge（本機 127.0.0.1:8080 或 wpb005），請先啟動 HIS Bridge 後再試。' })
             }
             Log '所有 HIS Bridge 節點皆無法連線，自動改用住院醫囑系統畫面擷取…'
         }
