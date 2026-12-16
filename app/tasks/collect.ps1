@@ -18,6 +18,8 @@ param(
     [string]$PromptFile = '',
     [switch]$GenLab,
     [string]$PromptName = 'AI_ADM',
+    [string]$Chart = '',
+    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wbp005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net'),
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = ''   # 童童醫師助手統一會傳，這支用不到
 )
@@ -70,6 +72,69 @@ function Get-AgeText([string]$Birth) {
 
 try {
     $prompt = if ($PromptFile -and (Test-Path $PromptFile)) { [IO.File]::ReadAllText($PromptFile, $Utf8) } else { '' }
+
+    # ── 優先走 HIS Bridge（純 DCOM 抓近 60 天 Lab + Image/病理 + 手術 + OS21 + NPCLIENT 護理評估）→ 直連 GMR ──
+    $chartNo = $Chart.Trim()
+    if (-not $chartNo) {
+        $frameProbe = $MoAE::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMosysfrm')))
+        if ($frameProbe) {
+            $ptProbe = Get-MoPatient $frameProbe
+            if ($ptProbe -and $ptProbe.Chart) { $chartNo = [string]$ptProbe.Chart }
+        }
+    }
+    $bridgeOk = $false
+    $bundle = $null
+    if ($chartNo -and $BridgeUrls -and $BridgeUrls.Count -gt 0) {
+        $StepsBridge = if ($GenLab) { @('HIS Bridge 擷取資料', '直連 GMR 生成') } else { @('HIS Bridge 擷取資料', '複製到剪貼簿') }
+        Emit 'PLAN' (ConvertTo-Json -Compress -InputObject $StepsBridge)
+        Emit 'STATE' 'running'
+        Step 0 running
+        foreach ($bUrl in $BridgeUrls) {
+            if (-not $bUrl) { continue }
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $req = [Net.HttpWebRequest]::Create("$($bUrl.TrimEnd('/'))/api/mo/admission-bundle?chart=$chartNo&days=60")
+                $req.Proxy = $null; $req.Timeout = 45000; $req.ReadWriteTimeout = 45000
+                Log "嘗試透過 HIS Bridge（$bUrl）擷取病歷號 $chartNo 近 60 天完整資料…"
+                $resp = $req.GetResponse()
+                $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                try { $bundle = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
+                if ($bundle -and $bundle.clinicalText) { $bridgeOk = $true; break }
+            } catch {
+                Log "HIS Bridge（$bUrl）無法連線，嘗試下一個節點…"
+            }
+        }
+        if (-not $bridgeOk) {
+            Log '所有 HIS Bridge 節點皆無法連線，自動改用住院醫囑系統畫面擷取…'
+        }
+    }
+
+    if ($bridgeOk) {
+        $st = $bundle.stats
+        $summaryMsg = "護理評估 $($st.npAssessmentFields) 欄 / 手術 $($st.surgeries) / OS21 $($st.os21) / Lab $($st.labs) / 檢查影像病理 $($st.exams)"
+        Step 0 ok $summaryMsg
+        Log "HIS Bridge 完成（$($bundle.elapsedMs) ms）：$summaryMsg"
+        if ($GenLab) {
+            Step 1 running
+            Log "直連院內 GMR（/upload_his_data）生成入院病歷，約需 15–25 秒…"
+            $res = Invoke-GenLabDirect ([string]$bundle.clinicalText) $PromptName $prompt
+            if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
+            [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
+            Step 1 ok "$($res.Length) 字"
+            Log "完成，院內 AI 已透過 HIS Bridge + GMR 產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
+            Emit 'STATE' 'done'
+            return
+        } else {
+            Step 1 running
+            $text = $prompt + [string]$bundle.clinicalText
+            [System.Windows.Forms.Clipboard]::SetText(($text -replace "`r?`n", "`r`n"))
+            Step 1 ok "$($text.Length) 字"
+            Log "完成，已複製提示詞與 HIS Bridge 完整資料（$($text.Length) 字）。"
+            Emit 'STATE' 'done'
+            return
+        }
+    }
+
     Emit 'PLAN' (ConvertTo-Json -Compress -InputObject $Steps)
     Emit 'STATE' 'running'
 

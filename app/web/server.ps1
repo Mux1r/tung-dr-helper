@@ -6,10 +6,27 @@
   網頁關掉（約 25 秒沒有心跳）而且沒有工作在跑，伺服器就自己結束、清掉暫存資料夾。
     powershell -STA -ExecutionPolicy Bypass -File web\server.ps1 [-NoBrowser]
 #>
-param([switch]$NoBrowser)   # 測試用：不開瀏覽器，只在主控台印網址
+param([switch]$NoBrowser, [switch]$TrayOnly)   # NoBrowser：測試用；TrayOnly：開機自啟僅常駐狀態欄不開視窗
 $ErrorActionPreference = 'Stop'
 $Dir = Split-Path -Parent $PSScriptRoot
-Add-Type -AssemblyName System.Windows.Forms   # 剪貼簿、訊息框
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing   # 剪貼簿、訊息框、系統匣圖示
+
+# 單一實體保護：若已在狀態欄常駐，直接喚醒已開的伺服器開啟視窗，不重複啟動
+$ActiveFile = Join-Path $env:TEMP '童童醫師助手-active.json'
+$TrayMutexCreated = $false
+$TrayMutex = New-Object System.Threading.Mutex($true, 'Local\TungDrHelper_Tray_v1', [ref]$TrayMutexCreated)
+if (-not $TrayMutexCreated) {
+    $TrayMutex.Dispose()
+    if (-not $TrayOnly -and (Test-Path $ActiveFile)) {
+        try {
+            $act = Get-Content $ActiveFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($act.port -and $act.token) {
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($act.port)/api/show" -Method Post -Headers @{ 'X-Token' = [string]$act.token } -Body '{}' -ContentType 'application/json' -TimeoutSec 3
+            }
+        } catch {}
+    }
+    return
+}
 # 把童童醫師助手的主視窗叫到最前面（從懸浮視窗回來時）。伺服器在背景，Windows 不讓它直接搶前景，借目前前景視窗的輸入佇列切過去
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -102,8 +119,29 @@ public static class EscWatch {
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
 . (Join-Path $Dir 'lib\genlab.ps1')
+. (Join-Path $Dir 'lib\mo00-assign.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
 $AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value
+
+# ── 開機自動啟動（HKCU Run，免管理員權限，靜默常駐於狀態欄） ──
+$BootRegPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$BootRegName = 'TungDrHelper'
+function Get-BootAutoStart {
+    try {
+        $v = (Get-ItemProperty -Path $BootRegPath -Name $BootRegName -ErrorAction SilentlyContinue).$BootRegName
+        return [bool](-not [string]::IsNullOrWhiteSpace([string]$v))
+    } catch { return $false }
+}
+function Set-BootAutoStart([bool]$Enable) {
+    if ($Enable) {
+        $vbs = Join-Path $Dir 'tray-launch.vbs'
+        $cmd = "wscript.exe `"$vbs`" -TrayOnly"
+        Set-ItemProperty -Path $BootRegPath -Name $BootRegName -Value $cmd
+    } else {
+        Remove-ItemProperty -Path $BootRegPath -Name $BootRegName -ErrorAction SilentlyContinue
+    }
+    return (Get-BootAutoStart)
+}
 
 # ── 多人共用：程式資料夾不留個人資料（跟桌面版同一套：暫存資料夾、關閉時刪掉） ──
 $WorkDir = Join-Path $env:TEMP "童童醫師助手-$PID"
@@ -291,9 +329,52 @@ function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
+                               bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
+        }
+        'POST /api/boot/auto' {
+            $on = [bool](Read-Body $Ctx).on
+            $res = Set-BootAutoStart $on
+            if ($script:TrayState) { $script:TrayState.BootChecked = $res }
+            return @{ ok = $true; bootAuto = $res }
+        }
+        'POST /api/show' {
+            $b = Read-Body $Ctx
+            $pg = if ($b -and $b.page) { [string]$b.page } else { '' }
+            Open-AppWindow $pg
+            return @{ ok = $true }
+        }
+        'POST /api/quit' {
+            $script:QuitRequested = $true
+            return @{ ok = $true }
+        }
+        # ── MO00 住院醫師自動掛名 ──
+        'GET /api/mo00/state' {
+            $cfg = Load-Mo00Config $Dir
+            $alloc = Build-Mo00Allocation $Dir
+            return [ordered]@{ ok = $true; config = $cfg; allocation = $alloc }
+        }
+        'POST /api/mo00/config' {
+            $b = Read-Body $Ctx
+            if (-not $b.vsGroups -or -not $b.residents) { throw '設定格式不完整' }
+            Save-Mo00Config $Dir $b
+            $alloc = Build-Mo00Allocation $Dir
+            return [ordered]@{ ok = $true; config = $b; allocation = $alloc }
+        }
+        'POST /api/mo00/reset' {
+            $def = Get-Mo00DefaultConfig $Dir
+            Save-Mo00Config $Dir $def
+            $alloc = Build-Mo00Allocation $Dir
+            return [ordered]@{ ok = $true; config = $def; allocation = $alloc }
+        }
+        'POST /api/mo00/scan' {
+            $alloc = Invoke-Mo00Scan $Dir
+            return [ordered]@{ ok = $true; allocation = $alloc }
+        }
+        'POST /api/mo00/fill' {
+            return (Invoke-Mo00Fill $Dir)
         }
         'POST /api/ping' { return @{ ok = $true } }
         'GET /api/task' {
@@ -330,16 +411,23 @@ function Invoke-Api($Ctx, [string]$Route) {
                     try { Start-Task '入院記錄' 'tasks\admission.ps1' "-DataFile `"$file`"" } catch { Remove-Item $file -Force -ErrorAction SilentlyContinue; throw }
                 }
                 'collect' {
-                    # 收集給 AI 的病人資料：提示詞由網頁組好傳來，工作完成時連同病人資料一起放進剪貼簿
+                    # 收集給 AI 的病人資料：提示詞由網頁組好傳來，優先透過 HIS Bridge 抓完整資料，失敗再退回 UI 自動化
                     $file = Join-Path $WorkDir 'collect-prompt.txt'
                     [IO.File]::WriteAllText($file, [string]$b.prompt, $Utf8)
-                    Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`""
+                    $chartArg = if ($b.chart) { " -Chart `"$([string]$b.chart)`"" } else { '' }
+                    Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`"$chartArg"
                 }
                 'genlab' {
-                    # 院內 AI：收集病人資料 → 匯入GMR → GenLab 產生入院病歷，完成時結果放進剪貼簿，網頁接著自動匯入
-                    $pt = @(Get-AdmPatients)[0]
-                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
-                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' '-GenLab'
+                    # 院內 AI：優先透過 HIS Bridge 抓完整資料（Lab+Image/病理+OR+OS21+護理評估）並直連 GMR 生成；HIS Bridge 未開才退回舊版流程
+                    $chartArg = ''
+                    if ($b.chart) { $chartArg = " -Chart `"$([string]$b.chart)`"" }
+                    $promptArg = ''
+                    if ($b.prompt) {
+                        $pf = Join-Path $WorkDir 'genlab-prompt.txt'
+                        [IO.File]::WriteAllText($pf, [string]$b.prompt, $Utf8)
+                        $promptArg = " -PromptFile `"$pf`""
+                    }
+                    Start-Task '院內 AI 產生' 'tasks\collect.ps1' "-GenLab$chartArg$promptArg"
                 }
                 default { throw '不認得的工作' }
             }
@@ -402,35 +490,119 @@ try { $listener.Start() } catch {
 $HostOk = "127.0.0.1:$Port"
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
-if ($NoBrowser) { Write-Host $Url }
-else {
+try { [IO.File]::WriteAllText($ActiveFile, (ConvertTo-Json -Compress @{ pid = $PID; port = $Port; token = $Token }), $Utf8) } catch {}
+
+function Open-AppWindow([string]$Page = '') {
+    $targetUrl = if ($Page) { "$Url#$Page" } else { $Url }
+    if (-not $Page -and [AppFront]::Front('童童醫師助手')) { return }
     $exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
-    # 預設開精簡版面（一步一顆按鈕），視窗小小的；網頁切到完整版面時會自己放大
-    # 用獨立的 Chrome 設定檔開：每次都是新的 Chrome 程序，--window-size 一定生效（平常的 Chrome 開著時會被忽略）；
-    # 這個設定檔沒有平常 Chrome 的登入和擴充功能，童童醫師助手用不到
-    $profileDir = $ChromeProfile   # 放在程式資料夾的 data\（不進 GitHub、更新不會蓋掉）
-    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$Url --window-size=460,680" } else { Start-Process $Url }
+    $profileDir = $ChromeProfile
+    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$targetUrl --window-size=960,740" } else { Start-Process $targetUrl }
 }
+
+# ── 系統匣（狀態欄）常駐圖示 ──
+$script:QuitRequested = $false
+$script:TrayIcon = $null
+$script:TrayBootMenuItem = $null
+$script:TrayRunspace = $null
+if (-not $NoBrowser) {
+    $script:TrayState = [hashtable]::Synchronized(@{
+        Quit = $false; OpenPage = $null; ToggleBoot = $false; BootChecked = (Get-BootAutoStart)
+        IconPath = (Join-Path $Dir 'app.ico')
+    })
+    $rs = [runspacefactory]::CreateRunspace()
+    $rs.ApartmentState = 'STA'
+    $rs.ThreadOptions = 'ReuseThread'
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable('TrayState', $script:TrayState)
+    $psTray = [powershell]::Create()
+    $psTray.Runspace = $rs
+    [void]$psTray.AddScript({
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $ni = New-Object System.Windows.Forms.NotifyIcon
+        $ni.Text = '童童醫師助手（點一下開啟）'
+        if (Test-Path $TrayState.IconPath) { $ni.Icon = New-Object System.Drawing.Icon $TrayState.IconPath }
+        else { $ni.Icon = [System.Drawing.SystemIcons]::Application }
+
+        $menu = New-Object System.Windows.Forms.ContextMenuStrip
+        $miOpen = $menu.Items.Add('開啟童童醫師助手')
+        $miOpen.Font = New-Object System.Drawing.Font($miOpen.Font, [System.Drawing.FontStyle]::Bold)
+        $miOpen.Add_Click({ $TrayState.OpenPage = '' })
+
+        [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+        $miWork = $menu.Items.Add('值班加班申請'); $miWork.Add_Click({ $TrayState.OpenPage = 'work' })
+        $miAdm  = $menu.Items.Add('入院記錄');     $miAdm.Add_Click({ $TrayState.OpenPage = 'adm' })
+        $miMo00 = $menu.Items.Add('住院醫師掛名 (MO00)'); $miMo00.Add_Click({ $TrayState.OpenPage = 'mo00' })
+        $miCdp  = $menu.Items.Add('作業填寫 (CDP)'); $miCdp.Add_Click({ $TrayState.OpenPage = 'cdp' })
+
+        [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+        $miBoot = New-Object System.Windows.Forms.ToolStripMenuItem '開機自動啟動'
+        $miBoot.CheckOnClick = $true
+        $miBoot.Checked = [bool]$TrayState.BootChecked
+        $miBoot.Add_Click({ $TrayState.BootChecked = $miBoot.Checked; $TrayState.ToggleBoot = $true })
+        [void]$menu.Items.Add($miBoot)
+
+        $miExit = $menu.Items.Add('結束童童醫師助手')
+        $miExit.Add_Click({ $TrayState.Quit = $true; [System.Windows.Forms.Application]::ExitThread() })
+
+        $ni.ContextMenuStrip = $menu
+        $ni.Add_MouseClick({
+            param($s, $e)
+            if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $TrayState.OpenPage = '' }
+        })
+        $ni.Visible = $true
+
+        $tmr = New-Object System.Windows.Forms.Timer
+        $tmr.Interval = 300
+        $tmr.Add_Tick({
+            if ($miBoot.Checked -ne [bool]$TrayState.BootChecked) { $miBoot.Checked = [bool]$TrayState.BootChecked }
+            if ($TrayState.Quit) { $tmr.Stop(); $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::ExitThread() }
+        })
+        $tmr.Start()
+        [System.Windows.Forms.Application]::Run()
+        $ni.Visible = $false; $ni.Dispose()
+    })
+    $script:TrayAsync = $psTray.BeginInvoke()
+    $script:TrayPs = $psTray
+    $script:TrayRunspace = $rs
+}
+
+if ($NoBrowser) { Write-Host $Url }
+elseif (-not $TrayOnly) { Open-AppWindow }
 
 # 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
 $ServerLog = Join-Path $env:TEMP '童童醫師助手.log'
 function Write-ServerLog([string]$Msg) { try { [IO.File]::AppendAllText($ServerLog, ('{0:yyyy-MM-dd HH:mm:ss}  {1}{2}' -f (Get-Date), $Msg, [Environment]::NewLine), $Utf8) } catch {} }
-Write-ServerLog "啟動（PID $PID，port $Port）"
+Write-ServerLog "啟動（PID $PID，port $Port，TrayOnly=$TrayOnly）"
 
-# 什麼時候結束：網頁關掉時會通知（/api/bye），5 秒內沒有重新整理就結束；
-# 沒收到通知時，心跳斷了 10 分鐘才結束（Chrome 會把背景視窗的計時器放慢到約一分鐘一次，太短會誤判成關掉）
+# 常駐狀態欄模式：視窗關掉不會結束伺服器，點擊系統匣圖示隨時秒開；僅在點「結束童童醫師助手」或 -NoBrowser 逾時時結束
 $started = Get-Date; $lastSeen = $null; $byeAt = $null
 try {
     while ($true) {
         $wait = $listener.GetContextAsync()
-        while (-not $wait.Wait(1000)) {
-            $now = Get-Date
-            $reason = if ($byeAt -and ($now - $byeAt).TotalSeconds -gt 5) { '視窗已關閉' }
-                      elseif ($lastSeen -and ($now - $lastSeen).TotalMinutes -gt 10) { '10 分鐘沒有心跳' }
-                      elseif (-not $lastSeen -and ($now - $started).TotalMinutes -gt 2) { '開了 2 分鐘都沒有連上' }
-            if ($reason -and -not (Test-TaskRunning)) { Write-ServerLog "結束：$reason"; return }
+        while (-not $wait.Wait(350)) {
+            if ($script:TrayState) {
+                if ($null -ne $script:TrayState.OpenPage) {
+                    $pg = [string]$script:TrayState.OpenPage
+                    $script:TrayState.OpenPage = $null
+                    try { Open-AppWindow $pg } catch {}
+                }
+                if ($script:TrayState.ToggleBoot) {
+                    $script:TrayState.ToggleBoot = $false
+                    try { $script:TrayState.BootChecked = Set-BootAutoStart ([bool]$script:TrayState.BootChecked) } catch {}
+                }
+                if ($script:TrayState.Quit) { $script:QuitRequested = $true }
+            }
+            if ($script:QuitRequested -and -not (Test-TaskRunning)) { Write-ServerLog '結束：使用者從狀態欄關閉'; return }
+            if ($NoBrowser) {
+                $now = Get-Date
+                $reason = if ($byeAt -and ($now - $byeAt).TotalSeconds -gt 5) { '視窗已關閉' }
+                          elseif ($lastSeen -and ($now - $lastSeen).TotalMinutes -gt 10) { '10 分鐘沒有心跳' }
+                          elseif (-not $lastSeen -and ($now - $started).TotalMinutes -gt 2) { '開了 2 分鐘都沒有連上' }
+                if ($reason -and -not (Test-TaskRunning)) { Write-ServerLog "結束：$reason"; return }
+            }
         }
         try { $ctx = $wait.Result } catch { Write-ServerLog "接收請求失敗：$($_.Exception.Message)"; continue }
         try {
@@ -457,7 +629,12 @@ try {
 } catch {
     Write-ServerLog "意外結束：$($_.Exception.Message)"; throw
 } finally {
-    $listener.Stop()
+    if ($script:TrayState) { $script:TrayState.Quit = $true }
+    if ($script:TrayPs) { try { $script:TrayPs.Dispose() } catch {} }
+    if ($script:TrayRunspace) { try { $script:TrayRunspace.Close(); $script:TrayRunspace.Dispose() } catch {} }
+    try { $listener.Stop() } catch {}
     if (Test-TaskRunning) { [IO.File]::WriteAllText($ControlFile, 'stop'); $null = $Task.Proc.WaitForExit(15000) }
+    Remove-Item $ActiveFile -Force -ErrorAction SilentlyContinue
     Remove-Item $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+    try { $TrayMutex.ReleaseMutex(); $TrayMutex.Dispose() } catch {}
 }

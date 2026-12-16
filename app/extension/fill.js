@@ -127,9 +127,8 @@ function cdpFill(mode) {
   function rosterFind(q) { return extReq({ type: 'rosterFind', q: q }); }
 
   // ---------- 院內 AI（GenLab）：頁面直接呼叫後台 API（允許任何網站呼叫，通行碼在公開的 config.json），不用開童童醫師助手 ----------
-  // 用一筆「空白資料」（沒有匯入任何病人資料的 his_data）：每次先確認真的是空的（免得混進別人的資料），用完把 User Input 清回空白
+  // 每次呼叫直接透過 /upload_his_data 建立全新的 his_data_id（不共用固定網址、不互相覆寫、也不需清空）
   var GENLAB = 'https://gmr.sltung.com.tw/genlab', genlabKey = null;
-  function genlabId(text) { var m = String(text || '').match(/(^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/); return m ? m[2] : ''; }
   function gl(path, body, ms) {
     var key = genlabKey ? Promise.resolve(genlabKey) : fetch(GENLAB + '/config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) { return (genlabKey = c.X_API_KEY); });
     return key.then(function (k) {
@@ -140,29 +139,27 @@ function cdpFill(mode) {
               function (e) { clearTimeout(t); throw new Error(e.name === 'AbortError' ? '院內 AI 逾時' : '連不到院內 AI（' + e.message + '）'); });
     });
   }
-  function genlabBlank(v) {
-    var full = (v.reference_documents || []).filter(function (d) { return d.title !== 'User Input' && String(d.text || '').trim().length > 50; });
-    if (full.length) throw new Error('這筆院內 AI 資料不是空白的（含 ' + full.map(function (d) { return d.title; }).join('、') + '），會混進那位病人的資料。請改用沒有匯入任何資料的網址。');
-    return v;
-  }
-  function genlabCheck(id) { return gl('/get_his_data', { his_data_id: id }).then(genlabBlank); }
-  function genlabRun(id, promptText, input) {
-    var docs, ui;
-    return genlabCheck(id).then(function (v) {
-      docs = (v.reference_documents || []).slice();
-      ui = docs.filter(function (d) { return d.title === 'User Input'; })[0];
-      if (!ui) { ui = { title: 'User Input', text: '' }; docs.unshift(ui); }
-      return gl('/get_available_prompts', { user_id: v.user_id, medical_specialty: v.medical_specialty, generation_preset: v.generation_preset });
+  function genlabRun(promptText, input, specialty) {
+    var uid = '15300', spec = (specialty || '').trim() || 'ENT', preset = 'Progress Note', id = '';
+    var docs = [{ title: 'User Input', text: input }];
+    return gl('/upload_his_data', {
+      user_id: uid, medical_specialty: spec, generation_preset: preset, output: '', reference_documents: docs
+    }).then(function (newId) {
+      id = String(newId || '');
+      if (!id) throw new Error('院內 AI 未回傳 his_data_id');
+      return gl('/get_available_prompts', { user_id: uid, medical_specialty: spec, generation_preset: preset })
+        .then(function (prompts) {
+          if (prompts && prompts.length) return prompts;
+          if (spec !== 'ENT') return gl('/get_available_prompts', { user_id: uid, medical_specialty: 'ENT', generation_preset: preset });
+          return [];
+        });
     }).then(function (prompts) {
       var pr = (prompts || [])[0];   // 後台照送去的提示詞全文執行，prompt_id 只要有效就好
-      if (!pr) throw new Error('院內 AI 這筆資料沒有可用的提示詞。');
-      ui.text = input;
+      if (!pr) throw new Error('院內 AI 查無可用的提示詞。');
       return gl('/update_his_data', { his_data_id: id, reference_documents: docs, prompt_text: promptText, prompt_id: pr._id });
     }).then(function () {
-      var clear = function () { ui.text = ''; return gl('/update_his_data', { his_data_id: id, reference_documents: docs, prompt_text: '', prompt_id: '' }).then(null, function () {}); };
       return gl('/get_generative_result', { his_data_id: id, citation_enable: 0, citation_override: 0, use_default_prompt: 0, pii_annotation: 1 }, 300000)
-        .then(function (out) { return clear().then(function () { return decodeHtml(String(out || '')); }); },
-              function (e) { return clear().then(function () { throw e; }); });
+        .then(function (out) { return decodeHtml(String(out || '')); });
     });
   }
   // 輸出層做了 HTML 轉義（' → &#x27;），還原成原本的字
@@ -631,8 +628,7 @@ function cdpFill(mode) {
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); if (cur === 3) preview(); });
   });
 
-  // 院內 AI：固定用這份空白資料（使用者指定，2026-12-11）；不顯示在面板上
-  var AI_URL = 'https://gmr.sltung.com.tw/genlab/?his_data_id=6b1585828ff56e5666c87900';
+  // 院內 AI：每次動態透過 /upload_his_data 建立獨立的 his_data_id 呼叫 GMR，不需設定空白網址
   function aiReady() { return true; }
   function updateAi() { hot(); }
   // ---------- 第 3 步：預覽（可編輯） ----------
@@ -717,12 +713,12 @@ function cdpFill(mode) {
     if (nav2.clipboard) nav2.clipboard.writeText(t).then(ok, function () { msg('沒辦法自動複製，請再按一次。', true, 1); });
     else msg('這個瀏覽器不能自動複製。', true, 1);
   });
-  // 院內 AI：面板直接呼叫 GenLab（用設定的空白資料），回來的 JSON 放進第 2 步、直接到預覽
+  // 院內 AI：面板直接透過 /upload_his_data 建立獨立 his_data 呼叫 GenLab，回來的 JSON 放進第 2 步、直接到預覽
   $('[data-ai]').addEventListener('click', function () {
     var input = $('[data-in]').value.trim(), b = $('[data-ai]');
     if (!input) { msg('請先貼上病人資訊。', true, 1); return; }
     b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…', false, 1);
-    genlabRun(genlabId(AI_URL), prompt(kind, cfg), input).then(function (text) {
+    genlabRun(prompt(kind, cfg), input, cfg.dept).then(function (text) {
       var m = text.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
       $('[data-j]').value = m ? m[0] : text;
       msg('', false, 1); done(1, true, '院內 AI');

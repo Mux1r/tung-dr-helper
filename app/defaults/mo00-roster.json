@@ -1,0 +1,16 @@
+{
+  "rosterVersion": "2026.12",
+  "vsGroups": [
+    { "id": "G1", "label": "蔡青劭 / 高永銘", "doctors": ["蔡青劭", "高永銘"], "assignedR": "潘昌佑" },
+    { "id": "G2", "label": "張紘䪸 / 朱繡棟", "doctors": ["張紘䪸", "張紘", "張紘民", "朱繡棟"], "assignedR": "林孟鈞" },
+    { "id": "G3", "label": "陳忠雄 / 江榮山 / 柯敏正", "doctors": ["陳忠雄", "江榮山", "柯敏正"], "assignedR": "黃梓宸" },
+    { "id": "G4", "label": "陳世偉 / 黎瓊柱", "doctors": ["陳世偉", "黎瓊柱"], "assignedR": "林挺申" }
+  ],
+  "residents": [
+    { "rank": "R1", "name": "潘昌佑", "priority": true,  "minCount": 7, "maxCount": 10, "enabled": true },
+    { "rank": "R2", "name": "黃梓宸", "priority": true,  "minCount": 7, "maxCount": 10, "enabled": true },
+    { "rank": "R3", "name": "林挺申", "priority": true,  "minCount": 7, "maxCount": 10, "enabled": true },
+    { "rank": "R4", "name": "林孟鈞", "priority": false, "minCount": 0, "maxCount": 10, "enabled": true },
+    { "rank": "R5", "name": "洪于婷", "priority": false, "minCount": 0, "maxCount": 10, "enabled": true }
+  ]
+}

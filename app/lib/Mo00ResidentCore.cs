@@ -1,0 +1,473 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace Mo00ResidentTool
+{
+    public class GridInfo
+    {
+        public IntPtr MainHwnd;
+        public IntPtr FormHwnd;
+        public IntPtr GridHwnd;
+        public int FormLeft;
+        public int FormTop;
+        public int FormWidth;
+        public int FormHeight;
+        public int GridLeft;
+        public int GridTop;
+        public int[] ColXs;
+        public int[] RowYs;
+        public int BedColIdx = 1;
+        public int MrnColIdx = 2;
+        public int NameColIdx = 3;
+        public int VsColIdx = 9;
+        public int ResidentColIdx = 10;
+    }
+
+    public class GridRowRaw
+    {
+        public int RowIndex;
+        public int ClickX;
+        public int ClickY;
+        public bool ResidentHasInk;
+        public string ExactBed;
+        public string ExactMrn;
+        public string ExactName;
+        public string ExactVs;
+        public string ExactResident;
+    }
+
+    public static class Win32Helper
+    {
+        public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+        [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+        [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+        [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
+        [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT { public int Left, Top, Right, Bottom; }
+
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+
+        public const byte VK_RETURN = 0x0D;
+        public const byte VK_ESCAPE = 0x1B;
+        public const byte VK_CONTROL = 0x11;
+        public const byte VK_SHIFT = 0x10;
+        public const byte VK_BACK = 0x08;
+        public const byte VK_HOME = 0x24;
+        public const byte VK_END = 0x23;
+        public const byte VK_F2 = 0x71;
+        public const byte VK_A = 0x41;
+        public const byte VK_V = 0x56;
+        public const byte VK_TAB = 0x09;
+
+        public static bool IsEscapePressed()
+        {
+            return (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+        }
+
+        public static void BringToFront(IntPtr hwnd)
+        {
+            if (IsIconic(hwnd)) ShowWindow(hwnd, 9);
+            IntPtr fg = GetForegroundWindow();
+            uint dummy;
+            uint fgThread = GetWindowThreadProcessId(fg, out dummy);
+            uint curThread = GetCurrentThreadId();
+            if (fgThread != curThread) AttachThreadInput(curThread, fgThread, true);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            if (fgThread != curThread) AttachThreadInput(curThread, fgThread, false);
+        }
+
+        public static void ClearInplaceEdit()
+        {
+            SendKey(VK_HOME);
+            Thread.Sleep(25);
+            keybd_event(VK_SHIFT, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(15);
+            SendKey(VK_END);
+            Thread.Sleep(15);
+            keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Thread.Sleep(25);
+            SendKey(VK_BACK);
+            Thread.Sleep(25);
+        }
+
+        [DllImport("user32.dll")] private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+        [DllImport("user32.dll")] private static extern bool EmptyClipboard();
+        [DllImport("user32.dll")] private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+        [DllImport("user32.dll")] private static extern bool CloseClipboard();
+        [DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+        [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr hMem);
+        [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr hMem);
+
+        public static bool SetClipboardUnicode(string text)
+        {
+            if (text == null) text = "";
+            byte[] bytes = Encoding.Unicode.GetBytes(text + "\0");
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                if (OpenClipboard(IntPtr.Zero))
+                {
+                    try
+                    {
+                        EmptyClipboard();
+                        IntPtr hGlobal = GlobalAlloc(0x0002, (UIntPtr)bytes.Length);
+                        if (hGlobal == IntPtr.Zero) return false;
+                        IntPtr ptr = GlobalLock(hGlobal);
+                        Marshal.Copy(bytes, 0, ptr, bytes.Length);
+                        GlobalUnlock(hGlobal);
+                        SetClipboardData(13, hGlobal); // CF_UNICODETEXT = 13
+                        return true;
+                    }
+                    finally { CloseClipboard(); }
+                }
+                Thread.Sleep(30);
+            }
+            return false;
+        }
+
+        public static int FillCells(IntPtr mainHwnd, int[] xs, int[] ys, string[] values, int delayMs, out bool aborted)
+        {
+            aborted = false;
+            int done = 0;
+            BringToFront(mainHwnd);
+            Thread.Sleep(450);
+
+            for (int i = 0; i < xs.Length; i++)
+            {
+                if (IsEscapePressed()) { aborted = true; break; }
+                SetClipboardUnicode(values[i]);
+                ClickAt(xs[i], ys[i]);
+                Thread.Sleep(120);
+                SendKey(VK_F2);
+                Thread.Sleep(Math.Max(150, delayMs / 2));
+                ClearInplaceEdit();
+                SendCtrlKey(VK_V);
+                Thread.Sleep(90);
+                SendKey(VK_RETURN);
+                Thread.Sleep(delayMs);
+                done++;
+            }
+            return done;
+        }
+
+        public static void ClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
+            Thread.Sleep(40);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(25);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        public static void DoubleClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
+            Thread.Sleep(40);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(20);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(55);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(20);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        public static void SendCtrlKey(byte vk)
+        {
+            keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(20);
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(25);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Thread.Sleep(20);
+            keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        public static void SendKey(byte vk)
+        {
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(25);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
+        public static GridInfo FindMo00Grid()
+        {
+            var candidates = new List<IntPtr>();
+            EnumWindows((h, l) =>
+            {
+                if (!IsWindowVisible(h)) return true;
+                var cls = new StringBuilder(128); GetClassName(h, cls, 128);
+                var txt = new StringBuilder(256); GetWindowText(h, txt, 256);
+                string c = cls.ToString();
+                string t = txt.ToString();
+                if (t.Contains("住院醫師照顧記錄"))
+                {
+                    candidates.Insert(0, h); // highest priority
+                }
+                else if (c == "TfmMosysfrm" || t.Contains("住院醫囑系統"))
+                {
+                    candidates.Add(h);
+                }
+                return true;
+            }, IntPtr.Zero);
+
+            foreach (IntPtr mainHwnd in candidates)
+            {
+                IntPtr formHwnd = IntPtr.Zero;
+                IntPtr gridHwnd = IntPtr.Zero;
+
+                EnumChildWindows(mainHwnd, (h, l) =>
+                {
+                    if (!IsWindowVisible(h)) return true;
+                    var cls = new StringBuilder(128); GetClassName(h, cls, 128);
+                    var txt = new StringBuilder(256); GetWindowText(h, txt, 256);
+                    if (cls.ToString() == "TfmMorcrfrm" || txt.ToString().Contains("住院醫師照顧記錄"))
+                    {
+                        formHwnd = h;
+                        return false;
+                    }
+                    return true;
+                }, IntPtr.Zero);
+
+                if (formHwnd == IntPtr.Zero) continue;
+
+                EnumChildWindows(formHwnd, (h, l) =>
+                {
+                    if (!IsWindowVisible(h)) return true;
+                    var cls = new StringBuilder(128); GetClassName(h, cls, 128);
+                    if (cls.ToString() == "TDBGrid")
+                    {
+                        gridHwnd = h;
+                        return false;
+                    }
+                    return true;
+                }, IntPtr.Zero);
+
+                if (gridHwnd == IntPtr.Zero) continue;
+
+                RECT fr, gr;
+                GetWindowRect(formHwnd, out fr);
+                GetWindowRect(gridHwnd, out gr);
+
+                return new GridInfo
+                {
+                    MainHwnd = mainHwnd,
+                    FormHwnd = formHwnd,
+                    GridHwnd = gridHwnd,
+                    FormLeft = fr.Left,
+                    FormTop = fr.Top,
+                    FormWidth = fr.Right - fr.Left,
+                    FormHeight = fr.Bottom - fr.Top,
+                    GridLeft = gr.Left,
+                    GridTop = gr.Top
+                };
+            }
+
+            return null;
+        }
+
+        public static Bitmap CaptureWindow(IntPtr hwnd)
+        {
+            RECT r;
+            GetWindowRect(hwnd, out r);
+            int w = Math.Max(1, r.Right - r.Left);
+            int h = Math.Max(1, r.Bottom - r.Top);
+            var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                IntPtr hdc = g.GetHdc();
+                PrintWindow(hwnd, hdc, 2);
+                g.ReleaseHdc(hdc);
+            }
+            return bmp;
+        }
+
+        public static List<GridRowRaw> DetectGridAndPrepareOcrSheet(
+            GridInfo info,
+            string outOcrPngPath,
+            out int rowPitchPx,
+            out int colPitchPx,
+            out int scaleOut)
+        {
+            scaleOut = 3;
+            int rawRowPitch = 28;
+            int rawColPitch = 110;
+            rowPitchPx = rawRowPitch * scaleOut;
+            colPitchPx = rawColPitch * scaleOut;
+
+            using (Bitmap src = CaptureWindow(info.FormHwnd))
+            {
+                int gx0 = Math.Max(0, info.GridLeft - info.FormLeft);
+                int gy0 = Math.Max(0, info.GridTop - info.FormTop);
+                int maxX = Math.Min(src.Width - 1, gx0 + 1050);
+                int maxY = Math.Min(src.Height - 1, gy0 + 820);
+
+                // 1. Detect horizontal gridlines (grey pixels across x = gx0+30 .. gx0+400)
+                var rowYs = new List<int>();
+                for (int y = gy0; y < maxY; y++)
+                {
+                    int greyCnt = 0;
+                    for (int x = gx0 + 30; x < Math.Min(maxX, gx0 + 400); x += 4)
+                    {
+                        Color c = src.GetPixel(x, y);
+                        if (c.R >= 160 && c.R <= 225 && Math.Abs(c.R - c.G) <= 6 && Math.Abs(c.G - c.B) <= 6)
+                            greyCnt++;
+                    }
+                    if (greyCnt >= 65)
+                    {
+                        if (rowYs.Count == 0 || y - rowYs[rowYs.Count - 1] >= 12)
+                            rowYs.Add(y);
+                    }
+                }
+
+                // 2. Detect vertical gridlines across first few data rows
+                int scanY0 = rowYs.Count >= 2 ? rowYs[1] + 2 : gy0 + 22;
+                int scanY1 = rowYs.Count >= 6 ? rowYs[Math.Min(rowYs.Count - 1, 6)] : Math.Min(maxY, scanY0 + 100);
+                int scanSteps = Math.Max(1, (scanY1 - scanY0) / 2);
+                var colXs = new List<int>();
+                for (int x = gx0; x < maxX; x++)
+                {
+                    int greyCnt = 0;
+                    for (int y = scanY0; y < scanY1; y += 2)
+                    {
+                        Color c = src.GetPixel(x, y);
+                        if (c.R >= 160 && c.R <= 225 && Math.Abs(c.R - c.G) <= 6 && Math.Abs(c.G - c.B) <= 6)
+                            greyCnt++;
+                    }
+                    if (greyCnt >= (int)(scanSteps * 0.65))
+                    {
+                        if (colXs.Count == 0 || x - colXs[colXs.Count - 1] >= 8)
+                            colXs.Add(x);
+                    }
+                }
+
+                info.ColXs = colXs.ToArray();
+                info.RowYs = rowYs.ToArray();
+
+                // Data rows start after header row (rowYs[1] .. rowYs[N-1])
+                var rows = new List<GridRowRaw>();
+                if (rowYs.Count < 3 || colXs.Count < 12) return rows;
+
+                int dataRowCount = rowYs.Count - 2; // rowYs[0..1] is header
+                int[] colsToRead = new int[] { info.VsColIdx, info.ResidentColIdx };
+                OcrCopy.GlyphMatcher.EnsureInitialized();
+
+                using (Bitmap strip = new Bitmap(colsToRead.Length * rawColPitch + 40, dataRowCount * rawRowPitch + 40, PixelFormat.Format32bppArgb))
+                {
+                    using (Graphics g = Graphics.FromImage(strip)) g.Clear(Color.White);
+
+                    for (int ri = 0; ri < dataRowCount; ri++)
+                    {
+                        int y0 = rowYs[ri + 1] + 2;
+                        int y1 = rowYs[ri + 2] - 1;
+                        int rColX0 = colXs[info.ResidentColIdx] + 2;
+                        int rColX1 = colXs[info.ResidentColIdx + 1] - 2;
+                        int rInk = 0;
+
+                        // Check if row has ink in VS column (skip empty trailing rows)
+                        int vsInk = 0;
+                        int vX0 = colXs[info.VsColIdx] + 2;
+                        int vX1 = colXs[info.VsColIdx + 1] - 2;
+                        for (int y = y0; y < y1; y++)
+                        {
+                            for (int x = vX0; x < vX1; x++)
+                            {
+                                Color c = src.GetPixel(x, y);
+                                if (Math.Min(c.G, c.B) < 180) vsInk++;
+                            }
+                        }
+                        if (vsInk < 5) continue;
+
+                        string[] exactCols = new string[colsToRead.Length];
+                        for (int ci = 0; ci < colsToRead.Length; ci++)
+                        {
+                            int colIdx = colsToRead[ci];
+                            int x0 = colXs[colIdx] + 1;
+                            int x1 = colXs[colIdx + 1] - 1;
+                            int cw = Math.Max(1, x1 - x0);
+                            int ch = Math.Max(1, (rowYs[ri + 2] - 1) - (rowYs[ri + 1] + 1));
+
+                            Color padColor = src.GetPixel(x0 + 1, rowYs[ri + 1] + 2);
+                            using (Bitmap cellCrop = new Bitmap(cw + 6, ch, PixelFormat.Format24bppRgb))
+                            {
+                                using (Graphics cg = Graphics.FromImage(cellCrop))
+                                {
+                                    cg.Clear(padColor);
+                                    cg.DrawImage(src, new Rectangle(3, 0, cw, ch), new Rectangle(x0, rowYs[ri + 1] + 1, cw, ch), GraphicsUnit.Pixel);
+                                }
+                                string matched;
+                                if (OcrCopy.GlyphMatcher.TryRecognizeExact(cellCrop, out matched))
+                                {
+                                    exactCols[ci] = matched != null ? matched.Trim() : "";
+                                }
+                            }
+
+                            if (colIdx == info.ResidentColIdx)
+                            {
+                                for (int y = y0; y < y1; y++)
+                                {
+                                    for (int x = x0 + 1; x < x1 - 1; x++)
+                                    {
+                                        Color c = src.GetPixel(x, y);
+                                        bool isBlueBg = (c.B > 140 && c.R < 60 && c.G < 120);
+                                        int lum = isBlueBg ? 255 : Math.Min(c.G, c.B);
+                                        if (lum < 170) rInk++;
+                                    }
+                                }
+                            }
+                        }
+
+                        int clickX = info.FormLeft + (rColX0 + rColX1) / 2;
+                        int clickY = info.FormTop + (y0 + y1) / 2;
+                        rows.Add(new GridRowRaw
+                        {
+                            RowIndex = rows.Count,
+                            ClickX = clickX,
+                            ClickY = clickY,
+                            ResidentHasInk = (rInk >= 8 || !string.IsNullOrEmpty(exactCols[1])),
+                            ExactBed = "",
+                            ExactMrn = "",
+                            ExactName = "",
+                            ExactVs = exactCols[0],
+                            ExactResident = exactCols[1]
+                        });
+                    }
+
+                    // Keep outOcrPngPath valid only if needed
+                    if (!string.IsNullOrEmpty(outOcrPngPath))
+                    {
+                        strip.Save(outOcrPngPath, ImageFormat.Png);
+                    }
+                }
+                return rows;
+            }
+        }
+    }
+}

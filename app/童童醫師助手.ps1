@@ -7,12 +7,12 @@
 
   桌面版先隱藏（2026-11-30 使用者只要網頁版）：預設開網頁版（web\server.ps1），加 -Desktop 才開這個桌面版。
 #>
-param([switch]$Desktop, [switch]$NoBrowser)   # NoBrowser：網頁版測試用，不開瀏覽器
+param([switch]$Desktop, [switch]$NoBrowser, [switch]$TrayOnly)   # NoBrowser：測試用；TrayOnly：開機自啟時僅常駐狀態欄不彈出視窗
 $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 try { . (Join-Path $Dir 'lib\migrate-layout.ps1'); Update-Layout $Dir } catch {}   # 整理失敗也照樣開程式
-if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser; return }
-$script:AppVersion = '2.3.0'
+if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser -TrayOnly:$TrayOnly; return }
+$script:AppVersion = '2.4.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')

@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F5F6F8">
+<meta name="theme-color" content="#F6F5F2">
 <title>童童醫師助手</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235B5FE6'/%3E%3Cg transform='translate(5.1 5.1) scale(.91)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14h6M12 17v-6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232E8F82'/%3E%3Cg transform='translate(5.1 5.1) scale(.91)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14h6M12 17v-6'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* 視覺規範：__template__/DESIGN.md（毛玻璃卡片、細線、淡光暈）；強調色紫藍 */
-:root{--bg:#F5F6F8;--surface:#FFFFFF;--ink:#1B2230;--ink2:#64708A;--line:rgba(27,34,48,.10);--track:#E8ECF2;--ok:#1E9E6A;--warn:#B57A08;--bad:#D6453D;
-  --accent:#5B5FE6;--accent2:#3B9DF5;--accfg:#fff;--tile:rgba(255,255,255,.60);--tile-hover:rgba(255,255,255,.85);
-  --c-work:#5B5FE6;--c-work2:#3B9DF5;--c-adm:#0D9488;--c-adm2:#06B6D4;--c-cdp:#D9467E;--c-cdp2:#F08A5D;--c-sys:#5B6478;--c-sys2:#8A94A8;
-  --c-work3:#A97A06;--c-adm3:#CC5F3C;--c-cdp3:#7E3DAE;--c-sys3:#3A74A8;--mark:#A97A06}
-[data-theme=dark]{--bg:#0B0C10;--surface:#16181D;--ink:#EEF1F6;--ink2:#9AA3B5;--line:rgba(255,255,255,.10);--track:rgba(255,255,255,.06);--ok:#4CC38A;--warn:#F2B544;--bad:#FF7468;
-  --accent:#9497FF;--accent2:#6CC2FF;--accfg:#0B0C10;--tile:rgba(255,255,255,.05);--tile-hover:rgba(255,255,255,.10);
-  --c-work:#9497FF;--c-work2:#6CC2FF;--c-adm:#2DD4BF;--c-adm2:#67E8F9;--c-cdp:#F483B2;--c-cdp2:#FDBA74;--c-sys:#A7B0C2;--c-sys2:#C5CCDA;
-  --c-work3:#F0C155;--c-adm3:#F79C7C;--c-cdp3:#C79BEE;--c-sys3:#8DB8DE;--mark:#F0C155}
+/* 視覺規範：DESIGN.md（ENT-list × MO00 莫蘭迪扁平極簡、去卡片化、無毛玻璃與重陰影） */
+:root{--bg:#F6F5F2;--surface:#FFFFFF;--surface2:#F8F7F4;--ink:#2A2A28;--ink2:#6E6C66;--line:#E5E2DB;--track:#ECEAE4;--ok:#2E8F82;--warn:#B87333;--bad:#B05B52;
+  --accent:#2E8F82;--accent2:#4E7496;--accfg:#fff;--tile:#F8F7F4;--tile-hover:#F1EFE9;
+  --c-work:#4E7496;--c-work2:#6F8BA1;--c-adm:#4A7C7E;--c-adm2:#6A999B;--c-mo00:#2E8F82;--c-mo002:#4E7496;--c-cdp:#995F60;--c-cdp2:#B67B7B;--c-sys:#665F55;--c-sys2:#847A6D;
+  --c-work3:#B87333;--c-adm3:#B05B52;--c-mo003:#B87333;--c-cdp3:#8B6D8E;--c-sys3:#4E7496;--mark:#B87333}
+[data-theme=dark]{--bg:#181816;--surface:#222320;--surface2:#2A2B28;--ink:#ECEBE7;--ink2:#9E9C94;--line:#343530;--track:#2A2B28;--ok:#5EB5A8;--warn:#DFA065;--bad:#D9857B;
+  --accent:#5EB5A8;--accent2:#7BA3C7;--accfg:#141716;--tile:#2A2B28;--tile-hover:#323430;
+  --c-work:#7BA3C7;--c-work2:#9AB8D4;--c-adm:#79A9AB;--c-adm2:#9AC1C3;--c-mo00:#5EB5A8;--c-mo002:#7BA3C7;--c-cdp:#C98B8C;--c-cdp2:#DFA8A9;--c-sys:#A8A49B;--c-sys2:#C5C2B8;
+  --c-work3:#DFA065;--c-adm3:#D9857B;--c-mo003:#DFA065;--c-cdp3:#B899BC;--c-sys3:#7BA3C7;--mark:#DFA065}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
@@ -29,95 +29,103 @@ button:not(:disabled):active{transform:scale(.98)}
 :focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .num{font-variant-numeric:tabular-nums}
 svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.app{display:grid;grid-template-columns:224px 1fr;gap:16px;padding:16px;height:100vh}
-.glass{background:var(--surface);border:1px solid var(--line);border-radius:18px}
-@supports (backdrop-filter:blur(1px)){.glass{background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(24px) saturate(1.2);box-shadow:0 1px 2px rgba(20,30,60,.04),0 10px 30px -12px rgba(20,30,60,.12)}}
-.side{display:flex;flex-direction:column;padding:10px 4px 6px;min-height:0}
-.navlabel{font-size:11px;font-weight:500;letter-spacing:1.5px;color:var(--ink2);padding:14px 12px 6px}
-.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;font-weight:700;font-size:15px}
-.brand .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:#5B5FE6}   /* 跟 app.ico 同一個圖示、同一個顏色 */
-.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:12px;color:var(--ink2);background:none;border:0;font-weight:500;margin:1px 0;text-align:left;position:relative}
+.app{display:grid;grid-template-columns:212px 1fr;gap:14px;padding:14px 16px;height:100vh}
+.glass{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.side{display:flex;flex-direction:column;padding:6px 4px;min-height:0}
+.navlabel{font-size:11px;font-weight:600;letter-spacing:1.2px;color:var(--ink2);padding:12px 10px 5px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;font-weight:700;font-size:15px}
+.brand .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:#2E8F82}   /* Morandi Teal */
+.nav button{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:9px;color:var(--ink2);background:none;border:0;font-weight:500;margin:1px 0;text-align:left;position:relative}
 .nav button svg{color:var(--fc)}
 .nav button:hover{background:color-mix(in srgb,var(--fc) 8%,transparent);color:var(--ink)}
-.nav button[aria-current=page]{background:color-mix(in srgb,var(--fc) 13%,transparent);color:var(--ink);font-weight:700}
-.nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--fc)}
-.nav.sys button{padding:7px 12px;font-size:13px}
+.nav button[aria-current=page]{background:color-mix(in srgb,var(--fc) 12%,transparent);color:var(--ink);font-weight:700}
+.nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--fc)}
+.nav.sys button{padding:7px 10px;font-size:13px}
 .nav .dot-new{width:6px;height:6px;border-radius:50%;background:var(--bad);margin-left:auto}
 .grow{flex:1}
-.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:38px;border-radius:999px;border:1px solid var(--line);background:transparent;font-weight:500;width:100%;margin-top:10px}
+.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:13px;width:100%;margin-top:8px}
 .pillbtn:hover{background:var(--tile-hover)}
-.seg{display:flex;height:40px;padding:4px;border-radius:12px;background:var(--track);border:1px solid var(--line);margin-top:10px}
-.seg button{flex:1;display:grid;place-items:center;border-radius:8px;border:0;background:none;color:var(--ink2)}
-.seg button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.seg button[aria-pressed=true].sun{color:#D9930D}.seg button[aria-pressed=true].moon{color:var(--accent2)}
-.foot{font-size:10px;color:var(--ink2);text-align:center;margin-top:10px}
-main{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0;padding:0 2px 2px}
-.page{display:none;flex-direction:column;gap:12px}.page.on{display:flex}
-.head{display:flex;align-items:center;gap:10px;padding:4px 4px 0;flex-wrap:wrap}
-.head h1{font-size:22px;margin:0;font-weight:700;flex:1;letter-spacing:.5px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:18px;background:var(--track)}
-.tabs button{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;color:var(--ink2);border:0;background:none;text-align:left}
-.tabs button .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none}
-.tabs button b{display:block;font-size:15px;color:var(--ink)}.tabs button small{font-size:13px}
+.seg{display:flex;height:36px;padding:3px;border-radius:9px;background:var(--track);border:1px solid var(--line);margin-top:8px}
+.seg button{flex:1;display:grid;place-items:center;border-radius:6px;border:0;background:none;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--surface)}
+.seg button[aria-pressed=true].sun{color:#B87333}.seg button[aria-pressed=true].moon{color:var(--accent2)}
+.foot{font-size:10px;color:var(--ink2);text-align:center;margin-top:8px}
+main{overflow:auto;display:flex;flex-direction:column;gap:10px;min-width:0;padding:0 2px 2px}
+.page{display:none;flex-direction:column;gap:10px}.page.on{display:flex}
+.head{display:flex;align-items:center;gap:8px;padding:2px 2px 2px;flex-wrap:wrap}
+.head h1{font-size:20px;margin:0;font-weight:700;flex:1;letter-spacing:.3px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--track)}
+.tabs button{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;color:var(--ink2);border:0;background:none;text-align:left}
+.tabs button .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none}
+.tabs button b{display:block;font-size:14px;color:var(--ink)}.tabs button small{font-size:12px}
 .tabs button:hover{background:var(--tile)}
-.tabs button[aria-selected=true]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.08),inset 0 0 0 1.5px var(--accent)}
+.tabs button[aria-selected=true]{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .tabs button[aria-selected=true] b{color:var(--accent)}
-.card{padding:18px 22px}
+.card{padding:16px 18px}
 .stepper{display:flex;gap:8px;margin:0;padding:0;list-style:none}
-.stepper li{flex:1;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--tile);min-width:0}
-.stepper .n{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--track);color:var(--ink2)}
-.stepper b{display:block;font-size:14px}.stepper small{display:block;font-size:13px;color:var(--ink2);line-height:1.45}
-.stepper li.done .n{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.stepper li{flex:1;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.stepper .n{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--track);color:var(--ink2)}
+.stepper b{display:block;font-size:13.5px}.stepper small{display:block;font-size:12px;color:var(--ink2);line-height:1.4}
+.stepper li.done .n{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .stepper li.done b{color:var(--ink2)}
-.stepper li.cur{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.stepper li.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .stepper li.cur .n{background:var(--accent);color:var(--accfg)}
 .stepper li.cur b{color:var(--accent)}
 /* 亮點：下一步要按的地方 */
-.hot{position:relative;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
-.hot::after{content:"";position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg);animation:pulse 1.4s infinite}
-.step.cur{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.hot{position:relative;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 26%,transparent)}
+.hot::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);animation:pulse 1.4s infinite}
+.step.cur{border-color:var(--accent)}
 .step.cur .n{background:var(--accent);color:var(--accfg)}
-.label{font-size:12px;font-weight:500;letter-spacing:1.5px;color:var(--ink2);display:flex;align-items:center;gap:8px;margin:0 0 12px}
-.label .r{margin-left:auto;letter-spacing:0;font-size:11px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.tile{background:var(--bg);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;border:1px solid var(--line);min-width:0}
-.tile .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,currentColor 14%,transparent);flex:none}
-.tile .ic svg{width:20px;height:20px}
-.tile small{display:block;font-size:13px;color:var(--ink2)}
-.tile b{font-size:24px;line-height:1.1;font-weight:700;color:var(--ink);white-space:nowrap}
-.tile b.t{font-size:15px}
+.label{font-size:12px;font-weight:600;letter-spacing:.8px;color:var(--ink2);display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.label .r{margin-left:auto;letter-spacing:0;font-size:11.5px;font-weight:500}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--surface2);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;border:1px solid var(--line);min-width:0}
+.tile .ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,currentColor 12%,transparent);flex:none}
+.tile .ic svg{width:18px;height:18px}
+.tile small{display:block;font-size:12px;color:var(--ink2)}
+.tile b{font-size:20px;line-height:1.15;font-weight:700;color:var(--ink);white-space:nowrap}
+.tile b.t{font-size:14px}
 .dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor;margin-right:6px;vertical-align:middle}
 .pulse{animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.35}}
-.btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.btn{height:44px;padding:0 22px;border-radius:14px;border:0;background:var(--accent);color:var(--accfg);font-weight:700;display:inline-flex;align-items:center;gap:8px}
-.btn2{height:40px;padding:0 18px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-weight:500;display:inline-flex;align-items:center;gap:8px}
-.btn2:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.small{height:32px;padding:0 12px;border-radius:999px;border:0;font-size:12px;font-weight:500;color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 10%,transparent);display:inline-flex;align-items:center;gap:6px}
-.chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);white-space:nowrap}
-.hint{font-size:13px;color:var(--ink2);margin-top:10px}
-.msg{font-size:14px;color:var(--ink2);min-height:18px}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{height:38px;padding:0 16px;border-radius:10px;border:0;background:var(--accent);color:var(--accfg);font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:7px}
+.btn:not(:disabled):hover{filter:brightness(.94)}
+.btn2{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:7px}
+.btn2:not(:disabled):hover{background:var(--tile-hover);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.small{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:500;color:var(--c,var(--ink2));background:var(--surface2);display:inline-flex;align-items:center;gap:5px}
+.small:hover{background:var(--tile-hover);color:var(--ink)}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);white-space:nowrap}
+.hint{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.msg{font-size:13.5px;color:var(--ink2);min-height:18px}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
 table{width:100%;border-collapse:collapse}
-th{font-size:11px;font-weight:500;color:var(--ink2);text-align:left;padding:6px 10px;letter-spacing:1px;position:sticky;top:0;background:color-mix(in srgb,var(--surface) 90%,transparent)}
-td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;font-weight:600;color:var(--ink2);text-align:left;padding:6px 10px;letter-spacing:.6px;position:sticky;top:0;background:var(--surface)}
+td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:top}
 td.m{color:var(--ink2)}
 .scroll{overflow:auto;max-height:340px}
 .empty{color:var(--ink2);font-size:13px;padding:18px 10px;text-align:center}
-.grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:12px}
-.log{background:var(--bg);border-radius:12px;padding:10px 12px;font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:12px;color:var(--ink2);line-height:1.8;border:1px solid var(--line);height:300px;overflow:auto;white-space:pre-wrap;margin:0}
+.grid2{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
+.log{background:var(--surface2);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:12px;color:var(--ink2);line-height:1.75;border:1px solid var(--line);height:280px;overflow:auto;white-space:pre-wrap;margin:0}
 .log .ok{color:var(--ok)}.log .warn{color:var(--warn)}.log .bad{color:var(--bad)}
-input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input[type=text],select,textarea{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
+input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)}
 textarea{resize:vertical}
-.form{display:grid;grid-template-columns:140px 1fr;gap:12px 16px;align-items:center;max-width:620px}
+.form{display:grid;grid-template-columns:130px 1fr;gap:10px 14px;align-items:center;max-width:600px}
 .form label{color:var(--ink2);font-size:13px}
-.times{display:flex;align-items:center;gap:8px}.times input{width:110px}
-/* 入院記錄 */
-.adm{display:grid;grid-template-columns:190px 1fr;gap:12px}
-.flist button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 12px;border-radius:12px;color:var(--ink2);background:none;border:1px solid transparent;font-weight:500;text-align:left}
-.flist button:hover{color:var(--ink)}
-.flist button[aria-current=true]{background:var(--bg);color:var(--ink);border-color:var(--line)}
-.flist i{display:block;width:10px;height:5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
-.editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.75;height:260px}
+.times{display:flex;align-items:center;gap:8px}.times input{width:106px}
+/* 入院記錄 & MO00 扁平雙欄 */
+.adm{display:grid;grid-template-columns:180px 1fr;gap:14px}
+.flist button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 10px;border-radius:8px;color:var(--ink2);background:none;border:1px solid transparent;font-weight:500;text-align:left}
+.flist button:hover{color:var(--ink);background:var(--tile-hover)}
+.flist button[aria-current=true]{background:var(--surface2);color:var(--ink);border-color:var(--line);font-weight:600}
+.flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
+.editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;height:250px}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mo00-split{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+@media(max-width:860px){.mo00-split{grid-template-columns:1fr}}
+.mo00-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mo00-row:last-child{border-bottom:0}
+.mo00-res{padding:10px 12px;border-left:3px solid var(--rc,#2E8F82);background:var(--surface2);border-radius:0 8px 8px 0}
 .ck{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13px;cursor:pointer}
 .ck input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 .pt{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -307,6 +315,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <nav class="nav" aria-labelledby="nl-fn">
       <button data-page="work" style="--fc:var(--c-work)"><svg class="i"><use href="#brief"/></svg>值班加班申請</button>
       <button data-page="adm" style="--fc:var(--c-adm)"><svg class="i"><use href="#pen"/></svg>入院記錄</button>
+      <button data-page="mo00" style="--fc:var(--c-mo00)"><svg class="i"><use href="#list"/></svg>住院醫師掛名</button>
       <button data-page="cdp" style="--fc:var(--c-cdp)"><svg class="i"><use href="#file"/></svg>作業填寫</button>
     </nav>
     <div class="grow"></div>
@@ -377,11 +386,37 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:12px;color:var(--ink2)" id="ptState">請於住院醫囑系統開啟病人的「入院記錄」；貼上前會自動重新讀取</div></div>
         <button class="small" id="ptRefresh"><svg class="i"><use href="#refresh"/></svg>重新讀取</button>
         <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button></div>
-        <div class="msg" id="admMsg" style="margin-top:10px">貼上後請自行檢查，再按暫存或完成；小幫手不會代為按下。</div></div>
-      <div class="glass card adm"><div class="flist" id="admNav"></div>
-        <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
-      <div class="glass card"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
+        <div class="msg" id="admMsg" style="margin-top:8px">貼上後請自行檢查，再按暫存或完成；小幫手不會代為按下。</div>
+        <div class="sec adm"><div class="flist" id="admNav"></div>
+          <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
+        <div class="sec"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
+      </div>
       <div class="glass card" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
+    </section>
+
+    <!-- ── 住院醫師掛名 (MO00) ── -->
+    <section class="page" data-page="mo00" aria-labelledby="h-mo00">
+      <div class="head"><h1 id="h-mo00">住院醫師掛名（MO00）</h1>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="mo00Keep" checked> 保留已掛名列</label>
+        <button class="btn2" id="mo00Reset" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button>
+        <button class="btn2" id="mo00Scan"><svg class="i"><use href="#search"/></svg>讀取 MO00 並試算</button>
+        <button class="btn" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>開始自動填寫</button>
+      </div>
+      <div class="glass card">
+        <div class="msg" id="mo00Msg" style="margin-bottom:12px">請先在住院醫囑系統開啟「住院醫師照顧記錄」並查出本科病患，再按「讀取 MO00 並試算」。填寫中按 ESC 可隨時中止，填完不自動存檔。</div>
+        <div class="sec mo00-split">
+          <div>
+            <div class="label">主治醫師對應<span class="r">修改即自動儲存</span></div>
+            <div id="mo00VsGroups" style="margin-bottom:16px"></div>
+            <div class="label">住院醫師規則（優先 ≥7 / 上限 10）</div>
+            <div id="mo00ResList"></div>
+          </div>
+          <div style="border-left:1px solid var(--line);padding-left:18px;min-width:0">
+            <div class="label">試算分配結果<span class="r num" id="mo00Stat">尚未讀取</span></div>
+            <div id="mo00Summary" style="display:flex;flex-direction:column;gap:8px"><div class="empty">按「讀取 MO00 並試算」後顯示每位住院醫師的分配明細。</div></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ── 作業填寫 ── -->
@@ -396,8 +431,11 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="about" aria-labelledby="h-about">
       <div class="head"><h1 id="h-about">關於與更新</h1></div>
       <div class="glass card"><div class="label">目前版本</div><div id="verLabel" style="font-size:15px;font-weight:700"></div>
-        <div class="btns" style="margin-top:14px"><button class="btn2" id="updCheck"><svg class="i"><use href="#search"/></svg>檢查更新</button><button class="btn" id="updApply" disabled><svg class="i"><use href="#dl"/></svg>立即更新</button><button class="btn2" id="updRollback" disabled><svg class="i"><use href="#undo"/></svg>還原上一版</button><span class="msg" id="updMsg"></span></div></div>
-      <div class="glass card"><div class="row"><div class="t"><b>每天自動更新</b><small>每天 09:00 檢查 GitHub，有新版就自動裝（電腦沒開會在開機後補做）</small></div><button class="switch" id="updAuto" role="switch" aria-checked="false" aria-label="每天自動更新"></button></div></div>
+        <div class="btns" style="margin-top:12px"><button class="btn2" id="updCheck"><svg class="i"><use href="#search"/></svg>檢查更新</button><button class="btn" id="updApply" disabled><svg class="i"><use href="#dl"/></svg>立即更新</button><button class="btn2" id="updRollback" disabled><svg class="i"><use href="#undo"/></svg>還原上一版</button><span class="msg" id="updMsg"></span></div>
+        <div class="sec"><div class="row"><div class="t"><b>每天自動更新</b><small>每天 09:00 檢查 GitHub，有新版就自動裝（電腦沒開會在開機後補做）</small></div><button class="switch" id="updAuto" role="switch" aria-checked="false" aria-label="每天自動更新"></button></div></div>
+        <div class="sec"><div class="row"><div class="t"><b>開機自動啟動並常駐狀態欄</b><small>開機後自動靜默常駐於右下角系統匣，點一下圖示即可秒開（關閉視窗不結束背景程式）</small></div><button class="switch" id="bootAuto" role="switch" aria-checked="false" aria-label="開機自動啟動"></button></div>
+          <div class="btns" style="margin-top:10px"><button class="btn2" id="btnQuitBg"><svg class="i"><use href="#square"/></svg>完全結束背景常駐</button><span class="msg" id="bootMsg"></span></div></div>
+      </div>
       <div class="grid2">
         <div class="glass card"><div class="label">GitHub 上的新版內容<button class="small" data-open="github" style="margin-left:auto"><svg class="i"><use href="#globe"/></svg>GitHub</button></div><ul class="list" id="updList"><li>按「檢查更新」查詢是否有新版本。</li></ul></div>
         <div class="glass card"><div class="label">更新紀錄<button class="small" data-open="folder" style="margin-left:auto"><svg class="i"><use href="#folder"/></svg>程式資料夾</button></div><pre class="log" id="updLog" style="height:180px"></pre></div>
@@ -462,7 +500,7 @@ document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick =
 
 // ── 頁面切換 ──
 var page = 'work';
-var PAGE_COLOR = { work: 'work', adm: 'adm', cdp: 'cdp', set: 'sys', about: 'sys' };
+var PAGE_COLOR = { work: 'work', adm: 'adm', mo00: 'mo00', cdp: 'cdp', set: 'sys', about: 'sys' };
 function applyPageColor() {
   var c = PAGE_COLOR[page] || 'work';
   [document.documentElement].forEach(function (el) {   // 懸浮視窗的顏色跟著它自己的模式（renderGuide）
@@ -958,23 +996,23 @@ function copyAdmPrompt() {
                         function (e) { setMsg($('#admMsg'), '複製失敗：' + e.message, 'bad'); });
 }
 $('#admPrompt').onclick = copyAdmPrompt;
-// 收集病人資料：背景工作讀住院醫囑系統（年齡性別、手術紀錄）與門急診就醫管理系統，完成時連同提示詞放進剪貼簿
+// 收集病人資料：優先走 HIS Bridge 抓近 60 天完整資料（Lab+影像/病理+手術+OS21+NPCLIENT 護理評估）；HIS Bridge 未開則自動退回 UI 擷取
 $('#admCollect').onclick = function () {
   refreshPatient().then(function (pt) {
     if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return; }
     collectNow = ''; collectNotes = []; taskName = '收集病人資料';
-    setMsg($('#admMsg'), '收集中…請勿操作滑鼠與鍵盤', '');
-    startTask({ kind: 'collect', prompt: buildAdmPrompt().text }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    setMsg($('#admMsg'), '收集中…（優先透過 HIS Bridge 擷取完整資料）', '');
+    startTask({ kind: 'collect', chart: pt.chart, prompt: buildAdmPrompt().text }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
-// 院內 AI 產生：同一支背景工作多做「匯入GMR → GenLab AI 摘要」，完成時結果在剪貼簿，接著自動匯入
+// 院內 AI 產生：優先走 HIS Bridge 完整資料包 + 直連 GMR（/upload_his_data），免操作 MO00 與 Chrome；完成自動匯入
 $('#admAi').onclick = function () {
   autoPin(); askNotify();
   refreshPatient().then(function (pt) {
-    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」', 'bad'); return; }
+    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return; }
     collectNow = ''; collectNotes = []; taskName = '院內 AI 產生';
-    setMsg($('#admMsg'), '院內 AI 產生中…請勿操作滑鼠與鍵盤', '');
-    startTask({ kind: 'genlab' }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    setMsg($('#admMsg'), '院內 AI 產生中…（透過 HIS Bridge + GMR 直連生成）', '');
+    startTask({ kind: 'genlab', chart: pt.chart }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
 var COLLECT_STEPS = [];
@@ -1108,16 +1146,123 @@ $('#updAuto').onclick = function () {
   var want = this.getAttribute('aria-checked') !== 'true';
   api('POST', '/api/update/auto', { on: want }).then(function (v) { S.version = v; renderVersion(v); if (want && !v.auto) setMsg($('#updMsg'), '排程建立失敗（可能權限不足）', 'bad'); }, function (e) { setMsg($('#updMsg'), e.message, 'bad'); });
 };
+$('#bootAuto').onclick = function () {
+  var want = this.getAttribute('aria-checked') !== 'true';
+  api('POST', '/api/boot/auto', { on: want }).then(function (r) {
+    $('#bootAuto').setAttribute('aria-checked', String(!!r.bootAuto));
+    setMsg($('#bootMsg'), r.bootAuto ? '已開啟：下次開機將自動常駐於右下角狀態欄' : '已取消開機自動啟動', 'ok');
+  }, function (e) { setMsg($('#bootMsg'), e.message, 'bad'); });
+};
+$('#btnQuitBg').onclick = function () {
+  ask(this, '確定要完全結束背景常駐？\n結束後需重新點「童童醫師助手.cmd」開啟。', '結束', true).then(function (ok) {
+    if (!ok) return;
+    api('POST', '/api/quit').then(function () { setMsg($('#bootMsg'), '已結束背景常駐，可關閉此視窗。', 'warn'); window.close(); }, function () {});
+  });
+};
+
+// ── MO00 住院醫師掛名 ──
+var mo00Cfg = null;
+function loadMo00() {
+  return api('GET', '/api/mo00/state').then(function (r) {
+    mo00Cfg = r.config;
+    renderMo00Config();
+    renderMo00Alloc(r.allocation);
+  }).catch(function (e) { setMsg($('#mo00Msg'), e.message, 'bad'); });
+}
+function saveMo00() {
+  if (!mo00Cfg) return;
+  api('POST', '/api/mo00/config', mo00Cfg).then(function (r) {
+    mo00Cfg = r.config;
+    renderMo00Alloc(r.allocation);
+  }, function (e) { setMsg($('#mo00Msg'), '儲存失敗：' + e.message, 'bad'); });
+}
+function renderMo00Config() {
+  if (!mo00Cfg) return;
+  $('#mo00Keep').checked = !!mo00Cfg.keepExisting;
+  var rNames = (mo00Cfg.residents || []).filter(function (r) { return r.enabled && r.name; }).map(function (r) { return r.name; });
+  $('#mo00VsGroups').innerHTML = (mo00Cfg.vsGroups || []).map(function (g, i) {
+    var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+    return '<div class="mo00-row">' +
+      '<div style="flex:1;min-width:0;font-weight:600">' + esc(g.label) + '</div>' +
+      '<select data-mvs="' + i + '" style="width:116px;padding:5px 8px">' + opts + '</select></div>';
+  }).join('');
+  main.querySelectorAll('[data-mvs]').forEach(function (sel) {
+    sel.onchange = function () { mo00Cfg.vsGroups[+sel.dataset.mvs].assignedR = sel.value; saveMo00(); };
+  });
+  $('#mo00ResList').innerHTML = (mo00Cfg.residents || []).map(function (r, i) {
+    return '<div class="mo00-row">' +
+      '<input type="checkbox" data-mren="' + i + '"' + (r.enabled ? ' checked' : '') + ' title="啟用">' +
+      '<b style="width:26px;color:var(--ink2)">' + esc(r.rank || '') + '</b>' +
+      '<span style="flex:1;font-weight:600">' + esc(r.name) + '</span>' +
+      '<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink2);cursor:pointer"><input type="checkbox" data-mrpr="' + i + '"' + (r.priority ? ' checked' : '') + '>優先</label>' +
+      '<span style="font-size:12px;color:var(--ink2)">下限</span><input type="text" data-mrmin="' + i + '" value="' + esc(r.minCount) + '" style="width:38px;padding:3px 5px;text-align:center">' +
+      '<span style="font-size:12px;color:var(--ink2)">上限</span><input type="text" data-mrmax="' + i + '" value="' + esc(r.maxCount) + '" style="width:38px;padding:3px 5px;text-align:center">' +
+      '</div>';
+  }).join('');
+  main.querySelectorAll('[data-mren]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mren].enabled = el.checked; renderMo00Config(); saveMo00(); }; });
+  main.querySelectorAll('[data-mrpr]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrpr].priority = el.checked; saveMo00(); }; });
+  main.querySelectorAll('[data-mrmin]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmin].minCount = parseInt(el.value, 10) || 0; saveMo00(); }; });
+  main.querySelectorAll('[data-mrmax]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmax].maxCount = parseInt(el.value, 10) || 10; saveMo00(); }; });
+}
+function renderMo00Alloc(a) {
+  if (!a || !a.scanned) {
+    $('#mo00Stat').textContent = '尚未讀取';
+    $('#mo00Fill').disabled = true;
+    $('#mo00Summary').innerHTML = '<div class="empty">按「讀取 MO00 並試算」後顯示每位住院醫師的分配明細。</div>';
+    return;
+  }
+  $('#mo00Stat').textContent = '共 ' + a.totalRows + ' 列 · 預計填入 ' + a.toFillCount + ' 筆';
+  $('#mo00Fill').disabled = a.toFillCount <= 0;
+  var colors = ['#2E8F82', '#4E7496', '#8B6D8E', '#B87333', '#B05B52'];
+  $('#mo00Summary').innerHTML = (a.summary || []).map(function (s, idx) {
+    var c = colors[idx % colors.length];
+    var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="chip" style="--c:' + c + '">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
+    var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : (s.priority ? '<span class="chip" style="--c:var(--ok)">優先</span>' : '<span class="chip" style="--c:var(--ink2)">候補</span>');
+    return '<div class="mo00-res" style="--rc:' + c + '">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>' + esc(s.rank) + ' ' + esc(s.name) + '</b> ' + badge +
+      '<span style="margin-left:auto;font-weight:700" class="num">合計 ' + s.total + '（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
+  }).join('');
+}
+$('#mo00Keep').onchange = function () { if (mo00Cfg) { mo00Cfg.keepExisting = this.checked; saveMo00(); } };
+$('#mo00Reset').onclick = function () {
+  api('POST', '/api/mo00/reset').then(function (r) { mo00Cfg = r.config; renderMo00Config(); renderMo00Alloc(r.allocation); setMsg($('#mo00Msg'), '已還原預設名單與設定', 'ok'); }, function (e) { setMsg($('#mo00Msg'), e.message, 'bad'); });
+};
+$('#mo00Scan').onclick = function () {
+  var b = this; b.disabled = true; setMsg($('#mo00Msg'), '正在掃描 MO00「住院醫師照顧記錄」格線…', '');
+  api('POST', '/api/mo00/scan').then(function (r) {
+    renderMo00Alloc(r.allocation);
+    setMsg($('#mo00Msg'), '掃描完成：共 ' + r.allocation.totalRows + ' 位病患，預計填入 ' + r.allocation.toFillCount + ' 筆。請確認右側分配無誤後再按「開始自動填寫」。', 'ok');
+  }, function (e) { setMsg($('#mo00Msg'), e.message, 'bad'); }).then(function () { b.disabled = false; });
+};
+$('#mo00Fill').onclick = function () {
+  var b = this;
+  ask(b, '開始自動填寫 MO00 住院醫師姓名？\n執行中請勿動滑鼠鍵盤，按 ESC 可隨時中止。', '開始填寫').then(function (ok) {
+    if (!ok) return;
+    b.disabled = true; setMsg($('#mo00Msg'), '自動填寫中…請勿動滑鼠鍵盤（按 ESC 可中止）', '');
+    api('POST', '/api/mo00/fill').then(function (r) {
+      setMsg($('#mo00Msg'), r.message, r.aborted ? 'warn' : 'ok');
+    }, function (e) { setMsg($('#mo00Msg'), '填寫失敗：' + e.message, 'bad'); }).then(function () { b.disabled = false; });
+  });
+};
 
 // ── 開始 ──
 function loadState() {
   return api('GET', '/api/state').then(function (s) {
     var first = !S; S = s;
-    renderSchedule(); renderSettings(); renderVersion(s.version); updateSteps();
-    if (first) { admReset(); selectAdm('CC'); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
+    renderSchedule(); renderSettings(); renderVersion(s.version);
+    $('#bootAuto').setAttribute('aria-checked', String(!!s.bootAuto));
+    updateSteps();
+    if (first) { admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
   }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
 }
-loadState().then(function () { showPage('work'); if (layout === 'compact' && guideFn === 'adm') refreshPatient(); });   // 精簡版面打開就先讀病人，少按一下
+var initHash = (location.hash || '').replace(/^#/, '');
+var initPage = ['work', 'adm', 'mo00', 'cdp', 'about'].indexOf(initHash) >= 0 ? initHash : 'work';
+loadState().then(function () { showPage(initPage); if (layout === 'compact' && guideFn === 'adm') refreshPatient(); });   // 精簡版面打開就先讀病人，少按一下
+addEventListener('hashchange', function () {
+  var h = (location.hash || '').replace(/^#/, '');
+  if (['work', 'adm', 'mo00', 'cdp', 'about'].indexOf(h) >= 0) showPage(h);
+});
 setInterval(function () { api('POST', '/api/ping').catch(function () {}); }, 5000);   // 心跳
 // 視窗關掉（或重新整理）時通知伺服器；重新整理的話新頁面一連上，伺服器就會取消結束
 addEventListener('pagehide', function () { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(TOKEN)); });

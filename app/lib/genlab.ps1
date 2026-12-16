@@ -187,6 +187,40 @@ function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptNa
     }
 }
 
+# 直接透過 /upload_his_data 建立全新的 his_data_id 並執行 GenLab AI 摘要（完全免開 MOCLIENT「模擬出題」與 Chrome）
+function Invoke-GenLabDirect([string]$UserInput, [string]$PromptName = 'AI_ADM', [string]$PromptText = '', [string]$UserId = '15300', [string]$Specialty = 'ENT') {
+    $uid = if ($UserId) { $UserId.Trim() } else { '15300' }
+    $spec = if ($Specialty) { $Specialty.Trim() } else { 'ENT' }
+    $preset = 'Progress Note'
+    $docs = @(@{ title = 'User Input'; text = $UserInput })
+    $id = [string](Invoke-GenLab '/upload_his_data' @{
+        user_id = $uid; medical_specialty = $spec; generation_preset = $preset; output = ''; reference_documents = $docs
+    })
+    if (-not $id) { throw 'GenLab /upload_his_data 未回傳 his_data_id' }
+
+    # 優先依 PromptName 找使用者自訂提示詞（先查 Admission Note 再查 Progress Note）；若傳入 PromptText 則任意有效 prompt_id 即可
+    $prompts = @(Invoke-GenLab '/get_available_prompts' @{ user_id = $uid; medical_specialty = $spec; generation_preset = $preset })
+    if (-not $PromptText -and $PromptName) {
+        $pr = $prompts | Where-Object { $_.short_name -eq $PromptName } | Select-Object -First 1
+        if (-not $pr) {
+            try {
+                $admPrompts = @(Invoke-GenLab '/get_available_prompts' @{ user_id = $uid; medical_specialty = $spec; generation_preset = 'Admission Note' })
+                $pr = $admPrompts | Where-Object { $_.short_name -eq $PromptName } | Select-Object -First 1
+            } catch {}
+        }
+        if (-not $pr) { throw "GenLab 找不到名為「$PromptName」的提示詞，請先在 GenLab 建立或改勾選內建提示詞。" }
+        $text = $pr.text
+    } else {
+        $pr = $prompts | Select-Object -First 1
+        if (-not $pr) { throw 'GenLab 查無可用的 prompt_id。' }
+        $text = $PromptText
+    }
+    [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $id; reference_documents = $docs; prompt_text = $text; prompt_id = $pr._id })
+    $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000)
+    if ($out -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { $out = [System.Net.WebUtility]::HtmlDecode($out) }
+    $out
+}
+
 # 空白資料：除了 User Input，其他參考文件（Lab / Exam / Consultation）都不能有實質內容
 function Assert-GenLabBlank($V) {
     $full = @($V.reference_documents | Where-Object { $_.title -ne 'User Input' -and "$($_.text)".Trim().Length -gt 50 })
