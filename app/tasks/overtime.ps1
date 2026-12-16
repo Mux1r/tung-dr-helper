@@ -16,6 +16,8 @@ param(
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = '',   # 設定（JSON 再 Base64），由童童醫師助手傳入；沒給就用預設
     [string]$ScheduleFile = '',  # 已讀過的班表（{Year,Month,Rows:[{D,C}]}）；有給就不再讀出勤系統的班表
+    [int]$Year = 0,
+    [int]$Month = 0,
     [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net'),
     [switch]$NoSave   # 測試用：填好第一筆就停，不存檔
 )
@@ -62,7 +64,8 @@ try {
         $s = $null
         $empNo = ([string]$Settings.EmpNo).Trim()
         if ($empNo -match '^\d+$' -and $BridgeUrls -and $BridgeUrls.Count -gt 0) {
-            $now = [DateTime]::Today
+            $qYear  = if ($Year -ge 2000 -and $Year -le 2100) { $Year } else { [DateTime]::Today.Year }
+            $qMonth = if ($Month -ge 1 -and $Month -le 12)    { $Month } else { [DateTime]::Today.Month }
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             foreach ($bUrl in $BridgeUrls) {
                 if (-not $bUrl) { continue }
@@ -73,8 +76,8 @@ try {
                     $pr = $ping.GetResponse(); $pr.Close()
                 } catch { continue }
                 try {
-                    $url = "$base/api/ofc/schedule?emp=$empNo&year=$($now.Year)&month=$($now.Month)"
-                    Log "透過 HIS Bridge DCOM 直查班表（員編 $empNo，$($now.Year - 1911)/$($now.Month.ToString('00'))）…"
+                    $url = "$base/api/ofc/schedule?emp=$empNo&year=$qYear&month=$qMonth"
+                    Log "透過 HIS Bridge DCOM 直查班表（員編 $empNo，$($qYear - 1911)/$($qMonth.ToString('00'))）…"
                     $req = [Net.HttpWebRequest]::Create($url)
                     $req.Proxy = $null; $req.Timeout = 15000; $req.ReadWriteTimeout = 15000
                     $resp = $req.GetResponse()

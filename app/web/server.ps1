@@ -402,11 +402,17 @@ function Invoke-Api($Ctx, [string]$Route) {
                 'overtime' {
                     $a = if ($b.action -eq 'Apply') { 'Apply' } else { 'Preview' }
                     $extra = ''
+                    $qy = 0; $qm = 0
+                    if ($b.year)  { [void][int]::TryParse([string]$b.year,  [ref]$qy) }
+                    if ($b.month) { [void][int]::TryParse([string]$b.month, [ref]$qm) }
+                    if ($qy -ge 2000 -and $qy -le 2100 -and $qm -ge 1 -and $qm -le 12) {
+                        $extra += " -Year $qy -Month $qm"
+                    }
                     if ($a -eq 'Apply' -and $ScheduleMonth) {   # 已經讀過班表：直接用，不再重讀
                         $sf = Join-Path $WorkDir 'schedule.json'
                         $json = ConvertTo-Json -Compress -InputObject @{ Year = $ScheduleMonth.Year; Month = $ScheduleMonth.Month
                             Rows = @($Schedule.GetEnumerator() | Sort-Object Key | ForEach-Object { @{ D = $_.Key; C = $_.Value } }) }
-                        [IO.File]::WriteAllText($sf, $json, $Utf8); $extra = " -ScheduleFile `"$sf`""
+                        [IO.File]::WriteAllText($sf, $json, $Utf8); $extra += " -ScheduleFile `"$sf`""
                     }
                     Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a$extra"
                 }

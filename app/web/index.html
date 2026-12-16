@@ -370,6 +370,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="kpi" id="tStateTile"><small>狀態</small><b class="t" id="tState">待命</b></div>
         </div>
         <div class="actbar" style="margin-top:16px">
+          <input type="month" id="otMonth" aria-label="查詢月份" style="width:148px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px">
           <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
           <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
           <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
@@ -896,7 +897,16 @@ function otLog(text) {
 }
 function renderOtRows() {
   $('#otEmpty').hidden = otRows.length > 0;
-  $('#otRows').innerHTML = otRows.map(function (r) { var it = ITEM[r.st] || ITEM.wait; return '<tr><td class="num">' + esc(r.date) + '</td><td class="num m">' + esc(r.time) + '</td><td class="m">' + esc(r.type) + '</td><td><span class="chip" style="--c:var(' + it[1] + ')">' + it[0] + '</span></td><td class="m">' + esc(r.note) + '</td></tr>'; }).join('');
+  var sorted = otRows.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return (a.time || '').localeCompare(b.time || '');
+  });
+  $('#otRows').innerHTML = sorted.map(function (r) {
+    var it = ITEM[r.st] || ITEM.wait;
+    var isDay = r.type === '值班當天';
+    var typeTag = '<span class="chip" style="--c:var(' + (isDay ? '--accent' : '--warn') + ')">' + esc(r.type) + '</span>';
+    return '<tr><td class="num">' + esc(r.date) + '</td><td class="num m">' + esc(r.time) + '</td><td>' + typeTag + '</td><td><span class="chip" style="--c:var(' + it[1] + ')">' + it[0] + '</span></td><td class="m">' + esc(r.note) + '</td></tr>';
+  }).join('');
   var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length;
   $('#tCount').textContent = otRows.length ? ok + ' / ' + otRows.length : '—';
   $('#otSum').textContent = otRows.length ? ok + ' / ' + otRows.length + ' 已送出' : '';
@@ -919,11 +929,18 @@ function onTaskEnd(name) {
   if (name === '值班加班申請' && otState === 'running') setOtState('done');
   if (name === '讀取班表') loadState();
 }
+(function () {
+  var d = new Date();
+  $('#otMonth').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+})();
 function startOt(action) {
   lastOt = action;
   otRows = []; otLastLog = ''; renderOtRows(); setMsg($('#otMsg'), '', ''); $('#tDays').textContent = '—';
   setOtState('running'); taskName = '值班加班申請';
-  startTask({ kind: 'overtime', action: action }).catch(function (e) { setOtState('idle'); otLog('✗ ' + e.message); });
+  var ym = ($('#otMonth').value || '').split('-');
+  var body = { kind: 'overtime', action: action };
+  if (ym.length === 2 && +ym[0] >= 2000 && +ym[1] >= 1 && +ym[1] <= 12) { body.year = +ym[0]; body.month = +ym[1]; }
+  startTask(body).catch(function (e) { setOtState('idle'); otLog('✗ ' + e.message); });
 }
 $('#otRun').onclick = function () { startOt('Apply'); };
 $('#otPreview').onclick = function () { startOt('Preview'); };
