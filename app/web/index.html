@@ -14,14 +14,14 @@
   --accent:#2E9E8F;--accent2:#EDF5F3;--f-soft:#EDF5F3;--accfg:#fff;--tile:#F8F8F6;--tile-hover:#F1F0EC;
   --c-work:#3B82C4;--c-work2:#EDF3F9;--c-work3:#3B82C4;
   --c-adm:#2E8F82;--c-adm2:#ECF5F3;--c-adm3:#2E8F82;
-  --c-mo00:#C87D3B;--c-mo002:#FAF2EA;--c-mo003:#C87D3B;
+  --c-mo00:#5E6F7E;--c-mo002:#EFF2F5;--c-mo003:#5E6F7E;
   --c-cdp:#8465C4;--c-cdp2:#F2EEF9;--c-cdp3:#8465C4;
   --c-sys:#65645E;--c-sys2:#F1F0EC;--c-sys3:#65645E;--mark:#2E9E8F}
 [data-theme=dark]{--bg:#181918;--surface:#212321;--surface2:#292B29;--ink:#EEEDE8;--ink2:#A09F98;--line:#343734;--track:#2B2D2B;--ok:#43C2B1;--warn:#ECA35B;--bad:#EB7A94;
   --accent:#43C2B1;--accent2:#1B2B28;--f-soft:#1B2B28;--accfg:#121716;--tile:#292B29;--tile-hover:#313431;
   --c-work:#64A6E3;--c-work2:#1E2833;--c-work3:#64A6E3;
   --c-adm:#47BAA9;--c-adm2:#1B2A28;--c-adm3:#47BAA9;
-  --c-mo00:#E5A05D;--c-mo002:#2D241C;--c-mo003:#E5A05D;
+  --c-mo00:#93A6B8;--c-mo002:#21272D;--c-mo003:#93A6B8;
   --c-cdp:#A88CE0;--c-cdp2:#252030;--c-cdp3:#A88CE0;
   --c-sys:#A8A79F;--c-sys2:#262725;--c-sys3:#A8A79F;--mark:#43C2B1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -172,8 +172,9 @@ textarea{resize:vertical}
 .rdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--rc,#94A3B8)}
 .mo00-res{padding:10px 4px 12px 14px;border-left:3px solid var(--rc,#2E9E8F);border-bottom:1px solid var(--line);background:transparent;border-radius:0}
 .mo00-res:last-child{border-bottom:0}
-.mo00-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden;margin:6px 0 8px}
-.mo00-bar i{display:block;height:100%;border-radius:999px;background:var(--rc,#2E9E8F);transition:width .25s ease}
+.mo00-bar{display:flex;height:18px;border-radius:999px;background:var(--track);overflow:hidden;margin:7px 0 9px;font-size:11px;font-weight:600;line-height:18px}
+.mo00-bar .seg-ex{background:color-mix(in srgb,var(--rc,#2E9E8F) 32%,var(--surface));color:var(--ink);display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;transition:width .25s ease}
+.mo00-bar .seg-ad{background:var(--rc,#2E9E8F);color:#fff;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;transition:width .25s ease}
 .mo00-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--ink2);background:var(--surface);border:1px solid var(--line);white-space:nowrap}
 .subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
 .linkbtn{border:0;background:none;color:var(--ink2);font-size:13px;font-weight:500;padding:5px 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
@@ -1466,11 +1467,16 @@ function renderMo00Alloc(a) {
     var pal = mo00ColorFor(s.name);
     var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="mo00-chip">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
     var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : '<span style="font-size:12px;color:var(--ink2)">' + (s.priority ? '優先' : '候補') + '</span>';
-    var pct = Math.min(100, Math.round((s.total / Math.max(1, s.maxCount || 10)) * 100));
+    var cap = Math.max(1, s.maxCount || 10, s.total || 0);
+    var exPct = Math.round((s.existing / cap) * 100);
+    var adPct = Math.min(100 - exPct, Math.round((s.added / cap) * 100));
+    var barTitle = '既有 ' + s.existing + ' ＋ 新增 ' + s.added + '（上限 ' + (s.maxCount || 0) + '）';
+    var segEx = s.existing > 0 ? '<span class="seg-ex" style="width:' + exPct + '%">' + (exPct >= 14 ? '既有 ' + s.existing : s.existing) + '</span>' : '';
+    var segAd = s.added > 0 ? '<span class="seg-ad" style="width:' + adPct + '%">' + (adPct >= 14 ? '新增 +' + s.added : '+' + s.added) + '</span>' : '';
     return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
       '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
-      '<span style="margin-left:auto;font-weight:600;color:var(--ink)" class="num">合計 ' + s.total + ' <span style="font-weight:400;color:var(--ink2);font-size:12px">（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></span></div>' +
-      '<div class="mo00-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<span style="margin-left:auto;font-weight:600;color:var(--ink)" class="num">' + s.total + ' <span style="font-weight:400;color:var(--ink2);font-size:12px">/ ' + (s.maxCount || 0) + '</span></span></div>' +
+      '<div class="mo00-bar" title="' + esc(barTitle) + '">' + segEx + segAd + '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
   }).join('');
 }
