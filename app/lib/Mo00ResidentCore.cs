@@ -66,6 +66,25 @@ namespace Mo00ResidentTool
         [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
         [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+        public static bool WaitWindowIdle(IntPtr hwnd, int maxMs, out bool aborted)
+        {
+            aborted = false;
+            int waited = 0;
+            while (waited < maxMs)
+            {
+                if (IsEscapePressed()) { aborted = true; return false; }
+                IntPtr res;
+                bool ok = !IsHungAppWindow(hwnd) &&
+                    SendMessageTimeout(hwnd, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, 500, out res) != IntPtr.Zero;
+                if (ok) return true;
+                Thread.Sleep(150);
+                waited += 150;
+            }
+            return false;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT { public int Left, Top, Right, Bottom; }
@@ -156,22 +175,36 @@ namespace Mo00ResidentTool
         {
             aborted = false;
             int done = 0;
+            int stepDelay = Math.Max(420, delayMs);
             BringToFront(mainHwnd);
             Thread.Sleep(450);
 
             for (int i = 0; i < xs.Length; i++)
             {
                 if (IsEscapePressed()) { aborted = true; break; }
+                bool waitAborted;
+                if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
+                {
+                    aborted = waitAborted;
+                    break;
+                }
                 SetClipboardUnicode(values[i]);
                 ClickAt(xs[i], ys[i]);
-                Thread.Sleep(120);
+                Thread.Sleep(150);
                 SendKey(VK_F2);
-                Thread.Sleep(Math.Max(150, delayMs / 2));
+                Thread.Sleep(Math.Max(180, stepDelay / 2));
                 ClearInplaceEdit();
                 SendCtrlKey(VK_V);
-                Thread.Sleep(90);
+                Thread.Sleep(110);
                 SendKey(VK_RETURN);
-                Thread.Sleep(delayMs);
+                Thread.Sleep(stepDelay);
+                // 等 MO00 處理完此列的 DCOM 驗證再繼續下一列，避免指令堆積當機
+                if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
+                {
+                    done++;
+                    aborted = waitAborted;
+                    break;
+                }
                 done++;
             }
             return done;
