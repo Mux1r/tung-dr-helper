@@ -41,6 +41,24 @@ public static class AppFront {
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  public static bool FrontByTitleContains(string needle) {
+    IntPtr target = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var cls = new System.Text.StringBuilder(64); GetClassName(h, cls, 64);
+      if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+      var sb = new System.Text.StringBuilder(256); GetWindowText(h, sb, 256);
+      if (sb.ToString().Contains(needle)) { target = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    if (target == IntPtr.Zero) return false;
+    if (IsIconic(target)) ShowWindow(target, 9);
+    IntPtr fg = GetForegroundWindow(); uint pid; uint fgT = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid), me = GetCurrentThreadId();
+    bool att = fgT != 0 && fgT != me && AttachThreadInput(me, fgT, true);
+    try { BringWindowToTop(target); SetForegroundWindow(target); } finally { if (att) AttachThreadInput(me, fgT, false); }
+    return GetForegroundWindow() == target;
+  }
   public static bool Front(string title) {
     IntPtr h = FindWindow("Chrome_WidgetWin_1", title);
     if (h == IntPtr.Zero) return false;
@@ -364,24 +382,23 @@ function Open-Thing([string]$What) {
             $extDir = Join-Path $Dir 'extension'
             $guide = ([Uri](Join-Path $extDir 'install.html')).AbsoluteUri
             $p = Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`"" -PassThru
-            # 等 Chrome 視窗跳到前景後，自動送出 Ctrl+T → 貼上 chrome://extensions → Enter，再把擴充資料夾路徑放入剪貼簿
+            # 等 Chrome 視窗（標題含「作業填寫」）出現並切到前景，自動送出 Ctrl+T → 貼上 chrome://extensions → Enter，再把擴充資料夾路徑放入剪貼簿
             try {
-                for ($i = 0; $i -lt 30; $i++) {
+                $okWin = $false
+                for ($i = 0; $i -lt 40; $i++) {
                     Start-Sleep -Milliseconds 200
-                    $p.Refresh()
-                    if ($p.MainWindowHandle -ne [IntPtr]::Zero) { break }
+                    if ([AppFront]::FrontByTitleContains('作業填寫')) { $okWin = $true; break }
                 }
-                Start-Sleep -Milliseconds 600
-                if ($p.MainWindowHandle -ne [IntPtr]::Zero) {
-                    [void][AppFront]::SetForegroundWindow($p.MainWindowHandle)
-                    Start-Sleep -Milliseconds 250
+                if ($okWin) {
+                    Start-Sleep -Milliseconds 450
+                    [void][AppFront]::FrontByTitleContains('作業填寫')
                     [System.Windows.Forms.Clipboard]::SetText('chrome://extensions')
                     [System.Windows.Forms.SendKeys]::SendWait('^t')
-                    Start-Sleep -Milliseconds 250
-                    [System.Windows.Forms.SendKeys]::SendWait('^v')
-                    Start-Sleep -Milliseconds 150
-                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
                     Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait('^v')
+                    Start-Sleep -Milliseconds 180
+                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+                    Start-Sleep -Milliseconds 350
                 }
                 [System.Windows.Forms.Clipboard]::SetText($extDir)
             } catch {}
