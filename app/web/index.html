@@ -374,6 +374,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="puzzle" viewBox="0 0 24 24"><path d="M19.4 12.6a2.5 2.5 0 0 1 0 3.5V19a2 2 0 0 1-2 2h-2.9a2.5 2.5 0 1 0-5 0H6.6a2 2 0 0 1-2-2v-2.9a2.5 2.5 0 1 1 0-5V8.2a2 2 0 0 1 2-2h2.9a2.5 2.5 0 1 1 5 0h2.9a2 2 0 0 1 2 2v2.9a2.5 2.5 0 0 0 0 1.5z"/></symbol>
 </svg>
 
 <div id="offline" role="alert" hidden style="position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:10;padding:10px 18px;border-radius:999px;background:var(--bad);color:#fff;font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.2)">小幫手的背景程式已關閉，按鈕將無法使用。請關閉此視窗，再從捷徑重新開啟。</div>
@@ -542,24 +543,27 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後於職涯作業系統自動顯示填寫面板</span></div>
       <div class="glass card">
-        <div class="grid2" style="gap:24px">
-          <div style="display:flex;flex-direction:column;gap:10px">
-            <div class="label">醫院用</div>
-            <div style="font-size:13.5px;color:var(--ink2)">直接開啟免登入 Chrome 進行安裝；若要裝在自己慣用的 Chrome，可複製安裝教學網址過去貼上。</div>
-            <div class="btns" style="margin-top:4px">
-              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#globe"/></svg>安裝</button>
+        <div class="grid2" style="gap:28px">
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="label" style="margin:0">此電腦用</div>
+            <div>
+              <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">直接開啟免登入 Chrome 進行安裝</div>
+              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#puzzle"/></svg>安裝</button>
+            </div>
+            <div style="padding-top:12px;border-top:1px solid var(--line)">
+              <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">要裝在自己慣用的 Chrome，複製網址貼到該視窗</div>
               <button class="linkbtn" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
             </div>
           </div>
-          <div style="border-left:1px solid var(--line);padding-left:24px;display:flex;flex-direction:column;gap:10px">
-            <div class="label">家裡用（院外）</div>
-            <div style="font-size:13.5px;color:var(--ink2)">複製下載連結回家安裝（院外無法連院內 GMR，改用 AI API Key 或手動 JSON 轉換）。</div>
-            <div class="btns" style="margin-top:4px">
+          <div style="border-left:1px solid var(--line);padding-left:28px;display:flex;flex-direction:column;gap:16px">
+            <div class="label" style="margin:0">家裡用（院外）</div>
+            <div>
+              <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">院外無法連院內 GMR，改用 AI API Key 或手動 JSON 轉換</div>
               <button class="btn2" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
             </div>
           </div>
         </div>
-        <div class="msg" id="cdpMsg" style="margin-top:12px"></div>
+        <div class="msg" id="cdpMsg" style="margin-top:14px"></div>
       </div>
     </section>
 
