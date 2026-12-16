@@ -17,13 +17,13 @@
   --c-mo00:#4F6D8A;--c-mo002:#EDF2F7;--c-mo003:#4F6D8A;
   --c-cdp:#8465C4;--c-cdp2:#F2EEF9;--c-cdp3:#8465C4;
   --c-sys:#65645E;--c-sys2:#F1F0EC;--c-sys3:#65645E;--mark:#2E9E8F}
-[data-theme=dark]{--bg:#181918;--surface:#212321;--surface2:#292B29;--ink:#EEEDE8;--ink2:#A09F98;--line:#343734;--track:#2B2D2B;--ok:#43C2B1;--warn:#ECA35B;--bad:#EB7A94;
-  --accent:#43C2B1;--accent2:#1B2B28;--f-soft:#1B2B28;--accfg:#121716;--tile:#292B29;--tile-hover:#313431;
-  --c-work:#64A6E3;--c-work2:#1E2833;--c-work3:#64A6E3;
-  --c-adm:#47BAA9;--c-adm2:#1B2A28;--c-adm3:#47BAA9;
-  --c-mo00:#7FA3C2;--c-mo002:#1F2831;--c-mo003:#7FA3C2;
-  --c-cdp:#A88CE0;--c-cdp2:#252030;--c-cdp3:#A88CE0;
-  --c-sys:#A8A79F;--c-sys2:#262725;--c-sys3:#A8A79F;--mark:#43C2B1}
+[data-theme=dark]{--bg:#232625;--surface:#2B2E2D;--surface2:#323634;--ink:#EEEDE8;--ink2:#A8A7A0;--line:#3E4340;--track:#363A38;--ok:#43C2B1;--warn:#ECA35B;--bad:#EB7A94;
+  --accent:#43C2B1;--accent2:#263331;--f-soft:#263331;--accfg:#121716;--tile:#323634;--tile-hover:#3B403E;
+  --c-work:#64A6E3;--c-work2:#25313D;--c-work3:#64A6E3;
+  --c-adm:#47BAA9;--c-adm2:#223431;--c-adm3:#47BAA9;
+  --c-mo00:#7FA3C2;--c-mo002:#26303A;--c-mo003:#7FA3C2;
+  --c-cdp:#A88CE0;--c-cdp2:#2E283B;--c-cdp3:#A88CE0;
+  --c-sys:#A8A79F;--c-sys2:#303230;--c-sys3:#A8A79F;--mark:#43C2B1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -393,7 +393,6 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <nav class="nav sys" aria-labelledby="nl-sys">
       <button data-page="about" style="--fc:var(--c-sys)"><svg class="i"><use href="#info"/></svg>關於與更新<span class="dot-new" id="newDot" hidden></span></button>
     </nav>
-    <button class="pillbtn" id="btnCompact" title="一步一顆按鈕的精簡版面"><svg class="i"><use href="#play"/></svg>精簡版面</button>
     <div class="seg" role="group" aria-label="外觀">
       <button class="sun" data-theme-set="light" aria-label="淺色"><svg class="i"><use href="#sun"/></svg></button>
       <button class="moon" data-theme-set="dark" aria-label="深色"><svg class="i"><use href="#moon"/></svg></button>
@@ -543,23 +542,23 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後於職涯作業系統自動顯示填寫面板</span></div>
       <div class="glass card">
-        <div class="grid2" style="gap:28px">
-          <div style="display:flex;flex-direction:column;gap:16px">
-            <div class="label" style="margin:0">此電腦用</div>
+        <div class="grid2" style="gap:20px">
+          <div style="display:flex;flex-direction:column;gap:16px;padding:18px 20px;border-radius:12px;background:var(--c-cdp2);border:1px solid color-mix(in srgb,var(--c-cdp) 20%,var(--line))">
+            <div class="label" style="margin:0;color:var(--c-cdp)"><span style="width:3px;height:13px;border-radius:999px;background:var(--c-cdp);flex:none"></span>此電腦用</div>
             <div>
               <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">直接開啟免登入 Chrome 進行安裝</div>
-              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#puzzle"/></svg>安裝</button>
+              <button class="btn" style="background:var(--c-cdp)" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#puzzle"/></svg>安裝</button>
             </div>
-            <div style="padding-top:12px;border-top:1px solid var(--line)">
+            <div style="padding-top:12px;border-top:1px solid color-mix(in srgb,var(--c-cdp) 16%,var(--line))">
               <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">要裝在自己慣用的 Chrome，複製網址貼到該視窗</div>
-              <button class="linkbtn" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
+              <button class="linkbtn" style="color:var(--c-cdp)" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
             </div>
           </div>
-          <div style="border-left:1px solid var(--line);padding-left:28px;display:flex;flex-direction:column;gap:16px">
-            <div class="label" style="margin:0">家裡用（院外）</div>
+          <div style="display:flex;flex-direction:column;gap:16px;padding:18px 20px;border-radius:12px;background:var(--c-work2);border:1px solid color-mix(in srgb,var(--c-work) 20%,var(--line))">
+            <div class="label" style="margin:0;color:var(--c-work)"><span style="width:3px;height:13px;border-radius:999px;background:var(--c-work);flex:none"></span>家裡用（院外）</div>
             <div>
               <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">院外無法連院內 GMR，改用 AI API Key 或手動 JSON 轉換</div>
-              <button class="btn2" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
+              <button class="btn" style="background:var(--c-work)" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
             </div>
           </div>
         </div>
@@ -878,17 +877,15 @@ function onGuideClick(e) {
 }
 document.addEventListener('click', onGuideClick);
 
-// 版面：精簡（預設）／完整。Chrome 的 App 視窗可以自己改大小，改不了也沒關係，兩種版面都會跟著視窗排
-var layout = 'compact'; try { layout = localStorage.getItem('layout') || 'compact'; } catch (e) {}
-function setLayout(l) {
-  layout = l; document.body.classList.toggle('compact', l === 'compact');
-  try { localStorage.setItem('layout', l); } catch (e) {}
-  try { if (l === 'compact') { if (outerWidth > 700) resizeTo(460, 680); } else if (outerWidth < 1000) resizeTo(1280, 820); } catch (e) {}
+// 固定使用完整版面（取消精簡版面）
+var layout = 'full';
+function setLayout() {
+  layout = 'full'; document.body.classList.remove('compact');
+  try { localStorage.setItem('layout', 'full'); } catch (e) {}
   renderGuide();
 }
 document.getElementById('guideMain').innerHTML = guideHtml(false);
-document.getElementById('btnCompact').onclick = function () { setLayout('compact'); };
-setLayout(layout);
+setLayout();
 
 // 懸浮視窗：Chrome 子母畫面，永遠在最上層，內容跟精簡版面一樣；拉大拉小都會重新排
 // 懸浮視窗只顯示進度，320×160 矮一點（再矮會切成一行，看不到目前段落和失敗項目）；preferInitialWindowPlacement：每次都用這個大小（不沿用上次拉的）
