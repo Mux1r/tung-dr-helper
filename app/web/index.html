@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F6F5F2">
 <title>童童醫師助手</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232E8F82'/%3E%3Cg transform='translate(5.1 5.1) scale(.91)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14h6M12 17v-6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232E9E8F'/%3E%3Cg transform='translate(5.1 5.1) scale(.91)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='8' height='4' x='8' y='2' rx='1'/%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14h6M12 17v-6'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* 視覺規範：DESIGN.md（ENT-list × MO00 莫蘭迪扁平極簡、去卡片化、無毛玻璃與重陰影） */
-:root{--bg:#F6F5F2;--surface:#FFFFFF;--surface2:#F8F7F4;--ink:#2A2A28;--ink2:#6E6C66;--line:#E5E2DB;--track:#ECEAE4;--ok:#2E8F82;--warn:#B87333;--bad:#B05B52;
-  --accent:#2E8F82;--accent2:#4E7496;--accfg:#fff;--tile:#F8F7F4;--tile-hover:#F1EFE9;
-  --c-work:#4E7496;--c-work2:#6F8BA1;--c-adm:#4A7C7E;--c-adm2:#6A999B;--c-mo00:#2E8F82;--c-mo002:#4E7496;--c-cdp:#995F60;--c-cdp2:#B67B7B;--c-sys:#665F55;--c-sys2:#847A6D;
-  --c-work3:#B87333;--c-adm3:#B05B52;--c-mo003:#B87333;--c-cdp3:#8B6D8E;--c-sys3:#4E7496;--mark:#B87333}
-[data-theme=dark]{--bg:#181816;--surface:#222320;--surface2:#2A2B28;--ink:#ECEBE7;--ink2:#9E9C94;--line:#343530;--track:#2A2B28;--ok:#5EB5A8;--warn:#DFA065;--bad:#D9857B;
-  --accent:#5EB5A8;--accent2:#7BA3C7;--accfg:#141716;--tile:#2A2B28;--tile-hover:#323430;
-  --c-work:#7BA3C7;--c-work2:#9AB8D4;--c-adm:#79A9AB;--c-adm2:#9AC1C3;--c-mo00:#5EB5A8;--c-mo002:#7BA3C7;--c-cdp:#C98B8C;--c-cdp2:#DFA8A9;--c-sys:#A8A49B;--c-sys2:#C5C2B8;
-  --c-work3:#DFA065;--c-adm3:#D9857B;--c-mo003:#DFA065;--c-cdp3:#B899BC;--c-sys3:#7BA3C7;--mark:#DFA065}
+/* 視覺規範：DESIGN.md（ui-ux-pro-max × MO00 明亮莫蘭迪 × 去卡片化極簡工作台） */
+:root{--bg:#F6F5F2;--surface:#FFFFFF;--surface2:#F8F8F6;--ink:#33332D;--ink2:#73726C;--line:#E7E5E0;--track:#EEEDE8;--ok:#2E9E8F;--warn:#D98A3C;--bad:#D45B76;
+  --accent:#2E9E8F;--accent2:#3B82C4;--accfg:#fff;--tile:#F8F8F6;--tile-hover:#F1F0EC;
+  --c-work:#3B82C4;--c-work2:#549AD9;--c-adm:#2E8F82;--c-adm2:#43B8A8;--c-mo00:#2E9E8F;--c-mo002:#3B82C4;--c-cdp:#8465C4;--c-cdp2:#9B7ED9;--c-sys:#65645E;--c-sys2:#87857E;
+  --c-work3:#D98A3C;--c-adm3:#D45B76;--c-mo003:#D98A3C;--c-cdp3:#D45B76;--c-sys3:#3B82C4;--mark:#D98A3C}
+[data-theme=dark]{--bg:#181918;--surface:#212321;--surface2:#292B29;--ink:#EEEDE8;--ink2:#A09F98;--line:#343734;--track:#2B2D2B;--ok:#43C2B1;--warn:#ECA35B;--bad:#EB7A94;
+  --accent:#43C2B1;--accent2:#64A6E3;--accfg:#121716;--tile:#292B29;--tile-hover:#313431;
+  --c-work:#64A6E3;--c-work2:#84BAE8;--c-adm:#47BAA9;--c-adm2:#6AD0C1;--c-mo00:#43C2B1;--c-mo002:#64A6E3;--c-cdp:#A88CE0;--c-cdp2:#C0AAEC;--c-sys:#A8A79F;--c-sys2:#C5C4BC;
+  --c-work3:#ECA35B;--c-adm3:#EB7A94;--c-mo003:#ECA35B;--c-cdp3:#EB7A94;--c-sys3:#64A6E3;--mark:#ECA35B}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
@@ -35,7 +36,7 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .side{display:flex;flex-direction:column;padding:6px 4px;min-height:0}
 .navlabel{font-size:11px;font-weight:600;letter-spacing:1.2px;color:var(--ink2);padding:12px 10px 5px}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;font-weight:700;font-size:15px}
-.brand .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:#2E8F82}   /* Morandi Teal */
+.brand .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#3B82C4,#2E9E8F)}   /* MO00 明亮莫蘭迪青藍 */
 .nav button{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:9px;color:var(--ink2);background:none;border:0;font-weight:500;margin:1px 0;text-align:left;position:relative}
 .nav button svg{color:var(--fc)}
 .nav button:hover{background:color-mix(in srgb,var(--fc) 8%,transparent);color:var(--ink)}
@@ -121,11 +122,19 @@ textarea{resize:vertical}
 .flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;height:250px}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mo00-split{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+.mo00-split{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
 @media(max-width:860px){.mo00-split{grid-template-columns:1fr}}
-.mo00-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
-.mo00-row:last-child{border-bottom:0}
-.mo00-res{padding:10px 12px;border-left:3px solid var(--rc,#2E8F82);background:var(--surface2);border-radius:0 8px 8px 0}
+.mo00-vs-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-left:4px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13px;background:transparent}
+.mo00-vs-row:last-child{border-bottom:0}
+.mo00-r-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.mo00-r-row:last-child{border-bottom:0}
+.r-pill{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:700;background:var(--rsoft,var(--track));color:var(--rtxt,var(--ink2))}
+.mo00-res{padding:10px 14px;border-left:4px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
+.subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 2px;font-size:12.5px;color:var(--ink2)}
+.linkbtn{border:0;background:none;color:var(--ink2);font-size:12.5px;font-weight:500;padding:4px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:5px}
+.linkbtn:hover{background:var(--tile-hover);color:var(--ink)}
+.kpis{display:flex;gap:24px;flex-wrap:wrap;align-items:baseline;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.kpi small{display:block;font-size:11.5px;color:var(--ink2)}.kpi b{font-size:20px;font-weight:700;color:var(--ink)}.kpi b.t{font-size:14px}
 .ck{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13px;cursor:pointer}
 .ck input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 .pt{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -332,30 +341,29 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   </aside>
 
   <main id="main">
-    <!-- ── 值班加班申請（讀取班表時一併取得班表，可匯出） ── -->
+    <!-- ── 值班加班申請（單一平坦工作區，去多餘卡片） ── -->
     <section class="page" data-page="work" aria-labelledby="h-work">
-      <div class="head"><h1 id="h-work">值班加班申請</h1></div>
-      <ol class="stepper" id="stepsOt" aria-label="步驟"></ol>
-      <div class="glass card">
-        <div class="tiles">
-          <div class="tile" style="color:var(--accent)"><div class="ic"><svg class="i"><use href="#cal"/></svg></div><div><small>排班月份</small><b class="num" id="tMonth">—</b></div></div>
-          <div class="tile" style="color:var(--accent2)"><div class="ic"><svg class="i"><use href="#moon"/></svg></div><div><small>值班天數</small><b class="num mk" id="tDays">—</b></div></div>
-          <div class="tile" style="color:var(--accent)"><div class="ic"><svg class="i"><use href="#list"/></svg></div><div><small>申請進度</small><b class="num" id="tCount">—</b></div></div>
-          <div class="tile" id="tStateTile" style="color:var(--ink2)"><div class="ic"><svg class="i"><use href="#clock"/></svg></div><div><small>狀態</small><b class="t" id="tState">待命</b></div></div>
-        </div>
-        <div class="btns" style="margin-top:16px">
-          <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
-          <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
-          <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
-          <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
-          <button class="btn2" id="schExport" hidden title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
-        </div>
-        <div class="hint">執行前請開啟出勤系統並將視窗最大化；執行期間請勿操作滑鼠與鍵盤。暫停與停止於目前這一筆完成後生效。</div>
+      <div class="head"><h1 id="h-work">值班加班申請</h1>
+        <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
+        <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
+        <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
+        <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
+        <button class="linkbtn" id="schExport" hidden title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
       </div>
-      <div class="grid2">
-        <div class="glass card"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
-          <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">讀取班表後，將列出應申請的各筆項目。</div></div></div>
-        <div class="glass card"><div class="label">執行紀錄<button class="small" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
+      <ol class="stepper" id="stepsOt" aria-label="步驟" hidden></ol>
+      <div class="glass card">
+        <div class="kpis">
+          <div class="kpi"><small>排班月份</small><b class="num" id="tMonth">—</b></div>
+          <div class="kpi"><small>值班天數</small><b class="num mk" id="tDays">—</b></div>
+          <div class="kpi"><small>申請進度</small><b class="num" id="tCount">—</b></div>
+          <div class="kpi" id="tStateTile"><small>狀態</small><b class="t" id="tState">待命</b></div>
+          <div style="margin-left:auto;font-size:12px;color:var(--ink2);max-width:340px">開啟出勤系統並最大化，執行中勿動滑鼠鍵盤</div>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <div style="min-width:0"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
+            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按右上角「讀取班表」列出應申請項目。</div></div></div>
+          <div style="border-left:1px solid var(--line);padding-left:14px;min-width:0"><div class="label">執行紀錄<button class="linkbtn" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
+        </div>
       </div>
       <details class="more"><summary>班表明細</summary><div class="msg" id="schMonth"></div>
         <div class="scroll" style="max-height:440px"><table><thead><tr><th>日期</th><th>星期</th><th>班別</th><th>值班</th><th>說明</th></tr></thead><tbody id="schRows"></tbody></table></div>
@@ -372,48 +380,55 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       </details>
     </section>
 
-    <!-- ── 入院記錄 ── -->
+    <!-- ── 入院記錄（精簡頂部按鈕，單一工作區） ── -->
     <section class="page" data-page="adm" aria-labelledby="h-adm">
       <div class="head"><h1 id="h-adm">入院記錄</h1>
-        <button class="btn2" id="admAi" title="收集病人資料後由住院醫囑系統匯入GMR，交給院內 AI（GenLab，AI_ADM 提示詞）產生入院病歷並自動匯入"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
-        <span class="pcs" id="admPcs"></span><button class="btn2" id="admCollect" title="收集年齡性別、手術紀錄、門急診紀錄，連同勾選的提示詞一起複製"><svg class="i"><use href="#search"/></svg>收集病人資料並複製</button><button class="btn2" id="admPrompt" title="複製給 AI 的提示詞，可勾選格式規範與內容規範"><svg class="i"><use href="#clip"/></svg>只複製提示詞</button>
-        <button class="btn2" id="admImport"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
-        <button class="btn2" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位病人</button>
-        
+        <button class="btn2" id="admAi" title="透過 HIS Bridge 抓近 60 天完整資料並直連院內 GMR 生成入院病歷"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
+        <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button>
       </div>
-      <ol class="stepper" id="stepsAdm" aria-label="步驟"></ol>
-      <div class="glass card"><div class="pt"><div class="av" id="ptAv">?</div>
-        <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:12px;color:var(--ink2)" id="ptState">請於住院醫囑系統開啟病人的「入院記錄」；貼上前會自動重新讀取</div></div>
-        <button class="small" id="ptRefresh"><svg class="i"><use href="#refresh"/></svg>重新讀取</button>
-        <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button></div>
-        <div class="msg" id="admMsg" style="margin-top:8px">貼上後請自行檢查，再按暫存或完成；小幫手不會代為按下。</div>
+      <ol class="stepper" id="stepsAdm" aria-label="步驟" hidden></ol>
+      <div class="glass card">
+        <div class="pt"><div class="av" id="ptAv">?</div>
+          <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:12px;color:var(--ink2)" id="ptState">開啟住院醫囑系統即可讀取病人；貼上後不自動存檔</div></div>
+          <button class="linkbtn" id="ptRefresh"><svg class="i"><use href="#refresh"/></svg>重讀</button>
+          <button class="linkbtn" id="admImport"><svg class="i"><use href="#clipplus"/></svg>剪貼簿匯入</button>
+          <button class="linkbtn" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位</button>
+        </div>
+        <div class="subbar" style="margin-top:6px;border-top:1px solid var(--line);padding-top:8px">
+          <span class="pcs" id="admPcs"></span>
+          <button class="linkbtn" id="admCollect" title="透過 HIS Bridge 收集完整資料連同提示詞複製"><svg class="i"><use href="#search"/></svg>收集資料並複製</button>
+          <button class="linkbtn" id="admPrompt" title="只複製提示詞"><svg class="i"><use href="#clip"/></svg>複製提示詞</button>
+          <span class="msg" id="admMsg" style="margin-left:auto"></span>
+        </div>
         <div class="sec adm"><div class="flist" id="admNav"></div>
           <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
         <div class="sec"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
+        <div class="sec" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
       </div>
-      <div class="glass card" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
     </section>
 
     <!-- ── 住院醫師掛名 (MO00) ── -->
     <section class="page" data-page="mo00" aria-labelledby="h-mo00">
       <div class="head"><h1 id="h-mo00">住院醫師掛名（MO00）</h1>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="mo00Keep" checked> 保留已掛名列</label>
-        <button class="btn2" id="mo00Reset" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="mo00Keep" checked> 僅補空白列</label>
         <button class="btn2" id="mo00Scan"><svg class="i"><use href="#search"/></svg>讀取 MO00 並試算</button>
         <button class="btn" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>開始自動填寫</button>
       </div>
       <div class="glass card">
-        <div class="msg" id="mo00Msg" style="margin-bottom:12px">請先在住院醫囑系統開啟「住院醫師照顧記錄」並查出本科病患，再按「讀取 MO00 並試算」。填寫中按 ESC 可隨時中止，填完不自動存檔。</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <div class="msg" id="mo00Msg" style="flex:1">先在 MO00 打開「住院醫師照顧記錄」查出本科病患，再按「讀取 MO00 並試算」。執行中按 ESC 可中止。</div>
+          <button class="linkbtn" id="mo00Reset" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button>
+        </div>
         <div class="sec mo00-split">
           <div>
-            <div class="label">主治醫師對應<span class="r">修改即自動儲存</span></div>
+            <div class="label">主治醫師對應<span class="r">色條對應負責 R</span></div>
             <div id="mo00VsGroups" style="margin-bottom:16px"></div>
-            <div class="label">住院醫師規則（優先 ≥7 / 上限 10）</div>
+            <div class="label">住院醫師（R1–R5 優先 ≥7 / 上限 10）</div>
             <div id="mo00ResList"></div>
           </div>
           <div style="border-left:1px solid var(--line);padding-left:18px;min-width:0">
             <div class="label">試算分配結果<span class="r num" id="mo00Stat">尚未讀取</span></div>
-            <div id="mo00Summary" style="display:flex;flex-direction:column;gap:8px"><div class="empty">按「讀取 MO00 並試算」後顯示每位住院醫師的分配明細。</div></div>
+            <div id="mo00Summary" style="display:flex;flex-direction:column;gap:8px"><div class="empty">按「讀取 MO00 並試算」後顯示每位 R 的分配明細。</div></div>
           </div>
         </div>
       </div>
@@ -1160,8 +1175,21 @@ $('#btnQuitBg').onclick = function () {
   });
 };
 
-// ── MO00 住院醫師掛名 ──
+// ── MO00 住院醫師掛名（完整保留原 MO00 明亮莫蘭迪 R1–R5 專屬對應色） ──
 var mo00Cfg = null;
+var MO00_PALETTE = [
+  { main: '#2e9e8f', soft: '#ddf5f1', text: '#1e7a6e', bar: '#43b8a8' }, // R1 柔和湖水綠
+  { main: '#3b82c4', soft: '#dfeefc', text: '#28649e', bar: '#549ad9' }, // R2 柔和晴空藍
+  { main: '#8465c4', soft: '#ece5fa', text: '#6546a6', bar: '#9b7ed9' }, // R3 柔和紫羅蘭
+  { main: '#d98a3c', soft: '#fcecd9', text: '#b06a22', bar: '#e8a054' }, // R4 柔和暖杏橘
+  { main: '#d45b76', soft: '#fce4ea', text: '#b03e58', bar: '#e3748d' }  // R5 柔和珊瑚玫紅
+];
+function mo00ColorFor(nameOrIdx) {
+  if (typeof nameOrIdx === 'number') return MO00_PALETTE[nameOrIdx % MO00_PALETTE.length];
+  if (!mo00Cfg || !nameOrIdx) return { main: '#cbd5e1', soft: '#f1f0ec', text: '#65645e', bar: '#cbd5e1' };
+  var idx = (mo00Cfg.residents || []).findIndex(function (r) { return r.name === nameOrIdx; });
+  return idx >= 0 ? MO00_PALETTE[idx % MO00_PALETTE.length] : MO00_PALETTE[0];
+}
 function loadMo00() {
   return api('GET', '/api/mo00/state').then(function (r) {
     mo00Cfg = r.config;
@@ -1173,6 +1201,7 @@ function saveMo00() {
   if (!mo00Cfg) return;
   api('POST', '/api/mo00/config', mo00Cfg).then(function (r) {
     mo00Cfg = r.config;
+    renderMo00Config();
     renderMo00Alloc(r.allocation);
   }, function (e) { setMsg($('#mo00Msg'), '儲存失敗：' + e.message, 'bad'); });
 }
@@ -1181,25 +1210,28 @@ function renderMo00Config() {
   $('#mo00Keep').checked = !!mo00Cfg.keepExisting;
   var rNames = (mo00Cfg.residents || []).filter(function (r) { return r.enabled && r.name; }).map(function (r) { return r.name; });
   $('#mo00VsGroups').innerHTML = (mo00Cfg.vsGroups || []).map(function (g, i) {
+    var pal = mo00ColorFor(g.assignedR);
     var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
-    return '<div class="mo00-row">' +
+    return '<div class="mo00-vs-row" style="--rc:' + pal.bar + '">' +
       '<div style="flex:1;min-width:0;font-weight:600">' + esc(g.label) + '</div>' +
-      '<select data-mvs="' + i + '" style="width:116px;padding:5px 8px">' + opts + '</select></div>';
+      '<select data-mvs="' + i + '" style="width:116px;padding:4px 8px;border-color:' + pal.bar + ';color:' + pal.text + ';font-weight:600">' + opts + '</select></div>';
   }).join('');
   main.querySelectorAll('[data-mvs]').forEach(function (sel) {
     sel.onchange = function () { mo00Cfg.vsGroups[+sel.dataset.mvs].assignedR = sel.value; saveMo00(); };
   });
   $('#mo00ResList').innerHTML = (mo00Cfg.residents || []).map(function (r, i) {
-    return '<div class="mo00-row">' +
+    var pal = mo00ColorFor(i);
+    return '<div class="mo00-r-row" style="' + (r.enabled ? '' : 'opacity:.48') + '">' +
       '<input type="checkbox" data-mren="' + i + '"' + (r.enabled ? ' checked' : '') + ' title="啟用">' +
-      '<b style="width:26px;color:var(--ink2)">' + esc(r.rank || '') + '</b>' +
+      '<span class="r-pill" style="--rsoft:' + pal.soft + ';--rtxt:' + pal.text + '">' + esc(r.rank || ('R' + (i + 1))) + '</span>' +
       '<span style="flex:1;font-weight:600">' + esc(r.name) + '</span>' +
       '<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink2);cursor:pointer"><input type="checkbox" data-mrpr="' + i + '"' + (r.priority ? ' checked' : '') + '>優先</label>' +
-      '<span style="font-size:12px;color:var(--ink2)">下限</span><input type="text" data-mrmin="' + i + '" value="' + esc(r.minCount) + '" style="width:38px;padding:3px 5px;text-align:center">' +
-      '<span style="font-size:12px;color:var(--ink2)">上限</span><input type="text" data-mrmax="' + i + '" value="' + esc(r.maxCount) + '" style="width:38px;padding:3px 5px;text-align:center">' +
+      '<input type="text" data-mrmin="' + i + '" value="' + esc(r.minCount) + '" title="下限" style="width:36px;padding:3px 4px;text-align:center">' +
+      '<span style="font-size:11px;color:var(--ink2)">~</span>' +
+      '<input type="text" data-mrmax="' + i + '" value="' + esc(r.maxCount) + '" title="上限" style="width:36px;padding:3px 4px;text-align:center">' +
       '</div>';
   }).join('');
-  main.querySelectorAll('[data-mren]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mren].enabled = el.checked; renderMo00Config(); saveMo00(); }; });
+  main.querySelectorAll('[data-mren]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mren].enabled = el.checked; saveMo00(); }; });
   main.querySelectorAll('[data-mrpr]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrpr].priority = el.checked; saveMo00(); }; });
   main.querySelectorAll('[data-mrmin]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmin].minCount = parseInt(el.value, 10) || 0; saveMo00(); }; });
   main.querySelectorAll('[data-mrmax]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmax].maxCount = parseInt(el.value, 10) || 10; saveMo00(); }; });
@@ -1208,19 +1240,18 @@ function renderMo00Alloc(a) {
   if (!a || !a.scanned) {
     $('#mo00Stat').textContent = '尚未讀取';
     $('#mo00Fill').disabled = true;
-    $('#mo00Summary').innerHTML = '<div class="empty">按「讀取 MO00 並試算」後顯示每位住院醫師的分配明細。</div>';
+    $('#mo00Summary').innerHTML = '<div class="empty">按「讀取 MO00 並試算」後顯示每位 R 的分配明細。</div>';
     return;
   }
   $('#mo00Stat').textContent = '共 ' + a.totalRows + ' 列 · 預計填入 ' + a.toFillCount + ' 筆';
   $('#mo00Fill').disabled = a.toFillCount <= 0;
-  var colors = ['#2E8F82', '#4E7496', '#8B6D8E', '#B87333', '#B05B52'];
-  $('#mo00Summary').innerHTML = (a.summary || []).map(function (s, idx) {
-    var c = colors[idx % colors.length];
-    var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="chip" style="--c:' + c + '">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
-    var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : (s.priority ? '<span class="chip" style="--c:var(--ok)">優先</span>' : '<span class="chip" style="--c:var(--ink2)">候補</span>');
-    return '<div class="mo00-res" style="--rc:' + c + '">' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>' + esc(s.rank) + ' ' + esc(s.name) + '</b> ' + badge +
-      '<span style="margin-left:auto;font-weight:700" class="num">合計 ' + s.total + '（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></div>' +
+  $('#mo00Summary').innerHTML = (a.summary || []).map(function (s) {
+    var pal = mo00ColorFor(s.name);
+    var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="chip" style="--c:' + pal.main + ';background:' + pal.soft + ';color:' + pal.text + '">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
+    var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : (s.priority ? '<span class="chip" style="--c:' + pal.main + ';background:' + pal.soft + ';color:' + pal.text + '">優先</span>' : '<span class="chip" style="--c:var(--ink2)">候補</span>');
+    return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="r-pill" style="--rsoft:' + pal.soft + ';--rtxt:' + pal.text + '">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
+      '<span style="margin-left:auto;font-weight:700;color:' + pal.text + '" class="num">合計 ' + s.total + '（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
   }).join('');
 }
