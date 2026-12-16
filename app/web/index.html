@@ -264,13 +264,13 @@ textarea{resize:vertical}
 .app .tile b.mk{color:var(--mark)}
 .ptnone{color:var(--bad)!important;font-weight:700}
 .pcs{display:inline-flex;gap:14px;align-items:center;font-size:13px;color:var(--ink2);white-space:nowrap;flex-shrink:0}.pcs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}.pcs input{width:15px;height:15px;margin:0;accent-color:var(--mark)}
-.adm-more{margin-top:8px;font-size:12.5px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;background:var(--f-soft);overflow:hidden}
-.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;color:var(--ink2);font-weight:500}
+.adm-more{margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:6px;padding:2px 0;color:var(--ink2);font-weight:500}
 .adm-more summary:hover{color:var(--ink)}
 .adm-more summary::-webkit-details-marker{display:none}
-.adm-more summary::after{content:"";width:6px;height:6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);transition:transform .15s;margin-top:-2px}
-.adm-more[open] summary::after{transform:rotate(-135deg);margin-top:2px}
-.adm-more-body{padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.adm-more summary::before{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.adm-more[open] summary::before{transform:rotate(45deg);margin-top:-2px}
+.adm-more-body{padding-top:10px;display:flex;flex-direction:column;gap:10px}
 dialog.modal{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 20px 48px rgba(0,0,0,.18);max-width:680px;width:calc(100vw - 48px);max-height:84vh;overflow:hidden}
 dialog.modal::backdrop{background:rgba(28,33,40,.35);backdrop-filter:blur(2px)}
 .modal-hd{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
