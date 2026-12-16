@@ -27,6 +27,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot
 . (Join-Path $Root 'lib\moclient.ps1')
 . (Join-Path $Root 'lib\genlab.ps1')
+. (Join-Path $Root 'lib\psh-builder.ps1')
 if (-not (Test-Path $WorkDir)) { New-Item -ItemType Directory -Force $WorkDir | Out-Null }
 $RunLog = Join-Path $WorkDir 'run.log'
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -143,6 +144,7 @@ try {
             Log "直連院內 GMR（/upload_his_data）生成入院病歷，約需 15–25 秒…"
             $res = Invoke-GenLabDirect ([string]$bundle.clinicalText) $PromptName $prompt
             if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
+            $res = Merge-PshIntoAdmissionNote $res $bundle $Root
             [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
             Step 1 ok "$($res.Length) 字"
             Log "完成，院內 AI 已透過 HIS Bridge + GMR 產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
