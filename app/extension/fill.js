@@ -148,6 +148,7 @@ function cdpFill(mode) {
       id = String(newId || '');
       if (!id) throw new Error('院內 AI 未回傳 his_data_id');
       return gl('/get_available_prompts', { user_id: uid, medical_specialty: spec, generation_preset: preset })
+        .catch(function () { return []; })
         .then(function (prompts) {
           if (prompts && prompts.length) return prompts;
           if (spec !== 'ENT') return gl('/get_available_prompts', { user_id: uid, medical_specialty: 'ENT', generation_preset: preset });

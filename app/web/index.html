@@ -570,6 +570,7 @@ function updateSteps() {
   if (running) return;   // 執行中不提示要按什麼
   if (page === 'work') hot = ['#otPreview', '#otRun', null][ot];
   if (page === 'adm') hot = [admCollected ? '#admImport' : '#admAi', '#admRun', '#admNext'][ad];
+  if (page === 'mo00') hot = [null, '#mo00Scan', '#mo00Fill', null][mo00Step];
   if (page === 'cdp') hot = bm ? null : '#cdpExt';
   if (page === 'about') hot = $('#updApply').disabled ? '#updCheck' : '#updApply';
   if (hot && $(hot) && !$(hot).disabled) $(hot).classList.add('hot');
@@ -1235,10 +1236,12 @@ function renderMo00Config() {
       '</div>';
   }).join('');
   main.querySelectorAll('[data-mrpr]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrpr].priority = el.checked; saveMo00(); }; });
-  main.querySelectorAll('[data-mrmin]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmin].minCount = parseInt(el.value, 10) || 0; saveMo00(); }; });
-  main.querySelectorAll('[data-mrmax]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmax].maxCount = parseInt(el.value, 10) || 10; saveMo00(); }; });
+  main.querySelectorAll('[data-mrmin]').forEach(function (el) { el.onchange = function () { var v = parseInt(el.value, 10); mo00Cfg.residents[+el.dataset.mrmin].minCount = (isNaN(v) || v < 0) ? 0 : v; saveMo00(); }; });
+  main.querySelectorAll('[data-mrmax]').forEach(function (el) { el.onchange = function () { var v = parseInt(el.value, 10); mo00Cfg.residents[+el.dataset.mrmax].maxCount = (isNaN(v) || v < 0) ? 10 : v; saveMo00(); }; });
 }
+var mo00Step = 1;
 function setMo00Step(step) {
+  mo00Step = step;
   var scan = $('#mo00Scan'), fill = $('#mo00Fill');
   if (step === 1) {
     scan.className = 'btn hot'; fill.className = 'btn2'; fill.disabled = true;
@@ -1299,12 +1302,20 @@ function loadState() {
     if (first) { admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
   }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
 }
+function applyHashPage(h) {
+  if (['work', 'adm', 'mo00', 'cdp', 'about'].indexOf(h) < 0) return false;
+  if (h === 'mo00' || h === 'about') setLayout('full');
+  else if (layout === 'compact') { guideFn = (h === 'work' ? 'ot' : h); renderGuide(); }
+  showPage(h);
+  return true;
+}
 var initHash = (location.hash || '').replace(/^#/, '');
-var initPage = ['work', 'adm', 'mo00', 'cdp', 'about'].indexOf(initHash) >= 0 ? initHash : 'work';
-loadState().then(function () { showPage(initPage); if (layout === 'compact' && guideFn === 'adm') refreshPatient(); });   // 精簡版面打開就先讀病人，少按一下
+loadState().then(function () {
+  if (!applyHashPage(initHash)) showPage('work');
+  if (layout === 'compact' && guideFn === 'adm') refreshPatient();
+});   // 精簡版面打開就先讀病人，少按一下
 addEventListener('hashchange', function () {
-  var h = (location.hash || '').replace(/^#/, '');
-  if (['work', 'adm', 'mo00', 'cdp', 'about'].indexOf(h) >= 0) showPage(h);
+  applyHashPage((location.hash || '').replace(/^#/, ''));
 });
 setInterval(function () { api('POST', '/api/ping').catch(function () {}); }, 5000);   // 心跳
 // 視窗關掉（或重新整理）時通知伺服器；重新整理的話新頁面一連上，伺服器就會取消結束

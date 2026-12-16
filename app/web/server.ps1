@@ -381,6 +381,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             return [ordered]@{ ok = $true; allocation = $alloc }
         }
         'POST /api/mo00/fill' {
+            if (Test-TaskRunning) { throw "「$($Task.Name)」正在執行，請等它結束後再進行 MO00 自動填寫。" }
             return (Invoke-Mo00Fill $Dir)
         }
         'POST /api/ping' { return @{ ok = $true } }
@@ -421,13 +422,16 @@ function Invoke-Api($Ctx, [string]$Route) {
                     # 收集給 AI 的病人資料：提示詞由網頁組好傳來，優先透過 HIS Bridge 抓完整資料，失敗再退回 UI 自動化
                     $file = Join-Path $WorkDir 'collect-prompt.txt'
                     [IO.File]::WriteAllText($file, [string]$b.prompt, $Utf8)
-                    $chartArg = if ($b.chart) { " -Chart `"$([string]$b.chart)`"" } else { '' }
+                    $cStr = ([string]$b.chart).Trim()
+                    if ($cStr -and $cStr -notmatch '^[0-9A-Za-z_-]+$') { throw '病歷號格式不正確' }
+                    $chartArg = if ($cStr) { " -Chart `"$cStr`"" } else { '' }
                     Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`"$chartArg"
                 }
                 'genlab' {
                     # 院內 AI：優先透過 HIS Bridge 抓完整資料（Lab+Image/病理+OR+OS21+護理評估）並直連 GMR 生成；HIS Bridge 未開才退回舊版流程
-                    $chartArg = ''
-                    if ($b.chart) { $chartArg = " -Chart `"$([string]$b.chart)`"" }
+                    $cStr = ([string]$b.chart).Trim()
+                    if ($cStr -and $cStr -notmatch '^[0-9A-Za-z_-]+$') { throw '病歷號格式不正確' }
+                    $chartArg = if ($cStr) { " -Chart `"$cStr`"" } else { '' }
                     $promptArg = ''
                     if ($b.prompt) {
                         $pf = Join-Path $WorkDir 'genlab-prompt.txt'
@@ -464,10 +468,14 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/settings' { Set-SettingsFrom (Read-Body $Ctx); return $Settings }
         'POST /api/open' { Open-Thing ([string](Read-Body $Ctx).what); return @{ ok = $true } }
         'POST /api/pipsize' {
-            $b = Read-Body $Ctx; $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
-            if (-not $cp) { Write-ServerLog '懸浮視窗改大小：找不到童童醫師助手的 Chrome'; return @{ ok = $false; size = 'nochrome' } }
-            $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.w, [int]$b.h); Write-ServerLog "懸浮視窗改大小：$sz"
-            return @{ ok = $true; size = $sz }
+            $b = Read-Body $Ctx
+            $sz = [AppFront]::Resize(0, [int]$b.w, [int]$b.h)
+            if ($sz -eq 'notfound') {
+                $cp = Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$ChromeProfile*" -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
+                if ($cp) { $sz = [AppFront]::Resize([uint32]$cp.ProcessId, [int]$b.w, [int]$b.h) }
+            }
+            Write-ServerLog "懸浮視窗改大小：$sz"
+            return @{ ok = ($sz -ne 'notfound'); size = $sz }
         }
         'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
@@ -638,10 +646,16 @@ try {
     Write-ServerLog "意外結束：$($_.Exception.Message)"; throw
 } finally {
     if ($script:TrayState) { $script:TrayState.Quit = $true }
+    if ($script:TrayAsync) {
+        for ($i = 0; $i -lt 16 -and -not $script:TrayAsync.IsCompleted; $i++) { Start-Sleep -Milliseconds 50 }
+    }
     if ($script:TrayPs) { try { $script:TrayPs.Dispose() } catch {} }
     if ($script:TrayRunspace) { try { $script:TrayRunspace.Close(); $script:TrayRunspace.Dispose() } catch {} }
     try { $listener.Stop() } catch {}
-    if (Test-TaskRunning) { [IO.File]::WriteAllText($ControlFile, 'stop'); $null = $Task.Proc.WaitForExit(15000) }
+    if (Test-TaskRunning) {
+        [IO.File]::WriteAllText($ControlFile, 'stop')
+        if (-not $Task.Proc.WaitForExit(5000)) { try { $Task.Proc.Kill() } catch {} }
+    }
     Remove-Item $ActiveFile -Force -ErrorAction SilentlyContinue
     Remove-Item $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
     try { $TrayMutex.ReleaseMutex(); $TrayMutex.Dispose() } catch {}

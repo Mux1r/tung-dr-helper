@@ -104,17 +104,21 @@ try {
                 continue
             }
             try {
-                $req = [Net.HttpWebRequest]::Create("$base/api/mo/admission-bundle?chart=$chartNo&days=60")
+                $qChart = [Uri]::EscapeDataString($chartNo)
+                $req = [Net.HttpWebRequest]::Create("$base/api/mo/admission-bundle?chart=$qChart&days=60")
                 $req.Proxy = $null; $req.Timeout = 60000; $req.ReadWriteTimeout = 60000
                 Log "透過 HIS Bridge（$base）擷取病歷號 $chartNo 近 60 天完整資料…"
                 $resp = $req.GetResponse()
                 $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
                 try { $bundle = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
                 if ($bundle -and $bundle.clinicalText) { $bridgeOk = $true; break }
+                $lastBridgeErr = '回傳的 clinicalText 為空'
+                Log "HIS Bridge（$base）回傳資料為空，嘗試下一個節點…"
+                continue
             } catch {
                 $lastBridgeErr = $_.Exception.Message
-                Log "HIS Bridge（$base）擷取失敗：$lastBridgeErr"
-                break   # 已有活著的節點但查詢失敗，不重複等其他節點
+                Log "HIS Bridge（$base）擷取失敗：$lastBridgeErr，嘗試下一個節點…"
+                continue
             }
         }
         if (-not $bridgeOk) {

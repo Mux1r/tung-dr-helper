@@ -294,9 +294,12 @@ function Invoke-Mo00Fill([string]$AppDir) {
     $rCodeMap = @{}
     foreach ($r in $cfg.residents) { if ($r.name) { $rCodeMap[$r.name] = $r.code } }
     $fresh = [Mo00ResidentTool.Win32Helper]::FindMo00Grid()
-    $dx = if ($fresh) { $fresh.FormLeft - $script:Mo00LastScan.GridInfo.FormLeft } else { 0 }
-    $dy = if ($fresh) { $fresh.FormTop  - $script:Mo00LastScan.GridInfo.FormTop  } else { 0 }
-    $mainHwnd = if ($fresh) { $fresh.MainHwnd } else { $script:Mo00LastScan.GridInfo.MainHwnd }
+    if (-not $fresh) {
+        throw '找不到開啟中的「住院醫師照顧記錄」視窗（可能已關閉或切換畫面），已中止以免誤填。'
+    }
+    $dx = $fresh.FormLeft - $script:Mo00LastScan.GridInfo.FormLeft
+    $dy = $fresh.FormTop  - $script:Mo00LastScan.GridInfo.FormTop
+    $mainHwnd = $fresh.MainHwnd
 
     $xs = [int[]]@($targets | ForEach-Object { [int]($_.ClickX + $dx) })
     $ys = [int[]]@($targets | ForEach-Object { [int]($_.ClickY + $dy) })
