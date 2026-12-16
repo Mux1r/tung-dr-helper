@@ -612,7 +612,7 @@ function admView(step) {
   var names = S.adm.fields;
   var who = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>', msg = errMsg($('#admMsg'));
   var pt = who + '<br>';
-  if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>勿動滑鼠鍵盤' };
+  if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>背景執行中 · 可正常使用滑鼠鍵盤' };
   if (running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
     if (admPaused) return { title: '已暫停 ' + done + ' / ' + admSteps.length, bar: admSteps.length ? done / admSteps.length : 0, data: pt + '按「繼續」接著貼',
