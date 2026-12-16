@@ -228,6 +228,13 @@ textarea{resize:vertical}
 .ptnone{color:var(--bad)!important;font-weight:700}
 .pcs{display:inline-flex;gap:14px;align-items:center;font-size:13px;color:var(--ink2);white-space:nowrap;flex-shrink:0}.pcs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}.pcs input{width:15px;height:15px;margin:0;accent-color:var(--mark)}
 .adm-more{margin-top:12px;font-size:12.5px;color:var(--ink2)}.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0;color:var(--ink2)}.adm-more summary::-webkit-details-marker{display:none}.adm-more summary::before{content:'▸';font-size:11px;transition:transform .15s}.adm-more[open] summary::before{transform:rotate(90deg)}.adm-more-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+dialog.modal{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 20px 48px rgba(0,0,0,.18);max-width:680px;width:calc(100vw - 48px);max-height:84vh;overflow:hidden}
+dialog.modal::backdrop{background:rgba(28,33,40,.35);backdrop-filter:blur(2px)}
+.modal-hd{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.modal-hd h3{margin:0;font-size:16px;font-weight:700}
+.modal-hd .x{margin-left:auto;border:none;background:none;color:var(--ink2);font-size:18px;line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer}
+.modal-hd .x:hover{background:var(--tile-hover);color:var(--ink)}
+.modal-bd{padding:18px 20px;overflow:auto;max-height:calc(84vh - 60px)}
 .guide .pcs{font-size:14px;color:var(--ink)}.gmsg.ok{color:var(--ok)}
 /* 精簡版面（預設）和懸浮視窗：一步一顆按鈕；用容器查詢跟著視窗大小排，很矮時縮成一行 */
 #guideMain{display:none}
@@ -367,27 +374,45 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
           <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
           <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
-          <button class="linkbtn" id="schExport" hidden title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
+          <div style="margin-left:auto;display:inline-flex;align-items:center;gap:8px">
+            <button class="linkbtn" id="btnSchModal" title="查看班表明細並匯出 CSV"><svg class="i"><use href="#dl"/></svg>查看／匯出班表</button>
+            <button class="linkbtn" id="btnSetModal" title="調整加班類別、理由與時段"><svg class="i"><use href="#pen"/></svg>加班設定</button>
+          </div>
         </div>
-        <div class="sec grid2" style="gap:20px">
-          <div style="min-width:0"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
-            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「讀取班表」列出應申請項目。</div></div></div>
-          <div style="border-left:1px solid var(--line);padding-left:20px;min-width:0"><div class="label">執行紀錄<button class="linkbtn" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
+        <div class="msg" id="otMsg" style="margin-top:8px"></div>
+        <div class="sec">
+          <div class="label">申請項目<span class="r num" id="otSum"></span></div>
+          <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「讀取班表」列出應申請項目。</div></div>
         </div>
       </div>
-      <details class="more"><summary>班表明細</summary><div class="msg" id="schMonth"></div>
-        <div class="scroll" style="max-height:440px"><table><thead><tr><th>日期</th><th>星期</th><th>班別</th><th>值班</th><th>說明</th></tr></thead><tbody id="schRows"></tbody></table></div>
-        <table style="margin-top:14px"><tbody id="shiftRows"></tbody></table></details>
-      <details class="more"><summary>加班設定</summary>
-        <form class="form" id="setForm">
-          <label for="sKind">加班類別</label><select id="sKind"></select>
-          <label for="sReason">加班理由</label><input type="text" id="sReason">
-          <label>值班當天</label><div class="times"><input type="text" id="sDayS" aria-label="值班當天開始"> ~ <input type="text" id="sDayE" aria-label="值班當天結束"></div>
-          <label>值班隔天</label><div class="times"><input type="text" id="sNextS" aria-label="值班隔天開始"> ~ <input type="text" id="sNextE" aria-label="值班隔天結束"></div>
-          <span></span><div class="btns"><button class="btn" type="submit"><svg class="i"><use href="#save"/></svg>套用</button><span class="msg" id="setMsg"></span></div>
-        </form>
-        <div class="hint">時間格式為 17:30 或 1730，24:00 表示當日午夜。設定僅於本次開啟有效，關閉後恢復預設值。值班日判定：當天為 9076，且隔天為 906 或 908。</div>
-      </details>
+      <dialog class="modal" id="schModal">
+        <div class="modal-hd">
+          <h3>班表明細</h3>
+          <button class="btn2" id="schExport" style="margin-left:8px;padding:5px 12px;font-size:12.5px" title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
+          <button class="x" type="button" data-close="schModal" aria-label="關閉">×</button>
+        </div>
+        <div class="modal-bd">
+          <div class="msg" id="schMonth" style="margin-bottom:10px"></div>
+          <div class="scroll" style="max-height:380px"><table><thead><tr><th>日期</th><th>星期</th><th>班別</th><th>值班</th><th>說明</th></tr></thead><tbody id="schRows"></tbody></table></div>
+          <table style="margin-top:14px"><tbody id="shiftRows"></tbody></table>
+        </div>
+      </dialog>
+      <dialog class="modal" id="setModal" style="max-width:540px">
+        <div class="modal-hd">
+          <h3>加班設定</h3>
+          <button class="x" type="button" data-close="setModal" aria-label="關閉">×</button>
+        </div>
+        <div class="modal-bd">
+          <form class="form" id="setForm">
+            <label for="sKind">加班類別</label><select id="sKind"></select>
+            <label for="sReason">加班理由</label><input type="text" id="sReason">
+            <label>值班當天</label><div class="times"><input type="text" id="sDayS" aria-label="值班當天開始"> ~ <input type="text" id="sDayE" aria-label="值班當天結束"></div>
+            <label>值班隔天</label><div class="times"><input type="text" id="sNextS" aria-label="值班隔天開始"> ~ <input type="text" id="sNextE" aria-label="值班隔天結束"></div>
+            <span></span><div class="btns"><button class="btn" type="submit"><svg class="i"><use href="#save"/></svg>套用</button><span class="msg" id="setMsg"></span></div>
+          </form>
+          <div class="hint" style="margin-top:14px">時間格式為 17:30 或 1730，24:00 表示當日午夜。設定僅於本次開啟有效，關閉後恢復預設值。值班日判定：當天為 9076，且隔天為 906 或 908。</div>
+        </div>
+      </dialog>
     </section>
 
     <!-- ── 入院記錄（標題獨立、操作置於工作區內） ── -->
@@ -671,8 +696,8 @@ function admView(step) {
 }
 function otView(step) {
   var month = S.schedule.month || '', days = otRows.filter(function (r) { return r.type === '值班當天'; });
-  var last = $('#otLog').lastElementChild, lastTxt = last ? last.textContent.replace(/^\d\d:\d\d:\d\d\s+/, '') : '';
-  var msg = otState === 'error' && last ? { text: lastTxt, cls: 'bad' } : null;
+  var lastTxt = (otLastLog || '').replace(/^\d\d:\d\d:\d\d\s+/, '');
+  var msg = otState === 'error' && lastTxt ? { text: lastTxt, cls: 'bad' } : null;
   if (step === 0) {
     if (running) return { title: '讀取中…', data: esc(lastTxt) + '<br>勿動滑鼠鍵盤' };
     if (lastOt === 'Preview' && otState === 'done' && !otRows.length)
@@ -846,13 +871,12 @@ function otShowButtons() {
   var show = mine ? (lastOt === 'Apply' ? ['otPause', 'otStop'] : ['otStop'])
            : running ? ['otPreview']
            : step === 1 ? ['otPreview', 'otRun'] : ['otPreview'];
-  if (!running && S && S.schedule.rows.length) show.push('schExport');
-  ['otPreview', 'otRun', 'otPause', 'otStop', 'schExport'].forEach(function (id) { $('#' + id).hidden = show.indexOf(id) < 0; });
+  ['otPreview', 'otRun', 'otPause', 'otStop'].forEach(function (id) { $('#' + id).hidden = show.indexOf(id) < 0; });
 }
 function startTask(body) { return api('POST', '/api/task', body).then(startPolling); }
 
 // ── 值班加班申請 ──
-var otState = 'idle', otRows = [];
+var otState = 'idle', otRows = [], otLastLog = '';
 var STATE_TEXT = { idle: '待命', running: '執行中', paused: '已暫停', done: '完成', stopped: '已停止', error: '發生錯誤' };
 var STATE_COLOR = { running: '--accent', paused: '--warn', done: '--ok', error: '--bad' };
 var ITEM = { wait: ['等待', '--ink2'], running: ['填寫中', '--mark'], ok: ['已送出', '--ok'], fail: ['未送出', '--bad'], skip: ['未執行', '--ink2'], test: ['測試', '--accent'] };
@@ -865,8 +889,9 @@ function setOtState(s) {
   renderGuide();
 }
 function otLog(text) {
+  otLastLog = text || '';
   var cls = /✓|完成/.test(text) ? 'ok' : /✗|錯誤|失敗/.test(text) ? 'bad' : /⚠|跳過/.test(text) ? 'warn' : '';
-  var el = $('#otLog'); el.insertAdjacentHTML('beforeend', '<span class="' + cls + '">' + esc(text) + '</span>\n'); el.scrollTop = el.scrollHeight;
+  setMsg($('#otMsg'), text.replace(/^\d\d:\d\d:\d\d\s+/, ''), cls);
 }
 function renderOtRows() {
   $('#otEmpty').hidden = otRows.length > 0;
@@ -895,7 +920,7 @@ function onTaskEnd(name) {
 }
 function startOt(action) {
   lastOt = action;
-  otRows = []; renderOtRows(); $('#otLog').textContent = ''; $('#tDays').textContent = '—';
+  otRows = []; otLastLog = ''; renderOtRows(); setMsg($('#otMsg'), '', ''); $('#tDays').textContent = '—';
   setOtState('running'); taskName = '值班加班申請';
   startTask({ kind: 'overtime', action: action }).catch(function (e) { setOtState('idle'); otLog('✗ ' + e.message); });
 }
@@ -906,7 +931,10 @@ $('#otPause').onclick = function () {
   api('POST', '/api/task/control', { value: resume ? 'run' : 'pause' }).then(function () { otLog(resume ? '已要求繼續…' : '已要求暫停，將於目前這一筆完成後暫停…'); if (!resume) $('#tState').textContent = '暫停中…'; });
 };
 $('#otStop').onclick = function () { api('POST', '/api/task/control', { value: 'stop' }).then(function () { otLog('已要求停止，將於目前這一筆完成後停止…'); $('#tState').textContent = '停止中…'; }); };
-$('#otClear').onclick = function () { $('#otLog').textContent = ''; };
+$('#btnSchModal').onclick = function () { $('#schModal').showModal(); };
+$('#btnSetModal').onclick = function () { $('#setModal').showModal(); };
+document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = function () { $('#' + b.dataset.close).close(); }; });
+document.querySelectorAll('dialog.modal').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); });
 
 // ── 班表 ──
 function renderSchedule() {
