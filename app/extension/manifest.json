@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "作業填寫",
-  "version": "3.19.2",
+  "version": "3.19.3",
   "description": "職涯作業系統（CDP）教學表單與導師輔導紀錄表自動出現填寫面板；院內 AI 產生內容；EIP 員工手機查詢下載導師名單。",
   "icons": { "48": "icon-48.png", "128": "icon-128.png" },
   "permissions": ["scripting", "storage", "alarms"],
