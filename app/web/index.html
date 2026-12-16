@@ -220,7 +220,8 @@ textarea{resize:vertical}
 .guide .glinks button:hover,.guide .gback:hover{color:var(--mark)}
 .app .tile b.mk{color:var(--mark)}
 .ptnone{color:var(--bad)!important;font-weight:700}
-.pcs{display:inline-flex;gap:14px;align-items:center;font-size:13px;color:var(--ink2)}.pcs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}.pcs input{width:15px;height:15px;margin:0;accent-color:var(--mark)}
+.pcs{display:inline-flex;gap:14px;align-items:center;font-size:13px;color:var(--ink2);white-space:nowrap;flex-shrink:0}.pcs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}.pcs input{width:15px;height:15px;margin:0;accent-color:var(--mark)}
+.adm-more{margin-top:12px;font-size:12.5px;color:var(--ink2)}.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0;color:var(--ink2)}.adm-more summary::-webkit-details-marker{display:none}.adm-more summary::before{content:'▸';font-size:11px;transition:transform .15s}.adm-more[open] summary::before{transform:rotate(90deg)}.adm-more-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .guide .pcs{font-size:14px;color:var(--ink)}.gmsg.ok{color:var(--ok)}
 /* 精簡版面（預設）和懸浮視窗：一步一顆按鈕；用容器查詢跟著視窗大小排，很矮時縮成一行 */
 #guideMain{display:none}
@@ -396,15 +397,25 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         <div class="actbar" style="margin-top:16px">
           <button class="btn2" id="admAi" title="透過 HIS Bridge 抓近 60 天完整資料並直連院內 GMR 生成入院病歷"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
           <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button>
-          <button class="linkbtn" id="admImport"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
-          <button class="linkbtn" id="admCollect" title="透過 HIS Bridge 收集完整資料連同提示詞複製"><svg class="i"><use href="#search"/></svg>收集資料並複製</button>
-          <button class="linkbtn" id="admPrompt" title="只複製提示詞"><svg class="i"><use href="#clip"/></svg>複製提示詞</button>
-          <span class="pcs" id="admPcs" style="margin-left:auto"></span>
+          <button class="linkbtn" id="admImport" style="margin-left:auto"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
         </div>
         <div class="msg" id="admMsg" style="margin-top:8px"></div>
         <div class="sec adm"><div class="flist" id="admNav"></div>
-          <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
-        <div class="sec"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
+          <div><textarea class="editor" id="admText" aria-label="入院記錄欄位內容" spellcheck="false"></textarea></div></div>
+        <div class="sec">
+          <div class="checks" id="admOpts"></div>
+          <details class="adm-more">
+            <summary>外部 AI 工具與進階選項</summary>
+            <div class="adm-more-body">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <button class="linkbtn" id="admCollect" title="透過 HIS Bridge 收集完整資料連同提示詞複製"><svg class="i"><use href="#search"/></svg>收集資料並複製</button>
+                <button class="linkbtn" id="admPrompt" title="只複製提示詞"><svg class="i"><use href="#clip"/></svg>複製提示詞</button>
+                <span class="pcs" id="admPcs"></span>
+              </div>
+              <div class="checks" id="admOptsAdv"></div>
+            </div>
+          </details>
+        </div>
         <div class="sec" id="admStepsCard" hidden><div class="label">貼上進度</div><table><tbody id="admSteps"></tbody></table></div>
       </div>
     </section>
@@ -938,13 +949,14 @@ function renderAdmNav() {
   $('#admNav').innerHTML = Object.keys(S.adm.fields).map(function (k) { return '<button data-f="' + k + '"' + (k === admCur ? ' aria-current="true"' : '') + '>' + esc(S.adm.fields[k]) + (adm[k].trim() ? '<i role="img" aria-label="已填寫"></i>' : '') + '</button>'; }).join('');
   main.querySelectorAll('#admNav button').forEach(function (b) { b.onclick = function () { selectAdm(b.dataset.f); }; });
 }
-function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admName').textContent = S.adm.fields[k]; $('#admHint').textContent = ADM_HINT[k] || ''; renderAdmNav(); }
+function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admText').setAttribute('aria-label', S.adm.fields[k] || k); renderAdmNav(); }
 $('#admText').addEventListener('input', function () {
   var had = !!adm[admCur].trim(); adm[admCur] = this.value; if (had !== !!this.value.trim()) renderAdmNav();
   if (admCur === 'PI') { var note = admAgeTemplate(); if (note) setMsg($('#admMsg'), note, 'ok'); }
   updateSteps();
 });
-$('#admOpts').innerHTML = ADM_OPTS.map(function (o) { return '<label class="ck"><input type="checkbox" data-o="' + o[0] + '"' + (o[2] === false ? '' : ' checked') + '>' + o[1] + '</label>'; }).join('');
+$('#admOpts').innerHTML = ADM_OPTS.filter(function (o) { return o[2] !== false; }).map(function (o) { return '<label class="ck"><input type="checkbox" data-o="' + o[0] + '" checked>' + o[1] + '</label>'; }).join('');
+$('#admOptsAdv').innerHTML = ADM_OPTS.filter(function (o) { return o[2] === false; }).map(function (o) { return '<label class="ck"><input type="checkbox" data-o="' + o[0] + '">' + o[1] + '</label>'; }).join('');
 function refreshPatient() {
   $('#ptRefresh').disabled = true; $('#ptLabel').textContent = '讀取中…'; $('#ptLabel').classList.remove('ptnone'); renderGuide();
   return api('GET', '/api/adm/patients').then(function (list) {
