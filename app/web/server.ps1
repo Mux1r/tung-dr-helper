@@ -373,35 +373,27 @@ function Open-Thing([string]$What) {
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
             Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://cdp.sltung.com.tw/`""
         }
-        'extension-profile' {   # 醫院用：獨立 Chrome 設定檔開啟安裝頁，並自動開新分頁進入 chrome://extensions + 預先複製擴充資料夾路徑
+        'chrome-ext-tab' {   # 由 install.html 按鈕觸發：此時該 Chrome 已在最前景，直接送 Ctrl+T → chrome://extensions → Enter，並預先複製擴充資料夾路徑
+            $extDir = Join-Path $Dir 'extension'
+            [System.Windows.Forms.Clipboard]::SetText('chrome://extensions')
+            Start-Sleep -Milliseconds 60
+            [System.Windows.Forms.SendKeys]::SendWait('^t')
+            Start-Sleep -Milliseconds 250
+            [System.Windows.Forms.SendKeys]::SendWait('^v')
+            Start-Sleep -Milliseconds 150
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+            Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.Clipboard]::SetText($extDir)
+        }
+        'extension-profile' {   # 醫院用：獨立 Chrome 設定檔開啟安裝頁（由網頁上按鈕再觸發開 chrome://extensions）
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $prof = Join-Path $Dir 'data\chrome-cdp'
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
             $extDir = Join-Path $Dir 'extension'
-            $guide = ([Uri](Join-Path $extDir 'install.html')).AbsoluteUri
-            $p = Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`"" -PassThru
-            # 等 Chrome 視窗（標題含「作業填寫」）出現並切到前景，自動送出 Ctrl+T → 貼上 chrome://extensions → Enter，再把擴充資料夾路徑放入剪貼簿
-            try {
-                $okWin = $false
-                for ($i = 0; $i -lt 40; $i++) {
-                    Start-Sleep -Milliseconds 200
-                    if ([AppFront]::FrontByTitleContains('作業填寫')) { $okWin = $true; break }
-                }
-                if ($okWin) {
-                    Start-Sleep -Milliseconds 450
-                    [void][AppFront]::FrontByTitleContains('作業填寫')
-                    [System.Windows.Forms.Clipboard]::SetText('chrome://extensions')
-                    [System.Windows.Forms.SendKeys]::SendWait('^t')
-                    Start-Sleep -Milliseconds 300
-                    [System.Windows.Forms.SendKeys]::SendWait('^v')
-                    Start-Sleep -Milliseconds 180
-                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-                    Start-Sleep -Milliseconds 350
-                }
-                [System.Windows.Forms.Clipboard]::SetText($extDir)
-            } catch {}
+            $guide = "http://127.0.0.1:$Port/install.html?t=$Token&ext=$([Uri]::EscapeDataString($extDir))"
+            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`""
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
@@ -418,7 +410,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
-                               extGuideUrl = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
+                               extGuideUrl = "http://127.0.0.1:$Port/install.html?t=$Token&ext=$([Uri]::EscapeDataString((Join-Path $Dir 'extension')))"
                                extInstalled = (Test-CdpExtensionInstalled)
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
         }
@@ -715,6 +707,10 @@ try {
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
                 if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes($IndexFile)) 'text/html; charset=utf-8'; continue
+            }
+            if ($path -eq '/install.html' -and $req.HttpMethod -eq 'GET') {
+                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請從童童醫師助手開啟。' 'text/plain; charset=utf-8'; continue }
+                Send $ctx 200 ([IO.File]::ReadAllBytes((Join-Path $Dir 'extension\install.html'))) 'text/html; charset=utf-8'; continue
             }
             if ($path -notlike '/api/*') { Send $ctx 404 '' 'text/plain'; continue }
             # 視窗關掉時網頁用 sendBeacon 通知；它不能帶自訂標頭，所以這一個用網址上的通關碼

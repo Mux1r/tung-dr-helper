@@ -64,20 +64,51 @@
 </div>
 
 <script>
-  var extPath = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '').replace(/\//g, '\\');
-  document.getElementById('extPath').textContent = /^[A-Za-z]:/.test(extPath) ? extPath : '解壓縮後的資料夾';
-  function bindCopy(id, getText) {
-    var b = document.getElementById(id), orig = b.textContent;
-    b.addEventListener('click', function () {
+  var qs = new URLSearchParams(location.search);
+  var tok = qs.get('t') || '';
+  var qExt = qs.get('ext') || '';
+  var fileExt = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^\/]*$/, '').replace(/\//g, '\\');
+  var extPath = qExt || (/^[A-Za-z]:/.test(fileExt) ? fileExt : '解壓縮後的資料夾');
+  document.getElementById('extPath').textContent = extPath;
+
+  var urlBtn = document.getElementById('extUrl');
+  if (tok && location.protocol === 'http:') {
+    urlBtn.textContent = '一鍵開啟擴充功能頁';
+    urlBtn.addEventListener('click', function () {
+      var orig = urlBtn.textContent;
+      urlBtn.disabled = true; urlBtn.textContent = '開啟中…';
+      fetch('/api/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Token': tok },
+        body: JSON.stringify({ what: 'chrome-ext-tab' })
+      }).then(function () {
+        urlBtn.textContent = '✓ 已開啟（路徑也已複製）'; urlBtn.classList.add('ok');
+        setTimeout(function () { urlBtn.textContent = orig; urlBtn.classList.remove('ok'); urlBtn.disabled = false; }, 2200);
+      }).catch(function () {
+        urlBtn.disabled = false; urlBtn.textContent = orig;
+        if (navigator.clipboard) navigator.clipboard.writeText('chrome://extensions');
+      });
+    });
+  } else {
+    urlBtn.addEventListener('click', function () {
+      var orig = urlBtn.textContent;
       if (!navigator.clipboard) return;
-      navigator.clipboard.writeText(getText()).then(function () {
-        b.textContent = '✓ 已複製'; b.classList.add('ok');
-        setTimeout(function () { b.textContent = orig; b.classList.remove('ok'); }, 1800);
+      navigator.clipboard.writeText('chrome://extensions').then(function () {
+        urlBtn.textContent = '✓ 已複製'; urlBtn.classList.add('ok');
+        setTimeout(function () { urlBtn.textContent = orig; urlBtn.classList.remove('ok'); }, 1800);
       });
     });
   }
-  bindCopy('extUrl', function () { return 'chrome://extensions'; });
-  bindCopy('extCopy', function () { return document.getElementById('extPath').textContent; });
+
+  var cpBtn = document.getElementById('extCopy');
+  cpBtn.addEventListener('click', function () {
+    var orig = cpBtn.textContent;
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(document.getElementById('extPath').textContent).then(function () {
+      cpBtn.textContent = '✓ 已複製'; cpBtn.classList.add('ok');
+      setTimeout(function () { cpBtn.textContent = orig; cpBtn.classList.remove('ok'); }, 1800);
+    });
+  });
 </script>
 </body>
 </html>
