@@ -329,14 +329,14 @@ function Open-Thing([string]$What) {
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
             Start-Process $chrome "`"$guide`""
         }
-        'extension-profile' {   # 使用作業專用獨立 Chrome 設定檔開啟安裝教學（不影響個人 Chrome）
+        'extension-profile' {   # 醫院用：獨立 Chrome 設定檔（免登入 Google 帳號，跳過首次精靈）開啟安裝教學
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $prof = Join-Path $Dir 'data\chrome-cdp'
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
-            Start-Process $chrome "--user-data-dir=`"$prof`" `"$guide`""
+            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`""
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
@@ -353,6 +353,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
+                               extGuideUrl = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
         }
         'POST /api/boot/auto' {

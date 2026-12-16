@@ -545,20 +545,21 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         <div class="grid2" style="gap:24px">
           <div style="display:flex;flex-direction:column;gap:10px">
             <div class="label">醫院用</div>
-            <div style="font-size:13.5px;color:var(--ink2)">使用獨立的作業專用 Chrome 設定檔開啟並引導安裝，不影響個人瀏覽器。</div>
+            <div style="font-size:13.5px;color:var(--ink2)">直接開啟免登入 Chrome 進行安裝；若要裝在自己慣用的 Chrome，可複製安裝教學網址過去貼上。</div>
             <div class="btns" style="margin-top:4px">
-              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#dl"/></svg>獨立 Chrome 安裝教學</button>
-              <button class="linkbtn" data-open="extension">一般 Chrome</button>
+              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#globe"/></svg>安裝</button>
+              <button class="linkbtn" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
             </div>
           </div>
           <div style="border-left:1px solid var(--line);padding-left:24px;display:flex;flex-direction:column;gap:10px">
-            <div class="label">家裡用 ／ 分享同事</div>
-            <div style="font-size:13.5px;color:var(--ink2)">複製擴充功能下載連結，解壓縮後開啟內附的 install.html 依三步驟安裝。</div>
+            <div class="label">家裡用（院外）</div>
+            <div style="font-size:13.5px;color:var(--ink2)">複製下載連結回家安裝（院外無法連院內 GMR，改用 AI API Key 或手動 JSON 轉換）。</div>
             <div class="btns" style="margin-top:4px">
-              <button class="btn2" id="cdpShare" title="作業填寫擴充功能的下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
+              <button class="btn2" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
             </div>
           </div>
         </div>
+        <div class="msg" id="cdpMsg" style="margin-top:12px"></div>
       </div>
     </section>
 
@@ -797,9 +798,17 @@ function otView(step) {
 }
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
 // 分享給同事：作業填寫擴充功能單獨的下載網址（GitHub Actions 打包到 Release「extension」）
+document.getElementById('cdpCopyGuide').addEventListener('click', function () {
+  var u = (S && S.extGuideUrl) || '';
+  if (!u) { setMsg($('#cdpMsg'), '找不到安裝教學頁路徑', 'bad'); return; }
+  navigator.clipboard.writeText(u).then(function () { setMsg($('#cdpMsg'), '✓ 已複製安裝教學網址，貼到想安裝的 Chrome 分頁即可。', 'ok'); });
+});
 document.getElementById('cdpShare').addEventListener('click', function () {
   var b = this, url = 'https://github.com/Mux1r/tung-dr-helper/releases/download/extension/tung-cdp-extension.zip';
-  navigator.clipboard.writeText(url).then(function () { var t = b.lastChild.textContent; b.lastChild.textContent = '已複製'; setTimeout(function () { b.lastChild.textContent = t; }, 1500); });
+  navigator.clipboard.writeText(url).then(function () {
+    setMsg($('#cdpMsg'), '✓ 已複製下載連結（家裡院外使用時解壓縮後開 install.html 即可）。', 'ok');
+    var t = b.lastChild.textContent; b.lastChild.textContent = '已複製'; setTimeout(function () { b.lastChild.textContent = t; }, 1500);
+  });
 });
 function cdpNat() { return 0; }   // 只有安裝一步，其餘在網頁的擴充功能裡做
 function cdpView() {
