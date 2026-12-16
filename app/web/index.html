@@ -173,7 +173,7 @@ textarea{resize:vertical}
 .mo00-res{padding:10px 4px 12px 14px;border-left:3px solid var(--rc,#2E9E8F);border-bottom:1px solid var(--line);background:transparent;border-radius:0}
 .mo00-res:last-child{border-bottom:0}
 .mo00-bar{display:flex;height:5px;border-radius:999px;background:var(--track);overflow:hidden;margin:7px 0 9px}
-.mo00-bar .seg-ex{background:color-mix(in srgb,var(--rc,#2E9E8F) 36%,var(--surface));transition:width .25s ease}
+.mo00-bar .seg-ex{background:color-mix(in srgb,var(--ink2) 34%,var(--surface));transition:width .25s ease}
 .mo00-bar .seg-ad{background:var(--rc,#2E9E8F);transition:width .25s ease}
 .mo00-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--ink2);background:var(--surface);border:1px solid var(--line);white-space:nowrap}
 .subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
@@ -1473,11 +1473,11 @@ function renderMo00Alloc(a) {
     var barTitle = '既有 ' + s.existing + ' ＋ 新增 ' + s.added + '（上限 ' + (s.maxCount || 0) + '）';
     var segEx = s.existing > 0 ? '<span class="seg-ex" style="width:' + exPct + '%"></span>' : '';
     var segAd = s.added > 0 ? '<span class="seg-ad" style="width:' + adPct + '%"></span>' : '';
-    var statHtml = '<span style="color:color-mix(in srgb,var(--rc) 58%,var(--ink2));font-weight:600">' + s.existing + '</span>' +
+    var statHtml = '<span style="color:var(--ink2);font-weight:500">' + s.existing + '</span>' +
       '<span style="color:var(--ink2);font-weight:400">+</span>' +
       '<span style="color:var(--rc);font-weight:700">' + s.added + '</span>' +
       '<span style="color:var(--ink2);font-weight:400;font-size:12px">/' + (s.maxCount || 0) + '</span>';
-    return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
+    return '<div class="mo00-res" style="--rc:' + pal.main + '">' +
       '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
       '<span style="margin-left:auto" class="num" title="' + esc(barTitle) + '">' + statHtml + '</span></div>' +
       '<div class="mo00-bar" title="' + esc(barTitle) + '">' + segEx + segAd + '</div>' +
