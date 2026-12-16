@@ -16,6 +16,7 @@ param(
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = '',   # 設定（JSON 再 Base64），由童童醫師助手傳入；沒給就用預設
     [string]$ScheduleFile = '',  # 已讀過的班表（{Year,Month,Rows:[{D,C}]}）；有給就不再讀出勤系統的班表
+    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net'),
     [switch]$NoSave   # 測試用：填好第一筆就停，不存檔
 )
 $ErrorActionPreference = 'Stop'
@@ -36,7 +37,7 @@ function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now,
 function Get-Control { try { ([IO.File]::ReadAllText($Control)).Trim() } catch { 'run' } }
 
 # ---------- 設定 ----------
-$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'
+$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = '15300'
                         DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
 if ($SettingsB64) {
     try {
@@ -49,18 +50,57 @@ function Hm([string]$T) { $T.Substring(0, 2) + ':' + $T.Substring(2, 2) }
 try {
     [IO.File]::WriteAllText($Control, 'run')
     Emit 'STATE' 'running'
-    Connect-Ofcmb
+    $ofcConnected = $false
 
-    # ---------- 1. 讀班表 ----------
+    # ---------- 1. 讀班表（優先走 HIS Bridge DCOM 直查，免開出勤系統、免搶滑鼠） ----------
     if ($ScheduleFile -and (Test-Path $ScheduleFile)) {
         $o = [IO.File]::ReadAllText($ScheduleFile, $Utf8) | ConvertFrom-Json
         $s = @{ Year = [int]$o.Year; Month = [int]$o.Month; RocYear = [int]$o.Year - 1911
                 Rows = @($o.Rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.D, 'yyyy-MM-dd', $null); Code = [string]$_.C } } | Sort-Object Date) }
         Log ("使用剛才讀取的班表 {0}/{1:D2}" -f $s.RocYear, $s.Month)
     } else {
-        Log '讀取排班表…'
-        $s = Read-OfcSchedule { (Get-Control) -eq 'stop' }
-        if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
+        $s = $null
+        $empNo = ([string]$Settings.EmpNo).Trim()
+        if ($empNo -match '^\d+$' -and $BridgeUrls -and $BridgeUrls.Count -gt 0) {
+            $now = [DateTime]::Today
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            foreach ($bUrl in $BridgeUrls) {
+                if (-not $bUrl) { continue }
+                $base = $bUrl.TrimEnd('/')
+                try {
+                    $ping = [Net.HttpWebRequest]::Create("$base/api/auth")
+                    $ping.Proxy = $null; $ping.Timeout = 2000; $ping.ReadWriteTimeout = 2000
+                    $pr = $ping.GetResponse(); $pr.Close()
+                } catch { continue }
+                try {
+                    $url = "$base/api/ofc/schedule?emp=$empNo&year=$($now.Year)&month=$($now.Month)"
+                    Log "透過 HIS Bridge DCOM 直查班表（員編 $empNo，$($now.Year - 1911)/$($now.Month.ToString('00'))）…"
+                    $req = [Net.HttpWebRequest]::Create($url)
+                    $req.Proxy = $null; $req.Timeout = 15000; $req.ReadWriteTimeout = 15000
+                    $resp = $req.GetResponse()
+                    $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                    try { $j = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
+                    if ($j -and $j.ok -and $j.rows -and @($j.rows).Count -gt 0) {
+                        $s = @{
+                            Year    = [int]$j.year
+                            Month   = [int]$j.month
+                            RocYear = [int]$j.rocYear
+                            Rows    = @($j.rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.date, 'yyyy-MM-dd', $null); Code = [string]$_.code } } | Sort-Object Date)
+                        }
+                        Log "✓ HIS Bridge DCOM 直查成功（$($j.elapsedMs) ms，共 $($s.Rows.Count) 天）"
+                        break
+                    }
+                } catch {
+                    Log "HIS Bridge（$base）查班表失敗：$($_.Exception.Message)"
+                }
+            }
+        }
+        if (-not $s) {
+            Log '改由出勤系統畫面讀取排班表…'
+            Connect-Ofcmb; $ofcConnected = $true
+            $s = Read-OfcSchedule { (Get-Control) -eq 'stop' }
+            if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
+        }
     }
     $codes = @{}; foreach ($r in $s.Rows) { $codes[(Format-IsoDate $r.Date)] = $r.Code }
     $blank = @($s.Rows | Where-Object { -not $_.Code })
@@ -85,6 +125,7 @@ try {
     Emit 'PLAN' (ConvertTo-Json -InputObject $plan -Compress)
     Log "值班 $($duty.Count) 天，要申請 $($items.Count) 筆"
     if ($Action -eq 'Preview' -or $items.Count -eq 0) { Emit 'STATE' 'done'; return }
+    if (-not $ofcConnected) { Connect-Ofcmb; $ofcConnected = $true }
 
     # ---------- 3. 填寫加班申請 ----------
     $form = $null; $c = $null

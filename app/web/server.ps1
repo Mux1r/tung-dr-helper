@@ -160,7 +160,7 @@ New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $RunLog = Join-Path $WorkDir 'run.log'
 $ControlFile = Join-Path $WorkDir 'control.txt'
 $Schedule = @{}; $ScheduleMonth = $null
-$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
+$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = '15300'; DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
 $KindChoices = @('1:領錢', '2:積時數', '3:補時數', '4:積時數-特定On Call', '6:領錢(達文西)', '7:加班費-特定On Call', '8:加班費', 'A:特定積時數-夜間支援社保')
 $AdmFieldNames = [ordered]@{ CC = '主訴'; PI = '現病史'; PH = '過去病史'; PSH = '個人歷史'; ROS = 'ROS'; PE = 'PE'; LAB = '檢查／檢驗報告'; DX = '疾病診斷'; PLAN = '住院診療計畫' }
 $UpdDir = Join-Path $Dir 'update'
@@ -256,6 +256,11 @@ function Set-SettingsFrom($B) {
     $ki = [int]$B.KindIndex; if ($ki -lt 0 -or $ki -ge $KindChoices.Count) { throw '加班類別不對' }
     foreach ($k in $t.Keys) { $Settings[$k] = $t[$k] }
     $Settings.KindIndex = $ki; $Settings.KindPrefix = $KindChoices[$ki].Split(':')[0] + ':'; $Settings.Reason = $reason
+    if ($null -ne $B.EmpNo) {
+        $emp = ([string]$B.EmpNo).Trim()
+        if ($emp -and $emp -notmatch '^\d+$') { throw '員工編號必須為數字' }
+        $Settings.EmpNo = $emp
+    }
 }
 
 # ── 關於與更新（呼叫 update.ps1，同桌面版） ──

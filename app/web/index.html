@@ -404,6 +404,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
         </div>
         <div class="modal-bd">
           <form class="form" id="setForm">
+            <label for="sEmpNo">員工編號</label><input type="text" id="sEmpNo" placeholder="例：15300（留空則改由畫面讀取）">
             <label for="sKind">加班類別</label><select id="sKind"></select>
             <label for="sReason">加班理由</label><input type="text" id="sReason">
             <label>值班當天</label><div class="times"><input type="text" id="sDayS" aria-label="值班當天開始"> ~ <input type="text" id="sDayE" aria-label="值班當天結束"></div>
@@ -699,7 +700,7 @@ function otView(step) {
   var lastTxt = (otLastLog || '').replace(/^\d\d:\d\d:\d\d\s+/, '');
   var msg = otState === 'error' && lastTxt ? { text: lastTxt, cls: 'bad' } : null;
   if (step === 0) {
-    if (running) return { title: '讀取中…', data: esc(lastTxt) + '<br>勿動滑鼠鍵盤' };
+    if (running) return { title: '讀取中…', data: esc(lastTxt || '透過 HIS Bridge DCOM 讀取班表…') + '<br>背景讀取中 · 可正常使用滑鼠鍵盤' };
     if (lastOt === 'Preview' && otState === 'done' && !otRows.length)
       return { title: '未找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出 CSV')],
                data: '<b>' + esc(month) + '</b>' };
@@ -1184,12 +1185,12 @@ function onAdmLine(type, p) {
 function renderSettings() {
   var st = S.settings, hm = function (v) { return /^\d{4}$/.test(v) ? v.slice(0, 2) + ':' + v.slice(2) : v; };
   $('#sKind').innerHTML = S.kinds.map(function (k, i) { return '<option value="' + i + '"' + (i === st.KindIndex ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
-  $('#sReason').value = st.Reason; $('#sDayS').value = hm(st.DayStart); $('#sDayE').value = hm(st.DayEnd); $('#sNextS').value = hm(st.NextStart); $('#sNextE').value = hm(st.NextEnd);
+  $('#sEmpNo').value = st.EmpNo || ''; $('#sReason').value = st.Reason; $('#sDayS').value = hm(st.DayStart); $('#sDayE').value = hm(st.DayEnd); $('#sNextS').value = hm(st.NextStart); $('#sNextE').value = hm(st.NextEnd);
   $('#shiftRows').innerHTML = Object.keys(S.shifts).map(function (k) { return '<tr><td class="num" style="font-weight:700;width:90px">' + esc(k) + '</td><td class="m">' + esc(S.shifts[k]) + '</td></tr>'; }).join('');
 }
 $('#setForm').onsubmit = function (e) {
   e.preventDefault();
-  api('POST', '/api/settings', { KindIndex: +$('#sKind').value, Reason: $('#sReason').value, DayStart: $('#sDayS').value, DayEnd: $('#sDayE').value, NextStart: $('#sNextS').value, NextEnd: $('#sNextE').value })
+  api('POST', '/api/settings', { EmpNo: $('#sEmpNo').value, KindIndex: +$('#sKind').value, Reason: $('#sReason').value, DayStart: $('#sDayS').value, DayEnd: $('#sDayE').value, NextStart: $('#sNextS').value, NextEnd: $('#sNextE').value })
     .then(function (st) { S.settings = st; renderSettings(); setMsg($('#setMsg'), '已套用（關閉程式後恢復預設）', 'ok'); }, function (er) { setMsg($('#setMsg'), er.message, 'bad'); });
 };
 
