@@ -126,12 +126,13 @@ textarea{resize:vertical}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mo00-split{display:grid;grid-template-columns:390px 1fr;gap:28px;align-items:start}
 @media(max-width:900px){.mo00-split{grid-template-columns:1fr}}
-.mo00-vs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-left:4px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13.5px;background:transparent}
+.mo00-vs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-left:3px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13.5px;background:transparent}
 .mo00-vs-row:last-child{border-bottom:0}
-.mo00-r-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
+.mo00-r-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
 .mo00-r-row:last-child{border-bottom:0}
-.r-pill{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:700;background:var(--rsoft,var(--track));color:var(--rtxt,var(--ink2))}
-.mo00-res{padding:14px 16px;border-left:4px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
+.rdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--rc,#94A3B8)}
+.mo00-res{padding:12px 16px;border-left:3px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
+.mo00-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--ink2);background:var(--surface);border:1px solid var(--line);white-space:nowrap}
 .subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
 .linkbtn{border:0;background:none;color:var(--ink2);font-size:13px;font-weight:500;padding:5px 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
 .linkbtn:hover{background:var(--tile-hover);color:var(--ink)}
@@ -421,8 +422,8 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           </div>
           <div style="border-left:1px solid var(--line);padding-left:26px;min-width:0">
             <div class="actbar" style="margin-bottom:12px">
-              <button class="btn2" id="mo00Scan"><svg class="i"><use href="#search"/></svg>讀取 MO00 並試算</button>
-              <button class="btn" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>開始自動填寫</button>
+              <button class="btn hot" id="mo00Scan"><svg class="i"><use href="#search"/></svg>1. 讀取 MO00 並試算</button>
+              <button class="btn2" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>2. 開始自動填寫</button>
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer;margin-left:auto"><input type="checkbox" id="mo00Keep" checked> 僅補空白列</label>
             </div>
             <div class="msg" id="mo00Msg" style="margin-bottom:16px">請先按「讀取 MO00 並試算」。</div>
@@ -1207,7 +1208,8 @@ function saveMo00() {
 function renderMo00Config() {
   if (!mo00Cfg) return;
   $('#mo00Keep').checked = !!mo00Cfg.keepExisting;
-  var rNames = (mo00Cfg.residents || []).filter(function (r) { return r.enabled && r.name; }).map(function (r) { return r.name; });
+  (mo00Cfg.residents || []).forEach(function (r) { r.enabled = true; });
+  var rNames = (mo00Cfg.residents || []).filter(function (r) { return r.name; }).map(function (r) { return r.name; });
   $('#mo00VsGroups').innerHTML = (mo00Cfg.vsGroups || []).map(function (g, i) {
     var pal = mo00ColorFor(g.assignedR);
     var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
@@ -1220,9 +1222,9 @@ function renderMo00Config() {
   });
   $('#mo00ResList').innerHTML = (mo00Cfg.residents || []).map(function (r, i) {
     var pal = mo00ColorFor(i);
-    return '<div class="mo00-r-row" style="' + (r.enabled ? '' : 'opacity:.48') + '">' +
-      '<input type="checkbox" data-mren="' + i + '"' + (r.enabled ? ' checked' : '') + ' title="啟用">' +
-      '<span class="r-pill" style="--rsoft:' + pal.soft + ';--rtxt:' + pal.text + '">' + esc(r.rank || ('R' + (i + 1))) + '</span>' +
+    return '<div class="mo00-r-row">' +
+      '<span class="rdot" style="--rc:' + pal.bar + '"></span>' +
+      '<span style="width:26px;font-size:12.5px;font-weight:600;color:var(--ink2)">' + esc(r.rank || ('R' + (i + 1))) + '</span>' +
       '<span style="flex:1;font-weight:600">' + esc(r.name) + '</span>' +
       '<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink2);cursor:pointer"><input type="checkbox" data-mrpr="' + i + '"' + (r.priority ? ' checked' : '') + '>優先</label>' +
       '<input type="text" data-mrmin="' + i + '" value="' + esc(r.minCount) + '" title="下限" style="width:36px;padding:3px 4px;text-align:center">' +
@@ -1230,27 +1232,36 @@ function renderMo00Config() {
       '<input type="text" data-mrmax="' + i + '" value="' + esc(r.maxCount) + '" title="上限" style="width:36px;padding:3px 4px;text-align:center">' +
       '</div>';
   }).join('');
-  main.querySelectorAll('[data-mren]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mren].enabled = el.checked; saveMo00(); }; });
   main.querySelectorAll('[data-mrpr]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrpr].priority = el.checked; saveMo00(); }; });
   main.querySelectorAll('[data-mrmin]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmin].minCount = parseInt(el.value, 10) || 0; saveMo00(); }; });
   main.querySelectorAll('[data-mrmax]').forEach(function (el) { el.onchange = function () { mo00Cfg.residents[+el.dataset.mrmax].maxCount = parseInt(el.value, 10) || 10; saveMo00(); }; });
 }
+function setMo00Step(step) {
+  var scan = $('#mo00Scan'), fill = $('#mo00Fill');
+  if (step === 1) {
+    scan.className = 'btn hot'; fill.className = 'btn2'; fill.disabled = true;
+  } else if (step === 2) {
+    scan.className = 'btn2'; fill.className = 'btn hot'; fill.disabled = false;
+  } else {
+    scan.className = 'btn2'; fill.className = 'btn2'; fill.disabled = true;
+  }
+}
 function renderMo00Alloc(a) {
   if (!a || !a.scanned) {
     $('#mo00Stat').textContent = '尚未讀取';
-    $('#mo00Fill').disabled = true;
-    $('#mo00Summary').innerHTML = '<div class="empty">按「讀取 MO00 並試算」後顯示每位 R 的分配明細。</div>';
+    setMo00Step(1);
+    $('#mo00Summary').innerHTML = '<div class="empty">先按「1. 讀取 MO00 並試算」，確認分配後再進行填寫。</div>';
     return;
   }
   $('#mo00Stat').textContent = '共 ' + a.totalRows + ' 列 · 預計填入 ' + a.toFillCount + ' 筆';
-  $('#mo00Fill').disabled = a.toFillCount <= 0;
+  setMo00Step(a.toFillCount > 0 ? 2 : 3);
   $('#mo00Summary').innerHTML = (a.summary || []).map(function (s) {
     var pal = mo00ColorFor(s.name);
-    var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="chip" style="--c:' + pal.main + ';background:' + pal.soft + ';color:' + pal.text + '">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
-    var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : (s.priority ? '<span class="chip" style="--c:' + pal.main + ';background:' + pal.soft + ';color:' + pal.text + '">優先</span>' : '<span class="chip" style="--c:var(--ink2)">候補</span>');
+    var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="mo00-chip">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
+    var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : '<span style="font-size:12px;color:var(--ink2)">' + (s.priority ? '優先' : '候補') + '</span>';
     return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="r-pill" style="--rsoft:' + pal.soft + ';--rtxt:' + pal.text + '">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
-      '<span style="margin-left:auto;font-weight:700;color:' + pal.text + '" class="num">合計 ' + s.total + '（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="rdot" style="--rc:' + pal.bar + '"></span><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
+      '<span style="margin-left:auto;font-weight:600;color:var(--ink)" class="num">合計 ' + s.total + ' <span style="font-weight:400;color:var(--ink2);font-size:12px">（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></span></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
   }).join('');
 }
