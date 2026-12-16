@@ -3,41 +3,44 @@
 <head>
 <meta charset="utf-8">
 <style>
-:root{--bg:#F5F6F8;--card:#fff;--line:rgba(27,34,48,.10);--fg:#1B2230;--fg2:#64708A;--acc:#D9467E;--accfg:#fff;--hover:rgba(217,70,126,.08)}
-:root[data-theme="dark"]{--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--fg:#EEF1F6;--fg2:#9AA3B5;--acc:#F483B2;--accfg:#0B0C10;--hover:rgba(244,131,178,.12)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B0C10;--card:#16181D;--line:rgba(255,255,255,.10);--fg:#EEF1F6;--fg2:#9AA3B5;--acc:#F483B2;--accfg:#0B0C10;--hover:rgba(244,131,178,.12)}}
+:root{--bg:#F6F5F2;--surface:#FFFFFF;--soft:#F2EEF9;--line:#E7E5E0;--fg:#33332D;--fg2:#73726C;--acc:#8465C4;--accfg:#FFFFFF;--hover:#EFECE7}
+:root[data-theme="dark"]{--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--line:#3E4340;--fg:#EEEDE8;--fg2:#A8A7A0;--acc:#8B6FCF;--accfg:#FFFFFF;--hover:#353937}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--line:#3E4340;--fg:#EEEDE8;--fg2:#A8A7A0;--acc:#8B6FCF;--accfg:#FFFFFF;--hover:#353937}}
 *{box-sizing:border-box}
-body{margin:0;width:320px;padding:10px;background:var(--bg);color:var(--fg);font:14px/1.45 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif}
-h1{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:0 2px 10px}
-h1 .lg{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--acc);color:var(--accfg);font-size:13px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
-[hidden]{display:none!important}   /* 「有新版」平常是隱藏的；button{display:flex} 會蓋掉 hidden，所以要明寫 */
-button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:9px 10px;font:inherit;cursor:pointer}
-button:hover:not(:disabled){background:var(--hover);border-color:var(--acc)}
+body{margin:0;width:304px;padding:14px;background:var(--surface);color:var(--fg);font:13.5px/1.5 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif}
+h1{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;margin:0 0 12px}
+h1 .lg{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--acc);color:var(--accfg);font-size:12.5px}
+.ver{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--fg2)}
+[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:10px;padding:9px 11px;font:inherit;cursor:pointer;transition:background-color .15s,border-color .15s}
+button:hover:not(:disabled){background:var(--soft);border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-button:disabled{opacity:.45;cursor:default}
-button.main{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:700;margin-bottom:6px}
-button.main:hover:not(:disabled){background:var(--acc);filter:brightness(1.06)}
-button.small{font-size:13px;padding:7px 10px;color:var(--fg2)}
-svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-small{display:block;font-size:12px;font-weight:400;opacity:.8}
+button:disabled{opacity:.42;cursor:default}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:600}
+button.main:hover:not(:disabled){background:var(--acc);filter:brightness(.94)}
+button.small{font-size:12.5px;padding:7px 10px;color:var(--fg2);border-color:transparent;background:var(--bg)}
+button.small:hover:not(:disabled){color:var(--fg);background:var(--soft);border-color:transparent}
+button.upd{border-color:color-mix(in srgb,var(--acc) 35%,var(--line));color:var(--acc);font-weight:600;margin-bottom:8px;background:var(--soft)}
+svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+small{display:block;font-size:11.5px;font-weight:400;opacity:.85}
 .t{min-width:0;white-space:nowrap}
-.ver{margin-left:auto;font-size:12px;font-weight:400;color:var(--fg2)}
-button.upd{border-color:var(--acc);color:var(--acc);font-weight:700;margin-bottom:6px;background:var(--hover)}
+.div{border-top:1px solid var(--line);margin:10px 0 8px}
 </style>
 </head>
 <body>
 <h1><span class="lg">作</span>作業填寫<span class="ver" id="ver"></span></h1>
 <button type="button" class="upd" id="upd" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t" id="updText">有新版</span></button>
-<button type="button" class="upd" id="reload" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="t" id="reloadText">重新載入<small>新版檔案已就緒，按這裡立即套用</small></span></button>
-<button type="button" class="main" id="panel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M17 9h1M17 13h1"/></svg><span class="t">打開／關閉填寫面板<small id="panelHint">請先開啟教學表單頁面</small></span></button>
+<button type="button" class="upd" id="reload" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span class="t" id="reloadText">重新載入<small>新版已就緒</small></span></button>
+<button type="button" class="main" id="panel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M17 9h1M17 13h1"/></svg><span class="t">開啟／關閉面板<small id="panelHint">請先開啟教學表單</small></span></button>
 <div class="grid">
-  <button type="button" data-url="https://cdp.sltung.com.tw/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="t">職涯作業系統</span></button>
-  <button type="button" data-url="https://ms3.sltung.com.tw/" title="登入 CDP 的驗證碼"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="t">院內信箱</span></button>
+  <button type="button" data-url="https://cdp.sltung.com.tw/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="t">職涯系統</span></button>
+  <button type="button" data-url="https://ms3.sltung.com.tw/" title="登入驗證碼"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="t">院內信箱</span></button>
 </div>
-<div class="grid">
+<div class="div"></div>
+<div class="grid" style="margin-top:0">
   <button type="button" class="small" id="theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg><span class="t" id="themeText">主題：系統</span></button>
-  <button type="button" class="small" data-url="https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001#tung-roster" title="開啟 EIP 員工手機查詢，自動下載後關閉"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 11v6M14 14l3 3 3-3"/></svg><span class="t">更新導師名單</span></button>
+  <button type="button" class="small" data-url="https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001#tung-roster" title="從 EIP 更新導師名單"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 11v6M14 14l3 3 3-3"/></svg><span class="t">更新導師</span></button>
 </div>
 <script src="popup.js"></script>
 </body>
