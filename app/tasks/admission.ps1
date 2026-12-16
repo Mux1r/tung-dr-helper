@@ -110,7 +110,7 @@ function Set-AdmCaretForUser {
 try {
     $d = Get-Content $DataFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $Txt = @{}; $script:PeWant = ''
-    foreach ($k in 'CC', 'PI', 'PH', 'PSH', 'ROS', 'PE', 'DX', 'PLAN') {
+    foreach ($k in 'CC', 'PI', 'PH', 'PSH', 'ROS', 'PE', 'LAB', 'DX', 'PLAN') {
         $Txt[$k] = ConvertTo-Big5Safe ([string]$d.$k).Trim()
         $bad = Get-NonBig5 $Txt[$k]
         if ($bad) { Log "⚠ $($AdmSectionDefs[$k]) 有系統打不出來的字（會變成 ?）：$bad" }
@@ -244,6 +244,10 @@ try {
     Wait-AdmControl; Step 8 running
     [void](Enter-AdmSection LAB)
     $msg = @(); $fail = $false
+    if ($Txt.LAB) {
+        Add-AdmEnd LAB $Txt.LAB -NewLine
+        $msg += "已貼上整理後的檢驗／影像報告（$($Txt.LAB.Length) 字）"
+    }
     if ($d.LabImport) {
         $before = (Get-AdmText LAB).Length
         $pop = Invoke-AdmButton 'LabResults'

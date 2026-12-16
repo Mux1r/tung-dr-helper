@@ -8,6 +8,7 @@ $AdmHeadings = @(
     @{ Key = 'PSH';  Re = '個人歷史|個人史|Personal(\s*and\s*Social)?\s*History|Social\s*History' }
     @{ Key = 'ROS';  Re = 'ROS|Review\s*of\s*Systems?|器官系統複查' }
     @{ Key = 'PE';   Re = '(?-i:PE|P\.E\.)|Physical\s*Exam(ination)?|身體診查|理學檢查' }
+    @{ Key = 'LAB';  Re = '檢查[／/]檢驗報告|檢驗[／/]檢查報告|檢查檢驗|Lab\s*(?:&|and)\s*Image(?:s|ing)?' }
     @{ Key = 'DX';   Re = '疾病診斷|診斷|(Tentative\s*)?Diagnosis|Impression|(?-i:Dx|DX)' }
     @{ Key = 'PLAN'; Re = '住院診療計[畫劃]|診療計[畫劃]|Plan(\s*(&|and)\s*Goal)?' }
 )

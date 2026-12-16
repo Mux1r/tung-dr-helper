@@ -91,7 +91,7 @@ function Build-PshFromNp($Bundle, [string]$AiPshText = '', [string]$AppRoot = ''
     }
 
     # (4) Smoking / (5) Alcohol / (6) Betelnut / (7) Recreational drug use
-    $habits = if ($np -and $np.habits) { @($np.habits | Where-Object { $_ -and $_ -ne '無' }) } else { @() }
+    $habits = @(if ($np -and $np.habits) { $np.habits | Where-Object { $_ -and $_ -ne '無' } })
     $hasSmoke  = ($habits | Where-Object { $_ -eq '菸' -or ($_ -match '菸' -and $_ -notmatch '同住家人|照顧者') }).Count -gt 0
     $hasSecond = ($habits | Where-Object { $_ -match '同住家人|照顧者' }).Count -gt 0
     $hasAlc    = ($habits | Where-Object { $_ -eq '酒' -or $_ -match '酒' }).Count -gt 0
@@ -146,23 +146,137 @@ function Build-PshFromNp($Bundle, [string]$AiPshText = '', [string]$AppRoot = ''
     return $tpl
 }
 
+function Build-VitalsHeaderFromNp($Bundle) {
+    if (-not $Bundle -or -not $Bundle.npVitals) { return '' }
+    $v = $Bundle.npVitals
+    $hasAny = $false
+    foreach ($k in 'bt', 'hr', 'rr', 'sbp', 'dbp') {
+        if ($v.$k -and "$($v.$k)".Trim()) { $hasAny = $true; break }
+    }
+    if (-not $hasAny) { return '' }
+
+    $bt = if ($v.bt -and "$($v.bt)".Trim()) {
+        $num = 0.0
+        if ([double]::TryParse("$($v.bt)".Trim(), [ref]$num)) { $num.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) } else { "$($v.bt)".Trim() }
+    } else { '36.5' }
+    $hr = if ($v.hr -and "$($v.hr)".Trim()) {
+        $num = 0.0
+        if ([double]::TryParse("$($v.hr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() } else { "$($v.hr)".Trim() }
+    } else { '78' }
+    $rr = if ($v.rr -and "$($v.rr)".Trim()) {
+        $num = 0.0
+        if ([double]::TryParse("$($v.rr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() } else { "$($v.rr)".Trim() }
+    } else { '16' }
+    $bp = if ($v.sbp -and $v.dbp -and "$($v.sbp)".Trim() -and "$($v.dbp)".Trim()) {
+        "$("$($v.sbp)".Trim())/$("$($v.dbp)".Trim())"
+    } else { '124/76' }
+
+    return "Vital signs: Body Temperature: $bt ℃, Pulse Rate: $hr /min,`r`n             Respiratory Rate: $rr /min, Blood Pressure: $bp mmHg"
+}
+
+function Build-LabImageSectionFromBundle($Bundle) {
+    if (-not $Bundle) { return '' }
+    $sb = New-Object System.Text.StringBuilder
+
+    # 1. Laboratory Data（依日期與分類整理，異常標示 H/L/*）
+    $labs = @(if ($Bundle.labTests) { $Bundle.labTests })
+    if ($labs.Count -gt 0) {
+        [void]$sb.AppendLine('--- 檢驗結果 (Lab) ---')
+        $groups = [ordered]@{}
+        $limit = [Math]::Min($labs.Count, 120)
+        for ($i = 0; $i -lt $limit; $i++) {
+            $l = $labs[$i]
+            $dt  = if ($l.orderedDate) { [string]$l.orderedDate } else { '未知日期' }
+            $cat = if ($l.category)    { [string]$l.category }    else { 'Lab' }
+            $key = "$dt ($cat)"
+            if (-not $groups.Contains($key)) { $groups[$key] = New-Object System.Collections.ArrayList }
+            $val = "$($l.value)".Trim()
+            $unit = if ($l.unit -and "$($l.unit)".Trim()) { " $("$($l.unit)".Trim())" } else { '' }
+            $flag = ''
+            if ($l.isAbnormal) {
+                $dir = "$($l.abnormalDir)".Trim()
+                $flag = if ($dir) { " [$dir]" } else { ' [*]' }
+            }
+            [void]$groups[$key].Add("$($l.name) $val$unit$flag")
+        }
+        foreach ($k in $groups.Keys) {
+            [void]$sb.AppendLine("$k`: $($groups[$k] -join ', ')")
+        }
+    }
+
+    # 2. Imaging / Examinations / Pathology
+    $exams = @(if ($Bundle.examinations) { $Bundle.examinations })
+    if ($exams.Count -gt 0) {
+        if ($sb.Length -gt 0) { [void]$sb.AppendLine() }
+        [void]$sb.AppendLine('--- 檢查／影像／病理 ---')
+        foreach ($ex in $exams) {
+            $dt = if ($ex.orderedDate) { [string]$ex.orderedDate } else { '' }
+            $nm = if ($ex.name) { [string]$ex.name } else { '檢查' }
+            $st = if ($ex.status) { " ($($ex.status))" } else { '' }
+            $fnd = if ($ex.finding) { ([string]$ex.finding).Trim() } else { '' }
+            [void]$sb.AppendLine("- [$dt] $nm$st")
+            if ($fnd) {
+                foreach ($fl in ($fnd -split "`r?`n")) {
+                    $ft = $fl.Trim()
+                    if ($ft) { [void]$sb.AppendLine("  $ft") }
+                }
+            }
+        }
+    }
+
+    return $sb.ToString().TrimEnd()
+}
+
 function Merge-PshIntoAdmissionNote([string]$NoteText, $Bundle, [string]$AppRoot = '') {
     if (-not $NoteText) { return $NoteText }
-    # 先擷取 AI 原本輸出的「個人歷史：」段落（保留其中可能有的菸酒檳榔細節）
-    $aiPsh = ''
-    $mPsh = [regex]::Match($NoteText, '(?ms)^個人歷史[：:]\s*\r?\n(.*?)(?=\r?\n(?:ROS|PE|疾病診斷|住院診療計畫)[：:]|\z)')
-    if ($mPsh.Success) { $aiPsh = $mPsh.Groups[1].Value.Trim() }
+    $out = $NoteText
 
+    # 1. 個人歷史：套用 NPCLIENT 精準表單
+    $aiPsh = ''
+    $mPsh = [regex]::Match($out, '(?ms)^個人歷史[：:]\s*\r?\n(.*?)(?=\r?\n(?:ROS|PE|檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')
+    if ($mPsh.Success) { $aiPsh = $mPsh.Groups[1].Value.Trim() }
     $formattedPsh = (Build-PshFromNp $Bundle $aiPsh $AppRoot).TrimEnd()
     $pshBlock = "個人歷史：`r`n$formattedPsh"
-
     if ($mPsh.Success) {
-        return $NoteText.Substring(0, $mPsh.Index) + $pshBlock + "`r`n" + $NoteText.Substring($mPsh.Index + $mPsh.Length)
+        $out = $out.Substring(0, $mPsh.Index) + $pshBlock + "`r`n" + $out.Substring($mPsh.Index + $mPsh.Length)
+    } else {
+        $mRos = [regex]::Match($out, '(?m)^ROS[：:]')
+        if ($mRos.Success) { $out = $out.Substring(0, $mRos.Index) + $pshBlock + "`r`n`r`n" + $out.Substring($mRos.Index) }
+        else { $out = $out + "`r`n`r`n" + $pshBlock }
     }
-    # 若 AI 省略了個人歷史，自動插在 ROS：前面
-    $mRos = [regex]::Match($NoteText, '(?m)^ROS[：:]')
-    if ($mRos.Success) {
-        return $NoteText.Substring(0, $mRos.Index) + $pshBlock + "`r`n`r`n" + $NoteText.Substring($mRos.Index)
+
+    # 2. PE 開頭 Vital signs：若有 NP21 生命徵象，直接覆蓋精準兩行格式
+    $vsHeader = Build-VitalsHeaderFromNp $Bundle
+    if ($vsHeader) {
+        $mPe = [regex]::Match($out, '(?ms)^PE[：:][ \t]*\r?\n(.*?)(?=\r?\n(?:檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')
+        if ($mPe.Success) {
+            $peBody = $mPe.Groups[1].Value
+            $mVs = [regex]::Match($peBody, '(?i)^\s*Vital signs:[^\r\n]*(\r?\n[ \t]*Respiratory Rate:[^\r\n]*)?')
+            if ($mVs.Success) {
+                $newPeBody = $vsHeader + $peBody.Substring($mVs.Index + $mVs.Length)
+            } else {
+                $newPeBody = $vsHeader + "`r`n" + $peBody
+            }
+            $out = $out.Substring(0, $mPe.Groups[1].Index) + $newPeBody + $out.Substring($mPe.Groups[1].Index + $mPe.Groups[1].Length)
+        }
     }
-    return $NoteText + "`r`n`r`n" + $pshBlock
+
+    # 3. 檢查／檢驗報告：帶入 HIS Bridge 整理好的 Lab + 影像／病理報告（插在 疾病診斷：前）
+    $labText = Build-LabImageSectionFromBundle $Bundle
+    if ($labText) {
+        $labBlock = "檢查／檢驗報告：`r`n$labText"
+        $mLab = [regex]::Match($out, '(?ms)^檢查[／/]檢驗報告[：:]\s*\r?\n(.*?)(?=\r?\n(?:疾病診斷|住院診療計畫)[：:]|\z)')
+        if ($mLab.Success) {
+            $out = $out.Substring(0, $mLab.Index) + $labBlock + "`r`n" + $out.Substring($mLab.Index + $mLab.Length)
+        } else {
+            $mDx = [regex]::Match($out, '(?m)^疾病診斷[：:]')
+            if ($mDx.Success) {
+                $out = $out.Substring(0, $mDx.Index) + $labBlock + "`r`n`r`n" + $out.Substring($mDx.Index)
+            } else {
+                $out = $out + "`r`n`r`n" + $labBlock
+            }
+        }
+    }
+
+    return $out
 }

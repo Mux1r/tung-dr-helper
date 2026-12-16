@@ -162,7 +162,7 @@ $ControlFile = Join-Path $WorkDir 'control.txt'
 $Schedule = @{}; $ScheduleMonth = $null
 $Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
 $KindChoices = @('1:領錢', '2:積時數', '3:補時數', '4:積時數-特定On Call', '6:領錢(達文西)', '7:加班費-特定On Call', '8:加班費', 'A:特定積時數-夜間支援社保')
-$AdmFieldNames = [ordered]@{ CC = '主訴'; PI = '現病史'; PH = '過去病史'; PSH = '個人歷史'; ROS = 'ROS'; PE = 'PE'; DX = '疾病診斷'; PLAN = '住院診療計畫' }
+$AdmFieldNames = [ordered]@{ CC = '主訴'; PI = '現病史'; PH = '過去病史'; PSH = '個人歷史'; ROS = 'ROS'; PE = 'PE'; LAB = '檢查／檢驗報告'; DX = '疾病診斷'; PLAN = '住院診療計畫' }
 $UpdDir = Join-Path $Dir 'update'
 $Repo = 'Mux1r/tung-dr-helper'; $Branch = 'main'
 
