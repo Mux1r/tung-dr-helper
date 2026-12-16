@@ -31,6 +31,7 @@ if (-not $TrayMutexCreated) {
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class AppFront {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -67,18 +68,24 @@ public static class AppFront {
   public static string Resize(uint chromePid, int w, int h) {
     string res = "notfound";
     if (w < 200) w = 200; if (h < 100) h = 100;
-    EnumWindows((hw, l) => {
-      uint pid; GetWindowThreadProcessId(hw, out pid);
-      if (pid != chromePid || !IsWindowVisible(hw)) return true;
-      var c = new System.Text.StringBuilder(64); GetClassName(hw, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
-      if ((GetWindowLong(hw, -20) & 0x8) == 0) return true;   // GWL_EXSTYLE 沒有 WS_EX_TOPMOST = 不是懸浮視窗
-      RECT r; GetWindowRect(hw, out r);
-      var mi = new MONINFO(); mi.cb = Marshal.SizeOf(mi); GetMonitorInfo(MonitorFromWindow(hw, 2), ref mi);   // MONITOR_DEFAULTTONEAREST
+    IntPtr target = FindWindow("Chrome_WidgetWin_1", "童童醫師助手（進度）");
+    if (target == IntPtr.Zero) {
+      EnumWindows((hw, l) => {
+        uint pid; GetWindowThreadProcessId(hw, out pid);
+        if (pid != chromePid || !IsWindowVisible(hw)) return true;
+        var c = new System.Text.StringBuilder(64); GetClassName(hw, c, 64); if (c.ToString() != "Chrome_WidgetWin_1") return true;
+        if ((GetWindowLong(hw, -20) & 0x8) == 0) return true;
+        target = hw; return false;
+      }, IntPtr.Zero);
+    }
+    if (target != IntPtr.Zero) {
+      RECT r; GetWindowRect(target, out r);
+      var mi = new MONINFO(); mi.cb = Marshal.SizeOf(mi); GetMonitorInfo(MonitorFromWindow(target, 2), ref mi);
       int right = Math.Min(Math.Max(r.R, mi.work.L + w), mi.work.R), bottom = Math.Min(Math.Max(r.B, mi.work.T + h), mi.work.B);
-      if (r.R - r.L < 50 || r.B - r.T < 50) { right = mi.work.R - 16; bottom = mi.work.B - 16; }   // 之前被縮壞的：放回右下角
-      SetWindowPos(hw, IntPtr.Zero, right - w, bottom - h, w, h, 0x0014);   // SWP_NOZORDER | SWP_NOACTIVATE
-      res = w + "x" + h + " @" + (right - w) + "," + (bottom - h); return false;
-    }, IntPtr.Zero);
+      if (r.R - r.L < 50 || r.B - r.T < 50) { right = mi.work.R - 16; bottom = mi.work.B - 16; }
+      SetWindowPos(target, IntPtr.Zero, right - w, bottom - h, w, h, 0x0014);
+      res = w + "x" + h + " @" + (right - w) + "," + (bottom - h);
+    }
     return res;
   }
 }
@@ -477,6 +484,7 @@ function Invoke-Api($Ctx, [string]$Route) {
 # 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
 $ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
+[void][AppFront]::SetProcessDPIAware()
 [EscWatch]::LogFile = Join-Path $env:TEMP '童童醫師助手.log'; [EscWatch]::Start()
 $Port = 47616
 $listener = New-Object System.Net.HttpListener
