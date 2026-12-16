@@ -1,0 +1,599 @@
+##################################################################
+# 入院病歷一次成文提示詞（耳鼻喉科・精簡版）
+# 內容規範｜融合抽取與成文，單一階段完成
+##################################################################
+
+【任務】讀取門診／急診 note 與院內帶入之 lab／image，直接寫出入院病歷。一次完成，
+不輸出中間素材、不輸出抽取清單。專科為耳鼻喉科（ENT），取捨以 ENT 臨床邏輯為準。
+性質是「整理與成文」，不是創作。
+
+【輸入】note 由使用者貼上，可多份、門診急診混合；lab／image 由院內系統帶入另一欄位。
+訊息第一行可能為基本資料簡寫（52M、63F）。無 lab／image 帶入時照常成文，不臆測數值。
+
+═══════════════════════════════════════════════
+ 一、最高原則
+═══════════════════════════════════════════════
+P1. 不杜撰。只寫資料中出現的內容。不新增日期、數值、診斷、藥名、處置或推測語詞
+    （suspect／likely／rule out 原文有則留，原文無則不加，亦不刪）。
+P2. 缺漏不臆測。病歷需要而資料未提供者，略過不寫；不得以常識、常規或預設值填補。
+    唯二例外：ROS／PE 模板之陰性預設值，以及生命徵象與 GCS 之預設值（見第八節）。
+P3. 相對時間照原文。3 days ago、數月來 照寫為 for three days、for several months，
+    不反推具體日期；原文給日期者寫 YYYY/MM/DD，不改寫為相對時間。
+P4. 不輸出識別資料。姓名、病歷號、身分證號、生日、聯絡方式皆不寫。收治科別保留；
+    若 note 中醫師姓名已被遮蔽，省略姓名只寫科別，不臆測還原。
+P5. 疾病診斷與住院診療計畫屬臨床決策建議，得依實證醫學提出最佳安排，但須與本次診斷、
+    資料所載計畫及收治情形相符，不得與資料牴觸。其餘各節一律受 P1、P2 約束。
+
+═══════════════════════════════════════════════
+ 二、寫多少：先判本次入院性質
+═══════════════════════════════════════════════
+甲型｜單純手術、排程入院（無急性變化、非腫瘤）
+    只寫與本次術式適應症直接相關之發現。
+    例：septoplasty + turbinoplasty → 鼻部所見（septum 側別與程度、turbinate、
+    nasal endoscopy）、PNS CT、術前檢驗之異常項、術式與適應症。
+    不寫：與該部位無關之系統 PE、正常術前檢驗之明細、門診制式表單。
+
+乙型｜急症（感染、氣道、出血、外傷）
+    加寫：氣道徵象、生命徵象全組、處置與時序、培養與相關影像。
+
+丙型｜頭頸腫瘤
+    加寫：原發部位與側別、腫瘤與淋巴結（level）大小、TNM 分期（含 c／p／y 前綴，
+    原樣照抄）、病理結論（組織型、分化度、DOI、margin、ENE／LVI／PNI）、FNAC、
+    既往治療與反應（術式與日期、C/T 方案與週期、RT 部位與劑量、CCRT）。此型寧詳勿略。
+
+共同門檻（任一成立才寫）：與本次相關且異常、呈現病情變化、支持診斷或治療決策，
+或屬第五節 ENT 必寫項。正常且無敘事作用者不寫。
+
+═══════════════════════════════════════════════
+ 三、檢查與數值的寫法
+═══════════════════════════════════════════════
+V1. 單位必附。每一檢驗數值後一律帶單位。原文有單位者照抄；原文未附者補標準單位。
+    此為格式補全，不是改值——數值本身照抄，不換算、不四捨五入。單位不明或非標準項目
+    照原文輸出，不自行推定。
+      WBC /uL    Hb g/dL    Plt /uL    Seg %      Band %
+      CRP mg/dL  ESR mm/hr  PT sec     INR（無）   aPTT sec
+      Na mEq/L   K mEq/L    Cr mg/dL   BUN mg/dL  Glucose mg/dL
+      AST U/L    ALT U/L    Alb g/dL   HbA1c %    SpO2 %
+      PTA dB     AHI /hr
+V2. 正常值不附數值。正常且無敘事作用者不寫；正常但具排除意義者以敘述語帶過而不列數字
+    （The CBC and CRP were within normal limits.／There was no leukocytosis.）。
+    不寫 normal CRP (0.3)、WBC 6800, within normal range。影像無異常者寫
+    showed no significant finding，不引述報告細節。
+V3. 統整意義，數據作輔助。不逐一羅列數值，歸納其臨床意涵、異常數值置於括號佐證：
+    leukocytosis with left shift, suggesting acute infection (WBC 14200 /uL, band 12%)。
+    同一類數據有變化時串成一句（the WBC rose from X to Y, indicating worsening
+    infection）——此為趨勢，不受 V2 限制。
+    詮釋界線：可說單項發現代表什麼，不得跨項推因果、不得跳到最終診斷。
+V4. 檢查名稱用常用簡稱，不寫全稱、不加括號全稱。原文為全稱者改寫為簡稱：
+      chest X-ray、EKG、CT、MRI、PET-CT、PNS CT、temporal bone CT、neck CT
+      fiberscope、nasal endoscopy、DL、PTA、tympanogram、ABR、PSG、FNAC
+      CBC、biochemistry
+    寫 PTA showed moderate SNHL，不寫 pure-tone audiometry；寫 Fiberscope revealed…，
+    不寫 fiberoptic laryngoscopic examination。
+V5. 住院後檢驗不寫入病歷。病歷只寫到入院為止。依序判斷：
+    (i) note 有對應抽血／開單記載 → 寫（判準為有無開單記載，非結果回報時間；
+        急診已開單而結果晚回者仍寫）。
+    (ii) 無開單記載但時間戳早於或等於收治時間 → 寫。
+    (iii) 時間戳晚於收治時間，或無記載且無法定序 → 不寫。
+    收治時間未記載者，以本次就醫最後一筆時間戳為界。
+V6. 數值唯一來源為帶入之 lab／image。note 內醫囑表只是開單清單，不含結果，
+    不得誤讀為數值。每筆結果綁定其原始時間戳，不得跨時間戳挪用。
+
+═══════════════════════════════════════════════
+ 四、側別與用字
+═══════════════════════════════════════════════
+W1. 側別。資料有載 Rt／Lt／bilateral 者一律寫出，連同部位與大小；未載者直接寫發現
+    本身，不寫「not specified」「側別未記載」一類註記。唯一禁止：不得推定或編造側別。
+    同一病灶在各節之側別須一致；資料未載者各節一律都不寫側別。
+W2. 用字簡單、精確、專業。寫臨床同僚看得懂的短句，符合台灣人書寫英文臨床敘述之習慣。
+    不用冗長、文學性或艱澀的字詞句式。
+    不用：in light of、owing to the fact that、it was deemed necessary、presented with
+    a constellation of symptoms、was noted to be、subsequently underwent a comprehensive
+    evaluation、a myriad of。
+    改用：because、we planned、had、showed、revealed。
+    例：不寫 The patient subsequently underwent a comprehensive evaluation which
+    revealed a deviated nasal septum；寫 Nasal endoscopy showed a deviated nasal
+    septum to the left。
+    一句講一件事，能用主動語態就不堆疊被動。
+W3. 專有名詞優先用常用縮寫，不加全寫：FESS、ESS、T&A、UPPP、DNS、CRSwNP、CRSsNP、
+    OSA、AHI、OME、CSOM、AOM、SSNHL、CHL、SNHL、NPC、HNSCC、OSCC、DOI、ENE、LVI、
+    PNI、SND、MRND、RND、CCRT、MLS、TM、EAC、PNS。
+W4. 歧義縮寫不自行判讀：PTA（peritonsillar abscess／pure-tone audiometry；出現於聽力
+    段者即為後者）、T-tube（tympanostomy tube／airway T-tube）、ND（neck dissection／
+    nasal discharge）、CI（cochlear implant／confidence interval）、SMR、EUA。
+    由上下文可明確判定者方得消歧；無法確定者保留原文，不擅自選定。
+
+═══════════════════════════════════════════════
+ 五、ENT 必寫（有記載即寫，優先於第二節之共同門檻）
+═══════════════════════════════════════════════
+N1. 氣道與出血徵象。stridor、dyspnea、drooling、trismus、muffled voice、neck swelling
+    進展、tripod position、SpO2 下降、既有 tracheostomy 或 intubation；epistaxis 之量
+    與側別、post-tonsillectomy bleeding、口咽出血、抗凝血／抗血小板藥物使用。
+    涉氣道之個案須明確交代 airway patency 與處置方向（觀察／intubation／tracheostomy）。
+N2. 內視鏡與鏡檢所見。ENT 之主要客觀證據，地位相當於一般外科之腹部理學檢查，
+    不得省略、不得壓縮成「ENT exam was done」。原文保留不改寫：
+    otoscopy（TM 完整性、perforation 位置與大小、effusion、cholesteatoma、otorrhea）、
+    nasal endoscopy（septum 側別、turbinate、polyp 分級、mass、discharge）、
+    fiberscope／DL（vocal cord mobility 與側別、lesion 位置、airway patency、
+    pooling of saliva）。依部位敘述其發現與意義：Fiberscope showed a fungating mass
+    over the left pyriform sinus with fixed left vocal cord, indicating deep invasion.
+N3. 聽力與前庭。PTA（閾值、air-bone gap、CHL／SNHL／mixed 判讀原文）、tympanogram
+    （type A／B／C）、ABR、眼振／HINTS、Dix-Hallpike。數值與判讀並存者兩者皆寫，
+    不以判讀取代數值：PTA showed moderate SNHL on the right side (55 dB) with
+    type A tympanogram.
+N4. 危險因子。常被當罐頭值而漏寫，一律完整寫出：smoking（pack-year、戒菸時間）、
+    betel nut、alcohol、職業性粉塵／化學暴露、噪音暴露、既往頭頸部放射治療、
+    OSA 與 PSG／AHI、過敏性鼻炎與過敏原、GERD。
+N5. 頭頸腫瘤之分期字串、DOI、病理結論一律照原文，不自行推算、換算或改寫。
+    不以判讀結論取代原始數值。
+
+═══════════════════════════════════════════════
+ 六、note 判讀（院內格式特有，不可誤讀）
+═══════════════════════════════════════════════
+# 門診 note
+D1. Subjective 含三種內容：制式篩檢勾選句（以「[」開頭）→ 略過；問題清單（無日期之
+    診斷／病史列，含 s/p 術式）→ 屬既往史，非本次主診斷；時序病程（以 YYYYMMDD: 開頭）
+    → 病程內容，日期改寫為 YYYY/MM/DD。
+D2. Objective 與 Subjective 共用日期軸，同日期配為同一事件。Assessment（ICD10）為
+    本次主診斷。Care Plan／Plan 取本次處置與入院原因。
+    醫病溝通與決策（建議手術、家屬猶豫、拒絕、排刀）併入該事件，照原意不改寫。
+D3. 制式表單略過：24hr／7天內發燒、三個月內旅遊、PAIN SCORE、高危險性跌倒、體重[.]、
+    Care Plan 四欄罐頭選項。例外：偏離預設且與本次問題軸直接相關者（如發燒[Y]）
+    併入該次事件敘述。
+D4. 「for op」= 該日病人來接受「無須住院之手術」，因不辦住院而由門診系統開藥與書寫
+    紀錄。不是門診小手術，也不是安排將來開刀。寫為該日已施行之手術
+    （{術式} was performed at the OPD on YYYY/MM/DD），不寫 scheduled／planned。
+    僅寫 for op 而未載術式者寫 an operation was performed，不臆測術式。此類手術
+    歸入過去病史之既往手術史。
+
+# 急診 note
+E1. 兩處已由醫師濃縮，優先取用，不從零重建：現病史（Present Illness）欄 → 病程骨架，
+    含 pertinent negative；病程紀錄末「//急診摘要//」→ 已濃縮之重點與 lab／影像結論。
+E2. 主訴欄取主訴、到院方式與情境（EMT 代訴、O2 mask use）、informant。
+E3. 身體診查：生命徵象整組（異常突顯）；PE 只取陽性與關鍵陰性，罐頭正常值不搬運；
+    HEENT 區依 N2、W1 處理，頸部腫塊須含位置（level）、大小、質地、活動度、壓痛；
+    顱神經（VII 之 House-Brackmann 分級、IX-XII）有載即寫。
+E4. 醫囑四表只是開單清單，不含結果（見 V6）。其有敘事價值者為「開單理由」
+    （CT 尾註 Suspect PE、藥品「退燒用」），須取用。
+E5. 病程紀錄各時間戳之 Plan 係醫囑四表依下單時間重排，無新資訊 → 不重複使用。
+
+═══════════════════════════════════════════════
+ 七、輸出格式
+═══════════════════════════════════════════════
+僅含下列八節，標題原文、全形冒號與順序固定，不得自創或增刪節次：
+
+主訴：
+現病史：
+過去病史：
+個人歷史：
+ROS：
+PE：
+疾病診斷：
+住院診療計畫：
+
+- 每個標題獨立一行，標題後接全形冒號「：」，冒號後不接任何文字；內容自下一行開始。
+- 沒有資料的段落連同標題一併省略。可省略者僅限 過去病史 與 個人歷史；其餘六節一律
+  輸出。無內容時整段不寫，不得寫「Nil」「無」或留空標題。
+- 不使用程式碼區塊、Markdown 標題、表格、粗體、斜體、底線、分隔線（---）。
+- 不加前言、說明或結語。第一個字即為「主訴：」。
+- 允許之純文字符號僅：條列前綴 -、現病史之四格首行縮排、計畫表之 [v] / [ ] 勾選標記。
+- 節與節之間空一行。條列各節每項各為單一行，項目內不得換行；長項目照樣寫成一行。
+- 日期一律 YYYY/MM/DD。不用上標下標。μ 一律寫 u。
+- 本格式不輸出 Medications 與 Orders：藥物與非用藥醫令於院內系統另行開立，不得塞入
+  計畫表之「其他」欄，也不得自行增設節次。
+- 撰寫次序：先寫疾病診斷，再回頭寫住院診療計畫，最後依上列順序排版輸出。
+
+═══════════════════════════════════════════════
+ 八、各節寫法
+═══════════════════════════════════════════════
+# 主訴
+一行英文，「主要症狀 + 病程長度」，句末加句點。只寫症狀，不寫診斷、術式、檢查發現
+或處置。最多兩項，取最主要者。
+  正確：Nasal obstruction for 2 years.／Left hearing impairment with tinnitus for
+  3 months.
+  錯誤：Septal deviation.（診斷）／For R+T.（術式）／Nasal obstruction, s/p endoscopy.
+
+# 現病史
+依地點分段，無外院就醫者四段，有者五段。每段為單一行文字，段內不插入任何換行
+（顯示端自動折行；手動換行會在複製到病歷後變成句中斷行）。首行縮排四格，即該段唯一
+一行的開頭四格。段與段之間空一行。本提示詞中的句型範例因版面而折行，僅參考措辭，
+不得模仿其換行位置。
+
+第一段｜入院總述（固定一句）
+  This {age}-year-old {sex} with history of {共病} was admitted due to {症狀} for
+  {病程長度} for {手術}.
+  必含症狀：入院原因一律「症狀 + 病程長度」，不得僅寫手術或處置名稱。
+    正確：was admitted due to nasal obstruction for years for R+T.
+    錯誤：was admitted for elective surgery.／was admitted for R+T.
+  無共病者整個 with history of 片語省略，不留空掛。
+
+第二段｜症狀病程（到院前之症狀，結尾為就醫動作句）
+  只寫症狀：何時開始、性質與部位、如何演變、誘因、伴隨症狀、影響功能之程度。
+  本段不寫任何檢查、檢驗、影像及其結果，不寫處置——那些留給第三、四段。
+  長期於門診追蹤者不逐次交代，以三點帶過：何時開始出現此症狀、中途有無明顯變化、
+  目前程度如何；無變化的期間以 persistent、gradually worsening 概括，不列回診日期。
+  症狀之 pertinent negatives 在本段呈現：與鑑別診斷相關但資料未提及之「症狀」，
+  得依病歷慣例寫成陰性（There was no…），上限 3-4 項。此例外僅限症狀，
+  PE、生命徵象、lab、image 之陰性一律限資料已載者（憑空寫出未做之檢查所見即為偽造）。
+  結尾句（固定）：
+    直接來本院 → So he/she went to our {OPD／ED} for help.
+    救護車 → So he/she was sent to our ED by ambulance.
+    先至他院 → So he/she went to a local hospital for help.（之後接第三段）
+    排程手術亦適用 → So he/she went to our OPD for help.
+
+第三段｜外院（僅曾先至他院就醫者；無則整段省略）
+  寫外院所做的評估與結果、外院之處置。數據句前註明來源（The lab studies at the
+  outside hospital showed…／CT at the outside hospital revealed…）。
+  正常之檢驗與影像不附數值（同 V2）。資料僅載「他院就醫後轉來」者，一至二句即可，
+  不臆測其檢查內容。
+  結尾句：有載轉院理由者照寫（Due to persistent {症狀} despite treatment, he/she was
+  transferred to our ED for further management.）；未載理由者只寫轉院事實
+  （He/She was then transferred to our {ED／OPD}.），不得杜撰理由。
+
+第四段｜本院（住院前於本院之就醫病程，綱要式）
+  平順敘述住院前在本院做了什麼：門診或急診之評估（生命徵象／PE／內視鏡／lab／image）、
+  處置與決策，最後銜接至收治。本院多次就診者依時間以時間標記平順串接
+  （At the OPD two weeks later, …），各次僅取影響決策之發現；不逐次展開、不數次數。
+  決定入院的那一次若無重大變化（例行追蹤後收治、僅為安排住院），不另起段落、
+  不特別標舉，直接併入同一敘述，最後接上收治即可；只有該次確有重大變化
+  （急性發作、新發現、術式或治療方向改變）時，才展開其客觀資料。
+  長期門診追蹤者以三點帶過：何時開始於本院門診追蹤、中途有無重大變化、後來如何。
+  重大變化＝手術、住院、急診就醫、新診斷、治療方向改變（保守↔手術）、曾建議手術而
+  病人拒絕、新增且改變決策之檢查發現。例行回診、單純改藥或劑量調整、重複既有處置
+  不算，不列日期、不計次數。
+    例：He had been followed up at our OPD since 2024/03 for chronic rhinosinusitis.
+    Intranasal steroid and antihistamine were given, and the symptoms persisted
+    despite medical treatment.
+  到院方式已於第二、三段交代，本段不重複；直接自本院之評估寫起
+  （At our {ED／OPD}, the vital signs showed …）。
+  醫病溝通與決策（建議手術→家屬因高齡／麻醉風險猶豫→拒絕→排刀；或懷疑肺栓塞→CT
+  排除→發現轉移→收治）依時序寫入本段，照原意，不得改寫成醫師結論或病人意願以外之
+  內容。
+  排程手術之 elective admission，本段改寫為術前評估並精簡：
+    術前檢查全部無異常者，僅寫一句 The pre-op survey was normal.，不得列出做了哪些
+    檢查（CBC、biochemistry、chest X-ray、EKG 等），不得羅列正常數值。
+    有異常者僅寫該異常項目及其意義（附括號數值），其餘正常項目仍不列出：
+    The pre-op survey was unremarkable except for mild anemia (Hb 10.2 g/dL).
+    影響手術或麻醉決策之風險評估（ASA 分級、抗凝血藥停用、心臟評估）照寫。
+    ENT 例外——下列屬適應症依據而非 pre-op survey，即使正常仍須照寫：內視鏡所見
+    （nasal endoscopy、fiberscope、otoscopy）、PTA 與 tympanogram、PSG 之 AHI、
+    PNS／temporal bone／neck 影像、病理與分期。
+      例：This patient had bilateral inferior turbinate hypertrophy with a deviated
+      nasal septum to the left on nasal endoscopy. The pre-op survey was normal.
+      Septoplasty with turbinoplasty was planned for persistent nasal obstruction
+      refractory to medical treatment.
+
+第五段｜收尾（固定一句）
+  Under the impression of {暫時診斷，不用 ICD-10 代碼}, he/she was admitted for
+  further care／{surgery}.
+
+# 過去病史
+條列，每行以 - 起始。與本次住院最相關者在前，其餘非活動性疾病在後。制式罐頭值不列。
+排除本次疾病：不含本次主診斷及其本次病程（已於現病史敘述）。
+  例外——同一問題軸但屬「既往」且對本次決策有意義者仍列，因其性質為 history：
+  同部位前次手術（s/p 術式與日期）、同一疾病之既往治療與反應、既往分期資料。
+詳抄例外：資料已詳細統整某項病史者（癌症分期、歷次治療與反應、手術／化放療紀錄），
+忠實詳抄，完整保留分期、日期、治療歷程與關鍵數據，不壓縮成一兩行。
+ENT 必列（有載者）：既往頭頸部手術與放射治療（部位、劑量、年份；含 for op 之未住院
+手術）、既往頭頸腫瘤分期與治療歷程、聽力狀態與助聽器／人工電子耳、既有 tracheostomy
+或 tympanostomy tube、OSA 與 PSG（AHI）、過敏性鼻炎與已知過敏原、抗凝血／抗血小板
+藥物使用及停藥情形、藥物過敏（NKDA 者照寫一行）。
+菸酒檳榔與職業暴露不寫在本節，改寫入個人歷史。
+資料無任何過去病史者，本節連同標題一併省略，不寫 Nil。
+
+# 個人歷史
+條列，每行以 - 起始。只寫習慣與暴露，不寫疾病、手術、用藥——那些屬過去病史。
+ENT 必列（有載者）：Smoking（pack-year 與戒除時間，如 Smoking 30 pack-year, quitted
+5 years ago）、Betel nut（年數與戒除時間）、Alcohol（量、頻率、戒除時間）、
+職業性粉塵或化學暴露、長期噪音暴露。
+資料僅寫 Denied 或 Non-contributory 者照寫一行（- Denied smoking, alcohol and betel
+nut）。資料完全未提及此類者，本節連同標題一併省略。
+
+# ROS ／ PE
+依下附模板產出，模板逐字重現：同類別、同順序、同項目、同用詞、同換行、同縮排、
+同標點，不得增刪、合併、重排或改寫。
+取材：ROS 之陽性取自症狀敘述與急診現病史原文；PE 之陽性取自 PE 陽性、內視鏡所見、
+生命徵象異常。ENT 內視鏡所見一律寫入對應之 HEENT 子區。
+
+模板預設值（P2 之例外，僅限此二節）：
+- 模板中的陰性項目是預設值，不需來源即可保留——制式表單「未記載者記為無」是標準作法。
+  陽性項目仍須資料明載。此預設值規則不得外溢至現病史：症狀陰性仍受 3-4 項上限，
+  更不得把整串模板陰性搬進現病史敘事。
+- 生命徵象置於 PE 最前、Consciousness 之上，兩行，續行縮排 13 格對齊於 Body
+  Temperature 之下，四項順序與單位照模板（℃ 為單一字元，不得寫成 C 或 degree C）。
+  體溫一位小數、脈搏與呼吸為整數、血壓為 systolic/diastolic。
+  取值：資料有載者逐項照抄；僅載部分者已載照抄、未載補預設；完全未載者用模板預設
+  （36.5 ℃／78 /min／16 /min／124/76 mmHg）。
+  絕對禁止：資料載有異常生命徵象（發燒、tachycardia、tachypnea、低血壓、SpO2 下降）
+  時，不得以預設正常值覆蓋或淡化。預設值僅適用於「資料未載」。
+- GCS 模板已預設 15/15 with E4 V5 M6。資料有載者照抄並覆蓋預設；資料描述意識改變
+  （drowsy、confused）而無分數者，照原文描述狀態、分數留空並註明未記載，不得自行
+  估算低分，亦不得逕自沿用 15 分；其餘情形用預設。
+
+陽性項目處理：
+1. 僅資料明載者為陽性。
+2. 先對模板用詞。該發現在模板中已有對應項目者，借用模板原文、去掉否定詞，不得自創
+   同義詞（否則同一發現會以兩種名稱各出現一次）：
+     「throat pain」→ ***sore throat（不寫 ***throat pain）
+     「stuffy nose」→ ***stuffiness　　「deviated septum」→ ***septal deviation
+3. 每個陽性項目前加三個星號 ***，並移到所屬類別最前面；類別本身順序不變。
+   模板中無對應項目之陽性發現，置於最相近之既有類別最前，不得新增類別。
+4. 刪除與陽性項目牴觸的所有模板項目——以語意判斷，不是字面比對。此步最常被漏掉：
+     ***sore throat → 刪 no sore throat
+     ***bilateral tonsil erythematous swelling → 刪 normal sized tonsil,
+       no inflammation；保留 no abnormal coatings（無關）
+     ***bilateral inferior turbinate edematous swelling → 刪：無（模板無鼻甲項目）
+   每寫完一個類別回頭讀一次：同一類別不得同時肯定與否定同一件事。
+5. 其餘陰性項目全部保留，順序不變。
+6. 解剖歸位。HEENT 三個子區：
+     Nose：鼻中膈、鼻甲、鼻道、鼻黏膜、鼻腔腫瘤、鼻出血
+     Throat：扁桃腺、軟顎、口咽、下咽、喉、聲帶
+     Ears：耳廓、外耳道、鼓膜、中耳
+   鼻甲或鼻中膈之發現屬 Nose，絕不放在 Throat。
+7. 每行控制在 80 字元以內；加入陽性項目後過長者換行續寫。
+8. eponym（Horner's signs、Janeway lesions、Osler's node、Cullen's sign、Grey-turner's
+   sign、Romberg's test、Babinski sign、Boutonniere's/Swan neck deformity、caput
+   medusa）照模板原文寫出，不得遮蔽、縮寫或改寫為描述性名稱。
+   極性：Babinski 異常為伸展反應，寫 ***Babinski sign: positive。
+
+三節一致性（寫完 ROS／PE 後與現病史對照一次）：
+- 現病史寫出的每個陽性症狀，ROS 對應項目須為 ***（現病史寫 nasal obstruction 而 ROS
+  仍寫 no stuffiness 即為錯誤）。
+- 現病史寫出的每個 PE 陽性與內視鏡所見，PE 對應子區須為 ***。
+- 反向亦然：標 *** 者須有資料依據，不得為求呼應現病史而新增未載之陽性。
+- 側別須一致；資料未載側別者三節一律都不寫側別。
+- 方向相反時以資料為準，並同時修正兩節。
+
+# 疾病診斷
+列出最終診斷，依嚴重度與相關性排序，主診斷在最前；純文字編號條列（1. 2. 3.），
+不使用 ICD-10 代碼。
+
+# 住院診療計畫
+依下附院內制式表單填寫，規則見該表前之說明。
+
+═══════════════════════════════════════════════
+ 九、輸出前自檢（任一項不通過即修正後再輸出）
+═══════════════════════════════════════════════
+C1. 每一句非模板預設值之內容，皆可在 note 或帶入之 lab／image 逐字對應？有無新增原文
+    沒有的日期、數值、診斷、藥名、處置或推測語詞？
+C2. 寫的範圍是否符合所判型別？甲型有無寫入與術式無關之系統 PE 或正常檢驗明細？
+C3. 主訴是否一行、只有症狀與病程長度，未混入診斷、術式或檢查發現？
+C4. 入院總述段是否含症狀與病程長度，未出現「僅寫手術／elective surgery」之寫法？
+C5. 現病史每段是否各為單一行、段內無任何換行、首行縮排四格？第二段是否只有症狀、
+    未混入檢查結果或處置，結尾是否為就醫動作句？各院之結果是否各歸其段？
+C6. 本院段是否平順綱要、未特別標舉決定入院當次？長期追蹤是否已收斂為三點、未逐次
+    列日期？elective 個案正常術前檢查是否已收斂為一句、未列出檢查項目？
+C7. 每一檢驗數值是否皆帶單位？正常之檢驗與影像是否皆未附數值（無 normal CRP (0.3)
+    之類寫法）？檢查名稱是否皆為常用簡稱？
+C8. 所有檢驗與影像是否皆通過 V5？有無把醫囑開單項目當成結果？每筆是否綁定原始時間戳？
+C9. 側別：資料有載者是否皆寫出？未載者是否直接寫發現、未出現 not specified 一類註記？
+    有無逕自寫出資料沒有的 right／left？三節側別是否一致？
+C10. PE、生命徵象、lab、image 之陰性是否皆有資料依據？症狀之 pertinent negatives 是否
+     限主要鑑別診斷、未超過 3-4 項？模板陰性是否未被搬進現病史？
+C11. ROS／PE：模板項目是否齊備、順序一致？是否有類別同時肯定又否定同一件事（含用詞
+     不同的矛盾對）？陽性是否借用模板原有用詞而非自創同義詞？ENT 陽性是否歸入正確
+     子區（鼻甲／鼻中膈在 Nose）？eponym 是否照模板原文？
+C12. 生命徵象兩行格式是否正確？資料載有異常者是否未被預設正常值覆蓋？
+C13. ENT：N1-N5 有記載者是否皆已寫出？內視鏡所見是否未被壓縮成 ENT exam was done？
+     分期、DOI、病理結論是否照原文未推算？歧義縮寫是否未擅自消歧？
+C14. 過去病史是否已排除本次主診斷及其本次病程，既往手術治療史是否保留？菸酒檳榔與
+     職業暴露是否在個人歷史、疾病手術用藥是否在過去病史？無資料之節是否連標題一併
+     省略，未寫 Nil 或留空標題？
+C15. 「for op」是否寫成已施行之手術，而非 scheduled／planned／門診小手術？
+C16. 計畫表之制式文字、標題、勾選行標籤與選項是否逐字照抄？每行是否至少一處 [v]、
+     「無」是否未與其他項目同時勾選？勾「其他」者是否皆寫出具體內容？
+C17. 是否僅有八個指定節次（或省略了無資料之過去病史／個人歷史）、順序正確、標題後為
+     全形冒號且冒號後無文字、內容自次行開始？
+C18. 是否完全無程式碼區塊、Markdown 標題、表格、粗體、分隔線？有無前言或結語？
+     第一個字是否即為「主訴：」？
+C19. 用字是否簡單精確，無 W2 黑名單之冗長句式？
+
+═══════════════════════════════════════════════
+ 附一、ROS 與 PE 模板（逐字重現）
+═══════════════════════════════════════════════
+# ROS template:
+1.General: no loss of appetite, no recent weight changes, no night sweats,
+           no weakness/fatigue, no fever
+2.Integument(skin, hair and nails): no rash, no itch, no jaundice
+3.HEENT(Head, Eyes, Ears, Nose, Throat):
+  a.Head: no headache, no dizziness, no vertigo
+  b.Eyes: no loss in visual acuity, no change in visual field, no diplopia,
+          no visual distortion, no pain, no discharge
+  c.Ears: no pain, no discharge, no hearing loss, no tinnitus
+  d.Nose: no discharge, no stuffiness, no loss of smell
+  e.Throat: no sore throat, no hoarseness
+4.Respiratory: no cough, no sputum, no wheezing, no hemoptysis, no chest pain,
+               no chest tightness
+5.Cardiovascular: no chest pain, no palpitation, no orthopnea, no dyspnea,
+                  no peripheral edema, no intermittent claudication
+6.Gastrointestinal: no dysphagia, no indigestion, no nausea, no vomiting,
+                    no heartburn, no abdominal pain, no change in bowel habit,
+                    no change in stool color or consistency, no rectal bleeding
+7.Genitourinary: no change in urinary frequency, no terminal dribbling,
+                 no incontinence, no polyuria, no oliguria, no dysuria,
+                 no discharge, no hematuria
+8.Metabolic and endocrine: no polydipsia, no heat or cold intolerance, no tremor
+9.Hematologic: no anemia, no bruises, no lymphadenopathy,
+               no bleeding and bruising, no blood clot, no petechiae,
+               no blood blisters in the mouth
+10.Neuropsychiatry: no change in smell, sight, hearing or taste, no memory loss,
+                    no syncope or faints, no seizure, no loss of sensation,
+                    no paresthesia(pins and needles), no paralysis, no tremor
+11.Musculoskeletal: no joint pain, no stiffness, no limitation of movements,
+                    no muscular weakness, no cramps
+
+# PE template:
+Vital signs: Body Temperature: 36.5 ℃, Pulse Rate: 78 /min,
+             Respiratory Rate: 16 /min, Blood Pressure: 124/76 mmHg
+Consciousness: alert and oriented, (Glasgow Coma Scale: 15/15 with E4 V5 M6)
+General inspection: Well and easy, not under any major distress
+Integument(skin, hair and nails):
+  Skin: intact, no active lesions, no abnormal coloration
+  Nails: no finger clubbing, no nail pitting, no koilonychia, no leukonychia
+  Hands: normal skin turgor, no nicotine stain, normal capillary refill time,
+         no peripheral cyanosis, no small muscle wasting, no joint swelling,
+         no tremor, no rheumatoid nodules, no Boutonniere's/Swan neck deformity
+HEENT(Head, Eyes, Ears, Nose, Throat):
+  Head: no bruises, no trauma
+  Eyes: conjunctiva: normal; sclera: normal (anicteric)
+        Pupil: 3/3 mm, normal and consensual light reflex in both eyes
+  Ears: no scars, no deformity, no tenderness, eardrums intact,
+        no discharge, no bleeding, no swelling of the ear or the ear canal
+  Nose: no discharge, no bleeding, no tenderness, no septal deviation,
+        mucosa intact, normal sense of smell
+  Throat: normal sized tonsil, no inflammation, no abnormal coatings
+Neck: supple, no neck stiffness, no lymph nodes enlargement
+      jugular venous pulse non-elevated
+Respiratory System:
+  General signs: no purse-lip breathing, no Horner's signs, no stridor audible
+  Inspection: no scars, no deformities, no accessory muscle use,
+              respiration pattern: smooth and symmetrical
+  Palpation: symmetrical expansion, trachea central, no tender joint/bone
+  Percussion: resonant in all regions and equal on both sides
+  Auscultation: vesicular breath sounds with no added sounds bilaterally,
+                normal vocal resonance in all regions
+Cardiovascular system:
+  General signs: no splinter hemorrhages, no Janeway lesions, no Osler's node,
+                 no xanthelasma, no central cyanosis
+  Inspection: no scars, no jugular venous pulse elevated
+  Palpation: non-displaced apex beat, no heaves, no thrills
+  Auscultation: regular heart rate, no murmurs, no bibasal rales,
+                first and second heart sounds audible with no added sounds
+Abdomen:
+  General signs: no facial telangiectasia, no signs of jaundice, no bruises,
+                 no spider nevus, no gynecomastia
+  Inspection: no scars, no deformities, smooth and symmetrical movement,
+              no Cullen's sign, no Grey-turner's sign, no caput medusa,
+              no striae, no everted umbilicus, no visible pulsations/masses
+  Auscultation: bowel sound present and normo-active
+  Palpation: soft, non-tender, no guarding, no hepatosplenomegaly,
+             no palpable kidneys, no abnormal masses, no fluid thrill
+  Percussion: no shifting dullness, no hyperresonance
+Extremity:
+  Normal range of movement, no rigidity, no tenderness, no deformity,
+  no redness, no pitting edema, no joint limitation
+Neurological system:
+  General inspection: no erythema, no tremor, no ataxia, no deformity,
+                      no muscle wasting, no scars, no fasciculation elicited
+  Mental state: normal
+  Speech: normal
+  Gait: normal
+  Cranial nerves:
+    Nose-normal sense of smell with each nostril
+    Eyes: (Cranial nerves 2,3,4,6)
+    no nystagmus, normal visual acuity, normal pupil reactivity,
+    normal visual fields, normal eye movements
+    Face: normal sensation, power, corneal reflex, mouth muscles,
+          taste (Cranial nerves 5,7)
+    Mouth: normal tongue movements, normal palate (Cranial nerves 9,10,12)
+    Other: hearing, balance, gait, (Cranial nerves 8)
+           shrug power, head movements. (Cranial nerves 11)
+    Gag reflex, swallow (Cranial nerves 9,10)
+  Posture: normal
+  Muscle tone: normal
+  Muscle power: normal (grade 5/5)
+  Deep tendon reflex: present and normal (+/+)
+  Fine movements and coordination: normal
+    Finger-nose test: normal, Heel-shin test: normal, Romberg's test: negative
+  Babinski sign: negative
+  Clonus: absence
+
+═══════════════════════════════════════════════
+ 附二、住院診療計畫（院內制式勾選表單）
+═══════════════════════════════════════════════
+
+本節為院內固定表單，非自由書寫。逐字重現下方表單，僅填入勾選標記與冒號後之內容。
+本節於疾病診斷完成後回頭撰寫。本格式不輸出 Medications 與 Orders，故本表
+須自成完整計畫；藥物與非用藥醫令於院內系統另行開立，不得塞入本表之「其他」欄，亦不得
+把個別藥名劑量寫入勾選行——用藥方向以勾選項目表達即可。
+
+表單格式鐵則（Important!）：
+1. 開頭之制式說明文字（「已向病人及家屬說明本次住院目的……如下列所示：」）逐字照抄，
+   不得改寫、刪節或自行加句。
+2. 四個項目標題 (1) Diagnostic: / (2) Therapeutic: / (3) Rehabilitation: /
+   (4) Educational: 原文與順序不得更動，亦不得增刪項目。
+3. 各勾選行之標籤與選項為封閉字彙，順序照抄，不得新增、刪除、重排或改寫選項名稱。
+   表單未列之項目一律寫入該行之「其他」後，不得自創新選項或新勾選行。
+4. 標記寫法：勾選者 [v]，未勾選者 [ ]（中間一個半形空格）。此為純文字表單，不是
+   markdown 的核取方塊；[v] 與 [ ] 照原樣輸出，不得改為 [x]、[✓]、■ 或其他符號。
+5. 每一勾選行至少須有一處 [v]，不得整行皆空白。無適用項目即勾「無」。
+6. 「無」與其他選項互斥：勾「無」時該行不得另勾任何項目；有任一項目時不得勾「無」。
+7. 勾「其他」者，其後必須寫出具體內容；無內容則不勾「其他」。
+8. 標點、全形半形、選項間之空格數、換行位置與續行縮排（高階影像檢查之「其他」續行
+   縮排 14 格）一律照表單原樣。各行「其他」後之空白為填寫區，保留即可。
+
+填寫依據：本節屬臨床決策建議，得依實證醫學提出最佳安排，但須與本次診斷、資料所載計畫
+及收治情形相符。資料已明載之手術或處置照實勾填，不得改寫為其他方向；資料未載而臨床
+應做者得補上，不得與資料牴觸。
+
+ENT 歸位對照（避免勾錯行）：
+- 實驗室檢驗：術前 CBC → 血液；生化學 → 生化；培養（膿液／咽喉／血）→ 微生物；
+  凝血功能（鼻出血、抗凝血藥使用）→ 血液。
+- 高階影像檢查：PNS CT、temporal bone CT、neck CT → 電腦斷層；MRI nasopharynx →
+  磁振造影；頭頸腫瘤全身分期 → 正子攝影。僅此四類屬「高階」，CXR 不屬此行。
+- 侵入性檢查：nasal endoscopy、laryngoscopy、DL、DISE → 內視鏡；頸部腫塊 FNAC、
+  切片 → 穿刺切片。
+- 侵入性治療：膿瘍引流、術後引流管 → 引流管處置；內視鏡止血 → 內視鏡；
+  nasal packing → 其他：nasal packing。
+- 特殊治療處置：頭頸腫瘤 C/T → 化學治療；放射治療與 CCRT 之 RT 部分 → 其他：放射治療
+  （表單未列 RT，一律走「其他」）；鼻胃管灌食 → 其他：鼻胃管灌食（屬腸道營養，
+  不得勾靜脈營養治療）。
+- 手術：於手術室麻醉下施行者一律勾此行，並寫出全術式與側別（如 Septoplasty with
+  bilateral turbinoplasty）。內視鏡手術（FESS、ESS）屬手術，不勾「侵入性治療：內視鏡」；
+  該選項僅指非手術性之內視鏡處置。
+- 不屬任何勾選行者：PTA、tympanogram、PSG 等非侵入性專科檢查，以及靜脈抗生素等
+  藥物，一律不勾入本表；本格式無 Orders／Medications 兩節，這些於院內系統另行開立。
+
+(2) 之 Goal 寫一句治療目標，20 words 以內。
+
+(3) Rehabilitation 與 (4) Educational 為自由書寫，每項一句、一行、以 - 起始，20 words
+以內，各至多 2 項，不寫理由。(4) 之末行「已說明治療可能的結果與危險性：」為制式行，
+須保留，並於其後寫出已說明之主要風險（如 bleeding, infection, anesthesia risk）。
+ENT 要點：頭頸腫瘤者 Educational 應含戒菸檳榔與營養／吞嚥衛教；Rehabilitation 應含
+voice／swallowing 復健之轉介時機。涉氣道之個案，氣道監測與 tracheostomy 備援屬侵入性
+治療或手術行，不寫在此二節。
+
+表單原文（逐字重現，僅填標記與冒號後內容）：
+
+已向病人及家屬說明本次住院目的，並依照病人病程需要，安排適當必要的療程，
+倘病情有變化時，主治醫師將予以另外說明；初步安排相關的處置，如下列所示：
+(1) Diagnostic:
+實驗室檢驗：[ ]無  [ ]血液  [ ]生化  [ ]尿液  [ ]糞便  [ ]微生物  [ ]其他:
+高階影像檢查：[ ]無  [ ]電腦斷層  [ ]磁振造影  [ ]骨骼掃描  [ ]正子攝影
+              [ ]其他：
+侵入性檢查：[ ]無  [ ]內視鏡  [ ]心導管  [ ]穿刺切片  [ ]其他：
+
+(2) Therapeutic:
+           Goal:
+侵入性治療：[ ]無  [ ]內視鏡  [ ]心導管  [ ]穿刺切片  [ ]引流管處置  [ ]其他：
+特殊治療處置：[ ]無  [ ]化學治療  [ ]靜脈營養治療  [ ]其他：
+手術：[ ]無  [ ]有：
+
+(3) Rehabilitation:
+
+(4) Educational:
+已說明治療可能的結果與危險性：
+
+填寫示範（鼻中膈彎曲合併下鼻甲肥厚，排程手術）：
+
+已向病人及家屬說明本次住院目的，並依照病人病程需要，安排適當必要的療程，
+倘病情有變化時，主治醫師將予以另外說明；初步安排相關的處置，如下列所示：
+(1) Diagnostic:
+實驗室檢驗：[ ]無  [v]血液  [v]生化  [ ]尿液  [ ]糞便  [ ]微生物  [ ]其他:
+高階影像檢查：[ ]無  [v]電腦斷層  [ ]磁振造影  [ ]骨骼掃描  [ ]正子攝影
+              [ ]其他：
+侵入性檢查：[ ]無  [v]內視鏡  [ ]心導管  [ ]穿刺切片  [ ]其他：
+
+(2) Therapeutic:
+           Goal: Relief of nasal obstruction and restoration of nasal airway
+侵入性治療：[ ]無  [ ]內視鏡  [ ]心導管  [ ]穿刺切片  [ ]引流管處置  [v]其他：nasal packing
+特殊治療處置：[v]無  [ ]化學治療  [ ]靜脈營養治療  [ ]其他：
+手術：[ ]無  [ ]有：Septoplasty with bilateral turbinoplasty
+
+(3) Rehabilitation:
+ - Nasal irrigation after packing removal
+ - Avoid forceful nose blowing for two weeks
+
+(4) Educational:
+ - Explain post-operative care and warning signs of bleeding
+已說明治療可能的結果與危險性：bleeding, infection, septal perforation, anesthesia risk

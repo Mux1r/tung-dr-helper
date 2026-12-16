@@ -72,6 +72,10 @@ function Get-AgeText([string]$Birth) {
 
 try {
     $prompt = if ($PromptFile -and (Test-Path $PromptFile)) { [IO.File]::ReadAllText($PromptFile, $Utf8) } else { '' }
+    if ($GenLab -and -not $prompt.Trim()) {
+        $builtinAdm = Join-Path $Root 'defaults\ai-adm-prompt.txt'
+        if (Test-Path $builtinAdm) { $prompt = [IO.File]::ReadAllText($builtinAdm, $Utf8) }
+    }
 
     # ── 優先走 HIS Bridge（純 DCOM 抓近 60 天 Lab + Image/病理 + 手術 + OS21 + NPCLIENT 護理評估）→ 直連 GMR ──
     $chartNo = $Chart.Trim()
