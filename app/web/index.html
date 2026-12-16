@@ -11,13 +11,19 @@
 <style>
 /* 視覺規範：DESIGN.md（ui-ux-pro-max × MO00 明亮莫蘭迪 × 去卡片化極簡工作台） */
 :root{--bg:#F6F5F2;--surface:#FFFFFF;--surface2:#F8F8F6;--ink:#33332D;--ink2:#73726C;--line:#E7E5E0;--track:#EEEDE8;--ok:#2E9E8F;--warn:#D98A3C;--bad:#D45B76;
-  --accent:#2E9E8F;--accent2:#3B82C4;--accfg:#fff;--tile:#F8F8F6;--tile-hover:#F1F0EC;
-  --c-work:#3B82C4;--c-work2:#549AD9;--c-adm:#2E8F82;--c-adm2:#43B8A8;--c-mo00:#2E9E8F;--c-mo002:#3B82C4;--c-cdp:#8465C4;--c-cdp2:#9B7ED9;--c-sys:#65645E;--c-sys2:#87857E;
-  --c-work3:#D98A3C;--c-adm3:#D45B76;--c-mo003:#D98A3C;--c-cdp3:#D45B76;--c-sys3:#3B82C4;--mark:#D98A3C}
+  --accent:#2E9E8F;--accent2:#EDF5F3;--f-soft:#EDF5F3;--accfg:#fff;--tile:#F8F8F6;--tile-hover:#F1F0EC;
+  --c-work:#3B82C4;--c-work2:#EDF3F9;--c-work3:#3B82C4;
+  --c-adm:#2E8F82;--c-adm2:#ECF5F3;--c-adm3:#2E8F82;
+  --c-mo00:#2E9E8F;--c-mo002:#ECF6F4;--c-mo003:#2E9E8F;
+  --c-cdp:#8465C4;--c-cdp2:#F2EEF9;--c-cdp3:#8465C4;
+  --c-sys:#65645E;--c-sys2:#F1F0EC;--c-sys3:#65645E;--mark:#2E9E8F}
 [data-theme=dark]{--bg:#181918;--surface:#212321;--surface2:#292B29;--ink:#EEEDE8;--ink2:#A09F98;--line:#343734;--track:#2B2D2B;--ok:#43C2B1;--warn:#ECA35B;--bad:#EB7A94;
-  --accent:#43C2B1;--accent2:#64A6E3;--accfg:#121716;--tile:#292B29;--tile-hover:#313431;
-  --c-work:#64A6E3;--c-work2:#84BAE8;--c-adm:#47BAA9;--c-adm2:#6AD0C1;--c-mo00:#43C2B1;--c-mo002:#64A6E3;--c-cdp:#A88CE0;--c-cdp2:#C0AAEC;--c-sys:#A8A79F;--c-sys2:#C5C4BC;
-  --c-work3:#ECA35B;--c-adm3:#EB7A94;--c-mo003:#ECA35B;--c-cdp3:#EB7A94;--c-sys3:#64A6E3;--mark:#ECA35B}
+  --accent:#43C2B1;--accent2:#1B2B28;--f-soft:#1B2B28;--accfg:#121716;--tile:#292B29;--tile-hover:#313431;
+  --c-work:#64A6E3;--c-work2:#1E2833;--c-work3:#64A6E3;
+  --c-adm:#47BAA9;--c-adm2:#1B2A28;--c-adm3:#47BAA9;
+  --c-mo00:#43C2B1;--c-mo002:#1B2B28;--c-mo003:#43C2B1;
+  --c-cdp:#A88CE0;--c-cdp2:#252030;--c-cdp3:#A88CE0;
+  --c-sys:#A8A79F;--c-sys2:#262725;--c-sys3:#A8A79F;--mark:#43C2B1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -110,8 +116,15 @@ td.m{color:var(--ink2)}
 .grid2{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
 .log{background:var(--surface2);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:12px;color:var(--ink2);line-height:1.75;border:1px solid var(--line);height:280px;overflow:auto;white-space:pre-wrap;margin:0}
 .log .ok{color:var(--ok)}.log .warn{color:var(--warn)}.log .bad{color:var(--bad)}
-input[type=text],select,textarea{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
-input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+input[type=checkbox]{accent-color:var(--accent);cursor:pointer}
+input[type=text],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
+select{appearance:none;-webkit-appearance:none;background-color:var(--surface);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2373726C' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;border:1px solid var(--line);border-radius:9px;padding:7px 30px 7px 11px;width:100%;cursor:pointer}
+select:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background-color:var(--surface);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent)}
+.mpick{display:inline-flex;align-items:center;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.mpick button{width:30px;height:100%;border:0;background:none;color:var(--ink2);font-size:16px;line-height:1;display:grid;place-items:center}
+.mpick button:hover{background:var(--f-soft);color:var(--accent)}
+.mpick span{padding:0 10px;font-size:13px;font-weight:600;color:var(--ink);min-width:74px;text-align:center;user-select:none}
 textarea{resize:vertical}
 .form{display:grid;grid-template-columns:130px 1fr;gap:10px 14px;align-items:center;max-width:600px}
 .form label{color:var(--ink2);font-size:13px}
@@ -121,23 +134,23 @@ textarea{resize:vertical}
 .flist{display:flex;flex-direction:column;gap:3px}
 .flist button{display:flex;justify-content:space-between;align-items:center;width:100%;flex:1;padding:7px 10px;border-radius:8px;color:var(--ink2);background:none;border:1px solid transparent;font-weight:500;text-align:left}
 .flist button:hover{color:var(--ink);background:var(--tile-hover)}
-.flist button[aria-current=true]{background:var(--surface2);color:var(--ink);border-color:var(--line);font-weight:600}
+.flist button[aria-current=true]{background:var(--f-soft);color:var(--ink);border-color:color-mix(in srgb,var(--accent) 25%,var(--line));font-weight:600}
 .flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .adm-ed{display:flex;flex-direction:column;min-width:0}
 .editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;flex:1;min-height:400px;height:100%;resize:vertical}
 .adm-side{display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line);padding-left:18px;min-width:0}
 .adm-side .checks{display:flex;flex-direction:column;gap:8px}
-.adm-meta{padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;color:var(--ink);line-height:1.6}
+.adm-meta{padding:10px 12px;border-radius:10px;background:var(--f-soft);border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));font-size:12.5px;color:var(--ink);line-height:1.6}
 .adm-meta b{color:var(--accent);font-weight:600}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mo00-split{display:grid;grid-template-columns:390px 1fr;gap:28px;align-items:start}
 @media(max-width:900px){.mo00-split{grid-template-columns:1fr}}
-.mo00-vs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-left:3px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13.5px;background:transparent}
+.mo00-vs-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13.5px;background:transparent}
 .mo00-vs-row:last-child{border-bottom:0}
 .mo00-r-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
 .mo00-r-row:last-child{border-bottom:0}
 .rdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--rc,#94A3B8)}
-.mo00-res{padding:12px 16px;border-left:3px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
+.mo00-res{padding:12px 16px;border-left:3px solid var(--rc,#2E9E8F);background:var(--f-soft);border-radius:0 10px 10px 0}
 .mo00-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--ink2);background:var(--surface);border:1px solid var(--line);white-space:nowrap}
 .subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
 .linkbtn{border:0;background:none;color:var(--ink2);font-size:13px;font-weight:500;padding:5px 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
@@ -227,7 +240,13 @@ textarea{resize:vertical}
 .app .tile b.mk{color:var(--mark)}
 .ptnone{color:var(--bad)!important;font-weight:700}
 .pcs{display:inline-flex;gap:14px;align-items:center;font-size:13px;color:var(--ink2);white-space:nowrap;flex-shrink:0}.pcs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}.pcs input{width:15px;height:15px;margin:0;accent-color:var(--mark)}
-.adm-more{margin-top:12px;font-size:12.5px;color:var(--ink2)}.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0;color:var(--ink2)}.adm-more summary::-webkit-details-marker{display:none}.adm-more summary::before{content:'▸';font-size:11px;transition:transform .15s}.adm-more[open] summary::before{transform:rotate(90deg)}.adm-more-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.adm-more{margin-top:8px;font-size:12.5px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;background:var(--f-soft);overflow:hidden}
+.adm-more summary{cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;color:var(--ink2);font-weight:500}
+.adm-more summary:hover{color:var(--ink)}
+.adm-more summary::-webkit-details-marker{display:none}
+.adm-more summary::after{content:"";width:6px;height:6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);transition:transform .15s;margin-top:-2px}
+.adm-more[open] summary::after{transform:rotate(-135deg);margin-top:2px}
+.adm-more-body{padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:10px}
 dialog.modal{padding:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 20px 48px rgba(0,0,0,.18);max-width:680px;width:calc(100vw - 48px);max-height:84vh;overflow:hidden}
 dialog.modal::backdrop{background:rgba(28,33,40,.35);backdrop-filter:blur(2px)}
 .modal-hd{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -370,7 +389,11 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="kpi" id="tStateTile"><small>狀態</small><b class="t" id="tState">待命</b></div>
         </div>
         <div class="actbar" style="margin-top:16px">
-          <input type="month" id="otMonth" aria-label="查詢月份" style="width:148px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px">
+          <div class="mpick" role="group" aria-label="查詢月份">
+            <button type="button" id="otPrevM" aria-label="上個月">‹</button>
+            <span id="otMonthLbl" class="num"></span>
+            <button type="button" id="otNextM" aria-label="下個月">›</button>
+          </div>
           <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
           <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
           <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
@@ -462,7 +485,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       <div class="glass card">
         <div class="mo00-split">
           <div>
-            <div class="label">主治醫師對應<span class="r">色條對應負責 R</span></div>
+            <div class="label">主治醫師對應</div>
             <div id="mo00VsGroups" style="margin-bottom:22px"></div>
             <div class="label">住院醫師（R1–R5 優先 ≥7 / 上限 10）<button class="linkbtn" id="mo00Reset" style="margin-left:auto" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button></div>
             <div id="mo00ResList"></div>
@@ -566,7 +589,7 @@ var PAGE_COLOR = { work: 'work', adm: 'adm', mo00: 'mo00', cdp: 'cdp', set: 'sys
 function applyPageColor() {
   var c = PAGE_COLOR[page] || 'work';
   [document.documentElement].forEach(function (el) {   // 懸浮視窗的顏色跟著它自己的模式（renderGuide）
-    el.style.setProperty('--accent', 'var(--c-' + c + ')'); el.style.setProperty('--accent2', 'var(--c-' + c + '2)'); el.style.setProperty('--mark', 'var(--c-' + c + '3)');
+    el.style.setProperty('--accent', 'var(--c-' + c + ')'); el.style.setProperty('--accent2', 'var(--c-' + c + '2)'); el.style.setProperty('--f-soft', 'var(--c-' + c + '2)'); el.style.setProperty('--mark', 'var(--c-' + c + '3)');
   });
 }
 function showPage(p) {
@@ -904,7 +927,7 @@ function renderOtRows() {
   $('#otRows').innerHTML = sorted.map(function (r) {
     var it = ITEM[r.st] || ITEM.wait;
     var isDay = r.type === '值班當天';
-    var typeTag = '<span class="chip" style="--c:var(' + (isDay ? '--accent' : '--warn') + ')">' + esc(r.type) + '</span>';
+    var typeTag = '<span class="chip" style="--c:' + (isDay ? 'var(--accent)' : '#6B8CAE') + '">' + esc(r.type) + '</span>';
     return '<tr><td class="num">' + esc(r.date) + '</td><td class="num m">' + esc(r.time) + '</td><td>' + typeTag + '</td><td><span class="chip" style="--c:var(' + it[1] + ')">' + it[0] + '</span></td><td class="m">' + esc(r.note) + '</td></tr>';
   }).join('');
   var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length;
@@ -929,18 +952,16 @@ function onTaskEnd(name) {
   if (name === '值班加班申請' && otState === 'running') setOtState('done');
   if (name === '讀取班表') loadState();
 }
-(function () {
-  var d = new Date();
-  $('#otMonth').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-})();
+var otYear = new Date().getFullYear(), otMonth = new Date().getMonth() + 1;
+function renderOtMonth() { $('#otMonthLbl').textContent = (otYear - 1911) + ' / ' + String(otMonth).padStart(2, '0'); }
+renderOtMonth();
+$('#otPrevM').onclick = function () { otMonth--; if (otMonth < 1) { otMonth = 12; otYear--; } renderOtMonth(); };
+$('#otNextM').onclick = function () { otMonth++; if (otMonth > 12) { otMonth = 1; otYear++; } renderOtMonth(); };
 function startOt(action) {
   lastOt = action;
   otRows = []; otLastLog = ''; renderOtRows(); setMsg($('#otMsg'), '', ''); $('#tDays').textContent = '—';
   setOtState('running'); taskName = '值班加班申請';
-  var ym = ($('#otMonth').value || '').split('-');
-  var body = { kind: 'overtime', action: action };
-  if (ym.length === 2 && +ym[0] >= 2000 && +ym[1] >= 1 && +ym[1] <= 12) { body.year = +ym[0]; body.month = +ym[1]; }
-  startTask(body).catch(function (e) { setOtState('idle'); otLog('✗ ' + e.message); });
+  startTask({ kind: 'overtime', action: action, year: otYear, month: otMonth }).catch(function (e) { setOtState('idle'); otLog('✗ ' + e.message); });
 }
 $('#otRun').onclick = function () { startOt('Apply'); };
 $('#otPreview').onclick = function () { startOt('Preview'); };
@@ -1308,9 +1329,10 @@ function renderMo00Config() {
   $('#mo00VsGroups').innerHTML = (mo00Cfg.vsGroups || []).map(function (g, i) {
     var pal = mo00ColorFor(g.assignedR);
     var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
-    return '<div class="mo00-vs-row" style="--rc:' + pal.bar + '">' +
+    return '<div class="mo00-vs-row">' +
       '<div style="flex:1;min-width:0;font-weight:600">' + esc(g.label) + '</div>' +
-      '<select data-mvs="' + i + '" style="width:120px;padding:5px 8px">' + opts + '</select></div>';
+      '<span class="rdot" style="--rc:' + pal.bar + '"></span>' +
+      '<select data-mvs="' + i + '" style="width:120px">' + opts + '</select></div>';
   }).join('');
   main.querySelectorAll('[data-mvs]').forEach(function (sel) {
     sel.onchange = function () { mo00Cfg.vsGroups[+sel.dataset.mvs].assignedR = sel.value; saveMo00(); };
@@ -1357,7 +1379,7 @@ function renderMo00Alloc(a) {
     var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="mo00-chip">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
     var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : '<span style="font-size:12px;color:var(--ink2)">' + (s.priority ? '優先' : '候補') + '</span>';
     return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="rdot" style="--rc:' + pal.bar + '"></span><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
       '<span style="margin-left:auto;font-weight:600;color:var(--ink)" class="num">合計 ' + s.total + ' <span style="font-weight:400;color:var(--ink2);font-size:12px">（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></span></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
   }).join('');
