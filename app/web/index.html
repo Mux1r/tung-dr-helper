@@ -1071,7 +1071,7 @@ function npMaritalBadge() {
   if (admMeta.caregivers) parts.push('照顧者：' + admMeta.caregivers);
   return parts.join(' · ');
 }
-function admReset() { Object.keys(S.adm.fields).forEach(function (k) { adm[k] = S.adm.defaults[k] || ''; }); }
+function admReset() { Object.keys(S.adm.fields).forEach(function (k) { adm[k] = ''; }); }
 // 從現病史讀年齡（15-year-old、15 y/o、15 yo、15歲；幾個月／幾週／幾天大算 0 歲），讀不到回傳 null
 function piAge(t) {
   t = t || '';
@@ -1242,7 +1242,7 @@ renderPromptChecks();
 $('#admNext').onclick = function () {
   if (pip) { pip.close(); bringFront(); }
   admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; admMeta = null; $('#admStepsCard').hidden = true; if ($('#admMetaBox')) $('#admMetaBox').hidden = true; selectAdm('CC');
-  setMsg($('#admMsg'), '已清空（個人歷史恢復預設）。請於住院醫囑系統開啟下一位病人的入院記錄，填寫內容後按「貼到入院記錄」。');
+  setMsg($('#admMsg'), '已清空。請於住院醫囑系統開啟下一位病人的入院記錄，產生並確認內容後按「貼到入院記錄」。');
   refreshPatient();
 };
 $('#admRun').onclick = function () {
