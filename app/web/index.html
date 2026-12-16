@@ -121,10 +121,30 @@ input[type=text],textarea{background:var(--surface2);border:1px solid var(--line
 select{appearance:none;-webkit-appearance:none;background-color:var(--surface);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2373726C' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;border:1px solid var(--line);border-radius:9px;padding:7px 30px 7px 11px;width:100%;cursor:pointer}
 select:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background-color:var(--surface);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent)}
+.mpick-wrap{position:relative;display:inline-flex}
 .mpick{display:inline-flex;align-items:center;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
-.mpick button{width:30px;height:100%;border:0;background:none;color:var(--ink2);font-size:16px;line-height:1;display:grid;place-items:center}
-.mpick button:hover{background:var(--f-soft);color:var(--accent)}
-.mpick span{padding:0 10px;font-size:13px;font-weight:600;color:var(--ink);min-width:74px;text-align:center;user-select:none}
+.mpick button{height:100%;border:0;background:none;color:var(--ink2);display:grid;place-items:center;padding:0}
+.mpick .mp-arr{width:30px;font-size:16px;line-height:1}
+.mpick .mp-arr:hover{background:var(--f-soft);color:var(--accent)}
+.mpick .mp-mid{padding:0 12px;font-size:13px;font-weight:600;color:var(--ink);min-width:88px}
+.mpick .mp-mid:hover{background:var(--f-soft);color:var(--accent)}
+.mpick-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:228px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.mpick-yr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mpick-yr button{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink2);font-size:15px;display:grid;place-items:center}
+.mpick-yr button:hover{background:var(--f-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.mpick-yr b{font-size:14px;color:var(--ink)}
+.mpick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mpick-grid button{height:32px;border:1px solid transparent;border-radius:8px;background:none;font-size:12.5px;color:var(--ink);font-weight:500}
+.mpick-grid button:hover{background:var(--f-soft);color:var(--accent)}
+.mpick-grid button.on{background:var(--accent);color:var(--accfg);font-weight:600}
+.rpick{position:relative;display:inline-block}
+.rpick-btn{display:inline-flex;align-items:center;gap:8px;width:128px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:500;text-align:left}
+.rpick-btn:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface2)}
+.rpick-btn .rp-chv{margin-left:auto;width:6px;height:6px;border-right:1.6px solid var(--ink2);border-bottom:1.6px solid var(--ink2);transform:rotate(45deg);margin-top:-2px;flex:none}
+.rpick-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:60;min-width:142px;padding:5px;border-radius:11px;border:1px solid var(--line);background:var(--surface);box-shadow:0 12px 28px rgba(0,0,0,.13);display:flex;flex-direction:column;gap:2px}
+.rpick-opt{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:13px;text-align:left}
+.rpick-opt:hover{background:var(--f-soft)}
+.rpick-opt.on{background:var(--f-soft);font-weight:600;color:var(--accent)}
 textarea{resize:vertical}
 .form{display:grid;grid-template-columns:130px 1fr;gap:10px 14px;align-items:center;max-width:600px}
 .form label{color:var(--ink2);font-size:13px}
@@ -150,7 +170,10 @@ textarea{resize:vertical}
 .mo00-r-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
 .mo00-r-row:last-child{border-bottom:0}
 .rdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--rc,#94A3B8)}
-.mo00-res{padding:12px 16px;border-left:3px solid var(--rc,#2E9E8F);background:var(--f-soft);border-radius:0 10px 10px 0}
+.mo00-res{padding:10px 4px 12px 14px;border-left:3px solid var(--rc,#2E9E8F);border-bottom:1px solid var(--line);background:transparent;border-radius:0}
+.mo00-res:last-child{border-bottom:0}
+.mo00-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden;margin:6px 0 8px}
+.mo00-bar i{display:block;height:100%;border-radius:999px;background:var(--rc,#2E9E8F);transition:width .25s ease}
 .mo00-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;color:var(--ink2);background:var(--surface);border:1px solid var(--line);white-space:nowrap}
 .subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
 .linkbtn{border:0;background:none;color:var(--ink2);font-size:13px;font-weight:500;padding:5px 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
@@ -389,10 +412,20 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="kpi" id="tStateTile"><small>狀態</small><b class="t" id="tState">待命</b></div>
         </div>
         <div class="actbar" style="margin-top:16px">
-          <div class="mpick" role="group" aria-label="查詢月份">
-            <button type="button" id="otPrevM" aria-label="上個月">‹</button>
-            <span id="otMonthLbl" class="num"></span>
-            <button type="button" id="otNextM" aria-label="下個月">›</button>
+          <div class="mpick-wrap" id="otMonthWrap">
+            <div class="mpick" role="group" aria-label="查詢月份">
+              <button type="button" class="mp-arr" id="otPrevM" aria-label="上個月">‹</button>
+              <button type="button" class="mp-mid num" id="otMonthBtn" aria-haspopup="true" aria-expanded="false"></button>
+              <button type="button" class="mp-arr" id="otNextM" aria-label="下個月">›</button>
+            </div>
+            <div class="mpick-pop" id="otMonthPop" hidden>
+              <div class="mpick-yr">
+                <button type="button" id="otPopPrevY" aria-label="上一年">‹</button>
+                <b class="num" id="otPopYr"></b>
+                <button type="button" id="otPopNextY" aria-label="下一年">›</button>
+              </div>
+              <div class="mpick-grid" id="otPopGrid"></div>
+            </div>
           </div>
           <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
           <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
@@ -952,11 +985,46 @@ function onTaskEnd(name) {
   if (name === '值班加班申請' && otState === 'running') setOtState('done');
   if (name === '讀取班表') loadState();
 }
-var otYear = new Date().getFullYear(), otMonth = new Date().getMonth() + 1;
-function renderOtMonth() { $('#otMonthLbl').textContent = (otYear - 1911) + ' / ' + String(otMonth).padStart(2, '0'); }
+var otYear = new Date().getFullYear(), otMonth = new Date().getMonth() + 1, otPopYear = otYear;
+function renderOtMonth() {
+  $('#otMonthBtn').textContent = otYear + ' / ' + String(otMonth).padStart(2, '0');
+  renderOtMonthPop();
+}
+function renderOtMonthPop() {
+  $('#otPopYr').textContent = String(otPopYear);
+  var html = '';
+  for (var m = 1; m <= 12; m++) {
+    var on = (otPopYear === otYear && m === otMonth);
+    html += '<button type="button" data-pm="' + m + '"' + (on ? ' class="on"' : '') + '>' + m + '月</button>';
+  }
+  $('#otPopGrid').innerHTML = html;
+  $('#otPopGrid').querySelectorAll('[data-pm]').forEach(function (b) {
+    b.onclick = function () {
+      otYear = otPopYear; otMonth = +b.dataset.pm;
+      renderOtMonth();
+      $('#otMonthPop').hidden = true; $('#otMonthBtn').setAttribute('aria-expanded', 'false');
+    };
+  });
+}
 renderOtMonth();
-$('#otPrevM').onclick = function () { otMonth--; if (otMonth < 1) { otMonth = 12; otYear--; } renderOtMonth(); };
-$('#otNextM').onclick = function () { otMonth++; if (otMonth > 12) { otMonth = 1; otYear++; } renderOtMonth(); };
+$('#otPrevM').onclick = function () { otMonth--; if (otMonth < 1) { otMonth = 12; otYear--; } otPopYear = otYear; renderOtMonth(); };
+$('#otNextM').onclick = function () { otMonth++; if (otMonth > 12) { otMonth = 1; otYear++; } otPopYear = otYear; renderOtMonth(); };
+$('#otMonthBtn').onclick = function (e) {
+  e.stopPropagation();
+  var pop = $('#otMonthPop'), open = pop.hidden;
+  if (open) { otPopYear = otYear; renderOtMonthPop(); }
+  pop.hidden = !open;
+  $('#otMonthBtn').setAttribute('aria-expanded', String(open));
+};
+$('#otPopPrevY').onclick = function (e) { e.stopPropagation(); otPopYear--; renderOtMonthPop(); };
+$('#otPopNextY').onclick = function (e) { e.stopPropagation(); otPopYear++; renderOtMonthPop(); };
+document.addEventListener('click', function (e) {
+  var w = $('#otMonthWrap');
+  if (w && !w.contains(e.target)) { $('#otMonthPop').hidden = true; $('#otMonthBtn').setAttribute('aria-expanded', 'false'); }
+  document.querySelectorAll('.rpick-menu:not([hidden])').forEach(function (m) {
+    if (!m.parentElement.contains(e.target)) m.hidden = true;
+  });
+});
 function startOt(action) {
   lastOt = action;
   otRows = []; otLastLog = ''; renderOtRows(); setMsg($('#otMsg'), '', ''); $('#tDays').textContent = '—';
@@ -1328,14 +1396,34 @@ function renderMo00Config() {
   var rNames = (mo00Cfg.residents || []).filter(function (r) { return r.name; }).map(function (r) { return r.name; });
   $('#mo00VsGroups').innerHTML = (mo00Cfg.vsGroups || []).map(function (g, i) {
     var pal = mo00ColorFor(g.assignedR);
-    var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+    var lbl = g.assignedR || '（未指定）';
+    var opts = '<button type="button" class="rpick-opt' + (!g.assignedR ? ' on' : '') + '" data-mvs="' + i + '" data-val=""><span class="rdot" style="--rc:#CBD5E1"></span>（未指定）</button>' +
+      rNames.map(function (n) {
+        var rp = mo00ColorFor(n);
+        return '<button type="button" class="rpick-opt' + (g.assignedR === n ? ' on' : '') + '" data-mvs="' + i + '" data-val="' + esc(n) + '"><span class="rdot" style="--rc:' + rp.bar + '"></span>' + esc(n) + '</button>';
+      }).join('');
     return '<div class="mo00-vs-row">' +
       '<div style="flex:1;min-width:0;font-weight:600">' + esc(g.label) + '</div>' +
-      '<span class="rdot" style="--rc:' + pal.bar + '"></span>' +
-      '<select data-mvs="' + i + '" style="width:120px">' + opts + '</select></div>';
+      '<div class="rpick">' +
+        '<button type="button" class="rpick-btn" data-rpbtn="' + i + '"><span class="rdot" style="--rc:' + (g.assignedR ? pal.bar : '#CBD5E1') + '"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(lbl) + '</span><span class="rp-chv"></span></button>' +
+        '<div class="rpick-menu" hidden>' + opts + '</div>' +
+      '</div></div>';
   }).join('');
-  main.querySelectorAll('[data-mvs]').forEach(function (sel) {
-    sel.onchange = function () { mo00Cfg.vsGroups[+sel.dataset.mvs].assignedR = sel.value; saveMo00(); };
+  main.querySelectorAll('[data-rpbtn]').forEach(function (btn) {
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      var menu = btn.nextElementSibling, willOpen = menu.hidden;
+      document.querySelectorAll('.rpick-menu').forEach(function (m) { m.hidden = true; });
+      menu.hidden = !willOpen;
+    };
+  });
+  main.querySelectorAll('.rpick-opt[data-mvs]').forEach(function (opt) {
+    opt.onclick = function (e) {
+      e.stopPropagation();
+      mo00Cfg.vsGroups[+opt.dataset.mvs].assignedR = opt.dataset.val;
+      opt.parentElement.hidden = true;
+      saveMo00();
+    };
   });
   $('#mo00ResList').innerHTML = (mo00Cfg.residents || []).map(function (r, i) {
     var pal = mo00ColorFor(i);
@@ -1378,9 +1466,11 @@ function renderMo00Alloc(a) {
     var pal = mo00ColorFor(s.name);
     var vsHtml = (s.vsCounts || []).map(function (v) { return '<span class="mo00-chip">' + esc(v.vs) + ' ' + v.count + '</span>'; }).join(' ');
     var badge = s.shortage ? '<span class="chip" style="--c:var(--bad)">未滿下限 ' + s.minCount + '</span>' : '<span style="font-size:12px;color:var(--ink2)">' + (s.priority ? '優先' : '候補') + '</span>';
+    var pct = Math.min(100, Math.round((s.total / Math.max(1, s.maxCount || 10)) * 100));
     return '<div class="mo00-res" style="--rc:' + pal.bar + '">' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
+      '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12.5px;color:var(--ink2);font-weight:600">' + esc(s.rank) + '</span><b>' + esc(s.name) + '</b> ' + badge +
       '<span style="margin-left:auto;font-weight:600;color:var(--ink)" class="num">合計 ' + s.total + ' <span style="font-weight:400;color:var(--ink2);font-size:12px">（既有 ' + s.existing + ' ＋ 新增 ' + s.added + '）</span></span></div>' +
+      '<div class="mo00-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + (vsHtml || '<span style="font-size:12px;color:var(--ink2)">無病患</span>') + '</div></div>';
   }).join('');
 }
