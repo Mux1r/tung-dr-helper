@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>作業填寫 — 安裝教學</title>
 <style>
-  :root{--bg:#F6F5F2;--surface:#FFFFFF;--soft:#F2EEF9;--ink:#33332D;--ink2:#73726C;--line:#E7E5E0;--accent:#8465C4;--accfg:#fff}
-  @media (prefers-color-scheme: dark){:root{--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--ink:#EEEDE8;--ink2:#A8A7A0;--line:#3E4340;--accent:#8B6FCF;--accfg:#fff}}
+  :root{--bg:#F6F5F2;--surface:#FFFFFF;--soft:#F2EEF9;--ink:#33332D;--ink2:#73726C;--line:#E7E5E0;--accent:#8465C4;--ok:#2E9E8F;--accfg:#fff}
+  @media (prefers-color-scheme: dark){:root{--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--ink:#EEEDE8;--ink2:#A8A7A0;--line:#3E4340;--accent:#8B6FCF;--ok:#3CAE9F;--accfg:#fff}}
   *{box-sizing:border-box}
   body{margin:0;padding:44px 20px;font:15px/1.65 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
   .wrap{max-width:560px;margin:0 auto}
@@ -18,15 +18,44 @@
   .step:last-child{border-bottom:0;padding-bottom:2px}
   .num{width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center;flex:none;margin-top:1px}
   .body{flex:1;min-width:0}
-  .body b{display:block;font-size:15px;margin-bottom:4px}
-  .body p{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.65}
+  .body > b{display:block;font-size:15px;margin-bottom:4px}
+  .body p{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.7}
+  .body p b{color:var(--ink);font-weight:600}
+  .body p code{display:inline;padding:1px 6px;margin:0 2px;border-radius:6px;background:var(--soft);color:var(--ink);font-size:12.5px}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
   button.cp{height:34px;padding:0 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:0;border-radius:9px;background:var(--accent);color:var(--accfg)}
   button.cp:hover{filter:brightness(.94)}
   button.cp.soft{background:var(--soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 26%,var(--line))}
-  button.cp.ok{background:#2E9E8F;color:#fff;border-color:transparent}
-  code{display:block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink);font-size:12.5px;word-break:break-all;user-select:all}
+  button.cp.ok{background:var(--ok);color:#fff;border-color:transparent}
+  code.path{display:block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink);font-size:12.5px;word-break:break-all;user-select:all}
   .tip{margin-top:16px;font-size:12.5px;color:var(--ink2);text-align:center}
+
+  /* 拖曳安裝微動畫提示 */
+  .demo{position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:14px;margin-top:14px;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+  .dbox{padding:10px 12px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:11.5px;color:var(--ink2);min-height:68px;display:flex;flex-direction:column;justify-content:space-between}
+  .dbox.drop{border:1.5px dashed color-mix(in srgb,var(--accent) 50%,var(--line));background:color-mix(in srgb,var(--soft) 55%,var(--surface));align-items:center;justify-content:center;gap:4px;animation:dropGlow 3.2s infinite ease-in-out}
+  .dbox .dt{font-size:11px;font-weight:600;color:var(--ink2)}
+  .dfolder{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;background:var(--soft);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));color:var(--accent);font-size:12px;font-weight:600;width:max-content}
+  .dfolder-ghost{position:absolute;left:26px;top:40px;z-index:2;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.14);animation:dragMove 3.2s infinite cubic-bezier(.4,0,.2,1)}
+  .dcheck{font-size:11.5px;font-weight:600;color:var(--ok);opacity:0;animation:checkPop 3.2s infinite ease-in-out}
+  @keyframes dragMove{
+    0%,12%{transform:translate(0,0) scale(1);opacity:0}
+    18%{transform:translate(0,0) scale(1.03);opacity:1}
+    55%{transform:translate(215px,2px) scale(1.03);opacity:1}
+    68%{transform:translate(215px,2px) scale(.92);opacity:0}
+    100%{transform:translate(215px,2px) scale(.92);opacity:0}
+  }
+  @keyframes dropGlow{
+    0%,42%{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+    55%,72%{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--surface))}
+    88%,100%{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+  }
+  @keyframes checkPop{
+    0%,58%{opacity:0;transform:translateY(4px)}
+    68%,84%{opacity:1;transform:translateY(0)}
+    95%,100%{opacity:0;transform:translateY(0)}
+  }
+  @media (prefers-reduced-motion:reduce){.dfolder-ghost,.dbox.drop,.dcheck{animation:none}.dfolder-ghost{display:none}}
 </style>
 </head>
 <body>
@@ -63,7 +92,18 @@
           <button type="button" class="cp" id="extOpenDir" hidden>開啟資料夾（拖曳安裝）</button>
           <button type="button" class="cp soft" id="extCopy">複製路徑</button>
         </div>
-        <code id="extPath"></code>
+        <div class="demo" aria-hidden="true">
+          <div class="dbox">
+            <span class="dt">檔案總管</span>
+            <span class="dfolder">📁 extension</span>
+          </div>
+          <div class="dbox drop">
+            <span class="dt">chrome://extensions</span>
+            <span class="dcheck">✓ 放開即完成安裝</span>
+          </div>
+          <span class="dfolder dfolder-ghost">📁 extension</span>
+        </div>
+        <code class="path" id="extPath"></code>
       </div>
     </div>
   </div>
