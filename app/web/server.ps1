@@ -322,12 +322,21 @@ function Open-Thing([string]$What) {
     switch ($What) {   # 只開這幾個固定的東西，網頁不能叫伺服器開任意網址或程式
         'cdp'      { Start-Process 'https://cdp.sltung.com.tw/' }
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
-        'extension' {   # 安裝擴充功能：用 Chrome 打開擴充功能資料夾裡的安裝說明（Chrome 不允許從外部開 chrome://，由說明頁提供複製網址）
+        'extension' {   # 一般 Chrome 開啟安裝教學
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
             Start-Process $chrome "`"$guide`""
+        }
+        'extension-profile' {   # 使用作業專用獨立 Chrome 設定檔開啟安裝教學（不影響個人 Chrome）
+            $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+                        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $chrome) { throw '找不到 Chrome' }
+            $prof = Join-Path $Dir 'data\chrome-cdp'
+            if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
+            $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
+            Start-Process $chrome "--user-data-dir=`"$prof`" `"$guide`""
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）

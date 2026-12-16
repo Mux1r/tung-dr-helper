@@ -540,9 +540,25 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 
     <!-- ── 作業填寫 ── -->
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
-      <div class="head"><h1 id="h-cdp">作業填寫</h1></div>
-      <div class="steps">
-        <div class="glass card step wide" data-step="1"><div class="n">1</div><div><h3>安裝擴充功能（僅需一次）</h3><p>按「安裝擴充功能」會以 Chrome 開啟安裝說明，依頁面步驟：複製網址開啟擴充功能頁 → 開啟「開發人員模式」→「載入未封裝項目」→ 貼上複製的資料夾路徑 →「選擇資料夾」。<br>安裝後，於 Chrome 工具列按擴充功能圖示即可開啟職涯作業系統、院內信箱或更新導師名單；開啟教學表單後填寫面板自動顯示，個人資訊、院內 AI 與導師名單皆於面板設定與使用，不需開啟童童醫師助手；送出須自行按下。<br>分享給同事：按「複製分享網址」，對方下載壓縮檔、解壓縮後開啟裡面的 install.html 依步驟安裝，不需要童童醫師助手。</p><div class="btns"><button class="btn" data-open="extension" id="cdpExt"><svg class="i"><use href="#dl"/></svg>安裝擴充功能</button><button class="btn2" id="cdpShare" title="作業填寫擴充功能的下載網址（GitHub）"><svg class="i"><use href="#dl"/></svg>複製分享網址</button></div></div></div>
+      <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後於職涯作業系統自動顯示填寫面板</span></div>
+      <div class="glass card">
+        <div class="grid2" style="gap:24px">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="label">醫院用</div>
+            <div style="font-size:13.5px;color:var(--ink2)">使用獨立的作業專用 Chrome 設定檔開啟並引導安裝，不影響個人瀏覽器。</div>
+            <div class="btns" style="margin-top:4px">
+              <button class="btn" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#dl"/></svg>獨立 Chrome 安裝教學</button>
+              <button class="linkbtn" data-open="extension">一般 Chrome</button>
+            </div>
+          </div>
+          <div style="border-left:1px solid var(--line);padding-left:24px;display:flex;flex-direction:column;gap:10px">
+            <div class="label">家裡用 ／ 分享同事</div>
+            <div style="font-size:13.5px;color:var(--ink2)">複製擴充功能下載連結，解壓縮後開啟內附的 install.html 依三步驟安裝。</div>
+            <div class="btns" style="margin-top:4px">
+              <button class="btn2" id="cdpShare" title="作業填寫擴充功能的下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
