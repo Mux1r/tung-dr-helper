@@ -56,7 +56,7 @@ try {
     if ($ScheduleFile -and (Test-Path $ScheduleFile)) {
         $o = [IO.File]::ReadAllText($ScheduleFile, $Utf8) | ConvertFrom-Json
         $s = @{ Year = [int]$o.Year; Month = [int]$o.Month; RocYear = [int]$o.Year - 1911
-                Rows = @($o.Rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.D, 'yyyy-MM-dd', $null); Code = [string]$_.C } } | Sort-Object Date) }
+                Rows = @($o.Rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.D, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture); Code = [string]$_.C } } | Sort-Object Date) }
         Log ("使用剛才讀取的班表 {0}/{1:D2}" -f $s.RocYear, $s.Month)
     } else {
         $s = $null
@@ -85,7 +85,7 @@ try {
                             Year    = [int]$j.year
                             Month   = [int]$j.month
                             RocYear = [int]$j.rocYear
-                            Rows    = @($j.rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.date, 'yyyy-MM-dd', $null); Code = [string]$_.code } } | Sort-Object Date)
+                            Rows    = @($j.rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture); Code = [string]$_.code } } | Sort-Object Date)
                         }
                         Log "✓ HIS Bridge DCOM 直查成功（$($j.elapsedMs) ms，共 $($s.Rows.Count) 天）"
                         break
