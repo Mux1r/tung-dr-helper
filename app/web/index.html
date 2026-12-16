@@ -82,7 +82,7 @@ main{overflow:auto;display:flex;flex-direction:column;min-width:0;padding:28px 3
 .stepper li.cur .n{background:var(--accent);color:var(--accfg)}
 .stepper li.cur b{color:var(--accent)}
 /* 亮點：下一步要按的地方 */
-.hot{position:relative;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 26%,transparent)}
+.hot{position:relative;box-shadow:none}
 .hot::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);animation:pulse 1.4s infinite}
 .step.cur{border-color:var(--accent)}
 .step.cur .n{background:var(--accent);color:var(--accfg)}
@@ -231,7 +231,12 @@ textarea{resize:vertical}
 .app .btns{gap:6px}
 .app .btn,.app .btn2{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:500}
 .app .btn:not(:disabled):hover,.app .btn2:not(:disabled):hover{background:var(--tile-hover);border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
-.app .btn.hot,.app .btn2.hot,.app .small.hot{height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--accent);font-size:14px;background:var(--accent);color:var(--accfg);font-weight:700;box-shadow:0 4px 14px -6px var(--accent)}
+.app .btn.hot,.app .btn2.hot,.app .small.hot{height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--accent);font-size:14px;background:var(--accent);color:var(--accfg);font-weight:700;box-shadow:none}
+.btn,.btn2,.small,.pillbtn,.linkbtn{box-shadow:none!important}
+.btn-soft{height:36px;padding:0 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-cdp) 26%,var(--line));background:var(--c-cdp2);color:var(--c-cdp);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:7px}
+.btn-soft:hover{filter:brightness(.96)}
+.cdp-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;max-width:680px}
+@media(max-width:760px){.cdp-cols{grid-template-columns:1fr}}
 .app .btn.hot:not(:disabled):hover,.app .btn2.hot:not(:disabled):hover,.app .small.hot:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));border-color:transparent}
 .app .hot::after{display:none}
 .app [data-tabpanel]{gap:24px!important}
@@ -542,23 +547,26 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
       <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後於職涯作業系統自動顯示填寫面板</span></div>
       <div class="glass card">
-        <div class="grid2" style="gap:28px">
+        <div class="cdp-cols">
           <div style="display:flex;flex-direction:column;gap:16px">
-            <div class="label" style="margin:0;color:var(--c-cdp)"><span style="width:3px;height:13px;border-radius:999px;background:var(--c-cdp);flex:none"></span>此電腦用</div>
+            <div class="label" style="margin:0;color:var(--c-cdp)"><span style="width:3px;height:13px;border-radius:999px;background:var(--c-cdp);flex:none"></span>此電腦用<span class="chip" id="cdpBadge" style="--c:var(--ok);margin-left:6px" hidden>✓ 已安裝</span></div>
             <div>
-              <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">直接開啟免登入 Chrome 進行安裝</div>
-              <button class="btn" style="background:var(--c-cdp);color:#fff" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#puzzle"/></svg>安裝</button>
+              <div style="font-size:13px;color:var(--ink2);margin-bottom:8px" id="cdpMainHint">直接開啟免登入 Chrome 進行安裝</div>
+              <div class="btns">
+                <button class="btn" style="background:var(--c-cdp);color:#fff" data-open="extension-profile" id="cdpExt"><svg class="i"><use href="#puzzle"/></svg><span id="cdpExtLbl">安裝</span></button>
+                <button class="linkbtn" id="cdpReinstall" data-open="extension-profile" hidden>重新安裝</button>
+              </div>
             </div>
             <div style="padding-top:12px;border-top:1px solid var(--line)">
               <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">要裝在自己慣用的 Chrome，複製網址貼到該視窗</div>
-              <button class="linkbtn" style="color:var(--c-cdp)" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
+              <button class="btn-soft" id="cdpCopyGuide" title="複製本機安裝教學頁網址，貼到想安裝的 Chrome 分頁"><svg class="i"><use href="#clip"/></svg>複製安裝教學網址</button>
             </div>
           </div>
           <div style="border-left:1px solid var(--line);padding-left:28px;display:flex;flex-direction:column;gap:16px">
-            <div class="label" style="margin:0;color:var(--c-work)"><span style="width:3px;height:13px;border-radius:999px;background:var(--c-work);flex:none"></span>家裡用（院外）</div>
+            <div class="label" style="margin:0;color:#B36A84"><span style="width:3px;height:13px;border-radius:999px;background:#B36A84;flex:none"></span>家裡用（院外）</div>
             <div>
               <div style="font-size:13px;color:var(--ink2);margin-bottom:8px">院外無法連院內 GMR，改用 AI API Key 或手動 JSON 轉換</div>
-              <button class="btn" style="background:var(--c-work);color:#fff" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
+              <button class="btn" style="background:#B36A84;color:#fff" id="cdpShare" title="複製擴充功能下載網址（GitHub）"><svg class="i"><use href="#clip"/></svg>複製下載連結</button>
             </div>
           </div>
         </div>
@@ -1315,7 +1323,16 @@ function onAdmLine(type, p) {
 }
 
 // ── 設定 ──
+function renderCdpState() {
+  var ok = !!(S && S.extInstalled);
+  $('#cdpBadge').hidden = !ok;
+  $('#cdpReinstall').hidden = !ok;
+  $('#cdpExt').dataset.open = ok ? 'cdp-profile' : 'extension-profile';
+  $('#cdpExtLbl').textContent = ok ? '開啟職涯作業系統' : '安裝';
+  $('#cdpMainHint').textContent = ok ? '已安裝完成，直接開啟專用 Chrome 進入職涯作業系統' : '直接開啟免登入 Chrome 進行安裝';
+}
 function renderSettings() {
+  renderCdpState();
   var st = S.settings, hm = function (v) { return /^\d{4}$/.test(v) ? v.slice(0, 2) + ':' + v.slice(2) : v; };
   $('#sKind').innerHTML = S.kinds.map(function (k, i) { return '<option value="' + i + '"' + (i === st.KindIndex ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
   $('#sEmpNo').value = st.EmpNo || ''; $('#sReason').value = st.Reason; $('#sDayS').value = hm(st.DayStart); $('#sDayE').value = hm(st.DayEnd); $('#sNextS').value = hm(st.NextStart); $('#sNextE').value = hm(st.NextEnd);

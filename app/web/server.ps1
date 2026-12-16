@@ -318,6 +318,24 @@ function Read-Body($Ctx) {
     $t = $sr.ReadToEnd(); $sr.Dispose()
     if ($t) { ConvertFrom-Json $t } else { [pscustomobject]@{} }
 }
+function Test-CdpExtensionInstalled {
+    $extPath = (Join-Path $Dir 'extension').TrimEnd('\').ToLowerInvariant()
+    $prefs = @(
+        (Join-Path $Dir 'data\chrome-cdp\Default\Preferences'),
+        (Join-Path $Dir 'data\chrome-cdp\Default\Secure Preferences')
+    )
+    foreach ($pf in $prefs) {
+        if (-not (Test-Path $pf)) { continue }
+        try {
+            $raw = [IO.File]::ReadAllText($pf, [Text.Encoding]::UTF8)
+            if ($raw.ToLowerInvariant().Contains($extPath.Replace('\', '\\')) -or $raw.ToLowerInvariant().Contains($extPath)) {
+                return $true
+            }
+        } catch {}
+    }
+    return $false
+}
+
 function Open-Thing([string]$What) {
     switch ($What) {   # 只開這幾個固定的東西，網頁不能叫伺服器開任意網址或程式
         'cdp'      { Start-Process 'https://cdp.sltung.com.tw/' }
@@ -328,6 +346,14 @@ function Open-Thing([string]$What) {
             if (-not $chrome) { throw '找不到 Chrome' }
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
             Start-Process $chrome "`"$guide`""
+        }
+        'cdp-profile' {   # 醫院用：直接用已安裝擴充功能的獨立 Chrome 開啟職涯作業系統
+            $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+                        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $chrome) { throw '找不到 Chrome' }
+            $prof = Join-Path $Dir 'data\chrome-cdp'
+            if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
+            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://cdp.sltung.com.tw/`""
         }
         'extension-profile' {   # 醫院用：獨立 Chrome 設定檔（免登入 Google 帳號，跳過首次精靈）開啟安裝教學
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
@@ -354,6 +380,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
                                extGuideUrl = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
+                               extInstalled = (Test-CdpExtensionInstalled)
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
         }
         'POST /api/boot/auto' {
