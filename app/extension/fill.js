@@ -513,7 +513,7 @@ function cdpFill(mode) {
   var CSS =
     '<style>' +
     '#cdp-fill{--bg:#F6F5F2;--card:#FFFFFF;--soft:#F2EEF9;--line:#E7E5E0;--ctl:#F8F8F6;--ctll:#E2E0DA;--track:#EEEDE8;--fg:#33332D;--fg2:#73726C;--mute:#9A9891;--acc:#8465C4;--accfg:#FFFFFF;--good:#2E9E8F;--warn:#D98A3C;--crit:#D45B76;' +
-    'position:fixed;right:16px;bottom:16px;z-index:2147483647;width:432px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.14);font:14px/1.6 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;padding:18px 20px;text-align:left}' +
+    'position:fixed;right:16px;bottom:16px;z-index:2147483647;width:432px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow-y:auto;overflow-x:hidden;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.14);font:14px/1.6 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;padding:18px 20px;text-align:left}' +
     '#cdp-fill[data-theme=dark]{--bg:#232625;--card:#2B2E2D;--soft:#2E283B;--line:#3E4340;--ctl:#232625;--ctll:#454A47;--track:#363A38;--fg:#EEEDE8;--fg2:#A8A7A0;--mute:#7E827E;--acc:#8B6FCF;--accfg:#FFFFFF;--good:#3CAE9F;--warn:#E0954B;--crit:#DF6E88}' +
     '@media (prefers-color-scheme:dark){#cdp-fill:not([data-theme=light]){--bg:#232625;--card:#2B2E2D;--soft:#2E283B;--line:#3E4340;--ctl:#232625;--ctll:#454A47;--track:#363A38;--fg:#EEEDE8;--fg2:#A8A7A0;--mute:#7E827E;--acc:#8B6FCF;--accfg:#FFFFFF;--good:#3CAE9F;--warn:#E0954B;--crit:#DF6E88}}' +
     '#cdp-fill.pip{position:static;width:auto;max-width:none;max-height:none;min-height:100vh;border:0;border-radius:0;box-shadow:none}' +
@@ -540,7 +540,8 @@ function cdpFill(mode) {
     '#cdp-fill .hot{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:600}#cdp-fill .hot:not(:disabled):hover{background:var(--acc);color:var(--accfg);filter:brightness(.94)}#cdp-fill .hot::after{content:"";position:absolute;top:-4px;right:-4px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--card)}' +
     '#cdp-fill button:disabled{opacity:.42;cursor:default}' +
     '#cdp-fill button:focus-visible,#cdp-fill input:focus-visible,#cdp-fill textarea:focus-visible,#cdp-fill select:focus-visible{outline:none;border-color:var(--acc)}' +
-    '#cdp-fill .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+    '#cdp-fill .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:0;margin-right:0}' +
+    '#cdp-fill .row>*{min-width:0}' +
     '#cdp-fill table{width:100%;border-collapse:collapse;font-size:12.5px;margin:0 0 10px}#cdp-fill td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top;color:var(--fg)}' +
     '#cdp-fill td:first-child{color:var(--fg2);width:32%}#cdp-fill td:nth-child(2){white-space:nowrap;font-weight:600}' +
     '#cdp-fill .s-ok{color:var(--good)}#cdp-fill .s-warn{color:var(--warn)}#cdp-fill .s-bad{color:var(--crit)}#cdp-fill .s-skip{color:var(--mute)}' +
@@ -549,12 +550,12 @@ function cdpFill(mode) {
     '#cdp-fill .pick small{display:block;color:var(--fg2);font-size:12px}#cdp-fill td.cp{cursor:copy}' +
     '#cdp-fill .card h4{cursor:pointer;margin:0}#cdp-fill .card.open h4{margin:0 0 10px}#cdp-fill .card .bd{display:none}#cdp-fill .card.open .bd{display:block}' +
     '#cdp-fill h4 .st{margin-left:auto;font-size:12px;font-weight:500;color:var(--good)}#cdp-fill .card.done h4 .n{background:var(--good);color:#fff}' +
-    '#cdp-fill .nav{display:flex;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}#cdp-fill .nav .sp{flex:1}#cdp-fill .nav button{padding:4px 10px;font-size:12px;border-color:transparent;color:var(--fg2)}#cdp-fill .nav button:hover{color:var(--acc);background:var(--soft)}' +
+    '#cdp-fill .nav{display:flex;gap:6px;align-items:center;margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}#cdp-fill .nav .sp{flex:1}#cdp-fill .nav button{padding:4px 10px;font-size:12px;border-color:transparent;color:var(--fg2)}#cdp-fill .nav button:hover{color:var(--acc);background:var(--soft)}' +
     '#cdp-fill .ic{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:11px;font-weight:700;color:#fff}#cdp-fill .ic.ok{background:var(--good)}#cdp-fill .ic.bad{background:var(--crit)}#cdp-fill .ic.lock{background:var(--mute)}' +
     '#cdp-fill td .ed{margin:0;font-size:12.5px;padding:5px 8px}#cdp-fill td textarea.ed{height:68px;font-family:inherit}#cdp-fill td small{display:block;color:var(--crit);font-size:11.5px;margin-top:2px}' +
     '#cdp-fill td .ck{display:flex;flex-wrap:wrap;gap:2px 10px}#cdp-fill td .ck label{display:flex;align-items:center;gap:4px;color:var(--fg);font-size:12.5px}#cdp-fill td .ck input{width:auto;margin:0}#cdp-fill td .has{white-space:pre-wrap}' +
     '#cdp-fill .dup{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;border-left:3px solid var(--crit);background:color-mix(in srgb,var(--crit) 8%,var(--card));color:var(--fg)}#cdp-fill .dup.ok{border-left-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--card))}#cdp-fill .dup b{color:var(--crit)}#cdp-fill .dup.ok b{color:var(--good)}' +
-    '#cdp-fill .row.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cdp-fill .row.two .go{width:100%;margin:0}#cdp-fill .go.rs{background:transparent;color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}#cdp-fill .go.rs:hover{background:color-mix(in srgb,var(--crit) 10%,var(--card));color:var(--crit)}' +
+    '#cdp-fill .row.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-left:0;margin-right:0}#cdp-fill .row.two .go{width:100%;margin:0}#cdp-fill .go.rs{background:transparent;color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}#cdp-fill .go.rs:hover{background:color-mix(in srgb,var(--crit) 10%,var(--card));color:var(--crit)}' +
     '</style>';
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
   // 三個步驟摺疊：目前這步打開，做完收起來換下一步；每步都能上一步、下一步、重置
