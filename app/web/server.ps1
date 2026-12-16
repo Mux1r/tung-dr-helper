@@ -355,14 +355,36 @@ function Open-Thing([string]$What) {
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
             Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://cdp.sltung.com.tw/`""
         }
-        'extension-profile' {   # 醫院用：獨立 Chrome 設定檔（免登入 Google 帳號，跳過首次精靈）開啟安裝教學
+        'extension-profile' {   # 醫院用：獨立 Chrome 設定檔開啟安裝頁，並自動開新分頁進入 chrome://extensions + 預先複製擴充資料夾路徑
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $prof = Join-Path $Dir 'data\chrome-cdp'
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
-            $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
-            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`""
+            $extDir = Join-Path $Dir 'extension'
+            $guide = ([Uri](Join-Path $extDir 'install.html')).AbsoluteUri
+            $p = Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$guide`"" -PassThru
+            # 等 Chrome 視窗跳到前景後，自動送出 Ctrl+T → 貼上 chrome://extensions → Enter，再把擴充資料夾路徑放入剪貼簿
+            try {
+                for ($i = 0; $i -lt 30; $i++) {
+                    Start-Sleep -Milliseconds 200
+                    $p.Refresh()
+                    if ($p.MainWindowHandle -ne [IntPtr]::Zero) { break }
+                }
+                Start-Sleep -Milliseconds 600
+                if ($p.MainWindowHandle -ne [IntPtr]::Zero) {
+                    [void][AppFront]::SetForegroundWindow($p.MainWindowHandle)
+                    Start-Sleep -Milliseconds 250
+                    [System.Windows.Forms.Clipboard]::SetText('chrome://extensions')
+                    [System.Windows.Forms.SendKeys]::SendWait('^t')
+                    Start-Sleep -Milliseconds 250
+                    [System.Windows.Forms.SendKeys]::SendWait('^v')
+                    Start-Sleep -Milliseconds 150
+                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+                    Start-Sleep -Milliseconds 300
+                }
+                [System.Windows.Forms.Clipboard]::SetText($extDir)
+            } catch {}
         }
         'github'   { Start-Process "https://github.com/$Repo" }
         'folder'   { Start-Process explorer.exe (Split-Path $Dir) }   # 外層（使用者看到的那層）
