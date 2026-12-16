@@ -7,7 +7,8 @@
 :root[data-theme="dark"]{--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--line:#3E4340;--fg:#EEEDE8;--fg2:#A8A7A0;--acc:#8B6FCF;--accfg:#FFFFFF;--hover:#353937}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#232625;--surface:#2B2E2D;--soft:#2E283B;--line:#3E4340;--fg:#EEEDE8;--fg2:#A8A7A0;--acc:#8B6FCF;--accfg:#FFFFFF;--hover:#353937}}
 *{box-sizing:border-box}
-body{margin:0;width:324px;padding:14px;background:var(--surface);color:var(--fg);font:13.5px/1.5 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;overflow-x:hidden}
+html{margin:0;padding:0;background:var(--surface)}
+body{margin:0;width:324px;padding:16px;background:var(--surface);color:var(--fg);font:13.5px/1.5 "Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif;overflow-x:hidden}
 h1{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;margin:0 0 12px}
 h1 .lg{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--acc);color:var(--accfg);font-size:12.5px}
 .ver{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--fg2)}
