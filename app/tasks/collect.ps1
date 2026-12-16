@@ -84,27 +84,43 @@ try {
     }
     $bridgeOk = $false
     $bundle = $null
+    $lastBridgeErr = ''
     if ($chartNo -and $BridgeUrls -and $BridgeUrls.Count -gt 0) {
         $StepsBridge = if ($GenLab) { @('HIS Bridge 擷取資料', '直連 GMR 生成') } else { @('HIS Bridge 擷取資料', '複製到剪貼簿') }
         Emit 'PLAN' (ConvertTo-Json -Compress -InputObject $StepsBridge)
         Emit 'STATE' 'running'
         Step 0 running
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         foreach ($bUrl in $BridgeUrls) {
             if (-not $bUrl) { continue }
+            $base = $bUrl.TrimEnd('/')
+            # 先以 2.5 秒快速探測該節點是否有開機，避免離線節點卡等 45 秒
             try {
-                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-                $req = [Net.HttpWebRequest]::Create("$($bUrl.TrimEnd('/'))/api/mo/admission-bundle?chart=$chartNo&days=60")
-                $req.Proxy = $null; $req.Timeout = 45000; $req.ReadWriteTimeout = 45000
-                Log "嘗試透過 HIS Bridge（$bUrl）擷取病歷號 $chartNo 近 60 天完整資料…"
+                $ping = [Net.HttpWebRequest]::Create("$base/api/auth")
+                $ping.Proxy = $null; $ping.Timeout = 2500; $ping.ReadWriteTimeout = 2500
+                $pr = $ping.GetResponse(); $pr.Close()
+            } catch {
+                Log "HIS Bridge（$base）未啟動或無回應，略過…"
+                continue
+            }
+            try {
+                $req = [Net.HttpWebRequest]::Create("$base/api/mo/admission-bundle?chart=$chartNo&days=60")
+                $req.Proxy = $null; $req.Timeout = 60000; $req.ReadWriteTimeout = 60000
+                Log "透過 HIS Bridge（$base）擷取病歷號 $chartNo 近 60 天完整資料…"
                 $resp = $req.GetResponse()
                 $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
                 try { $bundle = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
                 if ($bundle -and $bundle.clinicalText) { $bridgeOk = $true; break }
             } catch {
-                Log "HIS Bridge（$bUrl）無法連線，嘗試下一個節點…"
+                $lastBridgeErr = $_.Exception.Message
+                Log "HIS Bridge（$base）擷取失敗：$lastBridgeErr"
+                break   # 已有活著的節點但查詢失敗，不重複等其他節點
             }
         }
         if (-not $bridgeOk) {
+            if ($GenLab) {
+                throw $(if ($lastBridgeErr) { "HIS Bridge 擷取失敗：$lastBridgeErr" } else { '找不到運行中的 HIS Bridge（本機 127.0.0.1:8080 或 wbp005），請先啟動 HIS Bridge 後再試。' })
+            }
             Log '所有 HIS Bridge 節點皆無法連線，自動改用住院醫囑系統畫面擷取…'
         }
     }
