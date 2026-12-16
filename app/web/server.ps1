@@ -499,7 +499,7 @@ function Open-AppWindow([string]$Page = '') {
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
     $profileDir = $ChromeProfile
-    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$targetUrl --window-size=960,740" } else { Start-Process $targetUrl }
+    if ($exe) { Start-Process $exe "--user-data-dir=`"$profileDir`" --no-first-run --no-default-browser-check --app=$targetUrl --window-size=1120,780" } else { Start-Process $targetUrl }
 }
 
 # ── 系統匣（狀態欄）常駐圖示 ──

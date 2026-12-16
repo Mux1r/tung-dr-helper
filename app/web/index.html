@@ -30,32 +30,34 @@ button:not(:disabled):active{transform:scale(.98)}
 :focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .num{font-variant-numeric:tabular-nums}
 svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.app{display:grid;grid-template-columns:212px 1fr;gap:14px;padding:14px 16px;height:100vh}
-.glass{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none}
-.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
-.side{display:flex;flex-direction:column;padding:6px 4px;min-height:0}
-.navlabel{font-size:11px;font-weight:600;letter-spacing:1.2px;color:var(--ink2);padding:12px 10px 5px}
-.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;font-weight:700;font-size:15px}
+.app{display:grid;grid-template-columns:216px 1fr;gap:0;padding:0;height:100vh}
+.glass{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.sec{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+.side{display:flex;flex-direction:column;padding:18px 12px 14px;min-height:0;border-right:1px solid var(--line);background:var(--surface2)}
+.navlabel{font-size:11px;font-weight:600;letter-spacing:1.2px;color:var(--ink2);padding:14px 10px 6px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;font-weight:700;font-size:15.5px}
 .brand .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#3B82C4,#2E9E8F)}   /* MO00 明亮莫蘭迪青藍 */
-.nav button{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:9px;color:var(--ink2);background:none;border:0;font-weight:500;margin:1px 0;text-align:left;position:relative}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:10px;color:var(--ink2);background:none;border:0;font-weight:500;margin:2px 0;text-align:left;position:relative}
 .nav button svg{color:var(--fc)}
 .nav button:hover{background:color-mix(in srgb,var(--fc) 8%,transparent);color:var(--ink)}
 .nav button[aria-current=page]{background:color-mix(in srgb,var(--fc) 12%,transparent);color:var(--ink);font-weight:700}
-.nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--fc)}
-.nav.sys button{padding:7px 10px;font-size:13px}
+.nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--fc)}
+.nav.sys button{padding:8px 12px;font-size:13px}
 .nav .dot-new{width:6px;height:6px;border-radius:50%;background:var(--bad);margin-left:auto}
 .grow{flex:1}
-.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:13px;width:100%;margin-top:8px}
+.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:13px;width:100%;margin-top:8px}
 .pillbtn:hover{background:var(--tile-hover)}
-.seg{display:flex;height:36px;padding:3px;border-radius:9px;background:var(--track);border:1px solid var(--line);margin-top:8px}
-.seg button{flex:1;display:grid;place-items:center;border-radius:6px;border:0;background:none;color:var(--ink2)}
+.seg{display:flex;height:36px;padding:3px;border-radius:10px;background:var(--track);border:1px solid var(--line);margin-top:8px}
+.seg button{flex:1;display:grid;place-items:center;border-radius:7px;border:0;background:none;color:var(--ink2)}
 .seg button[aria-pressed=true]{background:var(--surface)}
 .seg button[aria-pressed=true].sun{color:#B87333}.seg button[aria-pressed=true].moon{color:var(--accent2)}
-.foot{font-size:10px;color:var(--ink2);text-align:center;margin-top:8px}
-main{overflow:auto;display:flex;flex-direction:column;gap:10px;min-width:0;padding:0 2px 2px}
-.page{display:none;flex-direction:column;gap:10px}.page.on{display:flex}
-.head{display:flex;align-items:center;gap:8px;padding:2px 2px 2px;flex-wrap:wrap}
-.head h1{font-size:20px;margin:0;font-weight:700;flex:1;letter-spacing:.3px}
+.foot{font-size:10.5px;color:var(--ink2);text-align:center;margin-top:10px}
+main{overflow:auto;display:flex;flex-direction:column;min-width:0;padding:28px 36px 40px}
+.page{display:none;flex-direction:column;gap:18px;width:100%;max-width:1040px;margin:0 auto}.page.on{display:flex}
+.head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 2px 4px}
+.head h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.3px;line-height:1.3}
+.head .sub{font-size:13px;color:var(--ink2)}
+.actbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 4px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--track)}
 .tabs button{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;color:var(--ink2);border:0;background:none;text-align:left}
 .tabs button .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none}
@@ -63,7 +65,7 @@ main{overflow:auto;display:flex;flex-direction:column;gap:10px;min-width:0;paddi
 .tabs button:hover{background:var(--tile)}
 .tabs button[aria-selected=true]{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .tabs button[aria-selected=true] b{color:var(--accent)}
-.card{padding:16px 18px}
+.card{padding:24px 26px}
 .stepper{display:flex;gap:8px;margin:0;padding:0;list-style:none}
 .stepper li{flex:1;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
 .stepper .n{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--track);color:var(--ink2)}
@@ -122,19 +124,19 @@ textarea{resize:vertical}
 .flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;height:250px}
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mo00-split{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
-@media(max-width:860px){.mo00-split{grid-template-columns:1fr}}
-.mo00-vs-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-left:4px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13px;background:transparent}
+.mo00-split{display:grid;grid-template-columns:390px 1fr;gap:28px;align-items:start}
+@media(max-width:900px){.mo00-split{grid-template-columns:1fr}}
+.mo00-vs-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-left:4px solid var(--rc,#CBD5E1);border-bottom:1px solid var(--line);font-size:13.5px;background:transparent}
 .mo00-vs-row:last-child{border-bottom:0}
-.mo00-r-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.mo00-r-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
 .mo00-r-row:last-child{border-bottom:0}
-.r-pill{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:700;background:var(--rsoft,var(--track));color:var(--rtxt,var(--ink2))}
-.mo00-res{padding:10px 14px;border-left:4px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
-.subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 2px;font-size:12.5px;color:var(--ink2)}
-.linkbtn{border:0;background:none;color:var(--ink2);font-size:12.5px;font-weight:500;padding:4px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:5px}
+.r-pill{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:700;background:var(--rsoft,var(--track));color:var(--rtxt,var(--ink2))}
+.mo00-res{padding:14px 16px;border-left:4px solid var(--rc,#2E9E8F);background:var(--surface2);border-radius:0 10px 10px 0}
+.subbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0 0;font-size:13px;color:var(--ink2)}
+.linkbtn{border:0;background:none;color:var(--ink2);font-size:13px;font-weight:500;padding:5px 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
 .linkbtn:hover{background:var(--tile-hover);color:var(--ink)}
-.kpis{display:flex;gap:24px;flex-wrap:wrap;align-items:baseline;padding:4px 0 12px;border-bottom:1px solid var(--line)}
-.kpi small{display:block;font-size:11.5px;color:var(--ink2)}.kpi b{font-size:20px;font-weight:700;color:var(--ink)}.kpi b.t{font-size:14px}
+.kpis{display:flex;gap:32px;flex-wrap:wrap;align-items:baseline;padding:2px 0 18px;border-bottom:1px solid var(--line)}
+.kpi small{display:block;font-size:12px;color:var(--ink2);margin-bottom:2px}.kpi b{font-size:22px;font-weight:700;color:var(--ink)}.kpi b.t{font-size:15px}
 .ck{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:13px;cursor:pointer}
 .ck input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 .pt{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -341,15 +343,9 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   </aside>
 
   <main id="main">
-    <!-- ── 值班加班申請（單一平坦工作區，去多餘卡片） ── -->
+    <!-- ── 值班加班申請（標題與操作區分離，寬鬆可呼吸） ── -->
     <section class="page" data-page="work" aria-labelledby="h-work">
-      <div class="head"><h1 id="h-work">值班加班申請</h1>
-        <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
-        <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
-        <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
-        <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
-        <button class="linkbtn" id="schExport" hidden title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
-      </div>
+      <div class="head"><h1 id="h-work">值班加班申請</h1><span class="sub">開啟出勤系統並最大化，執行期間請勿操作滑鼠與鍵盤</span></div>
       <ol class="stepper" id="stepsOt" aria-label="步驟" hidden></ol>
       <div class="glass card">
         <div class="kpis">
@@ -357,12 +353,18 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="kpi"><small>值班天數</small><b class="num mk" id="tDays">—</b></div>
           <div class="kpi"><small>申請進度</small><b class="num" id="tCount">—</b></div>
           <div class="kpi" id="tStateTile"><small>狀態</small><b class="t" id="tState">待命</b></div>
-          <div style="margin-left:auto;font-size:12px;color:var(--ink2);max-width:340px">開啟出勤系統並最大化，執行中勿動滑鼠鍵盤</div>
         </div>
-        <div class="grid2" style="margin-top:14px">
+        <div class="actbar" style="margin-top:16px">
+          <button class="btn2" id="otPreview" title="讀取班表並列出應申請的項目，不會送出"><svg class="i"><use href="#refresh"/></svg>讀取班表</button>
+          <button class="btn" id="otRun" hidden><svg class="i"><use href="#play"/></svg>執行</button>
+          <button class="btn2" id="otPause" disabled hidden><svg class="i"><use href="#pause"/></svg><span>暫停</span></button>
+          <button class="btn2" id="otStop" disabled hidden><svg class="i"><use href="#square"/></svg>停止</button>
+          <button class="linkbtn" id="schExport" hidden title="匯出為「班表_年-月.csv」，存至下載資料夾"><svg class="i"><use href="#dl"/></svg>匯出班表</button>
+        </div>
+        <div class="sec grid2" style="gap:20px">
           <div style="min-width:0"><div class="label">申請項目<span class="r num" id="otSum"></span></div>
-            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按右上角「讀取班表」列出應申請項目。</div></div></div>
-          <div style="border-left:1px solid var(--line);padding-left:14px;min-width:0"><div class="label">執行紀錄<button class="linkbtn" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
+            <div class="scroll"><table><thead><tr><th>日期</th><th>時段</th><th>類型</th><th>狀態</th><th>說明</th></tr></thead><tbody id="otRows"></tbody></table><div class="empty" id="otEmpty">按「讀取班表」列出應申請項目。</div></div></div>
+          <div style="border-left:1px solid var(--line);padding-left:20px;min-width:0"><div class="label">執行紀錄<button class="linkbtn" id="otClear" style="margin-left:auto">清除</button></div><pre class="log" id="otLog"></pre></div>
         </div>
       </div>
       <details class="more"><summary>班表明細</summary><div class="msg" id="schMonth"></div>
@@ -380,26 +382,25 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       </details>
     </section>
 
-    <!-- ── 入院記錄（精簡頂部按鈕，單一工作區） ── -->
+    <!-- ── 入院記錄（標題獨立、操作置於工作區內） ── -->
     <section class="page" data-page="adm" aria-labelledby="h-adm">
-      <div class="head"><h1 id="h-adm">入院記錄</h1>
-        <button class="btn2" id="admAi" title="透過 HIS Bridge 抓近 60 天完整資料並直連院內 GMR 生成入院病歷"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
-        <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button>
-      </div>
+      <div class="head"><h1 id="h-adm">入院記錄</h1><span class="sub">透過 HIS Bridge 擷取近 60 天檢驗／影像病理／手術／OS21／護理評估，直連院內 GMR 生成</span></div>
       <ol class="stepper" id="stepsAdm" aria-label="步驟" hidden></ol>
       <div class="glass card">
         <div class="pt"><div class="av" id="ptAv">?</div>
-          <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:12px;color:var(--ink2)" id="ptState">開啟住院醫囑系統即可讀取病人；貼上後不自動存檔</div></div>
+          <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:12.5px;color:var(--ink2)" id="ptState">開啟住院醫囑系統即可讀取病人；貼上後不自動存檔</div></div>
           <button class="linkbtn" id="ptRefresh"><svg class="i"><use href="#refresh"/></svg>重讀</button>
-          <button class="linkbtn" id="admImport"><svg class="i"><use href="#clipplus"/></svg>剪貼簿匯入</button>
           <button class="linkbtn" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位</button>
         </div>
-        <div class="subbar" style="margin-top:6px;border-top:1px solid var(--line);padding-top:8px">
-          <span class="pcs" id="admPcs"></span>
+        <div class="actbar" style="margin-top:16px">
+          <button class="btn2" id="admAi" title="透過 HIS Bridge 抓近 60 天完整資料並直連院內 GMR 生成入院病歷"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
+          <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button>
+          <button class="linkbtn" id="admImport"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
           <button class="linkbtn" id="admCollect" title="透過 HIS Bridge 收集完整資料連同提示詞複製"><svg class="i"><use href="#search"/></svg>收集資料並複製</button>
           <button class="linkbtn" id="admPrompt" title="只複製提示詞"><svg class="i"><use href="#clip"/></svg>複製提示詞</button>
-          <span class="msg" id="admMsg" style="margin-left:auto"></span>
+          <span class="pcs" id="admPcs" style="margin-left:auto"></span>
         </div>
+        <div class="msg" id="admMsg" style="margin-top:8px"></div>
         <div class="sec adm"><div class="flist" id="admNav"></div>
           <div><div class="label"><span id="admName"></span><span class="r" id="admHint"></span></div><textarea class="editor" id="admText" aria-labelledby="admName" spellcheck="false"></textarea></div></div>
         <div class="sec"><div class="label">自動帶入</div><div class="checks" id="admOpts"></div></div>
@@ -407,28 +408,26 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       </div>
     </section>
 
-    <!-- ── 住院醫師掛名 (MO00) ── -->
+    <!-- ── 住院醫師掛名 (MO00)：標題獨立、操作條置於右側結果上方（比照原 MO00 動線） ── -->
     <section class="page" data-page="mo00" aria-labelledby="h-mo00">
-      <div class="head"><h1 id="h-mo00">住院醫師掛名（MO00）</h1>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="mo00Keep" checked> 僅補空白列</label>
-        <button class="btn2" id="mo00Scan"><svg class="i"><use href="#search"/></svg>讀取 MO00 並試算</button>
-        <button class="btn" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>開始自動填寫</button>
-      </div>
+      <div class="head"><h1 id="h-mo00">住院醫師掛名（MO00）</h1><span class="sub">開啟「住院醫師照顧記錄」查出本科病患後讀取試算；執行中按 ESC 可中止，填完不自動存檔</span></div>
       <div class="glass card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-          <div class="msg" id="mo00Msg" style="flex:1">先在 MO00 打開「住院醫師照顧記錄」查出本科病患，再按「讀取 MO00 並試算」。執行中按 ESC 可中止。</div>
-          <button class="linkbtn" id="mo00Reset" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button>
-        </div>
-        <div class="sec mo00-split">
+        <div class="mo00-split">
           <div>
             <div class="label">主治醫師對應<span class="r">色條對應負責 R</span></div>
-            <div id="mo00VsGroups" style="margin-bottom:16px"></div>
-            <div class="label">住院醫師（R1–R5 優先 ≥7 / 上限 10）</div>
+            <div id="mo00VsGroups" style="margin-bottom:22px"></div>
+            <div class="label">住院醫師（R1–R5 優先 ≥7 / 上限 10）<button class="linkbtn" id="mo00Reset" style="margin-left:auto" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button></div>
             <div id="mo00ResList"></div>
           </div>
-          <div style="border-left:1px solid var(--line);padding-left:18px;min-width:0">
+          <div style="border-left:1px solid var(--line);padding-left:26px;min-width:0">
+            <div class="actbar" style="margin-bottom:12px">
+              <button class="btn2" id="mo00Scan"><svg class="i"><use href="#search"/></svg>讀取 MO00 並試算</button>
+              <button class="btn" id="mo00Fill" disabled><svg class="i"><use href="#play"/></svg>開始自動填寫</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer;margin-left:auto"><input type="checkbox" id="mo00Keep" checked> 僅補空白列</label>
+            </div>
+            <div class="msg" id="mo00Msg" style="margin-bottom:16px">請先按「讀取 MO00 並試算」。</div>
             <div class="label">試算分配結果<span class="r num" id="mo00Stat">尚未讀取</span></div>
-            <div id="mo00Summary" style="display:flex;flex-direction:column;gap:8px"><div class="empty">按「讀取 MO00 並試算」後顯示每位 R 的分配明細。</div></div>
+            <div id="mo00Summary" style="display:flex;flex-direction:column;gap:10px"><div class="empty">按「讀取 MO00 並試算」後顯示每位 R 的分配明細。</div></div>
           </div>
         </div>
       </div>
@@ -1214,7 +1213,7 @@ function renderMo00Config() {
     var opts = '<option value="">（未指定）</option>' + rNames.map(function (n) { return '<option value="' + esc(n) + '"' + (g.assignedR === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
     return '<div class="mo00-vs-row" style="--rc:' + pal.bar + '">' +
       '<div style="flex:1;min-width:0;font-weight:600">' + esc(g.label) + '</div>' +
-      '<select data-mvs="' + i + '" style="width:116px;padding:4px 8px;border-color:' + pal.bar + ';color:' + pal.text + ';font-weight:600">' + opts + '</select></div>';
+      '<select data-mvs="' + i + '" style="width:120px;padding:5px 8px">' + opts + '</select></div>';
   }).join('');
   main.querySelectorAll('[data-mvs]').forEach(function (sel) {
     sel.onchange = function () { mo00Cfg.vsGroups[+sel.dataset.mvs].assignedR = sel.value; saveMo00(); };
