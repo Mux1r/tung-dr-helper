@@ -38,7 +38,7 @@
       <div class="num">1</div>
       <div class="body">
         <b>開啟 Chrome 擴充功能管理頁</b>
-        <p><button type="button" class="cp" id="extUrl" style="height:28px;padding:0 11px;font-size:12.5px;vertical-align:baseline">複製網址</button> → 按 <b>Ctrl+T</b> 開新分頁 → 貼上按 <b>Enter</b>（<code>chrome://extensions</code>）。</p>
+        <p><button type="button" class="cp" id="extUrl" style="height:30px;padding:0 13px;font-size:13px;vertical-align:baseline">複製網址</button><span id="extUrlHint"> → 按 <b>Ctrl+T</b> 開新分頁 → 貼上按 <b>Enter</b>（<code>chrome://extensions</code>）。</span></p>
       </div>
     </div>
 
@@ -74,6 +74,7 @@
   var urlBtn = document.getElementById('extUrl');
   if (tok && location.protocol === 'http:') {
     urlBtn.textContent = '一鍵開啟擴充功能頁';
+    document.getElementById('extUrlHint').style.display = 'none';
     urlBtn.addEventListener('click', function () {
       var orig = urlBtn.textContent;
       urlBtn.disabled = true; urlBtn.textContent = '開啟中…';
