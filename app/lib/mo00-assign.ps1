@@ -182,6 +182,7 @@ function Build-Mo00Allocation([string]$AppDir) {
     $priorityRs    = @($activeRs | Where-Object { $_.priority })
     $nonPriorityRs = @($activeRs | Where-Object { -not $_.priority })
 
+    # Round 1: 優先 R 對應自己的 VS（未達上限）
     $rem1 = New-Object System.Collections.ArrayList
     foreach ($row in $pool) {
         $mappedR = $vsToR[$row.VS]
@@ -193,6 +194,7 @@ function Build-Mo00Allocation([string]$AppDir) {
         [void]$rem1.Add($row)
     }
 
+    # Round 2: 優先 R 補滿下限 minCount（人數最少優先）
     $rem2 = New-Object System.Collections.ArrayList
     foreach ($row in $rem1) {
         $needy = @($priorityRs | Where-Object { $counts[$_.name] -lt [int]$_.minCount -and $counts[$_.name] -lt [int]$_.maxCount } | Sort-Object { $counts[$_.name] })
@@ -202,31 +204,34 @@ function Build-Mo00Allocation([string]$AppDir) {
         } else { [void]$rem2.Add($row) }
     }
 
+    # Round 3: 優先 R 先掛滿上限 maxCount（預設 10 個）才輪到候補
     $rem3 = New-Object System.Collections.ArrayList
     foreach ($row in $rem2) {
+        $availPri = @($priorityRs | Where-Object { $counts[$_.name] -lt [int]$_.maxCount } | Sort-Object { $counts[$_.name] })
+        if ($availPri.Count -gt 0) {
+            $pick = $availPri[0]
+            $row.AssignedR = $pick.name; $row.Status = '優先補滿'; $counts[$pick.name]++
+        } else { [void]$rem3.Add($row) }
+    }
+
+    # Round 4: 所有優先 R 皆滿上限後，候補 R 對應自己的 VS
+    $rem4 = New-Object System.Collections.ArrayList
+    foreach ($row in $rem3) {
         $mappedR = $vsToR[$row.VS]
         if ($mappedR -and $rByName.ContainsKey($mappedR) -and (-not $rByName[$mappedR].priority)) {
             if ($counts[$mappedR] -lt [int]$rByName[$mappedR].maxCount) {
                 $row.AssignedR = $mappedR; $row.Status = '對應VS(候補)'; $counts[$mappedR]++; continue
             }
         }
-        [void]$rem3.Add($row)
+        [void]$rem4.Add($row)
     }
 
-    $rem4 = New-Object System.Collections.ArrayList
-    foreach ($row in $rem3) {
+    # Round 5: 剩餘空位由候補 R 平均分配至上限
+    foreach ($row in $rem4) {
         $avail = @($nonPriorityRs | Where-Object { $counts[$_.name] -lt [int]$_.maxCount } | Sort-Object { $counts[$_.name] })
         if ($avail.Count -gt 0) {
             $pick = $avail[0]
             $row.AssignedR = $pick.name; $row.Status = '空位候補'; $counts[$pick.name]++
-        } else { [void]$rem4.Add($row) }
-    }
-
-    foreach ($row in $rem4) {
-        $avail = @($priorityRs | Where-Object { $counts[$_.name] -lt [int]$_.maxCount } | Sort-Object { $counts[$_.name] })
-        if ($avail.Count -gt 0) {
-            $pick = $avail[0]
-            $row.AssignedR = $pick.name; $row.Status = '餘額分配'; $counts[$pick.name]++
         } else { $row.Status = '皆達上限' }
     }
 
