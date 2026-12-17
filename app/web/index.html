@@ -525,7 +525,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       <div class="glass card">
         <div class="mo00-split">
           <div>
-            <div class="label">主治醫師對應</div>
+            <div class="label">主治醫師對應<button class="linkbtn" id="mo00Rotate" style="margin-left:auto" title="依序輪替負責 R（1→2→3→4→1）"><svg class="i"><use href="#refresh"/></svg>輪替</button></div>
             <div id="mo00VsGroups" style="margin-bottom:22px"></div>
             <div class="label">住院醫師（R1–R5 優先 ≥7 / 上限 10）<button class="linkbtn" id="mo00Reset" style="margin-left:auto" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button></div>
             <div id="mo00ResList"></div>
@@ -1529,6 +1529,14 @@ function renderMo00Alloc(a) {
   }).join('');
 }
 $('#mo00Keep').onchange = function () { if (mo00Cfg) { mo00Cfg.keepExisting = this.checked; saveMo00(); } };
+$('#mo00Rotate').onclick = function () {
+  if (!mo00Cfg || !mo00Cfg.vsGroups || mo00Cfg.vsGroups.length < 2) return;
+  var gs = mo00Cfg.vsGroups, n = gs.length;
+  var prev = gs.map(function (g) { return g.assignedR || ''; });
+  for (var i = 0; i < n; i++) gs[i].assignedR = prev[(i - 1 + n) % n];
+  saveMo00();
+  setMsg($('#mo00Msg'), '已依序輪替主治醫師對應（1→2→3→4→1）', 'ok');
+};
 $('#mo00Reset').onclick = function () {
   api('POST', '/api/mo00/reset').then(function (r) { mo00Cfg = r.config; renderMo00Config(); renderMo00Alloc(r.allocation); setMsg($('#mo00Msg'), '已還原預設名單與設定', 'ok'); }, function (e) { setMsg($('#mo00Msg'), e.message, 'bad'); });
 };
