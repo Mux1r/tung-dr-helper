@@ -407,10 +407,53 @@ function Open-Thing([string]$What) {
 
 
 
+$script:RosterById = $null
+function Get-CurrentUser {
+    if ($null -eq $script:RosterById) {
+        $script:RosterById = @{}
+        $rp = Join-Path $Dir 'data\roster.json'
+        if (Test-Path $rp) {
+            try {
+                $rj = [IO.File]::ReadAllText($rp, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                foreach ($row in @($rj.rows)) {
+                    $id = ([string]$row.id).Trim()
+                    if ($id -and -not $script:RosterById.ContainsKey($id)) {
+                        $script:RosterById[$id] = $row
+                    }
+                }
+            } catch {}
+        }
+    }
+    $empNo = ''
+    $src = 'default'
+    try {
+        $pm = Get-CimInstance Win32_Process -Filter "Name='pmenu.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($pm -and $pm.CommandLine -match '\bT(\d{3,6})\b') {
+            $empNo = $Matches[1]
+            $src = 'pmenu'
+        }
+    } catch {}
+    if (-not $empNo -and $Settings.EmpNo) { $empNo = ([string]$Settings.EmpNo).Trim() }
+    $name = ''; $dept = ''; $title = ''; $surname = ''
+    if ($empNo -and $script:RosterById.ContainsKey($empNo)) {
+        $u = $script:RosterById[$empNo]
+        $name = ([string]$u.name).Trim()
+        $dept = ([string]$u.dept).Trim()
+        $title = ([string]$u.title).Trim()
+        if ($name.Length -ge 3 -and $name -match '^(歐陽|司馬|諸葛|上官|司徒|皇甫|東方|南宮|夏侯|端木|張簡|范姜|周黃|陳林)') {
+            $surname = $name.Substring(0, 2)
+        } elseif ($name.Length -ge 1) {
+            $surname = $name.Substring(0, 1)
+        }
+    }
+    return [ordered]@{ empNo = $empNo; name = $name; surname = $surname; dept = $dept; title = $title; source = $src }
+}
+
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
+                               user = (Get-CurrentUser)
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
