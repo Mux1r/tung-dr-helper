@@ -183,13 +183,24 @@ namespace Fluent
 
     public class Logo : Control
     {
+        public Image CustomImage;
         public Logo()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
         }
-        protected override void OnPaint(PaintEventArgs e) { Theme.DrawLogo(e.Graphics, new RectangleF(0, 0, Width, Height), Theme.Accent, 2); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (CustomImage != null)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                e.Graphics.DrawImage(CustomImage, new Rectangle(0, 0, Width, Height));
+                return;
+            }
+            Theme.DrawLogo(e.Graphics, new RectangleF(0, 0, Width, Height), Theme.Accent, 2);
+        }
     }
 
     public class NavItem : Drawn

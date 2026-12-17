@@ -120,6 +120,8 @@ $appIco = Join-Path $Dir 'app.ico'
 if (Test-Path $appIco) { $form.Icon = New-Object System.Drawing.Icon $appIco }
 
 $logo = New-Object Fluent.Logo
+$logoPng = Join-Path $Dir 'extension\icon-128.png'
+if (Test-Path $logoPng) { $logo.CustomImage = [System.Drawing.Image]::FromFile($logoPng) }
 Set-Box $logo 18 16 28 28
 $form.Controls.Add($logo)
 $null = New-Lbl $form '童童醫師助手' 52 20 140 24 $F_H $C_INK
