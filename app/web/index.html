@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* 視覺規範：DESIGN.md（ui-ux-pro-max × MO00 明亮莫蘭迪 × 去卡片化極簡工作台） */
+@font-face{font-family:"HospitalEUDC";src:url("http://127.0.0.1:8080/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb005.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb128.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb265.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype");unicode-range:U+E000-F8FF;font-display:swap}
 :root{--bg:#F6F5F2;--surface:#FFFFFF;--surface2:#F8F8F6;--ink:#33332D;--ink2:#73726C;--line:#E7E5E0;--track:#EEEDE8;--ok:#2E9E8F;--warn:#D98A3C;--bad:#D45B76;
   --accent:#2E9E8F;--accent2:#EDF5F3;--f-soft:#EDF5F3;--accfg:#fff;--tile:#F8F8F6;--tile-hover:#F1F0EC;
   --c-work:#3B82C4;--c-work2:#EDF3F9;--c-work3:#3B82C4;
@@ -28,7 +29,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
-body{margin:0;font-family:"Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+body{margin:0;font-family:"Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei","HospitalEUDC",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:var(--bg)}   /* 純色背景，不用漸層 */
 button,input,select,textarea{font:inherit;color:inherit;transition:color,background-color,border-color,box-shadow,opacity,transform;transition-duration:150ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
 button{cursor:pointer}button:disabled{cursor:default;opacity:.45}
@@ -157,7 +158,7 @@ textarea{resize:vertical}
 .flist button[aria-current=true]{background:var(--f-soft);color:var(--ink);border-color:color-mix(in srgb,var(--accent) 25%,var(--line));font-weight:600}
 .flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .adm-ed{display:flex;flex-direction:column;min-width:0}
-.editor{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;flex:1;min-height:400px;height:100%;resize:vertical}
+.editor{font-family:ui-monospace,Consolas,"Noto Sans TC","HospitalEUDC",monospace;font-size:13px;line-height:1.7;flex:1;min-height:400px;height:100%;resize:vertical}
 .adm-side{display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line);padding-left:18px;min-width:0}
 .adm-side .checks{display:flex;flex-direction:column;gap:8px}
 .adm-meta{padding:10px 12px;border-radius:10px;background:var(--f-soft);border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));font-size:12.5px;color:var(--ink);line-height:1.6}
