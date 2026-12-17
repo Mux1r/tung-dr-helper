@@ -408,7 +408,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
   <main id="main">
     <!-- ── 值班加班申請（標題與操作區分離，寬鬆可呼吸） ── -->
     <section class="page" data-page="work" aria-labelledby="h-work">
-      <div class="head"><h1 id="h-work">值班加班申請</h1><span class="sub">開啟出勤系統並最大化，執行期間請勿操作滑鼠與鍵盤</span></div>
+      <div class="head"><h1 id="h-work">值班加班申請</h1><span class="sub">開啟出勤系統（OF00）並最大化，執行期間請勿操作滑鼠與鍵盤</span></div>
       <ol class="stepper" id="stepsOt" aria-label="步驟" hidden></ol>
       <div class="glass card">
         <div class="kpis">
@@ -691,7 +691,7 @@ function updateSteps() {
   var hot = null, tab = (main.querySelector('[data-tab][aria-selected=true]') || {}).dataset;
   // 加班申請
   var ot = running && taskName === '值班加班申請' ? (lastOt === 'Apply' ? 1 : 0) : otState === 'done' || otState === 'stopped' ? (lastOt === 'Apply' ? 2 : 1) : 0;
-  stepper($('#stepsOt'), [['讀取班表', '開啟出勤系統並最大化視窗後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
+  stepper($('#stepsOt'), [['讀取班表', '開啟出勤系統（OF00）並最大化視窗後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
   // 入院記錄
   var ad = running && isCollectTask(taskName) ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : admTouched() ? 1 : 0;
   stepper($('#stepsAdm'), [['填寫內容', '逐欄填寫，或複製提示詞給 AI，再將 AI 整理的內容「從剪貼簿匯入」'], ['貼上', '確認自動帶入項目後按「貼到入院記錄」；貼上前會重新讀取病人'], ['檢查並換下一位', '於住院醫囑系統檢查後自行按暫存或完成；換人請按「下一位病人」']], ad);
