@@ -674,19 +674,131 @@ function cdpFill(mode) {
     return next();
   }
 
-  // 滿意度評量表（form 12366）：滿意度全部填 >90，所屬單位自動判定，建議回饋預設隨機生成約 50 字中文感謝老師指導
+  // 滿意度評量表（form 12366）：滿意度全部填 >90，所屬單位自動判定，建議回饋依受訓科別區分（13 常見科別內建約 50 字中文，其餘透過 GMR 撰寫）
   var THANKS_POOL = [
     '非常感謝老師在臨床教學中的悉心指導與耐心講解，讓我對疾病評估與處置流程更加熟悉，收穫良多，獲益匪淺，感謝老師！',
     '感謝老師總是不吝分享寶貴的臨床經驗與診斷思維，讓我在看診與照護病患上更有方向與信心，謝謝老師的用心教導與提點。',
-    '謝謝老師這段期間細心的臨床教學與即時回饋，幫助我快速掌握重點並修正不足之處，學習過程非常充實，由衷感謝老師指導。',
-    '非常感謝老師耐心帶領查房並深入淺出地解析臨床重點，讓我將書本知識順利銜接至實際照護，收穫極大，謝謝老師的悉心教導！',
-    '感謝老師在忙碌的臨床工作中仍撥冗指導，不僅教導專業技能，更以身作則展現對病患的關懷，讓我受益匪淺，衷心感謝老師！',
-    '謝謝老師親切且具啟發性的教學方式，總能引導我主動思考鑑別診斷與治療策略，讓我進步許多，非常感謝老師的耐心指導與鼓勵。',
-    '感謝老師在每次教學互動中給予具體且實用的建議，讓我對臨床決策更有把握，也提升了照護品質，非常謝謝老師的用心與指導！',
-    '非常謝謝老師細心指導並樂於解答我的各種疑問，讓我在臨床實務上累積許多寶貴經驗，學習氣氛融洽又充實，由衷感謝老師！',
-    '感謝老師總是耐心觀察並給予精準回饋，幫助我發現盲點並持續精進臨床能力，這段學習歷程收穫滿滿，謝謝老師的悉心指導！',
-    '謝謝老師無私分享臨床訣竅與處置經驗，讓我面對各類病患時更加從容有條理，教學內容深入淺出，非常感謝老師的用心教導！'
+    '謝謝老師這段期間細心的臨床教學與即時回饋，幫助我快速掌握重點並修正不足之處，學習過程非常充實，由衷感謝老師指導。'
   ];
+  var DEPT_THANKS = {
+    RO: [
+      '非常感謝老師在放腫科的悉心指導，帶我深入了解放射治療計畫設計、劑量評估與副作用照護，臨床思維更完整，收穫良多！',
+      '感謝老師耐心講解各類腫瘤的放射治療適應症與靶區勾畫重點，讓我對跨團隊癌症整合照護有更深的體會，謝謝老師的用心教導！',
+      '謝謝老師不吝分享放射腫瘤臨床經驗與影像定位技巧，並細心指導病患治療期間的症狀處置，讓我獲益匪淺，由衷感謝老師！'
+    ],
+    ENT: [
+      '非常感謝老師在耳鼻喉科的悉心指導，帶我熟悉內視鏡檢查、門診處置與頭頸手術重點，臨床判讀與操作都進步許多，感謝老師！',
+      '感謝老師耐心教導耳鼻喉局部檢查技巧與聽力、影像判讀思維，查房與跟刀時皆給予具體回饋，讓我收穫滿滿，謝謝老師！',
+      '謝謝老師無私分享頭頸部疾病鑑別診斷與氣道處置經驗，並手把手指導內視鏡操作，學習氣氛融洽又充實，由衷感謝老師指導！'
+    ],
+    IM: [
+      '非常感謝老師在內科查房中的悉心指導，透過系統性的鑑別診斷與實證醫學討論，讓我對複雜共病與用藥調整更有把握，感謝老師！',
+      '感謝老師耐心引導我從病史詢問、理學檢查到檢驗數據整合思考，提升了我處理內科病患的臨床邏輯與信心，謝謝老師的用心教導！',
+      '謝謝老師在忙碌的臨床工作中仍細心教學，清楚解析各項治療指引與病房照護重點，讓我獲益匪淺、成長許多，由衷感謝老師！'
+    ],
+    GS: [
+      '非常感謝老師在外科的悉心指導，從術前評估、手術解剖重點到術後傷口與引流管照護皆傾囊相授，讓我收穫極大，感謝老師！',
+      '感謝老師在刀房與病房都給予耐心提點，帶我熟悉基本縫合操作與外科急症判斷，對臨床處置更有條理與信心，謝謝老師教導！',
+      '謝謝老師不吝分享寶貴的手術經驗與併發症預防觀念，並細心指導術後照護細節，讓這段外科學習非常充實，由衷感謝老師！'
+    ],
+    OBGYN: [
+      '非常感謝老師在婦產科的悉心指導，帶我了解產檢評估、待產照護與常見婦科疾病處置，並以身作則展現對病患的細心關懷！',
+      '感謝老師耐心講解婦產科超音波判讀、手術重點與醫病溝通技巧，讓我在面對孕產婦與婦科病患時更加從容，謝謝老師的教導！',
+      '謝謝老師細心引導婦產科臨床思維與急症應變流程，每次門診與查房都給予具體回饋，讓我獲益匪淺，由衷感謝老師的用心指導！'
+    ],
+    PED: [
+      '非常感謝老師在兒科的悉心指導，教導我如何依不同年齡評估病童、精準計算劑量並與家長溫暖溝通，收穫良多，感謝老師！',
+      '感謝老師耐心示範兒科理學檢查與安撫技巧，並深入淺出解析常見小兒感染與急重症處置，讓我對兒科照護更有信心，謝謝老師！',
+      '謝謝老師親切且細心的教學方式，帶我掌握兒童生長發育評估與病童照護細節，學習過程充實又溫暖，由衷感謝老師的教導！'
+    ],
+    ER: [
+      '非常感謝老師在急診的悉心指導，帶我學習快速檢傷評估、危急徵象辨識與即時處置流程，讓我在高壓環境下更能沉著應對！',
+      '感謝老師在忙碌急診中仍即時給予精準回饋，教導重點超音波應用與急救團隊合作，大幅提升了我的急重症判斷力，謝謝老師！',
+      '謝謝老師不吝分享急診鑑別診斷與留觀決策經驗，並細心指導各項緊急處置技巧，讓我獲益匪淺、成長快速，由衷感謝老師！'
+    ],
+    URO: [
+      '非常感謝老師在泌尿科的悉心指導，帶我熟悉結石、攝護腺與泌尿道腫瘤之診斷治療，以及內視鏡與導尿相關處置，收穫良多！',
+      '感謝老師耐心講解泌尿系統影像判讀、術前評估與術後照護重點，門診與手術教學皆深入淺出，讓我獲益匪淺，謝謝老師教導！',
+      '謝謝老師無私分享泌尿外科臨床訣竅與微創手術思維，並細心解答我的各種疑問，讓這段受訓歷程非常充實，由衷感謝老師！'
+    ],
+    RAD: [
+      '非常感謝老師在影像醫學科的悉心指導，帶我系統性判讀 X 光、CT 與 MRI 的關鍵徵象，大幅提升了我對臨床影像的敏銳度！',
+      '感謝老師耐心逐片講解解剖構造與病灶鑑別重點，並結合臨床病史引導思考，讓我對影像診斷與介入處置更有概念，謝謝老師！',
+      '謝謝老師深入淺出地分享各類影像檢查選擇原則與報告判讀技巧，每次討論都收穫滿滿、獲益匪淺，由衷感謝老師的用心指導！'
+    ],
+    PATH: [
+      '非常感謝老師在病理科的悉心指導，透過顯微鏡教學帶我認識各類組織形態與免疫染色判讀，讓臨床與病理思維緊密結合！',
+      '感謝老師耐心講解檢體處理流程、腫瘤分期重點與病理報告解讀，讓我對疾病本質與預後評估有更深層的理解，謝謝老師教導！',
+      '謝謝老師細心引導病理切片觀察與鑑別診斷技巧，將抽象知識轉化為清晰概念，學習過程收穫極大，由衷感謝老師的用心指導！'
+    ],
+    ANES: [
+      '非常感謝老師在麻醉科的悉心指導，帶我熟悉術前風險評估、氣道處置與術中生命徵象監測，並手把手指導插管技巧，收穫良多！',
+      '感謝老師耐心講解各類麻醉藥物特性、液體管理與突發狀況應變，讓我對圍術期安全照護更有把握與信心，謝謝老師的用心教導！',
+      '謝謝老師在手術室中總是沉著示範並給予即時回饋，讓我深入體會麻醉生理調控與疼痛控制的重要性，獲益匪淺，由衷感謝老師！'
+    ],
+    FM: [
+      '非常感謝老師在家醫科的悉心指導，帶我以全人照護視角處理慢性病追蹤、預防保健與常見門診主訴，溝通與診療能力都進步許多！',
+      '感謝老師耐心示範以病人為中心的問診技巧與健康衛教，並分享社區醫療與跨科轉介經驗，讓我獲益匪淺，謝謝老師的用心教導！',
+      '謝謝老師親切且具啟發性的門診教學，讓我學會整合生理、心理與家庭因素評估病患，學習過程溫暖又充實，由衷感謝老師指導！'
+    ],
+    GERI: [
+      '非常感謝老師在高齡醫學科的悉心指導，帶我深入了解周全性老年評估、多重用藥整合與衰弱譫妄照護，收穫良多，感謝老師！',
+      '感謝老師耐心引導我從功能維持、生活品質與家屬支持角度規劃高齡照護，讓我對跨團隊整合醫療有更深體會，謝謝老師教導！',
+      '謝謝老師無私分享高齡病患複雜共病處理與溝通決策經驗，並以身作則展現對長者的細心關懷，讓我獲益匪淺，由衷感謝老師！'
+    ]
+  };
+  function matchSpecialtyKey(dept) {
+    var s = String(dept || '').trim();
+    if (!s) return null;
+    if (/放腫|放射腫瘤|腫瘤放射|^RO$|radiation\s*oncol/i.test(s)) return 'RO';
+    if (/耳鼻喉|頭頸|\bENT\b/i.test(s)) return 'ENT';
+    if (/麻醉|\bANES\b|anesth/i.test(s)) return 'ANES';
+    if (/病理|解病|臨病|\bPATH\b|pathol/i.test(s)) return 'PATH';
+    if (/影像|放射|放本|MRI|CT|超波|\bRAD\b|radiol/i.test(s)) return 'RAD';
+    if (/泌尿|\bURO\b|urol/i.test(s)) return 'URO';
+    if (/急診|急醫|\bER\b|\bED\b|emerg/i.test(s)) return 'ER';
+    if (/婦產|婦科|產科|\bOB\b|\bGYN\b/i.test(s)) return 'OBGYN';
+    if (/兒科|小兒|兒醫|新生兒|\bPED\b|pediat/i.test(s)) return 'PED';
+    if (/老醫|高齡|老人醫|老年|\bGERI\b|geriat/i.test(s)) return 'GERI';
+    if (/家醫|家庭醫|\bFM\b|family/i.test(s)) return 'FM';
+    if (/外科|外本部|一般外|胃腸外|大腸|乳房|胸外|心外|神外|整外|骨科|創傷|\bGS\b|surg/i.test(s)) return 'GS';
+    if (/內科|內本部|心內|胸內|胃腸|肝膽|腎臟|血腫|感染|風濕|新陳代謝|代謝|神內|重症|重內|\bIM\b|internal/i.test(s)) return 'IM';
+    return null;
+  }
+  function detectTrainDept() {
+    var all = rows();
+    var titles = ['受訓科別', '受訓單位', '輪訓科別', '實習科別', '評核科別', '教師科別', '指導科別', '臨床教師科別', '科別'];
+    for (var i = 0; i < titles.length; i++) {
+      var tr = findRow(all, titles[i]);
+      if (!tr || /所屬單位/.test(tr.textContent)) continue;
+      var inp = tr.querySelector('input[type=text]');
+      if (inp && inp.value.trim()) return inp.value.trim();
+      var sel = tr.querySelector('select');
+      if (sel && sel.value && sel.options[sel.selectedIndex]) return sel.options[sel.selectedIndex].textContent.trim();
+      var tds = tr.querySelectorAll('td');
+      for (var j = 1; j < tds.length; j++) {
+        var tx = (tds[j].textContent || '').replace(/\s+/g, ' ').trim();
+        if (tx && tx.length <= 24) return tx;
+      }
+    }
+    return '';
+  }
+  function detectTeacherName() {
+    var all = rows();
+    var titles = ['指導教師', '教師姓名', '指導老師', '老師姓名', '受評教師', '主治醫師', '臨床教師'];
+    for (var i = 0; i < titles.length; i++) {
+      var tr = findRow(all, titles[i]);
+      if (!tr) continue;
+      var inp = tr.querySelector('input[type=text]');
+      if (inp && inp.value.trim()) return inp.value.trim();
+      var tds = tr.querySelectorAll('td');
+      for (var j = 1; j < tds.length; j++) {
+        var m = (tds[j].textContent || '').match(/[\u4e00-\u9fff]{2,4}/);
+        if (m) return m[0];
+      }
+    }
+    return '';
+  }
   function pickHighScore(opts) {
     if (!opts || !opts.length) return -1;
     var labels = opts.map(function (o) { return o.label; }), i;
@@ -707,15 +819,18 @@ function cdpFill(mode) {
   }
   function evalPanel() {
     box.setAttribute('aria-label', '滿意度表單填寫');
-    var seed = Math.floor(Math.random() * THANKS_POOL.length);
-    var detectedProf = null;
+    var seed = Math.floor(Math.random() * 99);
+    var detectedProf = null, gmrBusy = false;
     box.innerHTML = CSS +
       '<div class="hd"><span class="lg">評</span><b>滿意度表單填寫</b><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
       '<div class="card open cur" data-s="1"><h4><span class="n">1</span>單位與回饋<span class="st" data-cnt></span></h4><div class="bd">' +
-      '<label>所屬單位<input data-dept placeholder="自動偵測中，例：ENT"></label>' +
+      '<div class="grid">' +
+      '<label>所屬單位<input data-dept placeholder="自動偵測，例：ENT"></label>' +
+      '<label>受訓科別<input data-tdept placeholder="決定回饋風格"></label>' +
+      '</div>' +
       '<div class="msg" data-who style="margin:4px 0 8px"></div>' +
       '<label>建議與回饋<textarea data-fb spellcheck="false" style="height:84px;font-family:inherit"></textarea></label>' +
-      '<div class="row" style="margin-top:8px"><button type="button" data-roll>換一段（約50字）</button></div>' +
+      '<div class="row" style="margin-top:8px"><button type="button" data-roll>換一段（約50字）</button><button type="button" data-gmr title="透過院內 AI（GMR）依受訓科別撰寫">AI 撰寫</button></div>' +
       '</div></div>' +
       '<div class="card open" data-s="2"><h4><span class="n">2</span><span data-th>預覽：會填什麼</span></h4><div class="bd">' +
       '<table data-r></table>' +
@@ -723,10 +838,51 @@ function cdpFill(mode) {
       '<div class="msg" data-m role="status"></div></div></div>';
     document.body.appendChild(box);
     var $ = function (s) { return box.querySelector(s); };
-    var fb = $('[data-fb]'), deptIn = $('[data-dept]');
+    var fb = $('[data-fb]'), deptIn = $('[data-dept]'), tdeptIn = $('[data-tdept]');
     deptIn.value = cfg.dept || '';
+    tdeptIn.value = detectTrainDept() || cfg.dept || '';
     function updateCnt() { $('[data-cnt]').textContent = fb.value.trim().length + ' 字'; }
-    fb.value = THANKS_POOL[seed]; updateCnt();
+
+    function runGmrFeedback(deptName) {
+      if (gmrBusy) return;
+      gmrBusy = true;
+      var rollBtn = $('[data-roll]'), gmrBtn = $('[data-gmr]');
+      rollBtn.disabled = true; gmrBtn.disabled = true;
+      $('[data-who]').textContent = '「' + deptName + '」不在預設清單，正透過院內 AI（GMR）撰寫約 50 字回饋…';
+      var pText = '請以受訓住院醫師／學員的第一人稱，針對「' + deptName + '」臨床教學撰寫一段感謝老師指導的回饋意見，使用繁體中文，字數嚴格控制在 48 至 56 字之間，語氣誠懇自然並自然融入該科別的臨床學習特色。僅輸出該段回饋文字本身，不要加引號、標題、字數說明或其他多餘文字。';
+      genlabRun(pText, '受訓科別：' + deptName + '\n請產生一段約 50 字的感謝老師指導回饋。', deptName).then(function (out) {
+        var clean = String(out || '').replace(/^[\s「『"']+|[」』"'\s]+$/g, '').replace(/\s+/g, '');
+        if (clean.length >= 15) {
+          fb.value = clean; updateCnt(); renderPrev(false);
+          $('[data-who]').textContent = '已透過院內 AI（GMR）為「' + deptName + '」撰寫回饋（' + clean.length + ' 字）';
+        } else {
+          throw new Error('回傳內容過短');
+        }
+      }, function (e) {
+        fb.value = THANKS_POOL[seed % THANKS_POOL.length]; updateCnt(); renderPrev(false);
+        $('[data-who]').textContent = 'GMR 撰寫失敗（' + e.message + '），已先帶入通用感謝回饋';
+      }).then(function () {
+        gmrBusy = false; rollBtn.disabled = false; gmrBtn.disabled = false;
+      });
+    }
+
+    function applySpecialtyFeedback(allowGmr) {
+      var td = tdeptIn.value.trim() || deptIn.value.trim();
+      var key = matchSpecialtyKey(td);
+      if (key && DEPT_THANKS[key]) {
+        var list = DEPT_THANKS[key];
+        fb.value = list[seed % list.length];
+        updateCnt(); renderPrev(false);
+        return true;
+      }
+      if (td && allowGmr) {
+        runGmrFeedback(td);
+        return false;
+      }
+      fb.value = THANKS_POOL[seed % THANKS_POOL.length];
+      updateCnt(); renderPrev(false);
+      return false;
+    }
 
     function scan(dry) {
       var all = rows(), items = [], fbText = fb.value.trim(), deptVal = deptIn.value.trim();
@@ -826,10 +982,14 @@ function cdpFill(mode) {
     }
 
     deptIn.addEventListener('input', function () { cfg.dept = deptIn.value.trim(); saveCfg(cfg); renderPrev(false); });
+    tdeptIn.addEventListener('change', function () { seed++; applySpecialtyFeedback(true); });
     fb.addEventListener('input', function () { updateCnt(); renderPrev(false); });
     $('[data-roll]').addEventListener('click', function () {
-      seed = (seed + 1 + Math.floor(Math.random() * (THANKS_POOL.length - 1))) % THANKS_POOL.length;
-      fb.value = THANKS_POOL[seed]; updateCnt(); renderPrev(false);
+      seed++;
+      applySpecialtyFeedback(true);
+    });
+    $('[data-gmr]').addEventListener('click', function () {
+      runGmrFeedback(tdeptIn.value.trim() || deptIn.value.trim() || '臨床教學');
     });
     $('[data-f]').addEventListener('click', function () {
       var list = scan(false);
@@ -838,15 +998,20 @@ function cdpFill(mode) {
       $('[data-m]').textContent = '已填入完成，請檢查後自行按暫存或送出。';
     });
     $('[data-x]').addEventListener('click', function () { box.remove(); });
-    renderPrev(false);
-    autoDetectProfile(function (prof) {
+    applySpecialtyFeedback(false);
+    // 優先查頁面上教師所屬科別作為受訓科別，再依填寫者帶入所屬單位
+    var tName = detectTeacherName();
+    var tJob = (tName && hasExt() && !detectTrainDept())
+      ? rosterFind(tName).then(function (r) { var p = (r && r.rows || [])[0]; if (p && p.dept) tdeptIn.value = p.dept; }).catch(function () {})
+      : Promise.resolve();
+    var pJob = autoDetectProfile(function (prof) {
       detectedProf = prof;
-      if (prof.dept) { deptIn.value = prof.dept; cfg.dept = prof.dept; }
+      if (prof.dept) { deptIn.value = prof.dept; cfg.dept = prof.dept; if (!tdeptIn.value.trim()) tdeptIn.value = prof.dept; }
       if (prof.rank) cfg.rank = prof.rank;
       saveCfg(cfg);
       $('[data-who]').textContent = '已依填寫者「' + prof.name + '」自動帶入：' + [prof.dept, prof.title].filter(Boolean).join(' · ');
-      renderPrev(false);
     });
+    Promise.all([tJob, pJob]).then(function () { applySpecialtyFeedback(true); });
   }
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
   if (isEvalForm) { evalPanel(); return; }   // 滿意度評量表（form 12366）：滿意度 >90 ＋ 隨機感謝回饋
