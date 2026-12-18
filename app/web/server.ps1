@@ -294,8 +294,18 @@ function Get-VersionInfo {
     }
 }
 function Invoke-Update([string]$Flag, [int]$MaxSec = 300) {
-    $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NonInteractive -File `"$(Join-Path $Dir 'update.ps1')`" $Flag" -WindowStyle Hidden -PassThru
+    $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -NonInteractive -File `"$(Join-Path $Dir 'update.ps1')`" $Flag" -WindowStyle Hidden -PassThru
     $null = $p.WaitForExit($MaxSec * 1000)
+}
+# 預設自動開啟「背景自動更新」（除非使用者手動關閉過，會在 app\update\auto-disabled.txt 留記號）
+$AutoUpdDisabledFile = Join-Path $UpdDir 'auto-disabled.txt'
+if (-not (Test-Path $AutoUpdDisabledFile)) {
+    try {
+        $ut = Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue
+        if (-not $ut -or ($ut.Actions.Arguments -notlike '*\app\update-launch.vbs*')) {
+            Invoke-Update '-Install' 15
+        }
+    } catch {}
 }
 $CheckUpdate = {   # 也丟到背景工作跑（開啟時檢查），所以參數都從外面傳進來
     param($Repo, $Branch, $local)
@@ -692,7 +702,18 @@ function Invoke-Api($Ctx, [string]$Route) {
         'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }
         'POST /api/update/rollback' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再還原' }; Invoke-Update '-Rollback'; return (Get-VersionInfo) }
-        'POST /api/update/auto' { Invoke-Update $(if ((Read-Body $Ctx).on) { '-Install' } else { '-Uninstall' }) 30; return (Get-VersionInfo) }
+        'POST /api/update/auto' {
+            $on = [bool](Read-Body $Ctx).on
+            if ($on) {
+                Remove-Item $AutoUpdDisabledFile -Force -ErrorAction SilentlyContinue
+                Invoke-Update '-Install' 30
+            } else {
+                New-Item -ItemType Directory -Force $UpdDir | Out-Null
+                [IO.File]::WriteAllText($AutoUpdDisabledFile, 'disabled', $Utf8)
+                Invoke-Update '-Uninstall' 30
+            }
+            return (Get-VersionInfo)
+        }
     }
     $null
 }

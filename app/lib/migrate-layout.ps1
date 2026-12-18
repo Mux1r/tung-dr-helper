@@ -36,8 +36,8 @@ function Update-Layout([string]$AppDir) {
     }
 
     $task = Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue   # 排程沿用舊名，免得重複
-    if ($task -and ($task.Actions.Arguments -notlike '*\app\update.ps1*')) {
-        & (Join-Path $AppDir 'update.ps1') -Install | Out-Null; $log += '自動更新排程改指到 app\update.ps1'
+    if ($task -and ($task.Actions.Arguments -notlike '*\app\update-launch.vbs*')) {
+        & (Join-Path $AppDir 'update.ps1') -Install | Out-Null; $log += '自動更新排程已升級為 30 分鐘背景靜默更新'
     }
 
     $legacy = 'modules', 'lib', 'ui', 'tasks', 'web', 'cdp', 'defaults', 'app.ico', 'make-shortcut.ps1', 'update.ps1',
