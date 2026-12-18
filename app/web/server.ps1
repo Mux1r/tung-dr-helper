@@ -408,10 +408,66 @@ function Open-Thing([string]$What) {
 
 
 $script:RosterById = $null
+function Sync-EipRoster([string]$OutPath) {
+    try {
+        $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        $url = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001'
+        $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+        for ($i = 0; $i -lt 6; $i++) {
+            $r = Invoke-WebRequest -Uri $url -UserAgent $ua -WebSession $sess -UseBasicParsing -TimeoutSec 6
+            if ($r.Content -match "HTTP-EQUIV=['`"]?REFRESH['`"]?[^>]+URL=([^'`">\s]+)") {
+                $url = ([Uri]::new([Uri]$url, $Matches[1])).AbsoluteUri
+            } else { break }
+        }
+        $mainUrl = 'https://eip.sltung.com.tw/EIP/main.php?gofunc=TEMS0001'
+        $rm = Invoke-WebRequest -Uri $mainUrl -UserAgent $ua -WebSession $sess -UseBasicParsing -TimeoutSec 8
+        $body = @{}
+        foreach ($m in [regex]::Matches($rm.Content, '<input\b[^>]*>', 'IgnoreCase')) {
+            $tag = $m.Value
+            if ($tag -match '\bname=[''"]?([^''">\s]+)') {
+                $nm = $Matches[1]
+                $val = if ($tag -match '\bvalue=[''"]([^''"]*)[''"]') { [System.Net.WebUtility]::HtmlDecode($Matches[1]) } else { '' }
+                $body[$nm] = $val
+            }
+        }
+        $body['searchA'] = ''; $body['searchB'] = ''; $body['searchC'] = ''; $body['searchD'] = ''
+        $body['searchTyp'] = 'E'; $body['searchE'] = '%'
+        if ($body.ContainsKey('search')) { $body['dc_hidden_frm'] = 'search' }
+        $rp = Invoke-WebRequest -Uri $mainUrl -Method Post -Body $body -UserAgent $ua -WebSession $sess -UseBasicParsing -TimeoutSec 15
+        $html = $rp.Content
+        $idx = $html.IndexOf('手機全碼')
+        if ($idx -lt 0) { return $false }
+        $tStart = $html.LastIndexOf('<table', $idx, [StringComparison]::OrdinalIgnoreCase)
+        $tEnd = $html.IndexOf('</table>', $idx, [StringComparison]::OrdinalIgnoreCase)
+        if ($tStart -lt 0 -or $tEnd -lt 0) { return $false }
+        $tbl = $html.Substring($tStart, $tEnd - $tStart + 8)
+        $trs = [regex]::Matches($tbl, '<tr\b[\s\S]*?</tr>', 'IgnoreCase')
+        if ($trs.Count -lt 51) { return $false }
+        $strip = { param($s) [System.Net.WebUtility]::HtmlDecode(($s -replace '<[^>]+>', '')) -replace '\s+', ' ' }
+        $head = @([regex]::Matches($trs[0].Value, '<t[hd]\b[\s\S]*?</t[hd]>', 'IgnoreCase') | ForEach-Object { (& $strip $_.Value).Trim() })
+        $col = [ordered]@{ name='員工姓名'; id='員工代號'; ext='手機簡碼'; mobile='手機全碼'; deptId='部門代號'; dept='部門名稱'; title='職稱' }
+        $cIdx = @{}; foreach ($k in $col.Keys) { $cIdx[$k] = [Array]::IndexOf($head, $col[$k]) }
+        $rows = New-Object System.Collections.ArrayList
+        for ($i = 1; $i -lt $trs.Count; $i++) {
+            $cells = @([regex]::Matches($trs[$i].Value, '<t[hd]\b[\s\S]*?</t[hd]>', 'IgnoreCase') | ForEach-Object { (& $strip $_.Value).Trim() })
+            $o = [ordered]@{}
+            foreach ($k in $col.Keys) { $ci = $cIdx[$k]; $o[$k] = if ($ci -ge 0 -and $ci -lt $cells.Count) { $cells[$ci] } else { '' } }
+            if ($o.name) { [void]$rows.Add($o) }
+        }
+        if ($rows.Count -lt 50) { return $false }
+        $outDir = Split-Path -Parent $OutPath
+        if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force $outDir | Out-Null }
+        $payload = [ordered]@{ updated = (Get-Date -Format 'yyyy-MM-dd HH:mm'); rows = $rows }
+        [IO.File]::WriteAllText($OutPath, (ConvertTo-Json -InputObject $payload -Depth 4 -Compress), (New-Object Text.UTF8Encoding $false))
+        return $true
+    } catch { return $false }
+}
 function Get-CurrentUser {
     if ($null -eq $script:RosterById) {
         $script:RosterById = @{}
         $rp = Join-Path $Dir 'data\roster.json'
+        $needSync = (-not (Test-Path $rp)) -or ((Get-Date) - (Get-Item $rp).LastWriteTime).TotalDays -ge 7
+        if ($needSync) { $null = Sync-EipRoster $rp }
         if (Test-Path $rp) {
             try {
                 $rj = [IO.File]::ReadAllText($rp, [Text.Encoding]::UTF8) | ConvertFrom-Json

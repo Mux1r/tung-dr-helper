@@ -125,6 +125,7 @@ function cdpFill(mode) {
   }
   function rosterSave(rows) { return extReq({ type: 'rosterSave', rows: rows }); }
   function rosterFind(q) { return extReq({ type: 'rosterFind', q: q }); }
+  function rosterFetch() { return extReq({ type: 'rosterFetch' }); }
 
   // ---------- 院內 AI（GenLab）：頁面直接呼叫後台 API（允許任何網站呼叫，通行碼在公開的 config.json），不用開童童醫師助手 ----------
   // 每次呼叫直接透過 /upload_his_data 建立全新的 his_data_id（不共用固定網址、不互相覆寫、也不需清空）
@@ -179,9 +180,10 @@ function cdpFill(mode) {
     else if (/TEMS0001/i.test(location.search)) { if (/tung-roster/.test(location.hash)) eipRoster(true); else eipOffer(); }
     return;
   }
+  var isEvalForm = /\/form\/write\/12366\b/i.test(location.pathname);
   // 填表頁：擴充功能只在認得的表單、而且有能填的欄位時（不是唯讀檢視）自動打開面板；表單是慢慢載入的，等最多 15 秒
   if (auto) {
-    if (!/臨床教學指導|mini-?CEX|導師輔導紀錄/i.test(document.title)) return;
+    if (!isEvalForm && !/臨床教學指導|mini-?CEX|導師輔導紀錄/i.test(document.title)) return;
     var tries = 0, wait = function () {
       var ok = Array.prototype.some.call(document.querySelectorAll('tr[class^="question_"] [name^="form_question"]'), function (e) { return !e.disabled && !e.readOnly; });
       if (ok) cdpFill('show'); else if (++tries < 30) setTimeout(wait, 500);
@@ -244,7 +246,7 @@ function cdpFill(mode) {
     box.innerHTML = CSS +
       '<div class="hd"><span class="lg">導</span><b>導師資料</b><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
       '<div class="card cur" data-s="1"><h4><span class="n">1</span>導師姓名</h4><div class="row"><input data-q placeholder="輸入導師姓名" style="flex:1;width:auto;margin:0"><button type="button" data-find>查詢</button></div><div class="msg" data-info></div></div>' +
-      '<div class="card" data-s="2"><h4><span class="n">2</span>選導師</h4><div data-list></div><div class="row"><button type="button" data-eip>到 EIP 更新名單</button></div></div>' +
+      '<div class="card" data-s="2"><h4><span class="n">2</span>選導師</h4><div data-list></div><div class="row"><button type="button" data-eip>立即更新名單</button></div></div>' +
       '<div class="card" data-s="3"><h4><span class="n">3</span><span data-th>預覽：會填什麼</span></h4><table data-r></table>' +
       '<div class="row"><button type="button" class="go" data-f disabled>填入導師資料</button></div><div class="msg" data-m role="status"></div></div>';
     document.body.appendChild(box);
@@ -286,9 +288,20 @@ function cdpFill(mode) {
         list = r.rows || [];
         msg('[data-info]', r.info.count ? '名單 ' + r.info.count + ' 人（' + r.info.updated + ' 更新）' : '名單還是空的，先到 EIP 下載一次。');
         if (!list.length) {
-          $('[data-list]').innerHTML = '<div class="msg" style="margin:0 0 8px">名單裡找不到「' + esc(q) + '」。按「到 EIP 更新名單」，那頁會自動下載，回來這裡會自動重查。</div>';
+          if (!opened) {
+            opened = true;
+            msg('[data-info]', '名單找不到「' + q + '」，正在直接從 EIP 更新名單…');
+            rosterFetch().then(function (info) {
+              msg('[data-info]', '已從 EIP 更新 ' + info.count + ' 人，重新查詢中…');
+              find();
+            }, function (e) {
+              $('[data-list]').innerHTML = '<div class="msg" style="margin:0 0 8px">名單找不到「' + esc(q) + '」，自動更新失敗（' + esc(e.message) + '）。</div>';
+              step(2, '[data-eip]');
+            });
+            return;
+          }
+          $('[data-list]').innerHTML = '<div class="msg" style="margin:0 0 8px">最新名單裡找不到「' + esc(q) + '」，請確認姓名或再按一次更新。</div>';
           step(2, '[data-eip]');
-          if (!opened) { opened = true; window.open(EIP_URL + '#tung-roster', '_blank'); }   // 找不到就直接打開 EIP（被擋就按按鈕）；有擴充功能會自動下載
           return;
         }
         $('[data-list]').innerHTML = list.map(function (p, i) {
@@ -302,7 +315,18 @@ function cdpFill(mode) {
     $('[data-q]').value = input ? input.value.trim() : '';
     $('[data-q]').addEventListener('keydown', function (e) { if (e.key === 'Enter') find(); });
     $('[data-find]').addEventListener('click', find);
-    $('[data-eip]').addEventListener('click', function () { opened = true; window.open(EIP_URL + '#tung-roster', '_blank'); });
+    $('[data-eip]').addEventListener('click', function () {
+      var b = $('[data-eip]'); b.disabled = true; opened = true;
+      msg('[data-info]', '直接從 EIP 更新全院名單中…');
+      rosterFetch().then(function (info) {
+        b.disabled = false;
+        msg('[data-info]', '已更新名單：' + info.count + ' 人（' + info.updated + '）');
+        if ($('[data-q]').value.trim()) find();
+      }, function (e) {
+        b.disabled = false;
+        msg('[data-info]', '更新失敗：' + e.message, true);
+      });
+    });
     window.addEventListener('focus', function () { if (box.isConnected && !cur && $('[data-q]').value.trim()) find(); });   // 從 EIP 回來自動重查
     $('[data-r]').addEventListener('click', function (e) {
       var td = e.target.closest('td.cp'); if (!td || !td.dataset.v || !navigator.clipboard) return;
@@ -559,7 +583,136 @@ function cdpFill(mode) {
     '#cdp-fill .dup{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;border-left:3px solid var(--crit);background:color-mix(in srgb,var(--crit) 8%,var(--card));color:var(--fg)}#cdp-fill .dup.ok{border-left-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--card))}#cdp-fill .dup b{color:var(--crit)}#cdp-fill .dup.ok b{color:var(--good)}' +
     '#cdp-fill .row.two{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;margin-left:0!important;margin-right:0!important}#cdp-fill .row.two .go{width:100%!important;margin:0!important}#cdp-fill .go.rs{background:transparent;color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}#cdp-fill .go.rs:hover{background:color-mix(in srgb,var(--crit) 10%,var(--card));color:var(--crit)}' +
     '</style>';
+  // 滿意度評量表（form 12366）：滿意度全部填 >90，建議回饋預設隨機生成約 50 字中文感謝老師指導
+  var THANKS_POOL = [
+    '非常感謝老師在臨床教學中的悉心指導與耐心講解，讓我對疾病評估與處置流程更加熟悉，收穫良多，獲益匪淺，感謝老師！',
+    '感謝老師總是不吝分享寶貴的臨床經驗與診斷思維，讓我在看診與照護病患上更有方向與信心，謝謝老師的用心教導與提點。',
+    '謝謝老師這段期間細心的臨床教學與即時回饋，幫助我快速掌握重點並修正不足之處，學習過程非常充實，由衷感謝老師指導。',
+    '非常感謝老師耐心帶領查房並深入淺出地解析臨床重點，讓我將書本知識順利銜接至實際照護，收穫極大，謝謝老師的悉心教導！',
+    '感謝老師在忙碌的臨床工作中仍撥冗指導，不僅教導專業技能，更以身作則展現對病患的關懷，讓我受益匪淺，衷心感謝老師！',
+    '謝謝老師親切且具啟發性的教學方式，總能引導我主動思考鑑別診斷與治療策略，讓我進步許多，非常感謝老師的耐心指導與鼓勵。',
+    '感謝老師在每次教學互動中給予具體且實用的建議，讓我對臨床決策更有把握，也提升了照護品質，非常謝謝老師的用心與指導！',
+    '非常謝謝老師細心指導並樂於解答我的各種疑問，讓我在臨床實務上累積許多寶貴經驗，學習氣氛融洽又充實，由衷感謝老師！',
+    '感謝老師總是耐心觀察並給予精準回饋，幫助我發現盲點並持續精進臨床能力，這段學習歷程收穫滿滿，謝謝老師的悉心指導！',
+    '謝謝老師無私分享臨床訣竅與處置經驗，讓我面對各類病患時更加從容有條理，教學內容深入淺出，非常感謝老師的用心教導！'
+  ];
+  function pickHighScore(opts) {
+    if (!opts || !opts.length) return -1;
+    var labels = opts.map(function (o) { return o.label; }), i;
+    var prefs = ['>90', '≧90', '≥90', '>=90', '超過90', '90分以上', '90以上', '91', '95', '100', '非常滿意', '非常同意', '極滿意'];
+    for (i = 0; i < prefs.length; i++) {
+      var hit = pickOption(labels, prefs[i]);
+      if (hit >= 0) return hit;
+    }
+    var bestIdx = -1, bestVal = -Infinity;
+    for (i = 0; i < labels.length; i++) {
+      var nums = String(labels[i]).match(/\d+/g);
+      if (nums && nums.length) {
+        var v = Math.max.apply(null, nums.map(Number));
+        if (v > bestVal) { bestVal = v; bestIdx = i; }
+      }
+    }
+    return bestIdx >= 0 ? bestIdx : 0;
+  }
+  function evalPanel() {
+    box.setAttribute('aria-label', '滿意度表單填寫');
+    var seed = Math.floor(Math.random() * THANKS_POOL.length);
+    box.innerHTML = CSS +
+      '<div class="hd"><span class="lg">評</span><b>滿意度表單填寫</b><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
+      '<div class="card open cur" data-s="1"><h4><span class="n">1</span>建議與回饋<span class="st" data-cnt></span></h4><div class="bd">' +
+      '<textarea data-fb spellcheck="false" style="height:88px;font-family:inherit"></textarea>' +
+      '<div class="row" style="margin-top:8px"><button type="button" data-roll>換一段（約50字）</button></div>' +
+      '</div></div>' +
+      '<div class="card open" data-s="2"><h4><span class="n">2</span><span data-th>預覽：會填什麼</span></h4><div class="bd">' +
+      '<table data-r></table>' +
+      '<div class="row"><button type="button" class="go hot" data-f>一鍵填入</button></div>' +
+      '<div class="msg" data-m role="status"></div></div></div>';
+    document.body.appendChild(box);
+    var $ = function (s) { return box.querySelector(s); };
+    var fb = $('[data-fb]');
+    function updateCnt() { $('[data-cnt]').textContent = fb.value.trim().length + ' 字'; }
+    fb.value = THANKS_POOL[seed]; updateCnt();
+
+    function scan(dry) {
+      var all = rows(), items = [], fbText = fb.value.trim();
+      all.forEach(function (item, idx) {
+        var tr = item.tr, title = item.title || ('第 ' + (idx + 1) + ' 題');
+        var first = tr.querySelector('[name^="form_question"]');
+        if (first && first.disabled) return;
+        var radios = tr.querySelectorAll('input[type=radio]');
+        var ta = tr.querySelector('textarea');
+        var ed = editorOf(tr);
+        var txtIn = tr.querySelector('input[type=text], input[type=number]');
+        if (radios.length) {
+          var opts = options(tr);
+          var checked = opts.filter(function (o) { return o.input.checked; });
+          if (checked.length) { items.push([title, '☑', checked[0].label]); return; }
+          var pi = pickHighScore(opts);
+          if (pi < 0) { items.push([title, '❌', '找不到 >90 選項']); return; }
+          if (!dry) { opts[pi].input.checked = true; fire(opts[pi].input); }
+          items.push([title, '✅', opts[pi].label]);
+        } else if (ta || ed || /建議|回饋|意見|心得|感想|評語/.test(title)) {
+          var cur = ed ? ed.getContent({ format: 'text' }).trim() : (ta ? ta.value.trim() : (txtIn ? txtIn.value.trim() : ''));
+          if (cur) { items.push([title, '☑', cur]); return; }
+          if (!fbText) { items.push([title, '❗', '沒有回饋文字']); return; }
+          if (!dry) {
+            if (ed) { ed.setContent(toHtml(fbText)); ed.save(); }
+            else if (ta) setText(ta, fbText);
+            else if (txtIn) setText(txtIn, fbText);
+          }
+          items.push([title, '✅', fbText]);
+        } else if (txtIn && !txtIn.readOnly) {
+          if (txtIn.value.trim()) { items.push([title, '☑', txtIn.value.trim()]); return; }
+          if (/日期/.test(title)) {
+            var td = today();
+            if (!dry) setText(txtIn, td);
+            items.push([title, '✅', td]);
+          } else if (/滿意|分數|評分/.test(title)) {
+            var sc = String(92 + Math.floor(Math.random() * 7));
+            if (!dry) setText(txtIn, sc);
+            items.push([title, '✅', sc]);
+          }
+        }
+      });
+      var sig = findLoose(all, '簽核日期');
+      if (sig && !all.some(function (x) { return x.tr === sig; })) {
+        var r = fillField({ type: 'date' }, sig, today(), {}, dry);
+        items.push(['簽核日期', r[0], r[1]]);
+      }
+      return items;
+    }
+
+    var nameMap = { '✅': '會填入', '☑': '已有', '⏭': '鎖著', '❗': '缺資料', '❌': '填不了' };
+    var clsMap = { '✅': 's-ok', '☑': 's-ok', '⏭': 's-skip', '❗': 's-bad', '❌': 's-bad' };
+    function renderPrev(done, list) {
+      list = list || scan(true);
+      $('[data-th]').textContent = done ? '填入結果' : '預覽：會填什麼';
+      var okCnt = list.filter(function (r) { return r[1] === '✅'; }).length;
+      $('[data-r]').innerHTML = list.map(function (r) {
+        var st = done && r[1] === '✅' ? '已填入' : (nameMap[r[1]] || r[1]);
+        var shortTitle = r[0].length > 18 ? r[0].slice(0, 18) + '…' : r[0];
+        return '<tr><td title="' + esc(r[0]) + '">' + esc(shortTitle) + '</td><td class="' + (clsMap[r[1]] || '') + '">' + st + '</td><td>' + esc(r[2]) + '</td></tr>';
+      }).join('');
+      $('[data-f]').disabled = !!done || !okCnt;
+      if (!done) $('[data-m]').textContent = okCnt ? '共將填入 ' + okCnt + ' 題（滿意度 >90 與建議回饋），已有內容不覆蓋。' : '頁面上所有可填欄位都已有內容。';
+    }
+
+    fb.addEventListener('input', function () { updateCnt(); renderPrev(false); });
+    $('[data-roll]').addEventListener('click', function () {
+      seed = (seed + 1 + Math.floor(Math.random() * (THANKS_POOL.length - 1))) % THANKS_POOL.length;
+      fb.value = THANKS_POOL[seed]; updateCnt(); renderPrev(false);
+    });
+    $('[data-f]').addEventListener('click', function () {
+      var list = scan(false);
+      renderPrev(true, list);
+      $('[data-f]').classList.remove('hot');
+      $('[data-m]').textContent = '已填入完成，請檢查後自行按暫存或送出。';
+    });
+    $('[data-x]').addEventListener('click', function () { box.remove(); });
+    renderPrev(false);
+  }
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
+  if (isEvalForm) { evalPanel(); return; }   // 滿意度評量表（form 12366）：滿意度 >90 ＋ 隨機感謝回饋
   // 三個步驟摺疊：目前這步打開，做完收起來換下一步；每步都能上一步、下一步、重置
   function nav(n) {
     return '<div class="nav">' + (n > 1 ? '<button type="button" data-prev>上一步</button>' : '') + '<span class="sp"></span>' +

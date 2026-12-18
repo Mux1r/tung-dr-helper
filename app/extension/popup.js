@@ -20,6 +20,23 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-url]'), function (
   b.addEventListener('click', function () { chrome.tabs.create({ url: b.dataset.url }); window.close(); });
 });
 
+var syncBtn = document.getElementById('syncRoster'), syncTxt = document.getElementById('syncRosterText');
+if (syncBtn) {
+  syncBtn.addEventListener('click', function () {
+    syncBtn.disabled = true; syncTxt.textContent = '更新中…';
+    chrome.runtime.sendMessage({ type: 'rosterFetch' }, function (res) {
+      syncBtn.disabled = false;
+      if (chrome.runtime.lastError || !res || !res.ok) {
+        syncTxt.textContent = '更新失敗';
+        syncBtn.title = (chrome.runtime.lastError && chrome.runtime.lastError.message) || (res && res.error) || '無法連線 EIP';
+      } else {
+        syncTxt.textContent = '已更新 ' + res.value.count + ' 人';
+        syncBtn.title = '最後更新：' + res.value.updated;
+      }
+    });
+  });
+}
+
 // 主題：跟隨系統 → 淺色 → 深色；存在擴充功能裡，填寫面板也跟著換（bridge.js 轉給頁面）
 var THEMES = ['system', 'light', 'dark'], NAMES = { system: '系統', light: '淺色', dark: '深色' };
 function applyTheme(t) {
