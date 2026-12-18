@@ -890,9 +890,10 @@ $script:TrayIcon = $null
 $script:TrayBootMenuItem = $null
 $script:TrayRunspace = $null
 if (-not $NoBrowser) {
+    $trayIco = Join-Path $Dir 'tray.ico'
     $script:TrayState = [hashtable]::Synchronized(@{
         Quit = $false; OpenPage = $null; ToggleBoot = $false; BootChecked = (Get-BootAutoStart)
-        IconPath = (Join-Path $Dir 'app.ico')
+        IconPath = $(if (Test-Path $trayIco) { $trayIco } else { Join-Path $Dir 'app.ico' })
     })
     $rs = [runspacefactory]::CreateRunspace()
     $rs.ApartmentState = 'STA'
