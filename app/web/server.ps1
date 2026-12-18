@@ -40,8 +40,21 @@ public static class AppFront {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr hIcon);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  static IntPtr _hBig = IntPtr.Zero, _hSmall = IntPtr.Zero;
+  public static bool ApplyIcon(string title, string icoPath) {
+    IntPtr h = FindWindow("Chrome_WidgetWin_1", title);
+    if (h == IntPtr.Zero || string.IsNullOrEmpty(icoPath)) return false;
+    if (_hBig == IntPtr.Zero) _hBig = LoadImage(IntPtr.Zero, icoPath, 1, 48, 48, 0x0010);
+    if (_hSmall == IntPtr.Zero) _hSmall = LoadImage(IntPtr.Zero, icoPath, 1, 24, 24, 0x0010);
+    if (_hBig != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)1, _hBig);
+    if (_hSmall != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)0, _hSmall);
+    return _hBig != IntPtr.Zero;
+  }
   public static bool FrontByTitleContains(string needle) {
     IntPtr target = IntPtr.Zero;
     EnumWindows((h, l) => {
@@ -599,6 +612,7 @@ if ((Get-OcrCopyEnabledPref) -and (Test-Path $OcrExe) -and ((Get-OcrCopyRunning)
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
+            try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
                                user = (Get-CurrentUser)
                                ocr = (Get-OcrCopyState)
@@ -851,7 +865,10 @@ try { [IO.File]::WriteAllText($ActiveFile, (ConvertTo-Json -Compress @{ pid = $P
 
 function Open-AppWindow([string]$Page = '') {
     $targetUrl = if ($Page) { "$Url#$Page" } else { $Url }
-    if (-not $Page -and [AppFront]::Front('童童醫師助手')) { return }
+    if (-not $Page -and [AppFront]::Front('童童醫師助手')) {
+        try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
+        return
+    }
     $exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
              "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
            Where-Object { Test-Path $_ } | Select-Object -First 1
