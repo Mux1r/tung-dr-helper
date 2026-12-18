@@ -40,6 +40,7 @@ public static class AppFront {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int nIndex);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
   [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr hIcon);
@@ -49,8 +50,10 @@ public static class AppFront {
   public static bool ApplyIcon(string title, string icoPath) {
     IntPtr h = FindWindow("Chrome_WidgetWin_1", title);
     if (h == IntPtr.Zero || string.IsNullOrEmpty(icoPath)) return false;
-    if (_hBig == IntPtr.Zero) _hBig = LoadImage(IntPtr.Zero, icoPath, 1, 48, 48, 0x0010);
-    if (_hSmall == IntPtr.Zero) _hSmall = LoadImage(IntPtr.Zero, icoPath, 1, 24, 24, 0x0010);
+    int bigSz = GetSystemMetrics(11); if (bigSz <= 0) bigSz = 32;
+    int smlSz = GetSystemMetrics(49); if (smlSz <= 0) smlSz = 16;
+    if (_hBig == IntPtr.Zero) _hBig = LoadImage(IntPtr.Zero, icoPath, 1, bigSz, bigSz, 0x0010);
+    if (_hSmall == IntPtr.Zero) _hSmall = LoadImage(IntPtr.Zero, icoPath, 1, smlSz, smlSz, 0x0010);
     if (_hBig != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)1, _hBig);
     if (_hSmall != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)0, _hSmall);
     return _hBig != IntPtr.Zero;
