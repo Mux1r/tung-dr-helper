@@ -15,17 +15,27 @@ $Branch   = 'main'
 $TaskName = 'tung-helper-AutoUpdate'   # 改名前就有的排程，沿用舊名才不會變兩個
 $Dir      = $PSScriptRoot              # app\
 $Root     = Split-Path $Dir            # 程式資料夾外層（GitHub 上 repo 的最上層）
+$HospProxy = 'http://proxy.sltung.com.tw:3128'
 
 if ($Install) {
-    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
-        -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -NonInteractive -File `"$PSCommandPath`""
+    $updVbs = Join-Path $Dir 'update-launch.vbs'
+    if (Test-Path $updVbs) {
+        $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$updVbs`"" -WorkingDirectory $Dir
+    } else {
+        $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" `
+            -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -NonInteractive -File `"$PSCommandPath`""
+    }
+    $tLogon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    $tLogon.Delay = 'PT45S'
+    $tRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 30)
     Register-ScheduledTask -TaskName $TaskName -Force -ErrorAction Stop `
-        -Trigger (New-ScheduledTaskTrigger -Daily -At '09:00') `
-        -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited) `
+        -Trigger @($tLogon, $tRepeat) `
+        -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) `
         -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
-                        -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew) `
+                        -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew) `
+        -Description '童童醫師助手背景靜默自動更新（登入自檢 + 每 30 分鐘檢查 GitHub）' `
         -Action $action | Out-Null
-    Write-Host "已註冊 $TaskName，每天 09:00 檢查 GitHub 有沒有新版。" -ForegroundColor Green
+    Write-Host "已註冊 $TaskName（登入時 + 每 30 分鐘背景靜默檢查更新）。" -ForegroundColor Green
     return
 }
 if ($Uninstall) {
@@ -92,9 +102,77 @@ if ($Rollback) {
 }
 
 # ── 檢查／更新 ─────────────────────────────────────────────
+function Invoke-GhRest([string]$Uri) {
+    try { return (Invoke-RestMethod $Uri -TimeoutSec 20) } catch {}
+    return (Invoke-RestMethod $Uri -Proxy $HospProxy -TimeoutSec 25)
+}
+function Invoke-GhDownload([string]$Uri, [string]$OutFile) {
+    try { Invoke-WebRequest $Uri -OutFile $OutFile -UseBasicParsing -TimeoutSec 90; return } catch {}
+    Invoke-WebRequest $Uri -OutFile $OutFile -Proxy $HospProxy -UseBasicParsing -TimeoutSec 120
+}
+function Restart-TraySilent {
+    $trayVbs = Join-Path $Dir 'tray-launch.vbs'
+    if (-not (Test-Path $trayVbs)) { return }
+    $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessId -ne $PID -and $_.Name -match 'powershell' -and $_.CommandLine -match '童童醫師助手'
+    })
+    if ($running.Count -eq 0) { return }   # 原本沒開在常駐就不主動啟動
+    foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 600
+    Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$trayVbs`" -TrayOnly" -WindowStyle Hidden
+}
+
+# 若為 git 儲存庫（開發機／git clone 電腦）：直接走 git pull --ff-only 保持 git 狀態同步
+$gitDir = Join-Path $Root '.git'
+$gitExe = Get-Command git -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
+if (-not $gitExe) {
+    foreach ($cand in @("$env:ProgramFiles\Git\cmd\git.exe", "${env:ProgramFiles(x86)}\Git\cmd\git.exe", "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe")) {
+        if (Test-Path $cand) { $gitExe = $cand; break }
+    }
+}
+if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
+    try {
+        Push-Location $Root
+        $fetched = $false
+        $null = & $gitExe -c "http.proxy=$HospProxy" fetch origin $Branch --quiet 2>&1
+        if ($LASTEXITCODE -eq 0) { $fetched = $true }
+        if (-not $fetched) {
+            $null = & $gitExe fetch origin $Branch --quiet 2>&1
+            if ($LASTEXITCODE -eq 0) { $fetched = $true }
+        }
+        if ($fetched) {
+            $headSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
+            $remSha  = (& $gitExe rev-parse "origin/$Branch" 2>$null | Out-String).Trim()
+            if ($remSha -and $headSha -eq $remSha) {
+                if ($Apply) { Log '目前已是最新版本' }
+                Pop-Location; return
+            }
+            $dirty = (& $gitExe status --porcelain -uno 2>$null | Out-String).Trim()
+            if ($dirty) {
+                Log "偵測到遠端新版 ($($remSha.Substring(0,7)))，但本機 git 有未提交修改，略過自動更新。"
+                Pop-Location; return
+            }
+            if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; Pop-Location; return }
+            $null = & $gitExe pull --ff-only origin $Branch 2>&1
+            if ($LASTEXITCODE -eq 0) {
+                $newSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
+                $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
+                $now = Get-Date
+                $rocDate = '{0}-{1:D2}-{2:D2}' -f ($now.Year - 1911), $now.Month, $now.Day
+                [IO.File]::WriteAllText($VersionFile, "$newSha`r`n$rocDate $msg", (New-Object Text.UTF8Encoding $false))
+                Remove-Item $SkipFile -ErrorAction SilentlyContinue
+                Log "已透過 git 更新到 $($newSha.Substring(0, 7))：$msg"
+                if (-not $Apply) { Restart-TraySilent }
+                Pop-Location; return
+            }
+        }
+        Pop-Location
+    } catch { try { Pop-Location } catch {} }
+}
+
 $tmp = Join-Path $env:TEMP "tung-dr-helper-update-$PID"
 try {
-    $commit = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/$Branch" -TimeoutSec 30
+    $commit = Invoke-GhRest "https://api.github.com/repos/$Repo/commits/$Branch"
     $sha    = $commit.sha
     $local  = Get-LocalSha
     if ($sha -eq $local) { if ($Apply) { Log '目前已是最新版本' }; return }
@@ -104,7 +182,7 @@ try {
     if (-not (Wait-TaskIdle)) { Log '值班加班申請進行中，這次不更新'; return }
 
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    Invoke-WebRequest "https://codeload.github.com/$Repo/zip/$sha" -OutFile "$tmp\src.zip" -UseBasicParsing -TimeoutSec 120
+    Invoke-GhDownload "https://codeload.github.com/$Repo/zip/$sha" "$tmp\src.zip"
     Expand-Archive "$tmp\src.zip" "$tmp\src" -Force
     $src = (Get-ChildItem "$tmp\src" -Directory | Select-Object -First 1).FullName   # zip 裡多包一層 tung-dr-helper-<sha>
 
@@ -137,6 +215,7 @@ try {
             }
         } catch {}
     }
+    if (-not $Apply) { Restart-TraySilent }
 } catch {
     Log "更新失敗：$($_.Exception.Message)"
 } finally {
