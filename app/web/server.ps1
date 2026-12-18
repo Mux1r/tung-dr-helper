@@ -54,9 +54,14 @@ public static class AppFront {
     int smlSz = GetSystemMetrics(49); if (smlSz <= 0) smlSz = 16;
     if (_hBig == IntPtr.Zero) _hBig = LoadImage(IntPtr.Zero, icoPath, 1, bigSz, bigSz, 0x0010);
     if (_hSmall == IntPtr.Zero) _hSmall = LoadImage(IntPtr.Zero, icoPath, 1, smlSz, smlSz, 0x0010);
-    if (_hBig != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)1, _hBig);
-    if (_hSmall != IntPtr.Zero) SendMessage(h, 0x0080, (IntPtr)0, _hSmall);
-    return _hBig != IntPtr.Zero;
+    bool changed = false;
+    if (_hBig != IntPtr.Zero && SendMessage(h, 0x007F, (IntPtr)1, IntPtr.Zero) != _hBig) {
+      SendMessage(h, 0x0080, (IntPtr)1, _hBig); changed = true;
+    }
+    if (_hSmall != IntPtr.Zero && SendMessage(h, 0x007F, (IntPtr)0, IntPtr.Zero) != _hSmall) {
+      SendMessage(h, 0x0080, (IntPtr)0, _hSmall); changed = true;
+    }
+    return changed;
   }
   public static bool FrontByTitleContains(string needle) {
     IntPtr target = IntPtr.Zero;
@@ -961,6 +966,7 @@ try {
         if ($script:RestartRequested -and -not (Test-TaskRunning)) { Write-ServerLog '更新完成，準備自動重啟'; return }
         $wait = $listener.GetContextAsync()
         while (-not $wait.Wait(350)) {
+            try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
             if ($script:TrayState) {
                 if ($null -ne $script:TrayState.OpenPage) {
                     $pg = [string]$script:TrayState.OpenPage
