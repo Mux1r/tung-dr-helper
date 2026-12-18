@@ -583,7 +583,98 @@ function cdpFill(mode) {
     '#cdp-fill .dup{margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;border-left:3px solid var(--crit);background:color-mix(in srgb,var(--crit) 8%,var(--card));color:var(--fg)}#cdp-fill .dup.ok{border-left-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--card))}#cdp-fill .dup b{color:var(--crit)}#cdp-fill .dup.ok b{color:var(--good)}' +
     '#cdp-fill .row.two{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;margin-left:0!important;margin-right:0!important}#cdp-fill .row.two .go{width:100%!important;margin:0!important}#cdp-fill .go.rs{background:transparent;color:var(--crit);border:1px solid color-mix(in srgb,var(--crit) 45%,var(--line))}#cdp-fill .go.rs:hover{background:color-mix(in srgb,var(--crit) 10%,var(--card));color:var(--crit)}' +
     '</style>';
-  // 滿意度評量表（form 12366）：滿意度全部填 >90，建議回饋預設隨機生成約 50 字中文感謝老師指導
+  // ---------- 依網頁填寫者自動判定個人資訊（透過 EIP 名單對應科別／所屬單位與職級） ----------
+  function mapTitleToRank(title) {
+    var t = String(title || '').trim();
+    if (!t) return '';
+    if (/住院醫師|總醫師|R\d/i.test(t)) return '住院醫師';
+    if (/PGY|不分科/i.test(t)) return 'PGY';
+    if (/實習醫學生|見習|Clerk|UGY/i.test(t)) return '實習醫學生';
+    if (/實習醫師|Intern/i.test(t)) return '實習醫師';
+    if (/專科護理師|NSP|\bNP\b/i.test(t)) return 'NSP';
+    return '';
+  }
+  function matchDeptOption(labels, dept, deptId) {
+    var cands = [];
+    if (dept) cands.push(dept);
+    if (deptId) cands.push(deptId);
+    var alias = { ENT: ['耳鼻喉', '耳鼻喉科', '耳鼻喉部'], ER: ['急診', '急診部'], OR: ['手術室'], OPD: ['門診'], ANES: ['麻醉', '麻醉部'] };
+    var up = String(dept || '').trim().toUpperCase();
+    if (alias[up]) cands = cands.concat(alias[up]);
+    for (var i = 0; i < cands.length; i++) {
+      var hit = pickOption(labels, cands[i]);
+      if (hit >= 0) return hit;
+    }
+    return -1;
+  }
+  function detectWriterQueries() {
+    var qs = [], seen = {};
+    function add(v) {
+      v = String(v || '').trim();
+      if (!v || seen[v]) return;
+      seen[v] = true; qs.push(v);
+    }
+    function readRowVal(tr) {
+      if (!tr) return '';
+      var inp = tr.querySelector('input[type=text], input[type=hidden]');
+      if (inp && inp.value.trim()) return inp.value.trim();
+      var tds = tr.querySelectorAll('td');
+      for (var j = 1; j < tds.length; j++) {
+        var tx = (tds[j].textContent || '').replace(/\s+/g, ' ').trim();
+        if (tx && tx.length <= 30) return tx;
+      }
+      return '';
+    }
+    var all = rows();
+    var idTitles = ['學員ID No', '學員ID', '學員代號', '填寫者代號', '填表人代號', '員工代號', '員代'];
+    var nameTitles = ['填寫者', '填表人', '學員姓名', '評估者', '填寫人'];
+    idTitles.forEach(function (t) {
+      var v = readRowVal(findRow(all, t));
+      var m = v.match(/\b(\d{3,6})\b/);
+      if (m) add(m[1]);
+    });
+    nameTitles.forEach(function (t) {
+      var v = readRowVal(findRow(all, t));
+      var mId = v.match(/\b(\d{3,6})\b/); if (mId) add(mId[1]);
+      var mNm = v.match(/[\u4e00-\u9fff]{2,4}/); if (mNm) add(mNm[0]);
+    });
+    // 也掃描頁面上方導覽列／登入者資訊（排除填寫面板本身）
+    var navs = document.querySelectorAll('header, nav, .navbar, .main-header, .user-menu, .topbar, .top-bar, [class*="user"], [class*="login"]');
+    for (var i = 0; i < navs.length; i++) {
+      if (navs[i].closest && navs[i].closest('#cdp-fill')) continue;
+      var txt = (navs[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt || txt.length > 400) continue;
+      var m1 = txt.match(/(?:T|員工|代號)?\s*(\d{4,6})\s*([\u4e00-\u9fff]{2,4})/);
+      if (m1) { add(m1[1]); add(m1[2]); }
+      var m2 = txt.match(/([\u4e00-\u9fff]{2,4})\s*[\(\[（]?\s*(?:T)?(\d{4,6})\s*[\)\]）]?/);
+      if (m2) { add(m2[2]); add(m2[1]); }
+      var m3 = txt.match(/(?:歡迎|您好|登入者|使用者|填寫者)[：:\s]*([\u4e00-\u9fff]{2,4})/);
+      if (m3) add(m3[1]);
+    }
+    return qs;
+  }
+  function autoDetectProfile(onFound) {
+    if (!hasExt()) return Promise.resolve(null);
+    var qs = detectWriterQueries();
+    if (!qs.length) return Promise.resolve(null);
+    var idx = 0;
+    function next() {
+      if (idx >= qs.length) return Promise.resolve(null);
+      var q = qs[idx++];
+      return rosterFind(q).then(function (r) {
+        var hit = (r && r.rows || []).filter(function (p) { return p.id === q || p.name === q; })[0] || (r && r.rows && r.rows.length === 1 ? r.rows[0] : null);
+        if (hit) {
+          var prof = { name: hit.name, id: hit.id, dept: hit.dept, deptId: hit.deptId, title: hit.title, rank: mapTitleToRank(hit.title), ext: hit.ext };
+          if (onFound) onFound(prof);
+          return prof;
+        }
+        return next();
+      }).catch(function () { return next(); });
+    }
+    return next();
+  }
+
+  // 滿意度評量表（form 12366）：滿意度全部填 >90，所屬單位自動判定，建議回饋預設隨機生成約 50 字中文感謝老師指導
   var THANKS_POOL = [
     '非常感謝老師在臨床教學中的悉心指導與耐心講解，讓我對疾病評估與處置流程更加熟悉，收穫良多，獲益匪淺，感謝老師！',
     '感謝老師總是不吝分享寶貴的臨床經驗與診斷思維，讓我在看診與照護病患上更有方向與信心，謝謝老師的用心教導與提點。',
@@ -617,10 +708,13 @@ function cdpFill(mode) {
   function evalPanel() {
     box.setAttribute('aria-label', '滿意度表單填寫');
     var seed = Math.floor(Math.random() * THANKS_POOL.length);
+    var detectedProf = null;
     box.innerHTML = CSS +
       '<div class="hd"><span class="lg">評</span><b>滿意度表單填寫</b><button type="button" class="ib" data-x aria-label="關閉">✕</button></div>' +
-      '<div class="card open cur" data-s="1"><h4><span class="n">1</span>建議與回饋<span class="st" data-cnt></span></h4><div class="bd">' +
-      '<textarea data-fb spellcheck="false" style="height:88px;font-family:inherit"></textarea>' +
+      '<div class="card open cur" data-s="1"><h4><span class="n">1</span>單位與回饋<span class="st" data-cnt></span></h4><div class="bd">' +
+      '<label>所屬單位<input data-dept placeholder="自動偵測中，例：ENT"></label>' +
+      '<div class="msg" data-who style="margin:4px 0 8px"></div>' +
+      '<label>建議與回饋<textarea data-fb spellcheck="false" style="height:84px;font-family:inherit"></textarea></label>' +
       '<div class="row" style="margin-top:8px"><button type="button" data-roll>換一段（約50字）</button></div>' +
       '</div></div>' +
       '<div class="card open" data-s="2"><h4><span class="n">2</span><span data-th>預覽：會填什麼</span></h4><div class="bd">' +
@@ -629,28 +723,62 @@ function cdpFill(mode) {
       '<div class="msg" data-m role="status"></div></div></div>';
     document.body.appendChild(box);
     var $ = function (s) { return box.querySelector(s); };
-    var fb = $('[data-fb]');
+    var fb = $('[data-fb]'), deptIn = $('[data-dept]');
+    deptIn.value = cfg.dept || '';
     function updateCnt() { $('[data-cnt]').textContent = fb.value.trim().length + ' 字'; }
     fb.value = THANKS_POOL[seed]; updateCnt();
 
     function scan(dry) {
-      var all = rows(), items = [], fbText = fb.value.trim();
+      var all = rows(), items = [], fbText = fb.value.trim(), deptVal = deptIn.value.trim();
+      var deptId = detectedProf ? detectedProf.deptId : '';
+      var rankVal = (detectedProf && detectedProf.rank) || cfg.rank || '';
       all.forEach(function (item, idx) {
         var tr = item.tr, title = item.title || ('第 ' + (idx + 1) + ' 題');
         var first = tr.querySelector('[name^="form_question"]');
         if (first && first.disabled) return;
         var radios = tr.querySelectorAll('input[type=radio]');
+        var sel = tr.querySelector('select');
         var ta = tr.querySelector('textarea');
         var ed = editorOf(tr);
         var txtIn = tr.querySelector('input[type=text], input[type=number]');
+        var isDept = /所屬單位|科別|部門|單位/.test(title);
+        var isRank = /職級|類別|身分|職稱/.test(title);
+        if (sel && !sel.disabled) {
+          var curOpt = sel.options[sel.selectedIndex];
+          var curTxt = curOpt && sel.value ? curOpt.textContent.trim() : '';
+          if (curTxt) { items.push([title, '☑', curTxt]); return; }
+          var optLabels = Array.prototype.map.call(sel.options, function (o) { return o.textContent.trim(); });
+          var si = isDept ? matchDeptOption(optLabels, deptVal, deptId) : isRank ? pickOption(optLabels, rankVal) : -1;
+          if (si >= 0) {
+            if (!dry) { sel.selectedIndex = si; fire(sel); }
+            items.push([title, '✅', optLabels[si]]);
+          } else if (isDept && !deptVal) {
+            items.push([title, '❗', '未填所屬單位']);
+          }
+          return;
+        }
         if (radios.length) {
           var opts = options(tr);
           var checked = opts.filter(function (o) { return o.input.checked; });
           if (checked.length) { items.push([title, '☑', checked[0].label]); return; }
-          var pi = pickHighScore(opts);
-          if (pi < 0) { items.push([title, '❌', '找不到 >90 選項']); return; }
+          var pi = -1;
+          if (isDept) {
+            pi = matchDeptOption(opts.map(function (o) { return o.label; }), deptVal, deptId);
+            if (pi < 0) { items.push([title, deptVal ? '❌' : '❗', deptVal ? '對不到單位：' + deptVal : '未填所屬單位']); return; }
+          } else if (isRank) {
+            pi = pickOption(opts.map(function (o) { return o.label; }), rankVal);
+            if (pi < 0) return;
+          } else {
+            pi = pickHighScore(opts);
+            if (pi < 0) { items.push([title, '❌', '找不到 >90 選項']); return; }
+          }
           if (!dry) { opts[pi].input.checked = true; fire(opts[pi].input); }
           items.push([title, '✅', opts[pi].label]);
+        } else if (isDept && txtIn && !txtIn.readOnly) {
+          if (txtIn.value.trim()) { items.push([title, '☑', txtIn.value.trim()]); return; }
+          if (!deptVal) { items.push([title, '❗', '未填所屬單位']); return; }
+          if (!dry) setText(txtIn, deptVal);
+          items.push([title, '✅', deptVal]);
         } else if (ta || ed || /建議|回饋|意見|心得|感想|評語/.test(title)) {
           var cur = ed ? ed.getContent({ format: 'text' }).trim() : (ta ? ta.value.trim() : (txtIn ? txtIn.value.trim() : ''));
           if (cur) { items.push([title, '☑', cur]); return; }
@@ -694,9 +822,10 @@ function cdpFill(mode) {
         return '<tr><td title="' + esc(r[0]) + '">' + esc(shortTitle) + '</td><td class="' + (clsMap[r[1]] || '') + '">' + st + '</td><td>' + esc(r[2]) + '</td></tr>';
       }).join('');
       $('[data-f]').disabled = !!done || !okCnt;
-      if (!done) $('[data-m]').textContent = okCnt ? '共將填入 ' + okCnt + ' 題（滿意度 >90 與建議回饋），已有內容不覆蓋。' : '頁面上所有可填欄位都已有內容。';
+      if (!done) $('[data-m]').textContent = okCnt ? '共將填入 ' + okCnt + ' 題（所屬單位、滿意度 >90 與建議回饋），已有內容不覆蓋。' : '頁面上所有可填欄位都已有內容。';
     }
 
+    deptIn.addEventListener('input', function () { cfg.dept = deptIn.value.trim(); saveCfg(cfg); renderPrev(false); });
     fb.addEventListener('input', function () { updateCnt(); renderPrev(false); });
     $('[data-roll]').addEventListener('click', function () {
       seed = (seed + 1 + Math.floor(Math.random() * (THANKS_POOL.length - 1))) % THANKS_POOL.length;
@@ -710,6 +839,14 @@ function cdpFill(mode) {
     });
     $('[data-x]').addEventListener('click', function () { box.remove(); });
     renderPrev(false);
+    autoDetectProfile(function (prof) {
+      detectedProf = prof;
+      if (prof.dept) { deptIn.value = prof.dept; cfg.dept = prof.dept; }
+      if (prof.rank) cfg.rank = prof.rank;
+      saveCfg(cfg);
+      $('[data-who]').textContent = '已依填寫者「' + prof.name + '」自動帶入：' + [prof.dept, prof.title].filter(Boolean).join(' · ');
+      renderPrev(false);
+    });
   }
   if (/導師輔導紀錄/.test(document.title)) { tutorPanel(); return; }   // 導師輔導紀錄表：查導師名單，不用問 AI
   if (isEvalForm) { evalPanel(); return; }   // 滿意度評量表（form 12366）：滿意度 >90 ＋ 隨機感謝回饋
@@ -724,7 +861,7 @@ function cdpFill(mode) {
     '<details class="card" data-info><summary>個人資訊</summary><div class="grid">' +
     '<label>科別<input data-c="dept" placeholder="例：ENT"></label>' +
     '<label>職級<select data-c="rank"><option>住院醫師<option>PGY<option>實習醫學生<option>實習醫師<option>NSP<option>其他</select></label></div>' +
-    '</details>' +
+    '<div class="msg" data-auto-info style="margin-top:6px"></div></details>' +
     '<div class="card" data-s="1"><h4><span class="n">1</span>問 AI<span class="st" data-st></span></h4><div class="bd">' +
     '<label>病人資訊<textarea data-in spellcheck="false" style="height:80px;font-family:inherit" placeholder="貼上病人病歷摘要"></textarea></label>' +
     '<label style="margin-top:8px">科別提示（選填）<textarea data-c="focus" rows="2" style="height:50px;font-family:inherit" placeholder="例：著重內視鏡與衛教、學員第一人稱"></textarea></label>' +
@@ -785,6 +922,15 @@ function cdpFill(mode) {
     el.value = cfg[el.dataset.c] || '';
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) { el.selectedIndex = 0; cfg[el.dataset.c] = el.value; } // 沒設過或舊值不在選單裡就用第一個
     el.addEventListener('input', function () { cfg[el.dataset.c] = el.value.trim(); saveCfg(cfg); if (cur === 3) preview(); });
+  });
+  // 依網頁上的填寫者自動查 EIP 帶入科別與職級
+  autoDetectProfile(function (prof) {
+    var changed = false;
+    if (prof.dept && cfg.dept !== prof.dept) { cfg.dept = prof.dept; var dEl = $('[data-c="dept"]'); if (dEl) dEl.value = prof.dept; changed = true; }
+    if (prof.rank && cfg.rank !== prof.rank) { cfg.rank = prof.rank; var rEl = $('[data-c="rank"]'); if (rEl) rEl.value = prof.rank; changed = true; }
+    var infoEl = $('[data-auto-info]');
+    if (infoEl) infoEl.textContent = '已依填寫者「' + prof.name + '」自動判定：' + [prof.dept, prof.title].filter(Boolean).join(' · ');
+    if (changed) { saveCfg(cfg); if (cur === 3) preview(); }
   });
 
   // 院內 AI：每次動態透過 /upload_his_data 建立獨立的 his_data_id 呼叫 GMR，不需設定空白網址
