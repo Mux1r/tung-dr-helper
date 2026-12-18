@@ -533,6 +533,25 @@ function Invoke-Api($Ctx, [string]$Route) {
             $script:QuitRequested = $true
             return @{ ok = $true }
         }
+        # ── 院內代碼快速查詢（轉發至 HIS Bridge，含叢集備援） ──
+        'GET /api/his/codes' {
+            $qVal = [string]$Ctx.Request.QueryString['q']
+            $fVal = [string]$Ctx.Request.QueryString['filter']
+            if (-not $fVal) { $fVal = 'all' }
+            $lim = [string]$Ctx.Request.QueryString['limit']
+            if (-not $lim) { $lim = '80' }
+            $ref = [string]$Ctx.Request.QueryString['refresh']
+            $qs = "q=$([Uri]::EscapeDataString($qVal))&filter=$([Uri]::EscapeDataString($fVal))&limit=$([Uri]::EscapeDataString($lim))"
+            if ($ref -eq '1') { $qs += '&refresh=1' }
+            $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net')
+            $lastErr = ''
+            foreach ($base in $hosts) {
+                try {
+                    return (Invoke-RestMethod -Uri "$base/api/his/codes?$qs" -TimeoutSec 12)
+                } catch { $lastErr = $_.Exception.Message }
+            }
+            throw "無法連線 HIS Bridge 查詢代碼（$lastErr）"
+        }
         # ── MO00 住院醫師自動掛名 ──
         'GET /api/mo00/state' {
             $cfg = Load-Mo00Config $Dir

@@ -17,6 +17,7 @@
   --c-adm:#2E8F82;--c-adm2:#ECF5F3;--c-adm3:#2E8F82;
   --c-mo00:#4F6D8A;--c-mo002:#EDF2F7;--c-mo003:#4F6D8A;
   --c-cdp:#8465C4;--c-cdp2:#F2EEF9;--c-cdp3:#8465C4;
+  --c-code:#B57B45;--c-code2:#F8F1EA;--c-code3:#B57B45;
   --c-sys:#65645E;--c-sys2:#F1F0EC;--c-sys3:#65645E;--mark:#2E9E8F}
 [data-theme=dark]{--bg:#232625;--surface:#2B2E2D;--surface2:#323634;--ink:#EEEDE8;--ink2:#A8A7A0;--line:#3E4340;--track:#363A38;--ok:#3CAE9F;--warn:#E0954B;--bad:#DF6E88;
   --accent:#3CAE9F;--accent2:#263331;--f-soft:#263331;--accfg:#FFFFFF;--tile:#323634;--tile-hover:#3B403E;
@@ -24,6 +25,7 @@
   --c-adm:#359E8F;--c-adm2:#223431;--c-adm3:#359E8F;
   --c-mo00:#5D80A1;--c-mo002:#26303A;--c-mo003:#5D80A1;
   --c-cdp:#8B6FCF;--c-cdp2:#2E283B;--c-cdp3:#8B6FCF;
+  --c-code:#C98E55;--c-code2:#362D24;--c-code3:#C98E55;
   --c-sys:#8A8982;--c-sys2:#303230;--c-sys3:#8A8982;--mark:#3CAE9F}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
@@ -251,6 +253,12 @@ textarea{resize:vertical}
 .btn,.btn2,.small,.pillbtn,.linkbtn{box-shadow:none!important}
 .btn-soft{height:36px;padding:0 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-cdp) 26%,var(--line));background:var(--c-cdp2);color:var(--c-cdp);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:7px}
 .btn-soft:hover{filter:brightness(.96)}
+.code-flt{display:inline-flex;gap:6px;flex-wrap:wrap}
+.code-flt button{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink2);font-size:12.5px;font-weight:500}
+.code-flt button:hover{background:var(--f-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.code-flt button.on{background:var(--accent);color:var(--accfg);border-color:var(--accent);font-weight:600}
+tr.code-row{cursor:pointer}
+tr.code-row:hover td{background:var(--f-soft)}
 .cdp-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;max-width:680px}
 @media(max-width:760px){.cdp-cols{grid-template-columns:1fr}}
 .app .btn.hot:not(:disabled):hover,.app .btn2.hot:not(:disabled):hover,.app .small.hot:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));border-color:transparent}
@@ -410,6 +418,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       <button data-page="adm" style="--fc:var(--c-adm)"><svg class="i"><use href="#pen"/></svg>入院記錄</button>
       <button data-page="mo00" style="--fc:var(--c-mo00)"><svg class="i"><use href="#list"/></svg>住院醫師掛名</button>
       <button data-page="cdp" style="--fc:var(--c-cdp)"><svg class="i"><use href="#file"/></svg>作業填寫</button>
+      <button data-page="codes" style="--fc:var(--c-code)"><svg class="i"><use href="#search"/></svg>代碼查詢</button>
     </nav>
     <div class="grow"></div>
     <div class="navlabel" id="nl-sys">系統</div>
@@ -448,6 +457,10 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <button type="button" class="home-link" data-go="cdp" style="--fc:var(--c-cdp)">
             <span class="hic"><svg class="i"><use href="#file"/></svg></span>
             <span><b>作業填寫</b><small>職涯作業系統擴充功能與快速啟動</small></span>
+          </button>
+          <button type="button" class="home-link" data-go="codes" style="--fc:var(--c-code)">
+            <span class="hic"><svg class="i"><use href="#search"/></svg></span>
+            <span><b>院內代碼查詢</b><small>秒查全院檢查碼、處置碼與自費品項價格</small></span>
           </button>
         </div>
       </div>
@@ -621,6 +634,35 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
       </div>
     </section>
 
+    <!-- ── 院內代碼查詢 ── -->
+    <section class="page" data-page="codes" aria-labelledby="h-codes">
+      <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">直連 HIS Bridge 查詢全院檢查碼、處置碼、衛材與自費收費金額；點選任一列即可複製代碼</span></div>
+      <div class="glass card">
+        <div class="actbar" style="gap:10px">
+          <input type="text" id="codeQuery" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、耳鼻喉、鼻腔）" style="max-width:360px;height:36px" autocomplete="off">
+          <button class="btn hot" id="codeSearchBtn"><svg class="i"><use href="#search"/></svg>查詢</button>
+          <div class="code-flt" id="codeFilters" style="margin-left:auto">
+            <button type="button" class="on" data-cflt="all">全部</button>
+            <button type="button" data-cflt="selfpay">自費</button>
+            <button type="button" data-cflt="order">檢查處置</button>
+            <button type="button" data-cflt="material">衛材特材</button>
+            <button type="button" data-cflt="drug">藥品</button>
+          </div>
+        </div>
+        <div class="msg" id="codeMsg" style="margin-top:8px"></div>
+        <div class="sec">
+          <div class="label">查詢結果<span class="r num" id="codeStat"></span></div>
+          <div class="scroll" style="max-height:460px">
+            <table>
+              <thead><tr><th style="width:110px">代碼</th><th>品項名稱</th><th style="width:88px">類別</th><th style="width:64px">單位</th><th style="width:100px;text-align:right">自費金額</th></tr></thead>
+              <tbody id="codeRows"></tbody>
+            </table>
+            <div class="empty" id="codeEmpty">輸入代碼（如 54019）或關鍵字開始查詢。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ── 關於與更新 ── -->
     <section class="page" data-page="about" aria-labelledby="h-about">
       <div class="head"><h1 id="h-about">關於與更新</h1></div>
@@ -694,7 +736,7 @@ document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick =
 
 // ── 頁面切換 ──
 var page = 'home';
-var PAGE_COLOR = { home: 'adm', work: 'work', adm: 'adm', mo00: 'mo00', cdp: 'cdp', set: 'sys', about: 'sys' };
+var PAGE_COLOR = { home: 'adm', work: 'work', adm: 'adm', mo00: 'mo00', cdp: 'cdp', codes: 'code', set: 'sys', about: 'sys' };
 function applyPageColor() {
   var c = PAGE_COLOR[page] || 'work';
   [document.documentElement].forEach(function (el) {   // 懸浮視窗的顏色跟著它自己的模式（renderGuide）
@@ -707,6 +749,7 @@ function showPage(p) {
   main.querySelectorAll('.page').forEach(function (s) { s.classList.toggle('on', s.dataset.page === p); });
   if (p === 'adm' && !patient) refreshPatient();
   if (p === 'about') loadState();
+  if (p === 'codes') setTimeout(function () { if ($('#codeQuery')) $('#codeQuery').focus(); }, 60);
   updateSteps();
 }
 document.querySelectorAll('.nav button').forEach(function (b) { b.onclick = function () { showPage(b.dataset.page); }; });
@@ -1638,9 +1681,65 @@ function loadState() {
     if (first) { admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
   }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
 }
+// ── 院內代碼快速查詢 ──
+var codeFilter = 'all', codeTimer = null, codeSeq = 0;
+function runCodeQuery() {
+  var q = ($('#codeQuery').value || '').trim();
+  if (!q && codeFilter === 'all') {
+    $('#codeRows').innerHTML = '';
+    $('#codeEmpty').hidden = false;
+    $('#codeStat').textContent = '';
+    setMsg($('#codeMsg'), '');
+    return;
+  }
+  var seq = ++codeSeq;
+  setMsg($('#codeMsg'), '查詢中…');
+  var qs = 'q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(codeFilter) + '&limit=80';
+  api('GET', '/api/his/codes?' + qs).then(function (d) {
+    if (seq !== codeSeq) return;
+    var items = d.items || [];
+    $('#codeStat').textContent = '符合 ' + d.matched + ' 筆（顯示 ' + items.length + ' 筆 · 全院 ' + d.total + ' 筆 · ' + d.elapsedMs + ' ms）';
+    setMsg($('#codeMsg'), '');
+    $('#codeEmpty').hidden = items.length > 0;
+    if (!items.length) { $('#codeEmpty').textContent = '查無符合項目，請換個代碼或關鍵字。'; $('#codeRows').innerHTML = ''; return; }
+    $('#codeRows').innerHTML = items.map(function (it) {
+      var chip = it.selfPay
+        ? '<span class="chip" style="--c:var(--warn)">自費</span>'
+        : '<span class="chip" style="--c:var(--ink2)">' + esc(it.category || it.tc || '') + '</span>';
+      var price = it.price ? 'NT$ ' + Number(it.price).toLocaleString() : '—';
+      return '<tr class="code-row" data-cp="' + esc(it.code) + '" title="點擊複製代碼 ' + esc(it.code) + '">' +
+        '<td class="num" style="font-weight:700;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + esc(it.code) + '</td>' +
+        '<td>' + esc(it.name) + '</td>' +
+        '<td>' + chip + '</td>' +
+        '<td class="m">' + esc(it.unit || '') + '</td>' +
+        '<td class="num" style="text-align:right;white-space:nowrap;font-weight:' + (it.price ? '600' : '400') + '">' + price + '</td>' +
+      '</tr>';
+    }).join('');
+    $('#codeRows').querySelectorAll('tr[data-cp]').forEach(function (tr) {
+      tr.onclick = function () {
+        var c = tr.dataset.cp;
+        copyText(c).then(function () { setMsg($('#codeMsg'), '已複製代碼：' + c, 'ok'); });
+      };
+    });
+  }, function (e) {
+    if (seq !== codeSeq) return;
+    setMsg($('#codeMsg'), e.message, 'bad');
+  });
+}
+$('#codeQuery').oninput = function () { clearTimeout(codeTimer); codeTimer = setTimeout(runCodeQuery, 260); };
+$('#codeQuery').onkeydown = function (e) { if (e.key === 'Enter') { clearTimeout(codeTimer); runCodeQuery(); } };
+$('#codeSearchBtn').onclick = function () { clearTimeout(codeTimer); runCodeQuery(); };
+$('#codeFilters').querySelectorAll('[data-cflt]').forEach(function (b) {
+  b.onclick = function () {
+    codeFilter = b.dataset.cflt;
+    $('#codeFilters').querySelectorAll('[data-cflt]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    runCodeQuery();
+  };
+});
+
 function applyHashPage(h) {
-  if (['home', 'work', 'adm', 'mo00', 'cdp', 'about'].indexOf(h) < 0) return false;
-  if (h === 'mo00' || h === 'about' || h === 'home') setLayout('full');
+  if (['home', 'work', 'adm', 'mo00', 'cdp', 'codes', 'about'].indexOf(h) < 0) return false;
+  if (h === 'mo00' || h === 'about' || h === 'home' || h === 'codes') setLayout('full');
   else if (layout === 'compact') { guideFn = (h === 'work' ? 'ot' : h); renderGuide(); }
   showPage(h);
   return true;
