@@ -515,11 +515,91 @@ function Get-CurrentUser {
     return [ordered]@{ empNo = $empNo; name = $name; surname = $surname; dept = $dept; title = $title; source = $src }
 }
 
+# ── OCR 快速複製工具（OcrCopy.exe）管理 ──
+$OcrDir = Join-Path $Dir 'tools\ocr-copy'
+$OcrExe = Join-Path $OcrDir 'OcrCopy.exe'
+$OcrCfgIni = Join-Path $OcrDir 'config.ini'
+$OcrStateFile = Join-Path $Dir 'data\ocr-copy.json'
+function Get-OcrCopyTargets {
+    if (Test-Path $OcrCfgIni) {
+        try {
+            foreach ($line in [IO.File]::ReadAllLines($OcrCfgIni, [Text.Encoding]::UTF8)) {
+                if ($line -match '^\s*TargetProcesses\s*=\s*(.+)$') { return $Matches[1].Trim() }
+            }
+        } catch {}
+    }
+    return 'ORCLIENT'
+}
+function Get-OcrCopyRunning {
+    @(Get-Process -Name 'OcrCopy' -ErrorAction SilentlyContinue)
+}
+function Get-OcrCopyEnabledPref {
+    if (Test-Path $OcrStateFile) {
+        try { return [bool](([IO.File]::ReadAllText($OcrStateFile, [Text.Encoding]::UTF8) | ConvertFrom-Json).enabled) } catch {}
+    }
+    return $false
+}
+function Save-OcrCopyEnabledPref([bool]$Enable) {
+    $d = Split-Path -Parent $OcrStateFile
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null }
+    [IO.File]::WriteAllText($OcrStateFile, (ConvertTo-Json @{ enabled = $Enable } -Compress), $Utf8)
+}
+function Get-OcrCopyState {
+    $procs = Get-OcrCopyRunning
+    return [ordered]@{
+        available = (Test-Path $OcrExe)
+        enabled   = (Get-OcrCopyEnabledPref)
+        running   = ($procs.Count -gt 0)
+        pid       = $(if ($procs.Count -gt 0) { [int]$procs[0].Id } else { 0 })
+        targets   = (Get-OcrCopyTargets)
+    }
+}
+function Set-OcrCopyEnabled([bool]$Enable) {
+    Save-OcrCopyEnabledPref $Enable
+    if ($Enable) {
+        if (-not (Test-Path $OcrExe)) { throw "找不到 OCR 複製工具：$OcrExe" }
+        if ((Get-OcrCopyRunning).Count -eq 0) {
+            Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden
+            Start-Sleep -Milliseconds 350
+        }
+    } else {
+        foreach ($p in (Get-OcrCopyRunning)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    return (Get-OcrCopyState)
+}
+function Set-OcrCopyTargets([string]$Targets) {
+    $t = ($Targets -replace '\s+', '').Trim(',')
+    if (-not $t) { $t = 'ORCLIENT' }
+    if (Test-Path $OcrCfgIni) {
+        $raw = [IO.File]::ReadAllText($OcrCfgIni, [Text.Encoding]::UTF8)
+        if ($raw -match '(?m)^\s*TargetProcesses\s*=.*$') {
+            $raw = [regex]::Replace($raw, '(?m)^\s*TargetProcesses\s*=.*$', "TargetProcesses=$t")
+        } else {
+            $raw = "TargetProcesses=$t`r`n" + $raw
+        }
+        [IO.File]::WriteAllText($OcrCfgIni, $raw, $Utf8)
+    }
+    if ((Get-OcrCopyRunning).Count -gt 0) {
+        foreach ($p in (Get-OcrCopyRunning)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 250
+        if (Test-Path $OcrExe) { Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden; Start-Sleep -Milliseconds 300 }
+    }
+    return (Get-OcrCopyState)
+}
+# 若先前已啟用 OCR 複製，隨童童醫師助手自動背景啟動
+if ((Get-OcrCopyEnabledPref) -and (Test-Path $OcrExe) -and ((Get-OcrCopyRunning).Count -eq 0)) {
+    try { Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden } catch {}
+}
+
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
                                user = (Get-CurrentUser)
+                               ocr = (Get-OcrCopyState)
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
@@ -714,6 +794,14 @@ function Invoke-Api($Ctx, [string]$Route) {
             }
             return (Get-VersionInfo)
         }
+        'POST /api/ocr/toggle' {
+            $on = [bool](Read-Body $Ctx).on
+            return (Set-OcrCopyEnabled $on)
+        }
+        'POST /api/ocr/config' {
+            $b = Read-Body $Ctx
+            return (Set-OcrCopyTargets ([string]$b.targets))
+        }
     }
     $null
 }
@@ -859,6 +947,16 @@ try {
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
                 if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes($IndexFile)) 'text/html; charset=utf-8'; continue
+            }
+            if ($path -eq '/favicon.ico' -and $req.HttpMethod -eq 'GET') {
+                $ic = Join-Path $Dir 'app.ico'
+                if (Test-Path $ic) { Send $ctx 200 ([IO.File]::ReadAllBytes($ic)) 'image/x-icon' } else { Send $ctx 404 '' 'text/plain' }
+                continue
+            }
+            if (($path -eq '/icon-128.png' -or $path -eq '/icon-256.png') -and $req.HttpMethod -eq 'GET') {
+                $png = Join-Path $Dir ("web\" + $path.TrimStart('/'))
+                if (Test-Path $png) { Send $ctx 200 ([IO.File]::ReadAllBytes($png)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
+                continue
             }
             if ($path -eq '/install.html' -and $req.HttpMethod -eq 'GET') {
                 if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請從童童醫師助手開啟。' 'text/plain; charset=utf-8'; continue }
