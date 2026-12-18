@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F6F5F2">
 <title>童童醫師助手</title>
-<link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png">
-<link rel="icon" type="image/png" sizes="128x128" href="/icon-128.png">
-<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png?v=331">
+<link rel="icon" type="image/png" sizes="128x128" href="/icon-128.png?v=331">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -691,7 +690,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="row">
             <div class="t">
               <b>啟用 OCR 表格快速複製<span class="chip" id="ocrChip" style="--c:var(--ink2);margin-left:8px">未啟動</span></b>
-              <small>專為手術系統（ORCLIENT）唯讀表格設計，純本機點陣辨識 &lt; 3 ms；開啟後會隨童童醫師助手自動背景啟動</small>
+              <small>專為手術系統（ORCLIENT）與住院醫囑系統（MOCLIENT）唯讀表格設計，純本機點陣辨識 &lt; 3 ms；開啟後會隨童童醫師助手自動背景啟動</small>
             </div>
             <button class="switch" id="ocrToggle" role="switch" aria-checked="false" aria-label="啟用 OCR 複製"></button>
           </div>
@@ -707,7 +706,7 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
           <div class="sec">
             <div class="label">目標程式（config.ini）</div>
             <div class="actbar" style="gap:8px">
-              <input type="text" id="ocrTargets" placeholder="ORCLIENT（多個程式以逗號分隔，如 ORCLIENT,MOCLIENT）" style="max-width:360px;height:36px">
+              <input type="text" id="ocrTargets" placeholder="ORCLIENT,MOCLIENT（多個程式以逗號分隔）" style="max-width:360px;height:36px">
               <button class="btn2" id="ocrSaveTargets"><svg class="i"><use href="#save"/></svg>套用</button>
             </div>
             <div class="hint">修改後若 OCR 複製正在執行，會自動重啟套用新設定。</div>
@@ -1476,8 +1475,8 @@ $('#setForm').onsubmit = function (e) {
 
 // ── 關於與更新 ──
 function renderVersion(v) {
-  $('#verLabel').textContent = v.label;
-  document.getElementById('foot').textContent = '童童醫師助手 v' + v.app + (v.sha ? '（' + v.sha.slice(0, 7) + '）' : '') + ' · 本機執行，資料不上傳';
+  $('#verLabel').textContent = 'v' + v.app;
+  document.getElementById('foot').textContent = '童童醫師助手 v' + v.app + ' · 本機執行，資料不上傳';
   $('#updRollback').disabled = !v.canRollback;
   $('#updAuto').setAttribute('aria-checked', String(v.auto));
   $('#updLog').textContent = v.log || '尚無更新紀錄。';
@@ -1510,7 +1509,12 @@ function runUpdate(path, text) {
   var old = S.version.sha; updBusy(true, text);
   api('POST', path).then(function (v) {
     S.version = v; renderVersion(v); updBusy(false);
-    setMsg($('#updMsg'), v.sha !== old ? '完成。請關閉此視窗，再從捷徑重新開啟即為新版。' : '已執行，但版本未變更，請查看下方更新紀錄', v.sha !== old ? 'ok' : 'warn');
+    if (v.restarted) {
+      setMsg($('#updMsg'), '已更新至 v' + v.app + '，正在自動重新啟動…', 'ok');
+      setTimeout(function () { window.close(); }, 900);
+    } else {
+      setMsg($('#updMsg'), v.sha !== old ? '已更新至 v' + v.app : '已執行，但版本未變更，請查看下方更新紀錄', v.sha !== old ? 'ok' : 'warn');
+    }
   }, function (e) { updBusy(false); setMsg($('#updMsg'), e.message, 'bad'); });
 }
 $('#updApply').onclick = function () { runUpdate('/api/update/apply', '更新中…'); };

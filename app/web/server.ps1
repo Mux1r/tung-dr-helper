@@ -283,11 +283,13 @@ function Set-SettingsFrom($B) {
 
 # ── 關於與更新（呼叫 update.ps1，同桌面版） ──
 function Get-VersionInfo {
+    $curVer = try { ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value } catch { $AppVersion }
+    if (-not $curVer) { $curVer = $AppVersion }
     $v = @(Get-Content (Join-Path $UpdDir 'version.txt') -Encoding UTF8 -ErrorAction SilentlyContinue)
     $sha = if ($v) { "$($v[0])".Trim() } else { '' }
     $log = Join-Path $UpdDir 'update.log'
     [ordered]@{
-        app = $AppVersion; sha = $sha; label = $(if (-not $v) { "v$AppVersion（還沒透過更新功能裝過）" } elseif ($v.Count -ge 2 -and $v[1]) { "v$AppVersion · $($v[1])（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" } else { "v$AppVersion（$($sha.Substring(0, [Math]::Min(7, $sha.Length)))）" })
+        app = $curVer; sha = $sha; label = "v$curVer"
         canRollback = (Test-Path (Join-Path $UpdDir 'backup')) -and (Test-Path (Join-Path $UpdDir 'backup-version.txt'))
         auto = [bool](Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue)
         log = $(if (Test-Path $log) { (Get-Content $log -Encoding UTF8 -Tail 30) -join "`n" } else { '' })
@@ -528,7 +530,7 @@ function Get-OcrCopyTargets {
             }
         } catch {}
     }
-    return 'ORCLIENT'
+    return 'ORCLIENT,MOCLIENT'
 }
 function Get-OcrCopyRunning {
     @(Get-Process -Name 'OcrCopy' -ErrorAction SilentlyContinue)
@@ -572,7 +574,7 @@ function Set-OcrCopyEnabled([bool]$Enable) {
 }
 function Set-OcrCopyTargets([string]$Targets) {
     $t = ($Targets -replace '\s+', '').Trim(',')
-    if (-not $t) { $t = 'ORCLIENT' }
+    if (-not $t) { $t = 'ORCLIENT,MOCLIENT' }
     if (Test-Path $OcrCfgIni) {
         $raw = [IO.File]::ReadAllText($OcrCfgIni, [Text.Encoding]::UTF8)
         if ($raw -match '(?m)^\s*TargetProcesses\s*=.*$') {
@@ -780,8 +782,28 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
         'GET /api/update/peek' { return (Get-UpdatePeek) }
-        'POST /api/update/apply' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }; Invoke-Update '-Apply'; return (Get-VersionInfo) }
-        'POST /api/update/rollback' { if (Test-TaskRunning) { throw '有工作在執行，請等它結束再還原' }; Invoke-Update '-Rollback'; return (Get-VersionInfo) }
+        'POST /api/update/apply' {
+            if (Test-TaskRunning) { throw '有工作在執行，請等它結束再更新' }
+            $oldSha = (Get-VersionInfo).sha
+            Invoke-Update '-Apply'
+            $info = Get-VersionInfo
+            if ($info.sha -and $info.sha -ne $oldSha) {
+                $script:RestartRequested = $true
+                $info['restarted'] = $true
+            }
+            return $info
+        }
+        'POST /api/update/rollback' {
+            if (Test-TaskRunning) { throw '有工作在執行，請等它結束再還原' }
+            $oldSha = (Get-VersionInfo).sha
+            Invoke-Update '-Rollback'
+            $info = Get-VersionInfo
+            if ($info.sha -and $info.sha -ne $oldSha) {
+                $script:RestartRequested = $true
+                $info['restarted'] = $true
+            }
+            return $info
+        }
         'POST /api/update/auto' {
             $on = [bool](Read-Body $Ctx).on
             if ($on) {
@@ -858,7 +880,7 @@ if (-not $NoBrowser) {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
         $ni = New-Object System.Windows.Forms.NotifyIcon
         $ni.Text = '童童醫師助手（點一下開啟）'
-        if (Test-Path $TrayState.IconPath) { $ni.Icon = New-Object System.Drawing.Icon $TrayState.IconPath }
+        if (Test-Path $TrayState.IconPath) { $ni.Icon = New-Object System.Drawing.Icon($TrayState.IconPath, [System.Windows.Forms.SystemInformation]::SmallIconSize) }
         else { $ni.Icon = [System.Drawing.SystemIcons]::Application }
 
         $menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -913,9 +935,10 @@ function Write-ServerLog([string]$Msg) { try { [IO.File]::AppendAllText($ServerL
 Write-ServerLog "啟動（PID $PID，port $Port，TrayOnly=$TrayOnly）"
 
 # 常駐狀態欄模式：視窗關掉不會結束伺服器，點擊系統匣圖示隨時秒開；僅在點「結束童童醫師助手」或 -NoBrowser 逾時時結束
-$started = Get-Date; $lastSeen = $null; $byeAt = $null
+$started = Get-Date; $lastSeen = $null; $byeAt = $null; $script:RestartRequested = $false
 try {
     while ($true) {
+        if ($script:RestartRequested -and -not (Test-TaskRunning)) { Write-ServerLog '更新完成，準備自動重啟'; return }
         $wait = $listener.GetContextAsync()
         while (-not $wait.Wait(350)) {
             if ($script:TrayState) {
@@ -992,4 +1015,8 @@ try {
     Remove-Item $ActiveFile -Force -ErrorAction SilentlyContinue
     Remove-Item $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
     try { $TrayMutex.ReleaseMutex(); $TrayMutex.Dispose() } catch {}
+    if ($script:RestartRequested) {
+        $vbs = Join-Path $Dir 'tray-launch.vbs'
+        if (Test-Path $vbs) { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbs`"" -WindowStyle Hidden }
+    }
 }
