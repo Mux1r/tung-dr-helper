@@ -1,0 +1,2926 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using ComTypes = System.Runtime.InteropServices.ComTypes;
+
+namespace OrClientTool
+{
+    public static class MoClient
+    {
+        public static readonly Guid MOQRY_CLSID = new Guid("B88C70AA-4BEB-49EC-81A8-DF6E976425D9"); // moserver.rdmMoQry
+        public static readonly Guid MORPT_CLSID = new Guid("E4B262C0-9807-4DCE-B851-846BB8721153"); // MOQRYSRV.asRpt
+        public static readonly Guid NPQRY_CLSID = new Guid("44BD62F9-8D11-48D6-AEE1-541E230A970F"); // npserver (TPR/SD/B/E/Npfr)
+        public static readonly Guid NPSVR_CLSID = new Guid("BB141327-3F01-4EB8-84BD-ABB5433AD5AF"); // npserver (SpO2)
+        public static readonly Guid OSQRY_CLSID = new Guid("6F83D55F-749F-4CC7-B9D7-63AEFE2BA86B"); // OSSERVER.rdmQry (OS21 OPD/ER)
+        public const string DefaultMoServer = "wctapt8.sltung.com.tw";
+        private static string _cachedNpServer = "";
+        private static readonly object _npLock = new object();
+        private static string _cachedOsServer = "";
+        private static readonly object _osLock = new object();
+
+        [DllImport("oleaut32.dll")]
+        private static extern int VariantClear(IntPtr pvarg);
+
+        private static int VarSize { get { return IntPtr.Size == 8 ? 24 : 16; } }
+
+        private static void ZeroMem(IntPtr ptr, int len)
+        {
+            for (int i = 0; i < len; i++) Marshal.WriteByte(ptr, i, 0);
+        }
+
+        private static string NormalizeMoHost(string raw)
+        {
+            string s = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(s)) return "";
+            if (s.IndexOf('.') < 0) s += ".sltung.com.tw";
+            return s;
+        }
+
+        private static bool IsPort135Open(string host, int timeoutMs)
+        {
+            try
+            {
+                using (var tc = new System.Net.Sockets.TcpClient())
+                {
+                    var ar = tc.BeginConnect(host, 135, null, null);
+                    bool ok = ar.AsyncWaitHandle.WaitOne(timeoutMs, false) && tc.Connected;
+                    return ok;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool ProbeMoServer(string srv, int timeoutMs)
+        {
+            if (!IsPort135Open(srv, 800)) return false;
+            bool ok = false;
+            var done = new System.Threading.ManualResetEvent(false);
+            var th = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    Type t = Type.GetTypeFromCLSID(MOQRY_CLSID, srv, true);
+                    object raw = Activator.CreateInstance(t);
+                    Marshal.ReleaseComObject(raw);
+                    ok = true;
+                }
+                catch { }
+                finally { try { done.Set(); } catch { } }
+            });
+            th.IsBackground = true;
+            th.SetApartmentState(System.Threading.ApartmentState.MTA);
+            th.Start();
+            done.WaitOne(timeoutMs);
+            return ok;
+        }
+
+        private static readonly object _moLock = new object();
+        private static string _cachedMoServer = "";
+
+        public static string FindWorkingMoServer(string preferred, string excludeHost = "")
+        {
+            if (string.IsNullOrWhiteSpace(preferred))
+            {
+                lock (_moLock)
+                {
+                    if (!string.IsNullOrEmpty(_cachedMoServer) && !string.Equals(_cachedMoServer, excludeHost, StringComparison.OrdinalIgnoreCase))
+                        return _cachedMoServer;
+                }
+            }
+            var candidates = new List<string>();
+            Action<string> addHost = (h) =>
+            {
+                string n = NormalizeMoHost(h);
+                if (!string.IsNullOrEmpty(n) && !string.Equals(n, excludeHost, StringComparison.OrdinalIgnoreCase) && !candidates.Contains(n))
+                    candidates.Add(n);
+            };
+
+            addHost(preferred);
+            // Primary source: hospital MO server cluster list (O:\runtime\EXE\Mosrv.LST)
+            string moLstPath = @"O:\runtime\EXE\Mosrv.LST";
+            if (File.Exists(moLstPath))
+            {
+                foreach (var line in File.ReadAllLines(moLstPath))
+                {
+                    var s = line.Trim();
+                    if (string.IsNullOrEmpty(s) || s.StartsWith(";") || s.StartsWith("#") || s.StartsWith("[")) continue;
+                    addHost(s.Split(new[] { ' ', '\t', ',', '=' }, StringSplitOptions.RemoveEmptyEntries)[0]);
+                }
+            }
+            foreach (var fallback in new[] { "wctapt8.sltung.com.tw", "wctapt5.sltung.com.tw", "wctapg5.sltung.com.tw", "wctapp9.sltung.com.tw", "wctapd2.sltung.com.tw" })
+                addHost(fallback);
+
+            foreach (var srv in candidates)
+            {
+                if (ProbeMoServer(srv, 4500))
+                {
+                    lock (_moLock) { _cachedMoServer = srv; }
+                    return srv;
+                }
+            }
+            throw new Exception("無法連線至任何 MO 後端伺服器 (" + string.Join(", ", candidates) + ")");
+        }
+
+        public static string FindWorkingNpServer(string excludeHost = "")
+        {
+            lock (_npLock)
+            {
+                if (!string.IsNullOrEmpty(_cachedNpServer) && !string.Equals(_cachedNpServer, excludeHost, StringComparison.OrdinalIgnoreCase))
+                    return _cachedNpServer;
+            }
+            foreach (var srv in new[] {
+                "wctapa8.sltung.com.tw", "wctapc9.sltung.com.tw", "wctapd4.sltung.com.tw",
+                "wctapd8.sltung.com.tw", "wctapf8.sltung.com.tw", "wctapg5.sltung.com.tw", "wctapv9.sltung.com.tw"
+            })
+            {
+                if (string.Equals(srv, excludeHost, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!IsPort135Open(srv, 700)) continue;
+                bool ok = false;
+                var done = new System.Threading.ManualResetEvent(false);
+                var th = new System.Threading.Thread(() =>
+                {
+                    try
+                    {
+                        Type t = Type.GetTypeFromCLSID(NPQRY_CLSID, srv, true);
+                        object raw = Activator.CreateInstance(t);
+                        Marshal.ReleaseComObject(raw);
+                        ok = true;
+                    }
+                    catch { }
+                    finally { try { done.Set(); } catch { } }
+                });
+                th.IsBackground = true;
+                th.SetApartmentState(System.Threading.ApartmentState.MTA);
+                th.Start();
+                done.WaitOne(3500);
+                if (ok)
+                {
+                    lock (_npLock) { _cachedNpServer = srv; }
+                    return srv;
+                }
+            }
+            return "";
+        }
+
+        private static string FormatNpTime(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            raw = raw.Trim();
+            // e.g. 20261216T07:44:00000 -> 2026-12-16 07:44
+            if (raw.Length >= 14 && raw[8] == 'T')
+                return raw.Substring(0, 4) + "-" + raw.Substring(4, 2) + "-" + raw.Substring(6, 2) + " " + raw.Substring(9, 5);
+            if (raw.Length >= 16)
+                return raw.Substring(0, 16).Replace('/', '-');
+            return raw;
+        }
+
+        private static string TrimDecimal(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            double v;
+            if (double.TryParse(raw.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out v))
+                return v.ToString("0.##", CultureInfo.InvariantCulture);
+            return raw.Trim();
+        }
+
+        public static Dictionary<string, object> QueryNursingVitalsAndDrain(int chart, int vsn)
+        {
+            var res = new Dictionary<string, object>();
+            if (chart <= 0 || vsn <= 0) return res;
+
+            string npSrv = FindWorkingNpServer();
+            if (string.IsNullOrEmpty(npSrv)) return res;
+
+            DateTime d1 = DateTime.Today.AddDays(-13);
+            DateTime d2 = DateTime.Today.AddDays(1);
+            string s1 = d1.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture);
+            string s2 = d2.ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture);
+
+            // Per-day map: YYYY-MM-DD -> daily vitals / drain / I&O
+            var byDate = new Dictionary<string, Dictionary<string, object>>();
+            var dayLatestTprTim = new Dictionary<string, string>();
+            var dayLatestBpTim = new Dictionary<string, string>();
+            var dayLatestSpTim = new Dictionary<string, string>();
+            var dayLatestStTim = new Dictionary<string, string>();
+            var dayMaxTemp = new Dictionary<string, double>();
+            Func<string, Dictionary<string, object>> getDay = (day) =>
+            {
+                Dictionary<string, object> dObj;
+                if (!byDate.TryGetValue(day, out dObj))
+                {
+                    dObj = new Dictionary<string, object>();
+                    byDate[day] = dObj;
+                }
+                return dObj;
+            };
+
+            // 1. TPR (Temperature, HeartRate, Respiration)
+            try
+            {
+                object[] pTpr = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "frm", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "eer_tim1", d1, 9, 1, 0, 0, 0 },
+                    new object[] { "eer_tim2", d2, 9, 1, 0, 0, 0 }
+                };
+                var tTpr = GetTable(npSrv, NPQRY_CLSID, "dspEheerTPR", pTpr, 7);
+                string latestTim = "";
+                double maxTemp24h = 0;
+                DateTime cutoff24h = DateTime.Now.AddHours(-24);
+                foreach (var r in tTpr.Rows)
+                {
+                    string tim = FormatNpTime(Get(r, "eer_tim"));
+                    if (tim.Length < 10) continue;
+                    string day = tim.Substring(0, 10);
+                    string hhmm = tim.Length >= 16 ? tim.Substring(11, 5) : "";
+                    string tempStr = TrimDecimal(Get(r, "temperature"));
+                    string hrStr = TrimDecimal(Get(r, "heartrate"));
+                    string rrStr = TrimDecimal(Get(r, "respirator"));
+                    double tVal;
+                    DateTime dt;
+                    if (double.TryParse(tempStr, NumberStyles.Any, CultureInfo.InvariantCulture, out tVal) && tVal > 30 && tVal < 45)
+                    {
+                        if (!dayMaxTemp.ContainsKey(day) || tVal > dayMaxTemp[day]) dayMaxTemp[day] = tVal;
+                        if (DateTime.TryParseExact(tim, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt) && dt >= cutoff24h)
+                        {
+                            if (tVal > maxTemp24h) maxTemp24h = tVal;
+                        }
+                    }
+                    string prevDayTim = dayLatestTprTim.ContainsKey(day) ? dayLatestTprTim[day] : "";
+                    if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
+                    {
+                        dayLatestTprTim[day] = tim;
+                        var dObj = getDay(day);
+                        if (!string.IsNullOrEmpty(tempStr) && tempStr != "0") dObj["bt"] = tempStr;
+                        if (!string.IsNullOrEmpty(hrStr) && hrStr != "0") dObj["hr"] = hrStr;
+                        if (!string.IsNullOrEmpty(rrStr) && rrStr != "0") dObj["rr"] = rrStr;
+                        if (!string.IsNullOrEmpty(hhmm)) dObj["vitalTime"] = hhmm;
+                    }
+                    if (string.Compare(tim, latestTim, StringComparison.Ordinal) >= 0)
+                    {
+                        latestTim = tim;
+                        if (!string.IsNullOrEmpty(tempStr) && tempStr != "0") res["bt"] = tempStr;
+                        if (!string.IsNullOrEmpty(hrStr) && hrStr != "0") res["hr"] = hrStr;
+                        if (!string.IsNullOrEmpty(rrStr) && rrStr != "0") res["rr"] = rrStr;
+                        res["vitalTime"] = tim;
+                    }
+                }
+                foreach (var kv in dayMaxTemp)
+                {
+                    if (kv.Value >= 37.5) getDay(kv.Key)["btMax"] = kv.Value.ToString("0.0", CultureInfo.InvariantCulture);
+                }
+                if (maxTemp24h >= 37.5) res["btMax24h"] = maxTemp24h.ToString("0.0", CultureInfo.InvariantCulture);
+            }
+            catch { }
+
+            // 2. BP (Systolic / Diastolic)
+            try
+            {
+                object[] pSd = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "frm", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "eer_tim1", d1, 9, 1, 0, 0, 0 },
+                    new object[] { "eer_tim2", d2, 9, 1, 0, 0, 0 }
+                };
+                var tSd = GetTable(npSrv, NPQRY_CLSID, "dspEheerSD", pSd, 7);
+                string latestBpTim = "";
+                foreach (var r in tSd.Rows)
+                {
+                    string tim = FormatNpTime(Get(r, "eer_tim"));
+                    if (tim.Length < 10) continue;
+                    string day = tim.Substring(0, 10);
+                    string hhmm = tim.Length >= 16 ? tim.Substring(11, 5) : "";
+                    string sbp = TrimDecimal(Get(r, "systolic"));
+                    string dbp = TrimDecimal(Get(r, "diastolic"));
+                    if (string.IsNullOrEmpty(sbp) || sbp == "0") continue;
+
+                    string prevDayTim = dayLatestBpTim.ContainsKey(day) ? dayLatestBpTim[day] : "";
+                    if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
+                    {
+                        dayLatestBpTim[day] = tim;
+                        var dObj = getDay(day);
+                        dObj["sbp"] = sbp;
+                        if (!string.IsNullOrEmpty(dbp) && dbp != "0") dObj["dbp"] = dbp;
+                        if (!dObj.ContainsKey("vitalTime") && !string.IsNullOrEmpty(hhmm)) dObj["vitalTime"] = hhmm;
+                    }
+                    if (string.Compare(tim, latestBpTim, StringComparison.Ordinal) >= 0)
+                    {
+                        latestBpTim = tim;
+                        res["sbp"] = sbp;
+                        if (!string.IsNullOrEmpty(dbp) && dbp != "0") res["dbp"] = dbp;
+                        if (!res.ContainsKey("vitalTime") || string.Compare(tim, (res["vitalTime"] ?? "").ToString(), StringComparison.Ordinal) > 0)
+                            res["vitalTime"] = tim;
+                    }
+                }
+            }
+            catch { }
+
+            // 3. SpO2 & O2 device
+            try
+            {
+                object[] pSp = new object[]
+                {
+                    new object[] { "vsn", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "rec_tim1", s1, 1, 1, 0, 0, 0 },
+                    new object[] { "rec_tim2", s2, 1, 1, 0, 0, 0 }
+                };
+                var tSp = GetTable(npSrv, NPSVR_CLSID, "dspNpsvrByVsn", pSp, 7);
+                string latestSpTim = "";
+                foreach (var r in tSp.Rows)
+                {
+                    string itm = Get(r, "itm_nam");
+                    if (itm.IndexOf("SpO2", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string tim = FormatNpTime(Get(r, "rec_tim"));
+                    if (tim.Length < 10) continue;
+                    string day = tim.Substring(0, 10);
+                    string val = TrimDecimal(Get(r, "val"));
+                    if (string.IsNullOrEmpty(val)) continue;
+                    string o2 = Get(r, "lng_dsc").Trim();
+
+                    string prevDayTim = dayLatestSpTim.ContainsKey(day) ? dayLatestSpTim[day] : "";
+                    if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
+                    {
+                        dayLatestSpTim[day] = tim;
+                        var dObj = getDay(day);
+                        dObj["spo2"] = val;
+                        if (!string.IsNullOrEmpty(o2)) dObj["o2Device"] = o2;
+                    }
+                    if (string.Compare(tim, latestSpTim, StringComparison.Ordinal) >= 0)
+                    {
+                        latestSpTim = tim;
+                        res["spo2"] = val;
+                        if (!string.IsNullOrEmpty(o2)) res["o2Device"] = o2;
+                    }
+                }
+            }
+            catch { }
+
+            // 4. Stool (dspEheerB) & Pain (dspEheerE)
+            try
+            {
+                object[] pB = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "frm", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "eer_tim1", d1, 9, 1, 0, 0, 0 },
+                    new object[] { "eer_tim2", d2, 9, 1, 0, 0, 0 }
+                };
+                var tB = GetTable(npSrv, NPQRY_CLSID, "dspEheerB", pB, 7);
+                string latestSTim = "";
+                foreach (var r in tB.Rows)
+                {
+                    string tim = FormatNpTime(Get(r, "eer_tim"));
+                    if (tim.Length < 10) continue;
+                    string day = tim.Substring(0, 10);
+                    string st = TrimDecimal(Get(r, "stool"));
+                    if (string.IsNullOrEmpty(st) || st == "0") continue;
+
+                    string prevDayTim = dayLatestStTim.ContainsKey(day) ? dayLatestStTim[day] : "";
+                    if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
+                    {
+                        dayLatestStTim[day] = tim;
+                        getDay(day)["stool"] = st;
+                    }
+                    if (string.Compare(tim, latestSTim, StringComparison.Ordinal) >= 0)
+                    {
+                        latestSTim = tim;
+                        res["stool"] = st;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object[] pE = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "frm", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "eer_tim1", d1, 9, 1, 0, 0, 0 },
+                    new object[] { "eer_tim2", d2, 9, 1, 0, 0, 0 }
+                };
+                var tE = GetTable(npSrv, NPQRY_CLSID, "dspEheerE", pE, 7);
+                foreach (var r in tE.Rows)
+                {
+                    if (Get(r, "sys") != "E") continue;
+                    string pv = TrimDecimal(Get(r, "pain"));
+                    double pNum;
+                    if (double.TryParse(pv, NumberStyles.Any, CultureInfo.InvariantCulture, out pNum) && pNum >= 0 && pNum <= 10)
+                    {
+                        if (!res.ContainsKey("pain")) res["pain"] = pv;
+                        string tim = FormatNpTime(Get(r, "eer_tim"));
+                        if (tim.Length >= 10)
+                        {
+                            string day = tim.Substring(0, 10);
+                            if (!getDay(day).ContainsKey("pain")) getDay(day)["pain"] = pv;
+                        }
+                        else
+                        {
+                            string todayKey = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            if (!getDay(todayKey).ContainsKey("pain")) getDay(todayKey)["pain"] = pv;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // 5. Fluid / Drain / I/O (dspNpfr)
+            try
+            {
+                object[] pFr = new object[]
+                {
+                    new object[] { "rec_tim1", s1, 1, 1, 0, 0, 0 },
+                    new object[] { "rec_tim2", s2, 1, 1, 0, 0, 0 },
+                    new object[] { "vsn", vsn, 3, 1, 0, 0, 0 }
+                };
+                var tFr = GetTable(npSrv, NPQRY_CLSID, "dspNpfr", pFr, 7);
+                var drainByDate = new Dictionary<string, List<Dictionary<string, object>>>();
+                var drainSumByDate = new Dictionary<string, double>();
+                var urineByDate = new Dictionary<string, double>();
+                var intakeByDate = new Dictionary<string, double>();
+
+                foreach (var r in tFr.Rows)
+                {
+                    string tim = FormatNpTime(Get(r, "rec_tim"));
+                    if (tim.Length < 10) continue;
+                    string day = tim.Substring(0, 10);
+                    string hhmm = tim.Length >= 16 ? tim.Substring(11, 5) : "";
+                    string cls = Get(r, "cls_typ");
+                    string cls1 = Get(r, "cls_typ1");
+                    double qty;
+                    if (!double.TryParse(Get(r, "qty"), NumberStyles.Any, CultureInfo.InvariantCulture, out qty) || qty <= 0) continue;
+
+                    if (cls == "O3")
+                    {
+                        if (!drainByDate.ContainsKey(day)) drainByDate[day] = new List<Dictionary<string, object>>();
+                        drainByDate[day].Add(new Dictionary<string, object> { { "time", hhmm }, { "ml", Math.Round(qty, 1) } });
+                        drainSumByDate[day] = (drainSumByDate.ContainsKey(day) ? drainSumByDate[day] : 0) + qty;
+                    }
+                    else if (cls == "O1")
+                    {
+                        urineByDate[day] = (urineByDate.ContainsKey(day) ? urineByDate[day] : 0) + qty;
+                    }
+                    else if (cls1 == "I")
+                    {
+                        intakeByDate[day] = (intakeByDate.ContainsKey(day) ? intakeByDate[day] : 0) + qty;
+                    }
+                }
+
+                if (drainSumByDate.Count > 0)
+                {
+                    var drainDays = new List<string>(drainSumByDate.Keys);
+                    drainDays.Sort((a, b) => string.Compare(b, a, StringComparison.Ordinal));
+                    var drainList = new List<Dictionary<string, object>>();
+                    foreach (var dy in drainDays)
+                    {
+                        var entries = drainByDate[dy];
+                        entries.Sort((a, b) => string.Compare((a["time"] ?? "").ToString(), (b["time"] ?? "").ToString(), StringComparison.Ordinal));
+                        var dObj = getDay(dy);
+                        dObj["drainTotalMl"] = Math.Round(drainSumByDate[dy], 1);
+                        dObj["drainEntries"] = entries;
+                        if (drainList.Count < 3)
+                        {
+                            drainList.Add(new Dictionary<string, object>
+                            {
+                                { "date", dy },
+                                { "totalMl", Math.Round(drainSumByDate[dy], 1) },
+                                { "entries", entries }
+                            });
+                        }
+                    }
+                    res["drains"] = drainList;
+                }
+
+                foreach (var kv in urineByDate)
+                    getDay(kv.Key)["urineMl"] = Math.Round(kv.Value, 1);
+                foreach (var kv in intakeByDate)
+                    getDay(kv.Key)["intakeMl"] = Math.Round(kv.Value, 1);
+
+                // Latest day's Urine & Intake if non-zero
+                if (urineByDate.Count > 0)
+                {
+                    var uDays = new List<string>(urineByDate.Keys);
+                    uDays.Sort((a, b) => string.Compare(b, a, StringComparison.Ordinal));
+                    res["urineDate"] = uDays[0];
+                    res["urineMl"] = Math.Round(urineByDate[uDays[0]], 1);
+                }
+                if (intakeByDate.Count > 0)
+                {
+                    var iDays = new List<string>(intakeByDate.Keys);
+                    iDays.Sort((a, b) => string.Compare(b, a, StringComparison.Ordinal));
+                    res["intakeDate"] = iDays[0];
+                    res["intakeMl"] = Math.Round(intakeByDate[iDays[0]], 1);
+                }
+            }
+            catch { }
+
+            if (byDate.Count > 0) res["byDate"] = byDate;
+
+            return res;
+        }
+
+        public static MidasTable GetTable(string server, Guid clsid, string provider, object paramsObj, int options)
+        {
+            return GetTableCore(server, clsid, provider, "", paramsObj, options);
+        }
+
+        public static MidasTable GetTableWithSql(string server, Guid clsid, string provider, string commandText, int options)
+        {
+            return GetTableCore(server, clsid, provider, commandText ?? "", null, options);
+        }
+
+        private static void InvalidateServerCache(Guid clsid, string failedServer)
+        {
+            if (clsid == MORPT_CLSID)
+            {
+                lock (_rptLock) { if (string.Equals(_cachedRptServer, failedServer, StringComparison.OrdinalIgnoreCase)) _cachedRptServer = ""; }
+            }
+            else if (clsid == NPQRY_CLSID || clsid == NPSVR_CLSID)
+            {
+                lock (_npLock) { if (string.Equals(_cachedNpServer, failedServer, StringComparison.OrdinalIgnoreCase)) _cachedNpServer = ""; }
+            }
+            else if (clsid == OSQRY_CLSID)
+            {
+                lock (_osLock) { if (string.Equals(_cachedOsServer, failedServer, StringComparison.OrdinalIgnoreCase)) _cachedOsServer = ""; }
+            }
+            else if (clsid == MOQRY_CLSID)
+            {
+                lock (_moLock) { if (string.Equals(_cachedMoServer, failedServer, StringComparison.OrdinalIgnoreCase)) _cachedMoServer = ""; }
+            }
+        }
+
+        private static string ReResolveServer(Guid clsid, string failedServer)
+        {
+            InvalidateServerCache(clsid, failedServer);
+            if (clsid == MORPT_CLSID) return FindWorkingRptServer("", failedServer);
+            if (clsid == NPQRY_CLSID || clsid == NPSVR_CLSID) return FindWorkingNpServer(failedServer);
+            if (clsid == OSQRY_CLSID) return FindWorkingOsServer(failedServer);
+            if (clsid == MOQRY_CLSID) return FindWorkingMoServer("", failedServer);
+            return failedServer;
+        }
+
+        private static T RunDcomWithTimeout<T>(Func<T> action, int timeoutMs, string server)
+        {
+            T result = default(T);
+            Exception captured = null;
+            bool completed = false;
+            var done = new System.Threading.ManualResetEvent(false);
+            int owners = 2;
+            var th = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    result = action();
+                    completed = true;
+                }
+                catch (Exception ex)
+                {
+                    captured = ex;
+                }
+                finally
+                {
+                    try { done.Set(); } catch { }
+                    if (System.Threading.Interlocked.Decrement(ref owners) == 0) done.Dispose();
+                }
+            });
+            th.IsBackground = true;
+            th.SetApartmentState(System.Threading.ApartmentState.MTA);
+            th.Start();
+            bool signaled = done.WaitOne(timeoutMs);
+            if (System.Threading.Interlocked.Decrement(ref owners) == 0) done.Dispose();
+            if (!signaled)
+                throw new TimeoutException("DCOM 呼叫逾時 (" + server + ", " + timeoutMs + "ms)");
+            if (captured != null)
+                throw captured;
+            if (!completed)
+                throw new Exception("DCOM 呼叫未完成 (" + server + ")");
+            return result;
+        }
+
+        private static MidasTable GetTableCore(string server, Guid clsid, string provider, string commandText, object paramsObj, int options)
+        {
+            if (clsid == MORPT_CLSID) server = FindWorkingRptServer(server);
+            else if (clsid == OSQRY_CLSID) { lock (_osLock) { if (!string.IsNullOrEmpty(_cachedOsServer)) server = _cachedOsServer; } }
+            else if (clsid == NPQRY_CLSID || clsid == NPSVR_CLSID) { lock (_npLock) { if (!string.IsNullOrEmpty(_cachedNpServer)) server = _cachedNpServer; } }
+            else if (clsid == MOQRY_CLSID) { lock (_moLock) { if (!string.IsNullOrEmpty(_cachedMoServer)) server = _cachedMoServer; } }
+            try
+            {
+                return RunDcomWithTimeout(() => GetTableCoreOnce(server, clsid, provider, commandText, paramsObj, options), 15000, server);
+            }
+            catch (Exception ex)
+            {
+                // 僅針對 COM / RPC / 逾時 / 連線層異常自動清快取並切換叢集節點重試一次；SQL 業務錯誤（MO 錯誤）不重試
+                string msg = ex.Message ?? "";
+                if (msg.StartsWith("MO 錯誤", StringComparison.Ordinal)) throw;
+                string nextSrv = "";
+                try { nextSrv = ReResolveServer(clsid, server); } catch { }
+                if (!string.IsNullOrEmpty(nextSrv) && !string.Equals(nextSrv, server, StringComparison.OrdinalIgnoreCase))
+                {
+                    return RunDcomWithTimeout(() => GetTableCoreOnce(nextSrv, clsid, provider, commandText, paramsObj, options), 15000, nextSrv);
+                }
+                throw;
+            }
+        }
+
+        private static MidasTable GetTableCoreOnce(string server, Guid clsid, string provider, string commandText, object paramsObj, int options)
+        {
+            Type t = Type.GetTypeFromCLSID(clsid, server, true);
+            object raw = Activator.CreateInstance(t);
+            try
+            {
+                IDispatchRaw disp = (IDispatchRaw)raw;
+                Guid iidNull = Guid.Empty;
+                int[] dispIds = new int[1];
+                int hr = disp.GetIDsOfNames(ref iidNull, new string[] { "AS_GetRecords" }, 1, 0, dispIds);
+                if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+
+                int vs = VarSize;
+                IntPtr vOd = Marshal.AllocCoTaskMem(vs);
+                IntPtr vP = Marshal.AllocCoTaskMem(vs);
+                IntPtr pRecs = Marshal.AllocCoTaskMem(4);
+                IntPtr rg = Marshal.AllocCoTaskMem(vs * 7);
+                IntPtr vRes = Marshal.AllocCoTaskMem(vs);
+                IntPtr pEx = Marshal.AllocCoTaskMem(64);
+                ZeroMem(vOd, vs); ZeroMem(vP, vs); ZeroMem(vRes, vs); ZeroMem(rg, vs * 7); ZeroMem(pEx, 64);
+                Marshal.WriteInt32(pRecs, 0);
+
+                try
+                {
+                    if (paramsObj != null) Marshal.GetNativeVariantForObject(paramsObj, vP);
+                    Marshal.WriteInt16(rg, 0 * vs, (short)(0x4000 | 12)); Marshal.WriteIntPtr(rg, 0 * vs + 8, vOd);
+                    Marshal.WriteInt16(rg, 1 * vs, (short)(0x4000 | 12)); Marshal.WriteIntPtr(rg, 1 * vs + 8, vP);
+                    Marshal.GetNativeVariantForObject(commandText ?? "", IntPtr.Add(rg, 2 * vs));
+                    Marshal.GetNativeVariantForObject(options, IntPtr.Add(rg, 3 * vs));
+                    Marshal.WriteInt16(rg, 4 * vs, (short)(0x4000 | 3)); Marshal.WriteIntPtr(rg, 4 * vs + 8, pRecs);
+                    Marshal.GetNativeVariantForObject(-1, IntPtr.Add(rg, 5 * vs));
+                    Marshal.GetNativeVariantForObject(provider, IntPtr.Add(rg, 6 * vs));
+
+                    var dp = new ComTypes.DISPPARAMS { rgvarg = rg, cArgs = 7 };
+                    uint argErr;
+                    hr = disp.Invoke(dispIds[0], ref iidNull, 0, 1, ref dp, vRes, pEx, out argErr);
+                    if (hr != 0)
+                    {
+                        if (hr == unchecked((int)0x80020009))
+                        {
+                            var ei = (ComTypes.EXCEPINFO)Marshal.PtrToStructure(pEx, typeof(ComTypes.EXCEPINFO));
+                            throw new Exception("MO 錯誤: " + ei.bstrDescription);
+                        }
+                        Marshal.ThrowExceptionForHR(hr);
+                    }
+                    byte[] bytes = Marshal.GetObjectForNativeVariant(vRes) as byte[];
+                    return MidasClient.ParsePacket(bytes);
+                }
+                finally
+                {
+                    VariantClear(vOd); VariantClear(vP); VariantClear(vRes);
+                    VariantClear(IntPtr.Add(rg, 2 * vs)); VariantClear(IntPtr.Add(rg, 6 * vs));
+                    Marshal.FreeCoTaskMem(vOd); Marshal.FreeCoTaskMem(vP); Marshal.FreeCoTaskMem(pRecs);
+                    Marshal.FreeCoTaskMem(rg); Marshal.FreeCoTaskMem(vRes); Marshal.FreeCoTaskMem(pEx);
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(raw);
+            }
+        }
+
+        private static string Get(Dictionary<string, string> r, string k)
+        {
+            string v;
+            return r.TryGetValue(k, out v) && v != null ? v.Trim() : "";
+        }
+
+        private static string StripRtfToPlainText(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string s = raw.TrimStart();
+            if (!s.StartsWith(@"{\rtf", StringComparison.OrdinalIgnoreCase)) return raw;
+
+            var sb = new System.Text.StringBuilder(s.Length);
+            var hexBuf = new List<byte>();
+            var big5 = System.Text.Encoding.GetEncoding(950);
+            var skipStack = new Stack<bool>();
+            var ucStack = new Stack<int>();
+            bool skipping = false;
+            int ucCount = 1;
+            int skipChars = 0;
+
+            Action flushHex = () =>
+            {
+                if (hexBuf.Count > 0)
+                {
+                    if (!skipping) sb.Append(big5.GetString(hexBuf.ToArray()));
+                    hexBuf.Clear();
+                }
+            };
+
+            int i = 0;
+            int n = s.Length;
+            while (i < n)
+            {
+                char ch = s[i];
+                if (ch == '{')
+                {
+                    flushHex();
+                    skipStack.Push(skipping);
+                    ucStack.Push(ucCount);
+                    // Check if group starts with known non-text destination
+                    int j = i + 1;
+                    while (j < n && (s[j] == ' ' || s[j] == '\r' || s[j] == '\n')) j++;
+                    if (j + 1 < n && s[j] == '\\')
+                    {
+                        if (s[j + 1] == '*')
+                        {
+                            skipping = true;
+                        }
+                        else
+                        {
+                            int k = j + 1;
+                            while (k < n && char.IsLetter(s[k])) k++;
+                            string dest = s.Substring(j + 1, k - (j + 1));
+                            if (dest == "fonttbl" || dest == "colortbl" || dest == "stylesheet" ||
+                                dest == "info" || dest == "pict" || dest == "object" ||
+                                dest == "header" || dest == "footer" || dest == "listtable" ||
+                                dest == "listoverridetable" || dest == "revtbl" || dest == "rsidtbl" ||
+                                dest == "generator" || dest == "xmlnstbl")
+                            {
+                                skipping = true;
+                            }
+                        }
+                    }
+                    i++;
+                    continue;
+                }
+                if (ch == '}')
+                {
+                    flushHex();
+                    if (skipStack.Count > 0) skipping = skipStack.Pop();
+                    if (ucStack.Count > 0) ucCount = ucStack.Pop();
+                    i++;
+                    continue;
+                }
+                if (ch == '\r' || ch == '\n')
+                {
+                    i++;
+                    continue;
+                }
+                if (ch == '\\')
+                {
+                    i++;
+                    if (i >= n) break;
+                    char nxt = s[i];
+                    if (nxt == '\'' && i + 2 < n)
+                    {
+                        int bVal;
+                        if (int.TryParse(s.Substring(i + 1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out bVal))
+                        {
+                            if (skipChars > 0) { skipChars--; }
+                            else if (!skipping) hexBuf.Add((byte)bVal);
+                        }
+                        i += 3;
+                        continue;
+                    }
+                    flushHex();
+                    if (nxt == '\\' || nxt == '{' || nxt == '}')
+                    {
+                        if (skipChars > 0) skipChars--;
+                        else if (!skipping) sb.Append(nxt);
+                        i++;
+                        continue;
+                    }
+                    if (nxt == '~') { if (!skipping) sb.Append(' '); i++; continue; }
+                    if (nxt == '_') { if (!skipping) sb.Append('-'); i++; continue; }
+                    if (nxt == '\r' || nxt == '\n') { if (!skipping) sb.Append('\n'); i++; continue; }
+                    if (!char.IsLetter(nxt)) { i++; continue; }
+
+                    int start = i;
+                    while (i < n && char.IsLetter(s[i])) i++;
+                    string word = s.Substring(start, i - start);
+                    bool neg = false;
+                    if (i < n && s[i] == '-') { neg = true; i++; }
+                    int numStart = i;
+                    while (i < n && char.IsDigit(s[i])) i++;
+                    int param = 0;
+                    bool hasParam = i > numStart;
+                    if (hasParam)
+                    {
+                        int.TryParse(s.Substring(numStart, i - numStart), out param);
+                        if (neg) param = -param;
+                    }
+                    if (i < n && s[i] == ' ') i++;
+
+                    if (word == "uc" && hasParam)
+                    {
+                        ucCount = Math.Max(0, param);
+                    }
+                    else if (word == "u" && hasParam)
+                    {
+                        int code = param < 0 ? param + 65536 : param;
+                        if (!skipping && code >= 0 && code <= 0xFFFF) sb.Append((char)code);
+                        skipChars = ucCount;
+                    }
+                    else if (!skipping)
+                    {
+                        if (word == "par" || word == "line") sb.Append('\n');
+                        else if (word == "tab") sb.Append('\t');
+                        else if (word == "emdash") sb.Append('—');
+                        else if (word == "endash") sb.Append('–');
+                        else if (word == "lquote" || word == "rquote") sb.Append('\'');
+                        else if (word == "ldblquote" || word == "rdblquote") sb.Append('"');
+                    }
+                    continue;
+                }
+
+                flushHex();
+                if (skipChars > 0)
+                {
+                    skipChars--;
+                }
+                else if (!skipping)
+                {
+                    sb.Append(ch);
+                }
+                i++;
+            }
+            flushHex();
+
+            // Normalize lines and trim
+            string text = sb.ToString().Replace("\r\n", "\n").Replace('\r', '\n');
+            var lines = text.Split('\n');
+            var cleanLines = new List<string>();
+            int blankRun = 0;
+            foreach (var ln in lines)
+            {
+                string t = ln.TrimEnd();
+                if (string.IsNullOrWhiteSpace(t))
+                {
+                    blankRun++;
+                    if (blankRun <= 1 && cleanLines.Count > 0) cleanLines.Add("");
+                }
+                else
+                {
+                    blankRun = 0;
+                    cleanLines.Add(t);
+                }
+            }
+            while (cleanLines.Count > 0 && string.IsNullOrEmpty(cleanLines[cleanLines.Count - 1]))
+                cleanLines.RemoveAt(cleanLines.Count - 1);
+            return string.Join("\n", cleanLines).Trim();
+        }
+
+        private static string FormatIsoDate(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            raw = raw.Trim();
+            if (raw.StartsWith("1900")) return "";
+            if (raw.Length >= 8 && raw.IndexOf('-') < 0 && raw.IndexOf('/') < 0)
+            {
+                // YYYYMMDD
+                if (raw.Length >= 8 && char.IsDigit(raw[0]))
+                    return raw.Substring(0, 4) + "-" + raw.Substring(4, 2) + "-" + raw.Substring(6, 2);
+            }
+            if (raw.Length >= 10)
+            {
+                string d10 = raw.Substring(0, 10).Replace('/', '-');
+                return d10;
+            }
+            return raw;
+        }
+
+        private static int CalcAgeFromRoc(string bornYyStr, string bornMmddStr)
+        {
+            int rocYr;
+            if (!int.TryParse(bornYyStr, out rocYr) || rocYr <= 0) return 0;
+            int westYr = rocYr < 1900 ? (rocYr + 1911) : rocYr;
+            int age = DateTime.Today.Year - westYr;
+            int mmdd;
+            if (int.TryParse(bornMmddStr, out mmdd) && mmdd >= 101 && mmdd <= 1231)
+            {
+                int m = mmdd / 100;
+                int d = mmdd % 100;
+                if (DateTime.Today.Month < m || (DateTime.Today.Month == m && DateTime.Today.Day < d))
+                    age--;
+            }
+            return Math.Max(0, age);
+        }
+
+        private static readonly object _icdLock = new object();
+        private static Dictionary<string, string> _icd10Map = null;
+        private static readonly object _pomrCacheLock = new object();
+        private static readonly Dictionary<int, KeyValuePair<DateTime, List<string>>> _pomrCache = new Dictionary<int, KeyValuePair<DateTime, List<string>>>();
+
+        private static Dictionary<string, string> GetIcd10Map()
+        {
+            if (_icd10Map != null) return _icd10Map;
+            lock (_icdLock)
+            {
+                if (_icd10Map != null) return _icd10Map;
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    string icdPath = @"O:\runtime\EXE\os99_Icd10N";
+                    if (System.IO.File.Exists(icdPath))
+                    {
+                        byte[] bytes = System.IO.File.ReadAllBytes(icdPath);
+                        var tbl = MidasClient.ParseBinaryPacket(bytes);
+                        foreach (var r in tbl.Rows)
+                        {
+                            string code = Get(r, "icd_cod").ToUpperInvariant();
+                            if (string.IsNullOrEmpty(code)) continue;
+                            string nameE = Get(r, "nam_e");
+                            string nameC = Get(r, "nam_c");
+                            string desc = !string.IsNullOrEmpty(nameE) ? nameE : nameC;
+                            if (string.IsNullOrEmpty(desc)) continue;
+                            if (!map.ContainsKey(code)) map[code] = desc;
+                            string noDot = code.Replace(".", "");
+                            if (!map.ContainsKey(noDot)) map[noDot] = desc;
+                        }
+                    }
+                }
+                catch { }
+                _icd10Map = map;
+                return _icd10Map;
+            }
+        }
+
+        public static List<string> TranslateIcd10Items(IEnumerable<string> codes)
+        {
+            var map = GetIcd10Map();
+            var result = new List<string>();
+            foreach (var raw in codes)
+            {
+                string c = (raw ?? "").Trim();
+                if (string.IsNullOrEmpty(c)) continue;
+                string key = c.ToUpperInvariant();
+                string text;
+                if (!map.TryGetValue(key, out text))
+                {
+                    if (!map.TryGetValue(key.Replace(".", ""), out text))
+                        text = c;
+                }
+                if (!string.IsNullOrEmpty(text) && !result.Contains(text))
+                    result.Add(text);
+            }
+            return result;
+        }
+
+        public static string TranslateIcd10List(IEnumerable<string> codes)
+        {
+            return string.Join("；", TranslateIcd10Items(codes));
+        }
+
+        private static List<string> QueryPomrProblems(string moServer, int chart, int vsn, bool useCache)
+        {
+            if (vsn <= 0) return new List<string>();
+            if (useCache)
+            {
+                lock (_pomrCacheLock)
+                {
+                    KeyValuePair<DateTime, List<string>> cached;
+                    if (_pomrCache.TryGetValue(vsn, out cached) && (DateTime.Now - cached.Key).TotalMinutes < 5)
+                        return new List<string>(cached.Value);
+                }
+            }
+            var problems = new List<string>();
+            try
+            {
+                // dspMopomrLst uses `vsn < :vsn` on the hospital DB (intended for previous visits).
+                // Passing `vsn + 1` includes the current visit, then we filter strictly to `row["vsn"] == vsn`.
+                object[] pPomr = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "vsn", vsn + 1, 3, 1, 0, 0, 0 }
+                };
+                var tPomr = GetTable(moServer, MOQRY_CLSID, "dspMopomrLst", pPomr, 7);
+                string vsnStr = vsn.ToString();
+                foreach (var r in tPomr.Rows)
+                {
+                    if (Get(r, "vsn") != vsnStr) continue;
+                    string act = System.Text.RegularExpressions.Regex.Replace(Get(r, "act_txt"), @"[\r\n]+", " ").Trim();
+                    if (!string.IsNullOrEmpty(act) && !problems.Contains(act))
+                        problems.Add(act);
+                }
+            }
+            catch { }
+            lock (_pomrCacheLock)
+            {
+                _pomrCache[vsn] = new KeyValuePair<DateTime, List<string>>(DateTime.Now, new List<string>(problems));
+            }
+            return problems;
+        }
+
+        public static List<Dictionary<string, object>> QueryInpatients(string moServer, short divCode, string doctorCodeFilter, Dictionary<string, string> doctorNameMap)
+        {
+            object[] p = new object[]
+            {
+                new object[] { "f_div", divCode, 2, 1, 0, 0, 0 },
+                new object[] { "t_div", divCode, 2, 1, 0, 0, 0 }
+            };
+            var tbl = GetTable(moServer, MOQRY_CLSID, "dspIpdDiv", p, 7);
+            var list = new List<Dictionary<string, object>>();
+            string drFilter = (doctorCodeFilter ?? "").Trim();
+
+            foreach (var r in tbl.Rows)
+            {
+                string dr1 = Get(r, "a_dr1");
+                if (!string.IsNullOrEmpty(drFilter) && dr1 != drFilter) continue;
+
+                string room = Get(r, "room");
+                string bed = Get(r, "bed");
+                string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+                string sexRaw = Get(r, "sex");
+                string gender = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
+                int age = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
+                string admitDate = FormatIsoDate(Get(r, "admit_dat"));
+                string drName = "";
+                if (doctorNameMap != null && doctorNameMap.ContainsKey(dr1)) drName = doctorNameMap[dr1];
+
+                var diags = new List<string>();
+                foreach (var dk in new[] { "diag1", "diag2", "diag3" })
+                {
+                    var dv = Get(r, dk);
+                    if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
+                }
+
+                string chartStr = Get(r, "chart");
+                string vsnStr = Get(r, "vsn");
+                int chartInt = 0, vsnInt = 0;
+                int.TryParse(chartStr, out chartInt);
+                int.TryParse(vsnStr, out vsnInt);
+
+                // Priority 1: POMR problem list (act_txt); Priority 2: ICD-10 converted to text
+                var pomrList = QueryPomrProblems(moServer, chartInt, vsnInt, true);
+                var resolvedProblems = (pomrList.Count > 0) ? pomrList : TranslateIcd10Items(diags);
+                string resolvedDiag = string.Join("；", resolvedProblems);
+
+                var item = new Dictionary<string, object>();
+                item["chartNumber"] = chartStr;
+                item["vsn"] = vsnStr;
+                item["idNo"] = Get(r, "id_no");
+                item["name"] = Get(r, "nam");
+                item["bedNumber"] = bedNumber;
+                item["ward"] = Get(r, "ward");
+                item["gender"] = gender;
+                item["age"] = age;
+                item["admissionDate"] = admitDate;
+                item["doctorCode"] = dr1;
+                item["doctorName"] = drName;
+                item["division"] = Get(r, "division");
+                item["diagnosis"] = resolvedDiag;
+                item["fallbackDiagnosis"] = resolvedDiag;
+                item["problems"] = resolvedProblems;
+                item["icd10Codes"] = string.Join("；", diags);
+                list.Add(item);
+            }
+            return list;
+        }
+
+        public static Dictionary<string, object> QueryPatientDetail(string moServer, int chart, int vsn, string idNo)
+        {
+            var result = new Dictionary<string, object>();
+
+            // 1. Problem List (POMR)
+            var problems = QueryPomrProblems(moServer, chart, vsn, false);
+            result["diagnosis"] = string.Join("；", problems);
+            result["problems"] = problems;
+
+            // 2. Current Active Medications (map_no 9000~9999, tsc == 1)
+            var meds = new List<Dictionary<string, object>>();
+            if (vsn > 0)
+            {
+                try
+                {
+                    object[] pDug = new object[]
+                    {
+                        new object[] { "vsn", vsn, 3, 1, 0, 0, 0 },
+                        new object[] { "map_no1", (short)9000, 2, 1, 0, 0, 0 },
+                        new object[] { "map_no2", (short)9999, 2, 1, 0, 0, 0 }
+                    };
+                    var tDug = GetTable(moServer, MOQRY_CLSID, "dspDugList", pDug, 7);
+                    foreach (var r in tDug.Rows)
+                    {
+                        if (Get(r, "tsc") != "1") continue;
+                        string mapNo = Get(r, "map_no");
+                        string route = (mapNo == "9510") ? "PO" : (mapNo == "9515" ? "IV" : (mapNo == "9530" ? "Topical" : ""));
+                        string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
+                        var med = new Dictionary<string, object>();
+                        med["id"] = "his-med-" + Get(r, "ord_no") + "-" + Get(r, "chg_cod");
+                        med["name"] = Get(r, "nam");
+                        med["dose"] = dose;
+                        med["frequency"] = Get(r, "usg");
+                        med["route"] = route;
+                        med["startDate"] = FormatIsoDate(Get(r, "pre_dat"));
+                        meds.Add(med);
+                    }
+                }
+                catch { }
+            }
+            result["medications"] = meds;
+
+            // 3. Lab Tests (CBC + BIO + SER + BLD/Coag + URI + Stool within 90 days)
+            string rptSrv = FindWorkingRptServer(moServer);
+            result["labTests"] = QueryAllLabTests(rptSrv, chart, idNo, 90);
+
+            // 4. Examinations (within 180 days)
+            var exams = new List<Dictionary<string, object>>();
+            try
+            {
+                object[] pEx = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "exe_dat", DateTime.Today.AddDays(-180), 9, 1, 0, 0, 0 }
+                };
+                var tEx = GetTable(moServer, MORPT_CLSID, "dspRptList", pEx, 7);
+                int textFetches = 0;
+                foreach (var r in tEx.Rows)
+                {
+                    string ordNoStr = Get(r, "ord_no");
+                    string chgNam = Get(r, "chg_nam");
+                    string catNam = Get(r, "nam");
+                    string name = !string.IsNullOrEmpty(chgNam) ? chgNam : catNam;
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    string exeDate = FormatIsoDate(Get(r, "exe_dat"));
+                    string rptDate = FormatIsoDate(Get(r, "rpt_dat"));
+                    bool hasReport = !string.IsNullOrEmpty(rptDate);
+                    string finding = "";
+
+                    // Try fetching report text for up to 6 recent reported exams (reuse one COM instance)
+                    int ordNoInt;
+                    if (hasReport && textFetches < 6 && int.TryParse(ordNoStr, out ordNoInt))
+                    {
+                        textFetches++;
+                        try
+                        {
+                            object[] pTxt = new object[] { new object[] { "ord_no", ordNoInt, 3, 1, 0, 0, 0 } };
+                            var tTxt = GetTable(moServer, MORPT_CLSID, "dspRptText", pTxt, 7);
+                            if (tTxt.Rows.Count > 0)
+                            {
+                                var tr = tTxt.Rows[0];
+                                string rpt = Get(tr, "rpt");
+                                string ass = Get(tr, "ass");
+                                string cmt = Get(tr, "cmt");
+                                string rawFinding = !string.IsNullOrEmpty(rpt) ? rpt : (!string.IsNullOrEmpty(ass) ? ass : cmt);
+                                finding = StripRtfToPlainText(rawFinding);
+                            }
+                        }
+                        catch { }
+                    }
+
+                    var ex = new Dictionary<string, object>();
+                    ex["id"] = "his-exm-" + ordNoStr;
+                    ex["name"] = name;
+                    ex["orderedDate"] = !string.IsNullOrEmpty(exeDate) ? exeDate : rptDate;
+                    ex["status"] = hasReport ? "resulted" : "pending";
+                    if (!string.IsNullOrEmpty(finding)) ex["finding"] = finding;
+                    exams.Add(ex);
+                }
+            }
+            catch { }
+            result["examinations"] = exams;
+
+            // 5. Nursing Vital Signs & Drain Output (NP21)
+            try
+            {
+                var nursing = QueryNursingVitalsAndDrain(chart, vsn);
+                if (nursing.Count > 0) result["nursing"] = nursing;
+            }
+            catch { }
+
+            return result;
+        }
+
+        public static string FindWorkingOsServer(string excludeHost = "")
+        {
+            lock (_osLock)
+            {
+                if (!string.IsNullOrEmpty(_cachedOsServer) && !string.Equals(_cachedOsServer, excludeHost, StringComparison.OrdinalIgnoreCase))
+                    return _cachedOsServer;
+            }
+            string[] candidates = new[] { "wctapd1.sltung.com.tw", "wctapd4.sltung.com.tw", "wctapd2.sltung.com.tw", "wctapb2.sltung.com.tw" };
+            foreach (var c in candidates)
+            {
+                if (string.Equals(c, excludeHost, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!IsPort135Open(c, 600)) continue;
+                bool ok = false;
+                var done = new System.Threading.ManualResetEvent(false);
+                int owners = 2;
+                var th = new System.Threading.Thread(() =>
+                {
+                    try
+                    {
+                        var t = GetTableCoreOnce(c, OSQRY_CLSID, "dspSelect", "select first 1 tabname from systables", null, 7);
+                        if (t != null) ok = true;
+                    }
+                    catch { }
+                    finally
+                    {
+                        try { done.Set(); } catch { }
+                        if (System.Threading.Interlocked.Decrement(ref owners) == 0) done.Dispose();
+                    }
+                });
+                th.IsBackground = true;
+                th.SetApartmentState(System.Threading.ApartmentState.MTA);
+                th.Start();
+                done.WaitOne(3500);
+                if (System.Threading.Interlocked.Decrement(ref owners) == 0) done.Dispose();
+                if (ok)
+                {
+                    lock (_osLock) { _cachedOsServer = c; }
+                    return c;
+                }
+            }
+            return "wctapd1.sltung.com.tw";
+        }
+
+        private static string ParseVisitNoDate(string visitNo)
+        {
+            string v = (visitNo ?? "").Trim().TrimEnd('.');
+            if (v.Length < 7) return "";
+            int rocYr, mo, dy;
+            if (int.TryParse(v.Substring(0, 3), out rocYr) &&
+                int.TryParse(v.Substring(3, 2), out mo) &&
+                int.TryParse(v.Substring(5, 2), out dy) &&
+                mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31)
+            {
+                return (rocYr + 1911).ToString("0000", CultureInfo.InvariantCulture) + "-" +
+                       mo.ToString("00", CultureInfo.InvariantCulture) + "-" +
+                       dy.ToString("00", CultureInfo.InvariantCulture);
+            }
+            return "";
+        }
+
+        private static bool IsBoilerplateSoapLine(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return true;
+            string s = line.Trim();
+
+            // Fever / TOCC / Fall / Pain 0 / Re-visit vital screening
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^\[N\]\s*24\s*hr內發燒", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^\[N\]\s*7\s*天內發燒")) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^三個月內旅遊地點\s*[:：]\s*(無|N|none|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^PAIN\s*SCORE\s*[:：]\s*\[\s*0?\s*\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^\[[NY]\]\s*高危險性跌倒")) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^(超過\d+天)?複診評估\s*[:：]")) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^(初診評估|護理評估)\s*[:：]")) return true;
+
+            // Standard OPD/ER disposition / education / transportation templates
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^Diagnostic\s*[:：]\s*(檢驗|影像檢查|檢驗、影像檢查|無|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^Therapeutic\s*[:：]\s*(門診追蹤|治療|解釋疾病|藥物使用|無|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^Education\s*[:：]\s*(解釋疾病|藥物說明|衛教|無|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^Transportation\s*[:：]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^是否救護車接送\s*\[N\]")) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^(TOCC|旅遊史|職業別|接觸史|群聚史)\s*[:：]\s*(無|N|\[N\])", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^(營養|功能|認知|跌倒|憂鬱)評估\s*[:：]")) return true;
+            if (System.Text.RegularExpressions.Regex.IsMatch(s, @"^Informant\s*[:：]\s*patient\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            if (s == "無" || s == "-" || s.Equals("nil", StringComparison.OrdinalIgnoreCase) || s.Equals("none", StringComparison.OrdinalIgnoreCase)) return true;
+
+            return false;
+        }
+
+        private static string CleanOpdSoapText(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string text = raw.Replace("\r\n", "\n").Replace('\r', '\n');
+
+            // Remove embedded screening XML blocks like <護理營養篩檢表>...</護理營養篩檢表>
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"<護理營養篩檢表>[\s\S]*?</護理營養篩檢表>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"<[^>]{2,20}篩檢[^>]*>[\s\S]*?</[^>]{2,20}篩檢[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            var outLines = new List<string>();
+            foreach (var ln in text.Split('\n'))
+            {
+                string trimmed = ln.Trim();
+                // Strip inline negative travel history suffix if paired with [Y] fever
+                trimmed = System.Text.RegularExpressions.Regex.Replace(trimmed, @"\s*三個月內旅遊地點\s*[:：]\s*無\s*", " ").Trim();
+                if (IsBoilerplateSoapLine(trimmed)) continue;
+                outLines.Add(trimmed);
+            }
+            return string.Join("\n", outLines).Trim();
+        }
+
+        private static string CleanErSoapText(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string text = raw.Replace("\r\n", "\n").Replace('\r', '\n');
+
+            // Strip embedded image placeholders: ■★■C639328469940904239.png■★■ (trailing ■ optional)
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"■★■[^■\n]+■★■?", "");
+            // Resolve ER choice widgets: ■┌■selected■,opt1,opt2┘■ -> selected
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"■┌■([^■┘]+)■[^┘]*┘■?", "$1");
+            // Resolve 《■selected■,》 -> selected, (preserve comma+space before next token)
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"《■([^■》]+)■,?》\s*", "$1, ");
+            // Remove empty section labels like ■【Abrasion:】■ or 【,】
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"■?【\s*[A-Za-z0-9\s/]*[:：,]\s*】■?", "");
+            // Unwrap remaining ■【text】■ -> text
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"■?【([^】]+)】■?", "$1");
+            // Strip remaining template box characters
+            text = text.Replace("■", "").Replace("┌", "").Replace("┘", "").Replace("《", "").Replace("》", "").Replace("★", "");
+
+            var outLines = new List<string>();
+            foreach (var ln in text.Split('\n'))
+            {
+                string trimmed = System.Text.RegularExpressions.Regex.Replace(ln, @"[ \t]{2,}", " ").Trim();
+                if (IsBoilerplateSoapLine(trimmed)) continue;
+                outLines.Add(trimmed);
+            }
+            return string.Join("\n", outLines).Trim();
+        }
+
+        private static bool IsBoilerplateOsOrder(string code, string name, int mapNo)
+        {
+            string c = (code ?? "").Trim().ToUpperInvariant();
+            string n = (name ?? "").Trim();
+            if (string.IsNullOrEmpty(n)) return true;
+            // Always keep OP (手術通知) and ADMIS (住院通知) regardless of map_no
+            if (c == "OP" || c == "ADMIS" ||
+                n.IndexOf("手術通知", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("住院通知", StringComparison.Ordinal) >= 0)
+                return false;
+            if (mapNo <= 0) return true;
+            if (c == "PFE" || c == "PFEFR" || c == "PFEPACU" || c == "LONGD" ||
+                c == "3800" || c == "3801" || c == "0100513" || c == "0100502" || c == "0100525" || c == "0000501")
+                return true;
+            if (n.IndexOf("門急診衛教", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("慢性病連續處方箋", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("身障鑑定", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("急診留觀指引", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("急診留觀結束", StringComparison.Ordinal) >= 0 ||
+                n.IndexOf("運送等級判定", StringComparison.Ordinal) >= 0)
+                return true;
+            return false;
+        }
+
+        public static List<Dictionary<string, object>> QueryOs21Records(string moServer, int chart, int limit, int daysBack, Dictionary<string, string> doctorNameMap)
+        {
+            var results = new List<Dictionary<string, object>>();
+            if (chart <= 0) return results;
+            if (limit <= 0) limit = 8;
+            if (string.IsNullOrEmpty(moServer)) moServer = FindWorkingMoServer("");
+
+            // 1. Fetch OPD & ER visit list via MORPT.dspOsAndEo
+            object[] pVis = new object[]
+            {
+                new object[] { "chart1", chart, 3, 1, 0, 0, 0 },
+                new object[] { "chart2", chart, 3, 1, 0, 0, 0 }
+            };
+            var tVis = GetTable(moServer, MORPT_CLSID, "dspOsAndEo", pVis, 7);
+            if (tVis.Rows.Count == 0) return results;
+
+            string minDateStr = daysBack > 0
+                ? DateTime.Today.AddDays(-daysBack).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                : "";
+
+            var candidates = new List<Dictionary<string, object>>();
+            var opdOrderNos = new List<int>();
+            var erVsnStrs = new List<string>();
+
+            foreach (var r in tVis.Rows)
+            {
+                string visitNo = Get(r, "visit_no").TrimEnd('.');
+                string date = ParseVisitNoDate(visitNo);
+                if (!string.IsNullOrEmpty(minDateStr) && !string.IsNullOrEmpty(date) && string.Compare(date, minDateStr, StringComparison.Ordinal) < 0)
+                    continue;
+
+                string dept = Get(r, "nam_a");
+                string room = Get(r, "room");
+                string drCode = Get(r, "doctor");
+                string drName = (doctorNameMap != null && doctorNameMap.ContainsKey(drCode)) ? doctorNameMap[drCode] : drCode;
+                int vsn = 0, orderNo = 0;
+                int.TryParse(Get(r, "vsn"), out vsn);
+                int.TryParse(Get(r, "order_no"), out orderNo);
+
+                bool isEr = (orderNo <= 0) || (room == "199") || dept.StartsWith("急", StringComparison.Ordinal);
+                var c = new Dictionary<string, object>();
+                c["visitNo"] = visitNo;
+                c["date"] = date;
+                c["type"] = isEr ? "ER" : "OPD";
+                c["dept"] = dept;
+                c["doctor"] = drName;
+                c["vsn"] = vsn;
+                c["orderNo"] = orderNo;
+                candidates.Add(c);
+
+                if (isEr && vsn > 0)
+                {
+                    string vs = vsn.ToString(CultureInfo.InvariantCulture);
+                    if (!erVsnStrs.Contains(vs)) erVsnStrs.Add(vs);
+                }
+                else if (!isEr && orderNo > 0)
+                {
+                    if (!opdOrderNos.Contains(orderNo)) opdOrderNos.Add(orderNo);
+                }
+                if (candidates.Count >= limit * 2) break;
+            }
+
+            if (candidates.Count == 0) return results;
+
+            // 2. Batch-fetch S & O from OS21 server (wctapd1 / wctapd4)
+            string osSrv = FindWorkingOsServer();
+            var opdSubMap = new Dictionary<int, string>();
+            var opdObjMap = new Dictionary<int, string>();
+            var opdFlagsMap = new Dictionary<int, List<string>>();
+            var erSubMap = new Dictionary<string, string>();
+            var erObjMap = new Dictionary<string, string>();
+
+            if (opdOrderNos.Count > 0)
+            {
+                string inClause = string.Join(",", opdOrderNos.ConvertAll(x => x.ToString(CultureInfo.InvariantCulture)).ToArray());
+                try
+                {
+                    var tSub = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", "select order_no, txt from ossub where order_no in (" + inClause + ")", 7);
+                    foreach (var r in tSub.Rows)
+                    {
+                        int ono;
+                        if (int.TryParse(Get(r, "order_no"), out ono))
+                            opdSubMap[ono] = CleanOpdSoapText(Get(r, "txt"));
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tObj = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", "select order_no, txt from osobj where order_no in (" + inClause + ")", 7);
+                    foreach (var r in tObj.Rows)
+                    {
+                        int ono;
+                        if (int.TryParse(Get(r, "order_no"), out ono))
+                            opdObjMap[ono] = CleanOpdSoapText(Get(r, "txt"));
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tFlg = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", "select order_no, item_cod from ositem where order_no in (" + inClause + ") and item_cod in ('OP', 'ADMIS')", 7);
+                    foreach (var r in tFlg.Rows)
+                    {
+                        int ono;
+                        string ic = Get(r, "item_cod").Trim().ToUpperInvariant();
+                        if (int.TryParse(Get(r, "order_no"), out ono) && !string.IsNullOrEmpty(ic))
+                        {
+                            if (!opdFlagsMap.ContainsKey(ono)) opdFlagsMap[ono] = new List<string>();
+                            if (!opdFlagsMap[ono].Contains(ic)) opdFlagsMap[ono].Add(ic);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (erVsnStrs.Count > 0)
+            {
+                string inClause = string.Join(",", erVsnStrs.ConvertAll(x => "'" + x.Replace("'", "") + "'").ToArray());
+                try
+                {
+                    var tErS = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select avisitno, aordertimes, cast(achiefcomplaint as char(800)) as cc, cast(apresentillness as char(1500)) as pi from eosoerptsubject where avisitno in (" + inClause + ") order by aordertimes", 7);
+                    foreach (var r in tErS.Rows)
+                    {
+                        string av = Get(r, "avisitno");
+                        string cc = CleanErSoapText(Get(r, "cc"));
+                        string pi = CleanErSoapText(Get(r, "pi"));
+                        string combined = (!string.IsNullOrEmpty(cc) && !string.IsNullOrEmpty(pi)) ? (cc + "\n" + pi) : (!string.IsNullOrEmpty(cc) ? cc : pi);
+                        if (!string.IsNullOrEmpty(combined))
+                            erSubMap[av] = erSubMap.ContainsKey(av) ? (erSubMap[av] + "\n" + combined) : combined;
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tErO = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select avisitno, aordertimes, cast(atitle as char(100)) as tt, cast(acontent as char(800)) as ct from eosoerptobject where avisitno in (" + inClause + ") order by aordertimes", 7);
+                    var erObjParts = new Dictionary<string, List<string>>();
+                    foreach (var r in tErO.Rows)
+                    {
+                        string av = Get(r, "avisitno");
+                        string tt = Get(r, "tt").Trim();
+                        string ct = CleanErSoapText(Get(r, "ct"));
+                        if (string.IsNullOrEmpty(ct)) continue;
+                        string flat = System.Text.RegularExpressions.Regex.Replace(ct, @"\s*\n+\s*", "; ");
+                        string entry = string.IsNullOrEmpty(tt) ? flat : (tt + ": " + flat);
+                        if (!erObjParts.ContainsKey(av)) erObjParts[av] = new List<string>();
+                        if (!erObjParts[av].Contains(entry)) erObjParts[av].Add(entry);
+                    }
+                    foreach (var kv in erObjParts)
+                        erObjMap[kv.Key] = string.Join("\n", kv.Value);
+                }
+                catch { }
+            }
+
+            // 3. Attach orders (medications + procedures/exams) via MOQRY.dspOrderList and keep only useful visits
+            foreach (var c in candidates)
+            {
+                if (results.Count >= limit) break;
+                int vsn = (int)c["vsn"];
+                int orderNo = (int)c["orderNo"];
+                string vType = (string)c["type"];
+                string dateStr = (string)c["date"];
+
+                string subj = "";
+                string obj = "";
+                if (vType == "ER")
+                {
+                    string vs = vsn.ToString(CultureInfo.InvariantCulture);
+                    if (erSubMap.ContainsKey(vs)) subj = erSubMap[vs];
+                    if (erObjMap.ContainsKey(vs)) obj = erObjMap[vs];
+                }
+                else
+                {
+                    if (opdSubMap.ContainsKey(orderNo)) subj = opdSubMap[orderNo];
+                    if (opdObjMap.ContainsKey(orderNo)) obj = opdObjMap[orderNo];
+                }
+
+                var meds = new List<Dictionary<string, object>>();
+                var procs = new List<Dictionary<string, object>>();
+                var seenMeds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seenProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                if (vsn > 0)
+                {
+                    try
+                    {
+                        DateTime vd;
+                        if (!DateTime.TryParseExact(dateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out vd))
+                            vd = DateTime.Today;
+                        object[] pOrd = new object[]
+                        {
+                            new object[] { "vsn", vsn, 3, 1, 0, 0, 0 },
+                            new object[] { "pre_dat1", vd.AddDays(-2), 9, 1, 0, 0, 0 },
+                            new object[] { "pre_dat2", vd.AddDays(7), 9, 1, 0, 0, 0 }
+                        };
+                        var tOrd = GetTable(moServer, MOQRY_CLSID, "dspOrderList", pOrd, 7);
+                        foreach (var r in tOrd.Rows)
+                        {
+                            int mapNo = 0;
+                            int.TryParse(Get(r, "map_no"), out mapNo);
+                            string code = Get(r, "chg_cod");
+                            string nam = Get(r, "nam").Trim();
+                            string adv = Get(r, "adv").Trim();
+                            if (string.IsNullOrEmpty(nam)) continue;
+                            if (IsBoilerplateOsOrder(code, nam, mapNo)) continue;
+
+                            if (mapNo >= 9000 && mapNo <= 9999)
+                            {
+                                string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
+                                string usg = Get(r, "usg");
+                                string route = Get(r, "itm1");
+                                string key = nam + "|" + usg;
+                                if (seenMeds.Contains(key)) continue;
+                                seenMeds.Add(key);
+                                var m = new Dictionary<string, object>();
+                                m["name"] = nam;
+                                if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
+                                if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
+                                if (!string.IsNullOrEmpty(route)) m["route"] = route;
+                                if (!string.IsNullOrEmpty(adv)) m["note"] = adv;
+                                meds.Add(m);
+                            }
+                            else
+                            {
+                                string key = nam + "|" + adv;
+                                if (seenProcs.Contains(key)) continue;
+                                seenProcs.Add(key);
+                                var pr = new Dictionary<string, object>();
+                                pr["name"] = nam;
+                                if (!string.IsNullOrEmpty(code)) pr["code"] = code;
+                                if (!string.IsNullOrEmpty(adv)) pr["note"] = adv;
+                                procs.Add(pr);
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                // Append OP (安排手術) / ADMIS (安排住院) from ositem if not already in procs
+                if (vType == "OPD" && orderNo > 0 && opdFlagsMap.ContainsKey(orderNo))
+                {
+                    foreach (var ic in opdFlagsMap[orderNo])
+                    {
+                        string lbl = (ic == "OP") ? "安排手術 (OP)" : "安排住院 (ADMIS)";
+                        if (!seenProcs.Contains(lbl + "|"))
+                        {
+                            seenProcs.Add(lbl + "|");
+                            procs.Insert(0, new Dictionary<string, object> { { "name", lbl }, { "code", ic } });
+                        }
+                    }
+                }
+
+                // Only include visits that have actual clinical content
+                if (string.IsNullOrEmpty(subj) && string.IsNullOrEmpty(obj) && meds.Count == 0 && procs.Count == 0)
+                    continue;
+
+                var item = new Dictionary<string, object>();
+                item["date"] = dateStr;
+                item["type"] = vType;
+                item["dept"] = c["dept"];
+                item["doctor"] = c["doctor"];
+                item["visitNo"] = c["visitNo"];
+                if (!string.IsNullOrEmpty(subj)) item["subjective"] = subj;
+                if (!string.IsNullOrEmpty(obj)) item["objective"] = obj;
+                if (procs.Count > 0) item["procedures"] = procs;
+                if (meds.Count > 0) item["medications"] = meds;
+                results.Add(item);
+            }
+
+            return results;
+        }
+
+        public static Dictionary<string, object> QueryPatientBasicInfo(int chart)
+        {
+            var info = new Dictionary<string, object>();
+            if (chart <= 0) return info;
+            try
+            {
+                string osSrv = FindWorkingOsServer();
+                var t = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "select first 1 chart, nam, id_no, sex, born_yy, born_mmdd from mrpbd1 where chart = " + chart.ToString(CultureInfo.InvariantCulture), 7);
+                if (t.Rows.Count > 0)
+                {
+                    var r = t.Rows[0];
+                    string sexRaw = Get(r, "sex");
+                    info["chartNumber"] = chart.ToString(CultureInfo.InvariantCulture);
+                    info["name"] = Get(r, "nam");
+                    info["idNo"] = Get(r, "id_no");
+                    info["gender"] = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
+                    info["age"] = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
+                }
+            }
+            catch { }
+            return info;
+        }
+
+        public static Dictionary<string, object> QueryPatientTimeline(
+            string moServer,
+            int chart,
+            int limit,
+            Dictionary<string, string> doctorNameMap,
+            Dictionary<string, string> divisionNameMap)
+        {
+            if (limit <= 0) limit = 30;
+            if (string.IsNullOrEmpty(moServer)) moServer = FindWorkingMoServer("");
+            string osSrv = FindWorkingOsServer();
+
+            var patient = QueryPatientBasicInfo(chart);
+            var items = new List<Dictionary<string, object>>();
+            var erVsns = new HashSet<int>();
+
+            // 1. OPD & ER visits via MORPT.dspOsAndEo
+            try
+            {
+                object[] pVis = new object[]
+                {
+                    new object[] { "chart1", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "chart2", chart, 3, 1, 0, 0, 0 }
+                };
+                var tVis = GetTable(moServer, MORPT_CLSID, "dspOsAndEo", pVis, 7);
+                int osCount = 0;
+                foreach (var r in tVis.Rows)
+                {
+                    if (osCount >= limit) break;
+                    string visitNo = Get(r, "visit_no").TrimEnd('.');
+                    string date = ParseVisitNoDate(visitNo);
+                    if (string.IsNullOrEmpty(date)) continue;
+
+                    string dept = Get(r, "nam_a");
+                    string divCode = Get(r, "division_md");
+                    string room = Get(r, "room");
+                    string drCode = Get(r, "doctor");
+                    string drName = (doctorNameMap != null && doctorNameMap.ContainsKey(drCode)) ? doctorNameMap[drCode] : drCode;
+                    int vsn = 0, orderNo = 0;
+                    int.TryParse(Get(r, "vsn"), out vsn);
+                    int.TryParse(Get(r, "order_no"), out orderNo);
+
+                    bool isEr = (orderNo <= 0) || (room == "199") || dept.StartsWith("急", StringComparison.Ordinal);
+                    if (isEr && vsn > 0) erVsns.Add(vsn);
+
+                    var it = new Dictionary<string, object>();
+                    it["id"] = (isEr ? "er-" : "opd-") + (vsn > 0 ? vsn.ToString(CultureInfo.InvariantCulture) : visitNo);
+                    it["type"] = isEr ? "ER" : "OPD";
+                    it["date"] = date;
+                    it["endDate"] = date;
+                    it["vsn"] = vsn;
+                    it["orderNo"] = orderNo;
+                    it["visitNo"] = visitNo;
+                    it["division"] = divCode;
+                    it["dept"] = dept;
+                    it["doctor"] = drName;
+                    items.Add(it);
+                    osCount++;
+                }
+            }
+            catch { }
+
+            // 2. Inpatient stays via bmptbd + outer mrvcsn
+            try
+            {
+                string sql = "select first " + Math.Min(limit, 30).ToString(CultureInfo.InvariantCulture) +
+                    " b.visit_no, b.admit_dat, b.tp_dat, b.division, b.a_dr1, b.room, b.bed, b.diag1, b.diag2, b.diag3, b.discha_sts, m.vsn" +
+                    " from bmptbd b, outer mrvcsn m" +
+                    " where b.chart = " + chart.ToString(CultureInfo.InvariantCulture) +
+                    " and m.chart = b.chart and m.visit_no = b.visit_no" +
+                    " order by b.admit_dat desc";
+                var tBm = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+                foreach (var r in tBm.Rows)
+                {
+                    string room = Get(r, "room");
+                    string bed = Get(r, "bed");
+                    string visitNo = Get(r, "visit_no").TrimEnd('.');
+                    int vsn = 0;
+                    int.TryParse(Get(r, "vsn"), out vsn);
+
+                    // Skip ER observation beds already represented in ER visits
+                    if (room.StartsWith("EPD", StringComparison.OrdinalIgnoreCase) || (vsn > 0 && erVsns.Contains(vsn)))
+                        continue;
+
+                    string admitDate = FormatIsoDate(Get(r, "admit_dat"));
+                    string dischSts = Get(r, "discha_sts").Trim();
+                    bool isCurrent = string.IsNullOrEmpty(dischSts);
+                    string dischDate = isCurrent ? "" : FormatIsoDate(Get(r, "tp_dat"));
+                    string divCode = Get(r, "division");
+                    string dept = (divisionNameMap != null && divisionNameMap.ContainsKey(divCode)) ? divisionNameMap[divCode] : divCode;
+                    string drCode = Get(r, "a_dr1");
+                    string drName = (doctorNameMap != null && doctorNameMap.ContainsKey(drCode)) ? doctorNameMap[drCode] : drCode;
+                    string bedStr = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+
+                    var diags = new List<string>();
+                    foreach (var dk in new[] { "diag1", "diag2", "diag3" })
+                    {
+                        var dv = Get(r, dk);
+                        if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
+                    }
+                    var pomr = QueryPomrProblems(moServer, chart, vsn, true);
+                    var problems = (pomr.Count > 0) ? pomr : TranslateIcd10Items(diags);
+
+                    var it = new Dictionary<string, object>();
+                    it["id"] = "ipd-" + (vsn > 0 ? vsn.ToString(CultureInfo.InvariantCulture) : visitNo);
+                    it["type"] = "IPD";
+                    it["date"] = admitDate;
+                    it["endDate"] = dischDate;
+                    it["isCurrent"] = isCurrent;
+                    it["vsn"] = vsn;
+                    it["orderNo"] = 0;
+                    it["visitNo"] = visitNo;
+                    it["division"] = divCode;
+                    it["dept"] = dept;
+                    it["doctor"] = drName;
+                    it["bed"] = bedStr;
+                    it["problems"] = problems;
+                    it["diagnosis"] = problems.Count > 0 ? problems[0] : "";
+                    items.Add(it);
+                }
+            }
+            catch { }
+
+            // Sort newest first; IPD before OPD/ER if same date
+            items.Sort((a, b) =>
+            {
+                string da = (a.ContainsKey("date") ? a["date"] : "").ToString();
+                string db = (b.ContainsKey("date") ? b["date"] : "").ToString();
+                int cmp = string.Compare(db, da, StringComparison.Ordinal);
+                if (cmp != 0) return cmp;
+                int ta = ((a["type"] ?? "").ToString() == "IPD") ? 0 : 1;
+                int tb = ((b["type"] ?? "").ToString() == "IPD") ? 0 : 1;
+                return ta.CompareTo(tb);
+            });
+
+            if (items.Count > limit) items = items.GetRange(0, limit);
+
+            var res = new Dictionary<string, object>();
+            res["patient"] = patient;
+            res["count"] = items.Count;
+            res["items"] = items;
+            return res;
+        }
+
+        private static List<Dictionary<string, object>> QueryLabsInRange(string moServer, int chart, string idNo, DateTime startDate, DateTime endDate)
+        {
+            var labs = new List<Dictionary<string, object>>();
+            if (string.IsNullOrEmpty(idNo)) return labs;
+
+            DateTime winStart = startDate.Date.AddDays(-1);
+            DateTime winEnd = endDate.Date.AddDays(1);
+            string winStartIso = winStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string winEndIso = winEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string since = winStart.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+            // CBC
+            try
+            {
+                object[] pCbc = new object[]
+                {
+                    new object[] { "id_no", idNo, 1, 1, 0, 0, 0 },
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
+                };
+                var tCbc = GetTable(moServer, MORPT_CLSID, "dspLbcbcrpt", pCbc, 7);
+                var cbcCols = new[] {
+                    new[] { "wbc", "WBC", "10^3/uL" },
+                    new[] { "hgb", "Hb", "g/dL" },
+                    new[] { "hct", "Hct", "%" },
+                    new[] { "plt", "PLT", "10^3/uL" },
+                    new[] { "mcv", "MCV", "fL" },
+                    new[] { "seg", "Seg", "%" },
+                    new[] { "lym", "Lymph", "%" }
+                };
+                foreach (var r in tCbc.Rows)
+                {
+                    string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                    if (string.IsNullOrEmpty(oDate) || string.Compare(oDate, winStartIso, StringComparison.Ordinal) < 0 || string.Compare(oDate, winEndIso, StringComparison.Ordinal) > 0)
+                        continue;
+                    string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                    foreach (var col in cbcCols)
+                    {
+                        string val = Get(r, col[0]);
+                        if (string.IsNullOrEmpty(val)) continue;
+                        var lab = new Dictionary<string, object>();
+                        lab["name"] = col[1];
+                        lab["date"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = val;
+                        lab["unit"] = col[2];
+                        lab["category"] = "CBC/DC";
+                        labs.Add(lab);
+                    }
+                }
+            }
+            catch { }
+
+            // Biochemistry & Serology
+            foreach (var pair in new[] { new[] { "dspLbbioval", "生化" }, new[] { "dspLbserval", "血清免疫" } })
+            {
+                try
+                {
+                    object[] pLab = new object[]
+                    {
+                        new object[] { "id_no", idNo, 1, 1, 0, 0, 0 },
+                        new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                        new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
+                    };
+                    var tLab = GetTable(moServer, MORPT_CLSID, pair[0], pLab, 7);
+                    foreach (var r in tLab.Rows)
+                    {
+                        string nam = Get(r, "nam");
+                        if (string.IsNullOrEmpty(nam)) continue;
+                        string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                        if (string.IsNullOrEmpty(oDate) || string.Compare(oDate, winStartIso, StringComparison.Ordinal) < 0 || string.Compare(oDate, winEndIso, StringComparison.Ordinal) > 0)
+                            continue;
+                        string val = Get(r, "val");
+                        string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                        string lv = Get(r, "lv");
+                        string hv = Get(r, "hv");
+                        string refRange = (!string.IsNullOrEmpty(lv) && !string.IsNullOrEmpty(hv)) ? (lv + "-" + hv) : "";
+                        bool isAbn = false;
+                        string abnDir = null;
+                        double vNum, lNum, hNum;
+                        if (double.TryParse(val, out vNum))
+                        {
+                            if (double.TryParse(hv, out hNum) && hNum > 0 && vNum > hNum) { isAbn = true; abnDir = "H"; }
+                            else if (double.TryParse(lv, out lNum) && vNum < lNum) { isAbn = true; abnDir = "L"; }
+                        }
+                        var lab = new Dictionary<string, object>();
+                        lab["name"] = nam;
+                        lab["date"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = val;
+                        lab["unit"] = Get(r, "unit");
+                        if (!string.IsNullOrEmpty(refRange)) lab["referenceRange"] = refRange;
+                        if (isAbn) { lab["isAbnormal"] = true; lab["abnormalDir"] = abnDir; }
+                        lab["status"] = string.IsNullOrEmpty(val) ? "pending" : "resulted";
+                        lab["category"] = pair[1];
+                        labs.Add(lab);
+                    }
+                }
+                catch { }
+            }
+
+            return labs;
+        }
+
+        private static List<Dictionary<string, object>> QueryExamsInRange(string moServer, int chart, DateTime startDate, DateTime endDate)
+        {
+            var exams = new List<Dictionary<string, object>>();
+            DateTime winStart = startDate.Date.AddDays(-1);
+            DateTime winEnd = endDate.Date.AddDays(3);
+            string winStartIso = winStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string winEndIso = winEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            try
+            {
+                object[] pEx = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "exe_dat", winStart, 9, 1, 0, 0, 0 }
+                };
+                var tEx = GetTable(moServer, MORPT_CLSID, "dspRptList", pEx, 7);
+                int textFetches = 0;
+                foreach (var r in tEx.Rows)
+                {
+                    string exeDate = FormatIsoDate(Get(r, "exe_dat"));
+                    string rptDate = FormatIsoDate(Get(r, "rpt_dat"));
+                    string dKey = !string.IsNullOrEmpty(exeDate) ? exeDate : rptDate;
+                    if (string.IsNullOrEmpty(dKey) || string.Compare(dKey, winStartIso, StringComparison.Ordinal) < 0 || string.Compare(dKey, winEndIso, StringComparison.Ordinal) > 0)
+                        continue;
+
+                    string ordNoStr = Get(r, "ord_no");
+                    string chgNam = Get(r, "chg_nam");
+                    string catNam = Get(r, "nam");
+                    string name = !string.IsNullOrEmpty(chgNam) ? chgNam : catNam;
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    bool hasReport = !string.IsNullOrEmpty(rptDate);
+                    string finding = "";
+                    int ordNoInt;
+                    if (hasReport && textFetches < 12 && int.TryParse(ordNoStr, out ordNoInt))
+                    {
+                        textFetches++;
+                        try
+                        {
+                            object[] pTxt = new object[] { new object[] { "ord_no", ordNoInt, 3, 1, 0, 0, 0 } };
+                            var tTxt = GetTable(moServer, MORPT_CLSID, "dspRptText", pTxt, 7);
+                            if (tTxt.Rows.Count > 0)
+                            {
+                                var tr = tTxt.Rows[0];
+                                string rpt = Get(tr, "rpt");
+                                string ass = Get(tr, "ass");
+                                string cmt = Get(tr, "cmt");
+                                string rawFinding = !string.IsNullOrEmpty(rpt) ? rpt : (!string.IsNullOrEmpty(ass) ? ass : cmt);
+                                finding = StripRtfToPlainText(rawFinding);
+                            }
+                        }
+                        catch { }
+                    }
+
+                    var ex = new Dictionary<string, object>();
+                    ex["ordNo"] = ordNoStr;
+                    ex["name"] = name;
+                    ex["date"] = dKey;
+                    ex["status"] = hasReport ? "resulted" : "pending";
+                    if (!string.IsNullOrEmpty(finding)) ex["finding"] = finding;
+                    exams.Add(ex);
+                }
+            }
+            catch { }
+
+            return exams;
+        }
+
+        public static Dictionary<string, object> QueryTimelineVisitDetail(
+            string moServer,
+            int chart,
+            string visitType,
+            int vsn,
+            int orderNo,
+            string idNo,
+            string startStr,
+            string endStr)
+        {
+            if (string.IsNullOrEmpty(moServer)) moServer = FindWorkingMoServer("");
+            if (string.IsNullOrEmpty(idNo))
+            {
+                var ptInfo = QueryPatientBasicInfo(chart);
+                if (ptInfo.ContainsKey("idNo")) idNo = (ptInfo["idNo"] ?? "").ToString();
+            }
+
+            DateTime startDt, endDt;
+            if (!DateTime.TryParseExact(startStr ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out startDt))
+                startDt = DateTime.Today;
+            if (string.IsNullOrWhiteSpace(endStr) || !DateTime.TryParseExact(endStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out endDt))
+                endDt = (visitType == "IPD") ? DateTime.Today : startDt;
+            if (endDt < startDt) endDt = startDt;
+
+            var detail = new Dictionary<string, object>();
+            detail["type"] = visitType;
+            detail["vsn"] = vsn;
+            detail["startDate"] = startDt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            detail["endDate"] = endDt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            // 1. Labs & Exams (actual results for this visit/admission period)
+            var labs = QueryLabsInRange(moServer, chart, idNo, startDt, endDt);
+            var exams = QueryExamsInRange(moServer, chart, startDt, endDt);
+            detail["labs"] = labs;
+            detail["exams"] = exams;
+
+            var examOrdNos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var examNames = new List<string>();
+            foreach (var ex in exams)
+            {
+                if (ex.ContainsKey("ordNo")) examOrdNos.Add((ex["ordNo"] ?? "").ToString());
+                if (ex.ContainsKey("name")) examNames.Add((ex["name"] ?? "").ToString().ToLowerInvariant());
+            }
+
+            // 2. Visit-type specific clinical notes / problems
+            if (visitType == "IPD")
+            {
+                var problems = QueryPomrProblems(moServer, chart, vsn, false);
+                detail["problems"] = problems;
+            }
+            else if (visitType == "ER" && vsn > 0)
+            {
+                string osSrv = FindWorkingOsServer();
+                string vs = vsn.ToString(CultureInfo.InvariantCulture);
+                try
+                {
+                    var tErS = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select aordertimes, cast(achiefcomplaint as char(800)) as cc, cast(apresentillness as char(1500)) as pi from eosoerptsubject where avisitno = '" + vs + "' order by aordertimes", 7);
+                    var sParts = new List<string>();
+                    foreach (var r in tErS.Rows)
+                    {
+                        string cc = CleanErSoapText(Get(r, "cc"));
+                        string pi = CleanErSoapText(Get(r, "pi"));
+                        if (!string.IsNullOrEmpty(cc)) sParts.Add(cc);
+                        if (!string.IsNullOrEmpty(pi)) sParts.Add(pi);
+                    }
+                    if (sParts.Count > 0) detail["subjective"] = string.Join("\n", sParts);
+                }
+                catch { }
+                try
+                {
+                    var tErO = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select aordertimes, cast(atitle as char(100)) as tt, cast(acontent as char(800)) as ct from eosoerptobject where avisitno = '" + vs + "' order by aordertimes", 7);
+                    var oParts = new List<string>();
+                    foreach (var r in tErO.Rows)
+                    {
+                        string tt = Get(r, "tt").Trim();
+                        string ct = CleanErSoapText(Get(r, "ct"));
+                        if (string.IsNullOrEmpty(ct)) continue;
+                        string flat = System.Text.RegularExpressions.Regex.Replace(ct, @"\s*\n+\s*", "; ");
+                        string entry = string.IsNullOrEmpty(tt) ? flat : (tt + ": " + flat);
+                        if (!oParts.Contains(entry)) oParts.Add(entry);
+                    }
+                    if (oParts.Count > 0) detail["objective"] = string.Join("\n", oParts);
+                }
+                catch { }
+            }
+            else if (visitType == "OPD" && orderNo > 0)
+            {
+                string osSrv = FindWorkingOsServer();
+                string ono = orderNo.ToString(CultureInfo.InvariantCulture);
+                try
+                {
+                    var tSub = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", "select txt from ossub where order_no = " + ono, 7);
+                    if (tSub.Rows.Count > 0)
+                    {
+                        string s = CleanOpdSoapText(Get(tSub.Rows[0], "txt"));
+                        if (!string.IsNullOrEmpty(s)) detail["subjective"] = s;
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tObj = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", "select txt from osobj where order_no = " + ono, 7);
+                    if (tObj.Rows.Count > 0)
+                    {
+                        string o = CleanOpdSoapText(Get(tObj.Rows[0], "txt"));
+                        if (!string.IsNullOrEmpty(o)) detail["objective"] = o;
+                    }
+                }
+                catch { }
+            }
+
+            // 3. Medications & Procedures from MOQRY.dspOrderList (deduplicating labs/exams already shown with actual results)
+            var meds = new List<Dictionary<string, object>>();
+            var procs = new List<Dictionary<string, object>>();
+            var seenMeds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (vsn > 0)
+            {
+                try
+                {
+                    object[] pOrd = new object[]
+                    {
+                        new object[] { "vsn", vsn, 3, 1, 0, 0, 0 },
+                        new object[] { "pre_dat1", startDt.AddDays(-1), 9, 1, 0, 0, 0 },
+                        new object[] { "pre_dat2", endDt.AddDays(3), 9, 1, 0, 0, 0 }
+                    };
+                    var tOrd = GetTable(moServer, MOQRY_CLSID, "dspOrderList", pOrd, 7);
+                    foreach (var r in tOrd.Rows)
+                    {
+                        int mapNo = 0;
+                        int.TryParse(Get(r, "map_no"), out mapNo);
+                        string code = Get(r, "chg_cod");
+                        string nam = Get(r, "nam").Trim();
+                        string adv = Get(r, "adv").Trim();
+                        string ordNoStr = Get(r, "ord_no");
+                        if (string.IsNullOrEmpty(nam)) continue;
+                        if (IsBoilerplateOsOrder(code, nam, mapNo)) continue;
+
+                        if (mapNo >= 9000 && mapNo <= 9999)
+                        {
+                            string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
+                            string usg = Get(r, "usg");
+                            string route = Get(r, "itm1");
+                            string preDat = FormatIsoDate(Get(r, "pre_dat"));
+                            string key = nam + "|" + usg;
+                            if (seenMeds.Contains(key)) continue;
+                            seenMeds.Add(key);
+                            var m = new Dictionary<string, object>();
+                            m["name"] = nam;
+                            if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
+                            if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
+                            if (!string.IsNullOrEmpty(route)) m["route"] = route;
+                            if (!string.IsNullOrEmpty(preDat)) m["date"] = preDat;
+                            if (!string.IsNullOrEmpty(adv)) m["note"] = adv;
+                            meds.Add(m);
+                        }
+                        else
+                        {
+                            // Skip lab orders (3000-3499) when actual lab results are present
+                            if (mapNo >= 3000 && mapNo < 3500 && labs.Count > 0) continue;
+                            // Skip exam orders already represented in exams with report/status
+                            if (examOrdNos.Contains(ordNoStr)) continue;
+                            string namLower = nam.ToLowerInvariant();
+                            bool matchedExam = false;
+                            foreach (var en in examNames)
+                            {
+                                if (en == namLower || en.Contains(namLower) || namLower.Contains(en)) { matchedExam = true; break; }
+                            }
+                            if (matchedExam) continue;
+
+                            string key = nam + "|" + adv;
+                            if (seenProcs.Contains(key)) continue;
+                            seenProcs.Add(key);
+                            var pr = new Dictionary<string, object>();
+                            pr["name"] = nam;
+                            if (!string.IsNullOrEmpty(code)) pr["code"] = code;
+                            if (!string.IsNullOrEmpty(adv)) pr["note"] = adv;
+                            procs.Add(pr);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            detail["medications"] = meds;
+
+            // Also include OP (安排手術) / ADMIS (安排住院) from ositem for OPD visits
+            if (visitType == "OPD" && orderNo > 0)
+            {
+                try
+                {
+                    string osSrv = FindWorkingOsServer();
+                    var tFlg = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select item_cod from ositem where order_no = " + orderNo.ToString(CultureInfo.InvariantCulture) + " and item_cod in ('OP', 'ADMIS')", 7);
+                    var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var r in tFlg.Rows)
+                    {
+                        string ic = Get(r, "item_cod").Trim().ToUpperInvariant();
+                        if (string.IsNullOrEmpty(ic) || added.Contains(ic)) continue;
+                        added.Add(ic);
+                        string lbl = (ic == "OP") ? "安排手術 (OP)" : "安排住院 (ADMIS)";
+                        procs.Insert(0, new Dictionary<string, object> { { "name", lbl }, { "code", ic } });
+                    }
+                }
+                catch { }
+            }
+
+            detail["procedures"] = procs;
+            return detail;
+        }
+
+        // ==================== MORPT Server Selection & Full Lab Suite ====================
+        private static readonly object _rptLock = new object();
+        private static string _cachedRptServer = "";
+
+        public static string FindWorkingRptServer(string fallbackMoServer, string excludeHost = "")
+        {
+            lock (_rptLock)
+            {
+                if (!string.IsNullOrEmpty(_cachedRptServer) && !string.Equals(_cachedRptServer, excludeHost, StringComparison.OrdinalIgnoreCase))
+                    return _cachedRptServer;
+            }
+            var candidates = new List<string>();
+            Action<string> addHost = (h) =>
+            {
+                string n = NormalizeMoHost(h);
+                if (!string.IsNullOrEmpty(n) && !string.Equals(n, excludeHost, StringComparison.OrdinalIgnoreCase) && !candidates.Contains(n))
+                    candidates.Add(n);
+            };
+            // Try known fast MORPT cluster nodes first, then Mosrv.LST, then fallback
+            foreach (var h in new[] { "wctapg5.sltung.com.tw", "wctapt5.sltung.com.tw", "wctapd2.sltung.com.tw", "wctapt8.sltung.com.tw", "wctapp9.sltung.com.tw" })
+                addHost(h);
+            string moLstPath = @"O:\runtime\EXE\Mosrv.LST";
+            if (File.Exists(moLstPath))
+            {
+                foreach (var line in File.ReadAllLines(moLstPath))
+                {
+                    var s = line.Trim();
+                    if (string.IsNullOrEmpty(s) || s.StartsWith(";") || s.StartsWith("#") || s.StartsWith("[")) continue;
+                    addHost(s.Split(new[] { ' ', '\t', ',', '=' }, StringSplitOptions.RemoveEmptyEntries)[0]);
+                }
+            }
+            addHost(fallbackMoServer);
+
+            foreach (var srv in candidates)
+            {
+                if (!IsPort135Open(srv, 600)) continue;
+                bool ok = false;
+                var done = new System.Threading.ManualResetEvent(false);
+                var th = new System.Threading.Thread(() =>
+                {
+                    try
+                    {
+                        Type t = Type.GetTypeFromCLSID(MORPT_CLSID, srv, true);
+                        object raw = Activator.CreateInstance(t);
+                        Marshal.ReleaseComObject(raw);
+                        ok = true;
+                    }
+                    catch { }
+                    finally { try { done.Set(); } catch { } }
+                });
+                th.IsBackground = true;
+                th.SetApartmentState(System.Threading.ApartmentState.MTA);
+                th.Start();
+                done.WaitOne(2500);
+                if (ok)
+                {
+                    lock (_rptLock) { _cachedRptServer = srv; }
+                    return srv;
+                }
+            }
+            return fallbackMoServer;
+        }
+
+        public static List<Dictionary<string, object>> QueryAllLabTests(string rptServer, int chart, string idNo, int days)
+        {
+            var labs = new List<Dictionary<string, object>>();
+            if (string.IsNullOrEmpty(idNo)) return labs;
+            if (days <= 0) days = 60;
+            string since = DateTime.Today.AddDays(-days).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+            object[] p3 = new object[]
+            {
+                new object[] { "id_no", idNo, 1, 1, 0, 0, 0 },
+                new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
+            };
+
+            // 1. CBC/DC (dspLbcbcrpt)
+            try
+            {
+                var tCbc = GetTable(rptServer, MORPT_CLSID, "dspLbcbcrpt", p3, 7);
+                var cbcCols = new[] {
+                    new[] { "wbc", "WBC", "10^3/uL" },
+                    new[] { "rbc", "RBC", "10^6/uL" },
+                    new[] { "hgb", "Hb", "g/dL" },
+                    new[] { "hct", "Hct", "%" },
+                    new[] { "mcv", "MCV", "fL" },
+                    new[] { "plt", "PLT", "10^3/uL" },
+                    new[] { "band", "Band", "%" },
+                    new[] { "seg", "Seg", "%" },
+                    new[] { "lymp", "Lymph", "%" },
+                    new[] { "mono", "Mono", "%" },
+                    new[] { "eosi", "Eos", "%" },
+                    new[] { "baso", "Baso", "%" }
+                };
+                foreach (var r in tCbc.Rows)
+                {
+                    string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                    string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                    foreach (var col in cbcCols)
+                    {
+                        string val = Get(r, col[0]);
+                        if (string.IsNullOrEmpty(val)) continue;
+                        var lab = new Dictionary<string, object>();
+                        lab["id"] = "his-cbc-" + oDate + "-" + Get(r, "ord_no") + "-" + col[1];
+                        lab["name"] = col[1];
+                        lab["orderedDate"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = val;
+                        lab["unit"] = col[2];
+                        lab["status"] = "resulted";
+                        lab["category"] = "CBC/DC";
+                        labs.Add(lab);
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Structured row-per-item lab providers (Biochemistry, Serology, Blood/Coagulation, Stool numeric)
+            var valProviders = new[] {
+                new[] { "dspLbbioval", "生化" },
+                new[] { "dspLbserval", "血清免疫" },
+                new[] { "dspLbbldval", "血液凝血" },
+                new[] { "dspLbstoval", "糞便檢驗" }
+            };
+            foreach (var pair in valProviders)
+            {
+                try
+                {
+                    var tLab = GetTable(rptServer, MORPT_CLSID, pair[0], p3, 7);
+                    foreach (var r in tLab.Rows)
+                    {
+                        string val = Get(r, "val");
+                        string nam = Get(r, "nam");
+                        if (string.IsNullOrEmpty(nam)) continue;
+                        string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                        string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                        string lv = Get(r, "lv");
+                        string hv = Get(r, "hv");
+                        string refRange = (!string.IsNullOrEmpty(lv) && !string.IsNullOrEmpty(hv)) ? (lv + "-" + hv) : "";
+                        bool isAbn = false;
+                        string abnDir = null;
+                        double vNum, lNum, hNum;
+                        if (double.TryParse(val, out vNum))
+                        {
+                            if (double.TryParse(hv, out hNum) && hNum > 0 && vNum > hNum) { isAbn = true; abnDir = "H"; }
+                            else if (double.TryParse(lv, out lNum) && vNum < lNum) { isAbn = true; abnDir = "L"; }
+                        }
+                        var lab = new Dictionary<string, object>();
+                        lab["id"] = "his-lab-" + pair[0] + "-" + Get(r, "ord_no") + "-" + Get(r, "chg_cod");
+                        lab["name"] = nam;
+                        lab["orderedDate"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = val;
+                        lab["unit"] = Get(r, "unit");
+                        if (!string.IsNullOrEmpty(refRange)) lab["referenceRange"] = refRange;
+                        if (isAbn) { lab["isAbnormal"] = true; lab["abnormalDir"] = abnDir; }
+                        lab["status"] = string.IsNullOrEmpty(val) ? "pending" : "resulted";
+                        lab["category"] = pair[1];
+                        labs.Add(lab);
+                    }
+                }
+                catch { }
+            }
+
+            // 3. Urine Routine (dspLburirpt)
+            try
+            {
+                var tUri = GetTable(rptServer, MORPT_CLSID, "dspLburirpt", p3, 7);
+                var uriCols = new[] {
+                    new[] { "sp", "Urine Sp.Gr." }, new[] { "ph", "Urine pH" },
+                    new[] { "pro", "Urine Protein" }, new[] { "sug", "Urine Glucose" },
+                    new[] { "ket", "Urine Ketone" }, new[] { "bil", "Urine Bilirubin" },
+                    new[] { "occ", "Urine OB" }, new[] { "nit", "Urine Nitrite" },
+                    new[] { "leu", "Urine Leukocyte" }, new[] { "rbc", "Urine RBC" },
+                    new[] { "wbc", "Urine WBC" }, new[] { "bac", "Urine Bacteria" }
+                };
+                foreach (var r in tUri.Rows)
+                {
+                    string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                    string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                    var parts = new List<string>();
+                    foreach (var col in uriCols)
+                    {
+                        string v = Get(r, col[0]);
+                        if (!string.IsNullOrEmpty(v)) parts.Add(col[1].Replace("Urine ", "") + ":" + v);
+                    }
+                    if (parts.Count > 0)
+                    {
+                        var lab = new Dictionary<string, object>();
+                        lab["id"] = "his-uri-" + oDate + "-" + Get(r, "ord_no");
+                        lab["name"] = "Urinalysis";
+                        lab["orderedDate"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = string.Join(", ", parts);
+                        lab["unit"] = "";
+                        lab["status"] = "resulted";
+                        lab["category"] = "尿液常規";
+                        labs.Add(lab);
+                    }
+                }
+            }
+            catch { }
+
+            // 4. Stool Routine (dspLbstorpt)
+            try
+            {
+                var tSto = GetTable(rptServer, MORPT_CLSID, "dspLbstorpt", p3, 7);
+                var stoCols = new[] {
+                    new[] { "col", "Color" }, new[] { "con", "Consistency" },
+                    new[] { "blo", "OB" }, new[] { "muc", "Mucus" },
+                    new[] { "pus", "Pus" }, new[] { "rbc", "RBC" }, new[] { "wbc", "WBC" }
+                };
+                foreach (var r in tSto.Rows)
+                {
+                    string oDate = FormatIsoDate(Get(r, "reg_tim"));
+                    string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                    var parts = new List<string>();
+                    foreach (var col in stoCols)
+                    {
+                        string v = Get(r, col[0]);
+                        if (!string.IsNullOrEmpty(v)) parts.Add(col[1] + ":" + v);
+                    }
+                    if (parts.Count > 0)
+                    {
+                        var lab = new Dictionary<string, object>();
+                        lab["id"] = "his-sto-" + oDate + "-" + Get(r, "ord_no");
+                        lab["name"] = "Stool Routine";
+                        lab["orderedDate"] = oDate;
+                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["value"] = string.Join(", ", parts);
+                        lab["unit"] = "";
+                        lab["status"] = "resulted";
+                        lab["category"] = "糞便常規";
+                        labs.Add(lab);
+                    }
+                }
+            }
+            catch { }
+
+            return labs;
+        }
+
+        public static List<Dictionary<string, object>> QueryExaminationsWindow(string rptServer, int chart, int days, int maxTextFetches)
+        {
+            var exams = new List<Dictionary<string, object>>();
+            if (days <= 0) days = 60;
+            if (maxTextFetches <= 0) maxTextFetches = 12;
+            try
+            {
+                object[] pEx = new object[]
+                {
+                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
+                    new object[] { "exe_dat", DateTime.Today.AddDays(-days), 9, 1, 0, 0, 0 }
+                };
+                var tEx = GetTable(rptServer, MORPT_CLSID, "dspRptList", pEx, 7);
+                int textFetches = 0;
+                foreach (var r in tEx.Rows)
+                {
+                    string ordNoStr = Get(r, "ord_no");
+                    string chgNam = Get(r, "chg_nam");
+                    string catNam = Get(r, "nam");
+                    string name = !string.IsNullOrEmpty(chgNam) ? chgNam : catNam;
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    string exeDate = FormatIsoDate(Get(r, "exe_dat"));
+                    string rptDate = FormatIsoDate(Get(r, "rpt_dat"));
+                    bool hasReport = !string.IsNullOrEmpty(rptDate);
+                    string finding = "";
+
+                    int ordNoInt;
+                    if (hasReport && textFetches < maxTextFetches && int.TryParse(ordNoStr, out ordNoInt))
+                    {
+                        textFetches++;
+                        try
+                        {
+                            object[] pTxt = new object[] { new object[] { "ord_no", ordNoInt, 3, 1, 0, 0, 0 } };
+                            var tTxt = GetTable(rptServer, MORPT_CLSID, "dspRptText", pTxt, 7);
+                            if (tTxt.Rows.Count > 0)
+                            {
+                                var tr = tTxt.Rows[0];
+                                string rpt = StripRtfToPlainText(Get(tr, "rpt"));
+                                string ass = StripRtfToPlainText(Get(tr, "ass"));
+                                string cmt = StripRtfToPlainText(Get(tr, "cmt"));
+                                finding = !string.IsNullOrEmpty(rpt) ? rpt : (!string.IsNullOrEmpty(ass) ? ass : cmt);
+                            }
+                        }
+                        catch { }
+                    }
+
+                    var ex = new Dictionary<string, object>();
+                    ex["id"] = "his-exm-" + ordNoStr;
+                    ex["name"] = name;
+                    ex["orderedDate"] = !string.IsNullOrEmpty(exeDate) ? exeDate : rptDate;
+                    ex["status"] = hasReport ? "resulted" : "pending";
+                    if (!string.IsNullOrEmpty(finding)) ex["finding"] = finding;
+                    exams.Add(ex);
+                }
+            }
+            catch { }
+            return exams;
+        }
+
+        // ==================== NPCLIENT Admission Assessment (npbfr / npbfr2 / npoth / nppahr / nppohr) ====================
+        private static string MapCode(Dictionary<string, string> map, string code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return "";
+            string k = code.Trim();
+            string v;
+            return map.TryGetValue(k, out v) ? v : k;
+        }
+
+        public static Dictionary<string, object> QueryNursingAdmissionAssessment(int chart, int vsn)
+        {
+            var res = new Dictionary<string, object>();
+            string osSrv = FindWorkingOsServer();
+
+            var admMap = new Dictionary<string, string> { {"1","步行"},{"2","扶持或使用助行器"},{"3","輪椅"},{"4","推床"},{"5","抱入"},{"Z","其他"} };
+            var mrtMap = new Dictionary<string, string> { {"1","已婚"},{"2","未婚"},{"3","喪偶"},{"4","離婚"},{"5","分居"},{"6","同居"},{"Z","其他"} };
+            var rsdMap = new Dictionary<string, string> { {"1","與家人同住"},{"2","獨居"},{"3","安養院/護理之家"},{"4","與父母同住"},{"5","與親戚同住"},{"6","寄養家庭或機構"},{"7","單親"},{"8","同住者無照顧能力"},{"9","同住者為65歲以上長者"},{"Z","其他"} };
+            var edcMap = new Dictionary<string, string> { {"1","不識字"},{"2","小學"},{"3","國中"},{"4","高中"},{"5","專科"},{"6","大學"},{"7","研究所"},{"8","博士"},{"9","幼稚園"},{"A","未入學"} };
+            var ocpMap = new Dictionary<string, string> { {"1","無"},{"2","家管"},{"3","學生"},{"4","農"},{"5","工"},{"6","商"},{"7","法"},{"8","教"},{"9","公"},{"Z","其他"} };
+            var mltMap = new Dictionary<string, string> { {"1","未服役"},{"2","服役中"},{"3","已役畢"},{"4","免服役"},{"X","不適用"} };
+            var sayMap = new Dictionary<string, string> { {"1","國語"},{"2","台語"},{"3","客語"},{"4","原住民語"},{"5","外語"},{"6","筆談"},{"7","圖片"},{"8","手語"},{"9","唇語"},{"Z","其他"} };
+            var attMap = new Dictionary<string, string> { {"1","夫或妻"},{"2","子或女"},{"3","父母"},{"4","祖父母"},{"5","兄弟姐妹"},{"6","親戚"},{"7","朋友"},{"8","看護"},{"9","外籍移工"},{"A","外祖父母"},{"B","褓母"},{"C","媳婦"},{"Z","其他"} };
+            var hisMap = new Dictionary<string, string> {
+                {"1","無"},{"2","糖尿病"},{"3","高血壓"},{"4","腦中風"},{"5","心臟病"},{"6","上消化道出血"},{"7","癌症"},
+                {"8","白內障"},{"9","青光眼"},{"A","痛風"},{"B","癲癇"},{"C","氣喘"},{"D","慢性阻塞性肺疾病"},{"E","肺結核"},
+                {"F","精神疾病"},{"G","腎臟疾病"},{"H","白內障(左)"},{"I","白內障(右)"},{"J","青光眼(左)"},{"K","青光眼(右)"},
+                {"L","支氣管炎/肺炎"},{"M","中耳炎"},{"N","鼻竇炎"},{"O","熱性痙攣"},{"P","G6PD缺乏症"},{"Q","貧血"},
+                {"R","先天性心臟病"},{"S","消化性潰瘍"},{"T","川崎氏症"},{"U","腦外傷"},{"V","肝炎"},{"W","慢性腎臟病"},
+                {"X","高血脂"},{"Y","腎結石"},{"a","尿毒症"},{"Z","其他"}
+            };
+            var claMap = new Dictionary<string, string> { {"1","無"},{"2","糖尿病"},{"3","高血壓"},{"4","腦中風"},{"5","心臟病"},{"6","精神疾病"},{"7","氣喘"},{"8","癌症"},{"Z","其他"} };
+            var senMap = new Dictionary<string, string> { {"1","無"},{"2","食物"},{"3","藥物"},{"4","輸血"},{"Z","其他"} };
+            var rabMap = new Dictionary<string, string> { {"1","無"},{"2","菸"},{"3","酒"},{"4","檳榔"},{"5","藥癮"},{"6","同住家人/照顧者有抽菸"},{"Z","其他"} };
+
+            // Resolve latest vsn with npbfr if current vsn has none
+            int targetVsn = vsn;
+            Dictionary<string, string> bfrRow = null;
+            if (targetVsn > 0)
+            {
+                try
+                {
+                    var t = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select first 1 vsn, adm_way, mrt_sts, rsd_sts, edc_lvl, ocp, mlt, fml_pdg from npbfr where vsn = " + targetVsn.ToString(CultureInfo.InvariantCulture), 7);
+                    if (t.Rows.Count > 0) bfrRow = t.Rows[0];
+                }
+                catch { }
+            }
+            if (bfrRow == null && chart > 0)
+            {
+                try
+                {
+                    var t = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select first 1 b.vsn, b.adm_way, b.mrt_sts, b.rsd_sts, b.edc_lvl, b.ocp, b.mlt, b.fml_pdg from npbfr b, ipdrec i where i.chart = " + chart.ToString(CultureInfo.InvariantCulture) + " and b.vsn = i.vsn order by b.vsn desc", 7);
+                    if (t.Rows.Count > 0)
+                    {
+                        bfrRow = t.Rows[0];
+                        int.TryParse(Get(bfrRow, "vsn"), out targetVsn);
+                    }
+                }
+                catch { }
+            }
+
+            // Other free-text comments (npoth: 1050=occupation, 1060=lang, 1070=caregiver, 1080=past history, 1090=family history, 1100=allergy, 1110=habits)
+            var othMap = new Dictionary<string, string>();
+            if (targetVsn > 0)
+            {
+                try
+                {
+                    var tOth = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select itm_no, oth_cmt from npoth where vsn = " + targetVsn.ToString(CultureInfo.InvariantCulture), 7);
+                    foreach (var r in tOth.Rows)
+                    {
+                        string no = Get(r, "itm_no");
+                        string cmt = Get(r, "oth_cmt");
+                        if (!string.IsNullOrEmpty(no) && !string.IsNullOrEmpty(cmt)) othMap[no] = cmt;
+                    }
+                }
+                catch { }
+            }
+
+            if (bfrRow != null)
+            {
+                res["vsn"] = targetVsn;
+                string adm = MapCode(admMap, Get(bfrRow, "adm_way"));
+                string mrt = MapCode(mrtMap, Get(bfrRow, "mrt_sts"));
+                string rsd = MapCode(rsdMap, Get(bfrRow, "rsd_sts"));
+                string edc = MapCode(edcMap, Get(bfrRow, "edc_lvl"));
+                string ocp = MapCode(ocpMap, Get(bfrRow, "ocp"));
+                if (othMap.ContainsKey("1050")) ocp = string.IsNullOrEmpty(ocp) || ocp == "其他" ? othMap["1050"] : (ocp + " (" + othMap["1050"] + ")");
+                string mlt = MapCode(mltMap, Get(bfrRow, "mlt"));
+                string fml = Get(bfrRow, "fml_pdg");
+                if (!string.IsNullOrEmpty(adm)) res["admissionWay"] = adm;
+                if (!string.IsNullOrEmpty(mrt)) res["maritalStatus"] = mrt;
+                if (!string.IsNullOrEmpty(rsd)) res["residence"] = rsd;
+                if (!string.IsNullOrEmpty(edc)) res["education"] = edc;
+                if (!string.IsNullOrEmpty(ocp)) res["occupation"] = ocp;
+                if (!string.IsNullOrEmpty(mlt)) res["military"] = mlt;
+                if (!string.IsNullOrEmpty(fml)) res["familyPedigree"] = fml;
+            }
+
+            // Multi-select items from npbfr2
+            var languages = new List<string>();
+            var caregivers = new List<string>();
+            var pastHistory = new List<string>();
+            var familyHistory = new List<string>();
+            var allergies = new List<string>();
+            var habits = new List<string>();
+
+            if (targetVsn > 0)
+            {
+                try
+                {
+                    var t2 = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select itm_cls, sel_itm from npbfr2 where vsn = " + targetVsn.ToString(CultureInfo.InvariantCulture), 7);
+                    foreach (var r in t2.Rows)
+                    {
+                        string cls = Get(r, "itm_cls");
+                        string sel = Get(r, "sel_itm");
+                        if (string.IsNullOrEmpty(cls) || string.IsNullOrEmpty(sel)) continue;
+                        if (cls == "1060") { string v = MapCode(sayMap, sel); if (!languages.Contains(v)) languages.Add(v); }
+                        else if (cls == "1070") { string v = MapCode(attMap, sel); if (!caregivers.Contains(v)) caregivers.Add(v); }
+                        else if (cls == "1080") { string v = MapCode(hisMap, sel); if (!pastHistory.Contains(v)) pastHistory.Add(v); }
+                        else if (cls == "1090") { string v = MapCode(claMap, sel); if (!familyHistory.Contains(v)) familyHistory.Add(v); }
+                        else if (cls == "1100") { string v = MapCode(senMap, sel); if (!allergies.Contains(v)) allergies.Add(v); }
+                        else if (cls == "1110") { string v = MapCode(rabMap, sel); if (!habits.Contains(v)) habits.Add(v); }
+                    }
+                }
+                catch { }
+            }
+            if (othMap.ContainsKey("1060")) languages.Add(othMap["1060"]);
+            if (othMap.ContainsKey("1070")) caregivers.Add(othMap["1070"]);
+            if (othMap.ContainsKey("1080")) pastHistory.Add(othMap["1080"]);
+            if (othMap.ContainsKey("1090")) familyHistory.Add(othMap["1090"]);
+            if (othMap.ContainsKey("1100")) allergies.Add(othMap["1100"]);
+            if (othMap.ContainsKey("1110")) habits.Add(othMap["1110"]);
+
+            res["languages"] = languages;
+            res["caregivers"] = caregivers;
+            res["pastHistory"] = pastHistory;
+            res["familyHistory"] = familyHistory;
+            res["allergies"] = allergies;
+            res["habits"] = habits;
+
+            // Past Admissions (nppahr) & Past Surgeries (nppohr)
+            var pastAdms = new List<string>();
+            var pastOps = new List<string>();
+            if (chart > 0)
+            {
+                try
+                {
+                    var tPa = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select first 10 adm_dat, adm_rsn from nppahr where chart = " + chart.ToString(CultureInfo.InvariantCulture) + " and tsc <> 'D' order by adm_dat desc", 7);
+                    foreach (var r in tPa.Rows)
+                    {
+                        string dt = FormatIsoDate(Get(r, "adm_dat"));
+                        string rsn = Get(r, "adm_rsn");
+                        if (!string.IsNullOrEmpty(rsn)) pastAdms.Add(string.IsNullOrEmpty(dt) ? rsn : (dt + " " + rsn));
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tPo = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "select first 10 opr_dat, opr_nam from nppohr where chart = " + chart.ToString(CultureInfo.InvariantCulture) + " and tsc <> 'D' order by opr_dat desc", 7);
+                    foreach (var r in tPo.Rows)
+                    {
+                        string dt = FormatIsoDate(Get(r, "opr_dat"));
+                        string nam = Get(r, "opr_nam");
+                        if (!string.IsNullOrEmpty(nam)) pastOps.Add(string.IsNullOrEmpty(dt) ? nam : (dt + " " + nam));
+                    }
+                }
+                catch { }
+            }
+            res["pastAdmissions"] = pastAdms;
+            res["pastSurgeries"] = pastOps;
+            return res;
+        }
+
+        public static readonly Guid OFCMB_CLSID = new Guid("{456E7C15-C80A-4EDE-8723-5C36E7557042}");
+        private static readonly string[] OfcServers = new[] { "WCTAP7" };
+
+        /// <summary>
+        /// 透過 DCOM (ofcmbsrv.rdmofcmbsrv / dsp_aie) 直查出勤系統整月排班表 (ofdofs)
+        /// </summary>
+        public static List<Dictionary<string, object>> QueryOfcSchedule(int empNo, int year, int month)
+        {
+            var rows = new List<Dictionary<string, object>>();
+            if (empNo <= 0 || year < 2000 || month < 1 || month > 12) return rows;
+            int lastDay = DateTime.DaysInMonth(year, month);
+            string d1 = string.Format(CultureInfo.InvariantCulture, "{0:D4}/{1:D2}/01", year, month);
+            string d2 = string.Format(CultureInfo.InvariantCulture, "{0:D4}/{1:D2}/{2:D2}", year, month, lastDay);
+            string sql = string.Format(CultureInfo.InvariantCulture,
+                "select dat, sft, sts1 from ofdofs where emp_no = {0} and dat >= \"{1}\" and dat <= \"{2}\" order by dat",
+                empNo, d1, d2);
+
+            Exception lastErr = null;
+            foreach (string srv in OfcServers)
+            {
+                try
+                {
+                    var t = GetTableWithSql(srv, OFCMB_CLSID, "dsp_aie", sql, 7);
+                    foreach (var r in t.Rows)
+                    {
+                        string rawDat = Get(r, "dat");
+                        string iso = FormatIsoDate(rawDat);
+                        string sft = Get(r, "sft");
+                        int sts = 0;
+                        int.TryParse(Get(r, "sts1"), out sts);
+                        if (!string.IsNullOrEmpty(iso))
+                        {
+                            rows.Add(new Dictionary<string, object>
+                            {
+                                { "date", iso },
+                                { "code", sft },
+                                { "status", sts }
+                            });
+                        }
+                    }
+                    return rows;
+                }
+                catch (Exception ex) { lastErr = ex; }
+            }
+            if (lastErr != null) throw lastErr;
+            return rows;
+        }
+
+        public static readonly Guid PCSPC_CLSID = new Guid("{16BC0224-55AD-4960-BCDB-68C640B7CDAF}");
+        private static readonly object _codeCacheLock = new object();
+        private static List<HisCodeItem> _codeCache = null;
+        private static DateTime _codeCacheAt = DateTime.MinValue;
+
+        public class HisCodeItem
+        {
+            public string Code;
+            public string CodeUpper;
+            public string Name;
+            public string NameUpper;
+            public string Tc;
+            public string Kind; // "order", "material", "drug"
+            public string Unit;
+            public string Price;
+            public bool SelfPay;
+        }
+
+        private static List<string> GetPcspcHosts()
+        {
+            return new List<string> { "wctapf9.sltung.com.tw" };
+        }
+
+        private static List<HisCodeItem> EnsureHisCodeCache(bool forceRefresh)
+        {
+            lock (_codeCacheLock)
+            {
+                if (!forceRefresh && _codeCache != null && (DateTime.Now - _codeCacheAt).TotalHours < 12)
+                    return _codeCache;
+
+                Exception lastErr = null;
+                foreach (string srv in GetPcspcHosts())
+                {
+                    try
+                    {
+                        var tItems = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                            "SELECT item_cod, nam, tc, sal_unit, dos_unit, usag, cast(cod_gen as char(8)) as cod_gen, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau, laubau FROM hispcd@sltpce::cgsiupp", 3);
+                        var tPrice = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                            "SELECT chg_cod, bai_amt FROM hispcd@sltpce::cgbai WHERE eff_dat <= today AND stp_dat >= today", 3);
+                        var tSelf = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                            "SELECT DISTINCT itm_cod FROM stirgitm WHERE sts = \"A\"", 3);
+
+                        var priceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var r in tPrice.Rows)
+                        {
+                            string c = Get(r, "chg_cod");
+                            string amt = TrimDecimal(Get(r, "bai_amt"));
+                            if (!string.IsNullOrEmpty(c) && !string.IsNullOrEmpty(amt))
+                                priceMap[c] = amt;
+                        }
+                        var selfSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var r in tSelf.Rows)
+                        {
+                            string c = Get(r, "itm_cod");
+                            if (!string.IsNullOrEmpty(c)) selfSet.Add(c);
+                        }
+
+                        var items = new List<HisCodeItem>(tItems.Rows.Count);
+                        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var r in tItems.Rows)
+                        {
+                            string code = Get(r, "item_cod");
+                            if (string.IsNullOrEmpty(code) || !seen.Add(code)) continue;
+                            string name = Get(r, "nam");
+                            string tc = Get(r, "tc");
+                            string unit = Get(r, "sal_unit");
+                            string dosUnit = Get(r, "dos_unit");
+                            string usag = Get(r, "usag");
+                            string codGen = Get(r, "cod_gen");
+                            string laubau = Get(r, "laubau");
+                            string upGenStr = TrimDecimal(Get(r, "up_gen"));
+                            string upLauStr = TrimDecimal(Get(r, "up_lau"));
+                            double upGen = 0, upLau = 0;
+                            double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
+                            double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
+
+                            string price = "";
+                            priceMap.TryGetValue(code, out price);
+                            if ((string.IsNullOrEmpty(price) || price == "0") && upGen > 0)
+                                price = upGenStr;
+
+                            bool isSelf = selfSet.Contains(code) ||
+                                          string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) ||
+                                          (upGen > 0 && upLau <= 0);
+
+                            bool isSurgery = codGen == "11" || codGen == "81";
+                            bool isDrug = !isSurgery && (codGen == "4" || codGen == "5" || codGen == "6" || codGen == "7" ||
+                                          tc == "D" || tc == "R");
+                            bool isMat = !isSurgery && !isDrug && (selfSet.Contains(code) ||
+                                         codGen == "75" || codGen == "76" || codGen == "77" || codGen == "78" || codGen == "79" ||
+                                         tc == "s" || tc == "S" || tc == "L");
+                            string kind = isSurgery ? "surgery" : (isDrug ? "drug" : (isMat ? "material" : "order"));
+
+                            items.Add(new HisCodeItem
+                            {
+                                Code = code,
+                                CodeUpper = code.ToUpperInvariant(),
+                                Name = name,
+                                NameUpper = (name ?? "").ToUpperInvariant(),
+                                Tc = tc,
+                                Kind = kind,
+                                Unit = unit,
+                                Price = (price == "0") ? "" : (price ?? ""),
+                                SelfPay = isSelf
+                            });
+                        }
+                        _codeCache = items;
+                        _codeCacheAt = DateTime.Now;
+                        return _codeCache;
+                    }
+                    catch (Exception ex) { lastErr = ex; }
+                }
+                if (_codeCache != null) return _codeCache;
+                if (lastErr != null) throw lastErr;
+                return new List<HisCodeItem>();
+            }
+        }
+
+        private static string MapHisCodeCategory(string kind, bool selfPay)
+        {
+            if (kind == "surgery") return selfPay ? "自費手術" : "手術";
+            if (selfPay) return "自費";
+            if (kind == "drug") return "藥品";
+            if (kind == "material") return "衛材特材";
+            return "檢查處置";
+        }
+
+        public static Dictionary<string, object> SearchHisCodes(string query, string filter, int limit, bool forceRefresh)
+        {
+            var all = EnsureHisCodeCache(forceRefresh);
+            string q = (query ?? "").Trim();
+            string flt = (filter ?? "all").Trim().ToLowerInvariant();
+            if (limit <= 0 || limit > 200) limit = 60;
+
+            string[] tokens = q.Split(new[] { ' ', '\t', '　' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < tokens.Length; i++) tokens[i] = tokens[i].ToUpperInvariant();
+            string qUp = q.ToUpperInvariant();
+
+            var scored = new List<KeyValuePair<int, HisCodeItem>>();
+            foreach (var it in all)
+            {
+                if (flt == "selfpay" && !it.SelfPay) continue;
+                if (flt == "surgery" && it.Kind != "surgery") continue;
+                if (flt == "order" && it.Kind != "order") continue;
+                if (flt == "material" && it.Kind != "material") continue;
+                if (flt == "drug" && it.Kind != "drug") continue;
+
+                if (tokens.Length == 0)
+                {
+                    if (scored.Count < limit) scored.Add(new KeyValuePair<int, HisCodeItem>(it.SelfPay ? 1 : 2, it));
+                    continue;
+                }
+
+                bool ok = true;
+                for (int i = 0; i < tokens.Length; i++)
+                {
+                    string tk = tokens[i];
+                    if (it.CodeUpper.IndexOf(tk, StringComparison.Ordinal) < 0 &&
+                        it.NameUpper.IndexOf(tk, StringComparison.Ordinal) < 0)
+                    {
+                        ok = false; break;
+                    }
+                }
+                if (!ok) continue;
+
+                int rank = 5;
+                if (it.CodeUpper == qUp) rank = 0;
+                else if (it.CodeUpper.StartsWith(qUp, StringComparison.Ordinal)) rank = 1;
+                else if (it.CodeUpper.IndexOf(qUp, StringComparison.Ordinal) >= 0) rank = 2;
+                else if (it.SelfPay) rank = 3;
+                else if (it.Tc == "U" || it.Tc == "A") rank = 4;
+
+                scored.Add(new KeyValuePair<int, HisCodeItem>(rank, it));
+            }
+
+            scored.Sort((a, b) =>
+            {
+                int c = a.Key.CompareTo(b.Key);
+                if (c != 0) return c;
+                return string.Compare(a.Value.Code, b.Value.Code, StringComparison.OrdinalIgnoreCase);
+            });
+
+            var resItems = new List<Dictionary<string, object>>();
+            int take = Math.Min(limit, scored.Count);
+            for (int i = 0; i < take; i++)
+            {
+                var it = scored[i].Value;
+                resItems.Add(new Dictionary<string, object>
+                {
+                    { "code", it.Code },
+                    { "name", it.Name },
+                    { "tc", it.Tc },
+                    { "category", MapHisCodeCategory(it.Kind, it.SelfPay) },
+                    { "unit", it.Unit },
+                    { "price", it.Price },
+                    { "selfPay", it.SelfPay }
+                });
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "query", q },
+                { "filter", flt },
+                { "total", all.Count },
+                { "matched", scored.Count },
+                { "cachedAt", _codeCacheAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                { "items", resItems }
+            };
+        }
+    }
+}

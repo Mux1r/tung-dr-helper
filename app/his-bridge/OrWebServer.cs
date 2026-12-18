@@ -1,0 +1,1878 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+namespace OrClientTool
+{
+    public class OrWebServer
+    {
+        private readonly int _port;
+        private readonly string _webRoot;
+        private readonly string _pin;
+        private readonly bool _loopbackOnly;
+        private string _orServer;
+        private string _moServer;
+        private TcpListener _listener;
+        private volatile bool _running;
+
+        // Cached metadata
+        private readonly object _metaLock = new object();
+        private string _cachedMetaJson;
+        private DateTime _metaCachedAt = DateTime.MinValue;
+        private readonly Dictionary<int, string> _divDocCache = new Dictionary<int, string>();
+        private Dictionary<string, string> _doctorNameMap;
+        private Dictionary<string, string> _divisionNameMap;
+        private readonly Dictionary<string, string[]> _chartLookup = new Dictionary<string, string[]>(); // chart -> [vsn, idNo, admitDate, fallbackDx]
+        private readonly object _orCacheLock = new object();
+        private readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, List<Dictionary<string, object>>>>> _orDivCache =
+            new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, List<Dictionary<string, object>>>>>();
+        private readonly Dictionary<int, KeyValuePair<DateTime, List<Dictionary<string, object>>>> _orChartCache =
+            new Dictionary<int, KeyValuePair<DateTime, List<Dictionary<string, object>>>>();
+        private readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>> _orRoomRegCache =
+            new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>>();
+
+        private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
+        {
+            _port = port;
+            _webRoot = webRoot;
+            _pin = (pin ?? "").Trim();
+            _loopbackOnly = loopbackOnly;
+            if (loopbackOnly)
+            {
+                _orServer = "";
+                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
+            }
+            else
+            {
+                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
+            }
+            _moServer = "";
+            ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
+        }
+
+        public string OrServerName { get { string cur = MidasClient.CurrentServer; return !string.IsNullOrEmpty(cur) ? cur : _orServer; } }
+        public string MoServerName { get { return _moServer; } }
+
+        public void Start()
+        {
+            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
+            _listener.Start();
+            _running = true;
+
+            ThreadPool.QueueUserWorkItem(_ => AcceptLoop());
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try { if (_listener != null) _listener.Stop(); } catch { }
+        }
+
+        private void AcceptLoop()
+        {
+            while (_running)
+            {
+                try
+                {
+                    TcpClient client = _listener.AcceptTcpClient();
+                    ThreadPool.QueueUserWorkItem(_ => HandleClient(client));
+                }
+                catch
+                {
+                    if (!_running) break;
+                }
+            }
+        }
+
+        private static string ReadHeaderBlock(NetworkStream ns, out byte[] leftover)
+        {
+            var ms = new MemoryStream();
+            byte[] buf = new byte[4096];
+            leftover = new byte[0];
+            while (ms.Length < 65536)
+            {
+                int n = ns.Read(buf, 0, buf.Length);
+                if (n <= 0) break;
+                ms.Write(buf, 0, n);
+                byte[] arr = ms.ToArray();
+                for (int i = 0; i <= arr.Length - 4; i++)
+                {
+                    if (arr[i] == 13 && arr[i + 1] == 10 && arr[i + 2] == 13 && arr[i + 3] == 10)
+                    {
+                        int bodyStart = i + 4;
+                        int rem = arr.Length - bodyStart;
+                        if (rem > 0)
+                        {
+                            leftover = new byte[rem];
+                            Buffer.BlockCopy(arr, bodyStart, leftover, 0, rem);
+                        }
+                        return Encoding.ASCII.GetString(arr, 0, i);
+                    }
+                }
+            }
+            return Encoding.ASCII.GetString(ms.ToArray());
+        }
+
+        private void HandleClient(TcpClient client)
+        {
+            using (client)
+            {
+                client.ReceiveTimeout = 15000;
+                client.SendTimeout = 180000;
+                try
+                {
+                    using (NetworkStream ns = client.GetStream())
+                    {
+                        byte[] leftover;
+                        string headerBlock = ReadHeaderBlock(ns, out leftover);
+                        if (string.IsNullOrEmpty(headerBlock)) return;
+
+                        string[] headerLines = headerBlock.Split(new[] { "\r\n" }, StringSplitOptions.None);
+                        if (headerLines.Length == 0) return;
+
+                        string[] parts = headerLines[0].Split(' ');
+                        if (parts.Length < 2) return;
+                        string method = parts[0].ToUpperInvariant();
+                        string rawUrl = parts[1];
+
+                        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        for (int i = 1; i < headerLines.Length; i++)
+                        {
+                            int idx = headerLines[i].IndexOf(':');
+                            if (idx > 0)
+                            {
+                                headers[headerLines[i].Substring(0, idx).Trim()] = headerLines[i].Substring(idx + 1).Trim();
+                            }
+                        }
+
+                        string origin = headers.ContainsKey("Origin") ? headers["Origin"] : "";
+                        string corsOrigin = ResolveCorsOrigin(origin);
+
+                        if (method == "OPTIONS")
+                        {
+                            SendResponse(ns, 204, "No Content", "text/plain", new byte[0], corsOrigin);
+                            return;
+                        }
+
+                        // Read exact Content-Length raw bytes and decode as UTF-8
+                        string requestBody = "";
+                        if (method == "POST" && headers.ContainsKey("Content-Length"))
+                        {
+                            int contentLen;
+                            if (int.TryParse(headers["Content-Length"], out contentLen) && contentLen > 0 && contentLen <= 4 * 1024 * 1024)
+                            {
+                                byte[] bodyBytes = new byte[contentLen];
+                                int copied = Math.Min(leftover.Length, contentLen);
+                                if (copied > 0) Buffer.BlockCopy(leftover, 0, bodyBytes, 0, copied);
+                                while (copied < contentLen)
+                                {
+                                    int n = ns.Read(bodyBytes, copied, contentLen - copied);
+                                    if (n <= 0) break;
+                                    copied += n;
+                                }
+                                requestBody = Encoding.UTF8.GetString(bodyBytes, 0, copied);
+                            }
+                        }
+
+                        string path = rawUrl;
+                        string queryStr = "";
+                        int qIdx = rawUrl.IndexOf('?');
+                        if (qIdx >= 0)
+                        {
+                            path = rawUrl.Substring(0, qIdx);
+                            queryStr = rawUrl.Substring(qIdx + 1);
+                        }
+
+                        var query = ParseQueryString(queryStr);
+
+                        // PIN check for API endpoints if PIN is configured
+                        if (!string.IsNullOrEmpty(_pin) && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
+                            if (reqPin != _pin)
+                            {
+                                SendJson(ns, 401, new { error = "需要存取密碼", requirePin = true }, corsOrigin);
+                                return;
+                            }
+                        }
+
+                        if (path.Equals("/fonts/hospital-eudc.ttf", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string f1 = Path.Combine(_webRoot, "fonts", "hospital-eudc.ttf");
+                            string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+                            string f2 = Path.Combine(parentDir, "fonts", "hospital-eudc.ttf");
+                            string fontPath = File.Exists(f1) ? f1 : f2;
+                            if (!File.Exists(fontPath))
+                            {
+                                SendJson(ns, 404, new { error = "找不到 hospital-eudc.ttf" }, "*");
+                                return;
+                            }
+                            byte[] fontBytes = File.ReadAllBytes(fontPath);
+                            SendResponse(ns, 200, "OK", "font/ttf", fontBytes, "*");
+                            return;
+                        }
+
+                        if (path == "/" || path == "/index.html")
+                        {
+                            string indexPath = Path.Combine(_webRoot, "index.html");
+                            if (!File.Exists(indexPath))
+                            {
+                                SendJson(ns, 404, new { error = "找不到 index.html" }, corsOrigin);
+                                return;
+                            }
+                            byte[] htmlBytes = File.ReadAllBytes(indexPath);
+                            SendResponse(ns, 200, "OK", "text/html; charset=utf-8", htmlBytes, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
+                            bool ok = string.IsNullOrEmpty(_pin) || reqPin == _pin;
+                            SendJson(ns, ok ? 200 : 401, new { ok = ok, requirePin = !string.IsNullOrEmpty(_pin) }, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/meta", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string metaJson = GetOrBuildMetaJson();
+                            SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(metaJson), corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/div-doctors", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleDivDoctors(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/query", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleQuery(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/patients", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoPatients(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/patient-detail", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoPatientDetail(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/np/vitals", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleNpVitals(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/np/admission-assessment", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleNpAdmissionAssessment(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/admission-bundle", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleAdmissionBundle(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/gmr/admission", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleGmrAdmission(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/os21/records", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleOs21Records(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/ofc/schedule", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleOfcSchedule(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/his/codes", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleHisCodes(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/timeline", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleTimeline(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/timeline/detail", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleTimelineDetail(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/gmr/briefing", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleGmrBriefing(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        SendJson(ns, 404, new { error = "Not Found" }, corsOrigin);
+                    }
+                }
+                catch
+                {
+                    // Ignore disconnected clients
+                }
+            }
+        }
+
+        private string GetOrBuildMetaJson()
+        {
+            lock (_metaLock)
+            {
+                if (_cachedMetaJson != null && (DateTime.Now - _metaCachedAt).TotalMinutes < 30)
+                    return _cachedMetaJson;
+
+                var divTbl = MidasClient.QueryDivisions(_orServer);
+                var divs = new List<object>();
+                var divMap = new Dictionary<string, string>();
+                foreach (var r in divTbl.Rows)
+                {
+                    string dCode = GetField(r, "division");
+                    string sName = GetField(r, "nam_a");
+                    string fName = GetField(r, "nam_f");
+                    divs.Add(new
+                    {
+                        code = dCode,
+                        shortName = sName,
+                        fullName = fName
+                    });
+                    if (!string.IsNullOrEmpty(dCode))
+                        divMap[dCode] = !string.IsNullOrEmpty(sName) ? sName : fName;
+                }
+                _divisionNameMap = divMap;
+
+                var docsRaw = MidasClient.GetAllOprDoctors(_orServer);
+                var docs = new List<object>();
+                var drMap = new Dictionary<string, string>();
+                foreach (var d in docsRaw)
+                {
+                    docs.Add(new { code = d[0], name = d[1] });
+                    drMap[d[0]] = d[1];
+                }
+                _doctorNameMap = drMap;
+
+                var rooms = MidasClient.GetOprRooms(_orServer);
+
+                var payload = new
+                {
+                    server = OrServerName,
+                    requirePin = !string.IsNullOrEmpty(_pin),
+                    divisions = divs,
+                    doctors = docs,
+                    rooms = rooms
+                };
+                _cachedMetaJson = Json.Serialize(payload);
+                _metaCachedAt = DateTime.Now;
+                return _cachedMetaJson;
+            }
+        }
+
+        private void HandleDivDoctors(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string divStr = q.ContainsKey("div") ? q["div"].Trim() : "";
+                int divCode;
+                if (!int.TryParse(divStr, out divCode))
+                {
+                    SendJson(ns, 400, new { error = "無效的科別代碼" }, corsOrigin);
+                    return;
+                }
+
+                string json;
+                lock (_metaLock)
+                {
+                    if (!_divDocCache.TryGetValue(divCode, out json))
+                    {
+                        var docsRaw = MidasClient.GetDivDoctors(_orServer, divCode);
+                        var docs = new List<object>();
+                        if (_doctorNameMap == null) _doctorNameMap = new Dictionary<string, string>();
+                        foreach (var d in docsRaw)
+                        {
+                            docs.Add(new { code = d[0], name = d[1] });
+                            _doctorNameMap[d[0]] = d[1];
+                        }
+                        json = Json.Serialize(new { division = divCode, doctors = docs });
+                        _divDocCache[divCode] = json;
+                    }
+                }
+                SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleMoPatients(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                string divStr = q.ContainsKey("div") ? q["div"].Trim() : "330";
+                string drStr = q.ContainsKey("dr") ? q["dr"].Trim() : "";
+                short divCode;
+                if (!short.TryParse(divStr, out divCode))
+                {
+                    SendJson(ns, 400, new { error = "無效的科別代碼" }, corsOrigin);
+                    return;
+                }
+
+                // Ensure doctor name map includes this division's VS doctors
+                lock (_metaLock)
+                {
+                    if (_doctorNameMap == null) _doctorNameMap = new Dictionary<string, string>();
+                    if (!_divDocCache.ContainsKey(divCode))
+                    {
+                        try
+                        {
+                            foreach (var d in MidasClient.GetDivDoctors(_orServer, divCode))
+                                _doctorNameMap[d[0]] = d[1];
+                        }
+                        catch { }
+                    }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var patients = MoClient.QueryInpatients(_moServer, divCode, drStr, _doctorNameMap);
+                sw.Stop();
+
+                lock (_metaLock)
+                {
+                    foreach (var pt in patients)
+                    {
+                        string ch = pt.ContainsKey("chartNumber") ? (pt["chartNumber"] ?? "").ToString() : "";
+                        string vs = pt.ContainsKey("vsn") ? (pt["vsn"] ?? "").ToString() : "";
+                        string id = pt.ContainsKey("idNo") ? (pt["idNo"] ?? "").ToString() : "";
+                        string adm = pt.ContainsKey("admissionDate") ? (pt["admissionDate"] ?? "").ToString() : "";
+                        string fdx = pt.ContainsKey("fallbackDiagnosis") ? (pt["fallbackDiagnosis"] ?? "").ToString() : "";
+                        if (!string.IsNullOrEmpty(ch)) _chartLookup[ch] = new[] { vs, id, adm, fdx };
+                    }
+                }
+
+                SendJson(ns, 200, new
+                {
+                    server = _moServer,
+                    division = divCode,
+                    doctor = drStr,
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    count = patients.Count,
+                    patients = patients
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleMoPatientDetail(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                int chart = 0, vsn = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
+                string idNo = q.ContainsKey("id_no") ? q["id_no"].Trim() : "";
+
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+
+                // Auto-resolve vsn, idNo, admitDate, fallbackDx from cached/fresh inpatient list
+                string admitDate = "";
+                string fallbackDx = "";
+                {
+                    string[] cached = null;
+                    lock (_metaLock) { _chartLookup.TryGetValue(chart.ToString(), out cached); }
+                    if (cached == null || cached.Length < 4 || vsn <= 0 || string.IsNullOrEmpty(idNo))
+                    {
+                        try
+                        {
+                            short divHint = 330;
+                            if (q.ContainsKey("div")) short.TryParse(q["div"].Trim(), out divHint);
+                            var pts = MoClient.QueryInpatients(_moServer, divHint, "", _doctorNameMap);
+                            lock (_metaLock)
+                            {
+                                foreach (var pt in pts)
+                                {
+                                    string ch = pt.ContainsKey("chartNumber") ? (pt["chartNumber"] ?? "").ToString() : "";
+                                    string vs = pt.ContainsKey("vsn") ? (pt["vsn"] ?? "").ToString() : "";
+                                    string id = pt.ContainsKey("idNo") ? (pt["idNo"] ?? "").ToString() : "";
+                                    string adm = pt.ContainsKey("admissionDate") ? (pt["admissionDate"] ?? "").ToString() : "";
+                                    string fdx = pt.ContainsKey("fallbackDiagnosis") ? (pt["fallbackDiagnosis"] ?? "").ToString() : "";
+                                    if (!string.IsNullOrEmpty(ch)) _chartLookup[ch] = new[] { vs, id, adm, fdx };
+                                }
+                                _chartLookup.TryGetValue(chart.ToString(), out cached);
+                            }
+                        }
+                        catch { }
+                    }
+                    if (cached != null)
+                    {
+                        if (vsn <= 0 && cached.Length > 0) int.TryParse(cached[0], out vsn);
+                        if (string.IsNullOrEmpty(idNo) && cached.Length > 1) idNo = cached[1];
+                        if (cached.Length > 2) admitDate = cached[2];
+                        if (cached.Length > 3) fallbackDx = cached[3];
+                    }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo);
+                if (string.IsNullOrWhiteSpace((detail["diagnosis"] ?? "").ToString()) && !string.IsNullOrWhiteSpace(fallbackDx))
+                {
+                    detail["diagnosis"] = fallbackDx;
+                    detail["problems"] = new List<string>(fallbackDx.Split(new[] { '；', ';' }, StringSplitOptions.RemoveEmptyEntries));
+                }
+                string divStr = q.ContainsKey("div") && !string.IsNullOrWhiteSpace(q["div"]) ? q["div"].Trim() : "330";
+                var surgeries = GetOrSurgeriesForChart(chart, divStr, admitDate);
+                detail["surgeries"] = surgeries;
+                if (surgeries.Count > 0)
+                {
+                    detail["opDate"] = surgeries[0]["opDate"];
+                    detail["opProcedure"] = surgeries[0]["opProcedure"];
+                }
+                sw.Stop();
+                detail["elapsedMs"] = sw.ElapsedMilliseconds;
+                detail["chartNumber"] = chart.ToString();
+
+                SendJson(ns, 200, detail, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleNpVitals(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0, vsn = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+                if (vsn <= 0)
+                {
+                    string[] cached = null;
+                    lock (_metaLock) { _chartLookup.TryGetValue(chart.ToString(), out cached); }
+                    if (cached == null)
+                    {
+                        try
+                        {
+                            if (string.IsNullOrEmpty(_moServer)) _moServer = MoClient.FindWorkingMoServer("");
+                            short divHint = 330;
+                            if (q.ContainsKey("div")) short.TryParse(q["div"].Trim(), out divHint);
+                            var pts = MoClient.QueryInpatients(_moServer, divHint, "", _doctorNameMap);
+                            lock (_metaLock)
+                            {
+                                foreach (var pt in pts)
+                                {
+                                    string ch = pt.ContainsKey("chartNumber") ? (pt["chartNumber"] ?? "").ToString() : "";
+                                    string vs = pt.ContainsKey("vsn") ? (pt["vsn"] ?? "").ToString() : "";
+                                    string id = pt.ContainsKey("idNo") ? (pt["idNo"] ?? "").ToString() : "";
+                                    string adm = pt.ContainsKey("admissionDate") ? (pt["admissionDate"] ?? "").ToString() : "";
+                                    string fdx = pt.ContainsKey("fallbackDiagnosis") ? (pt["fallbackDiagnosis"] ?? "").ToString() : "";
+                                    if (!string.IsNullOrEmpty(ch)) _chartLookup[ch] = new[] { vs, id, adm, fdx };
+                                }
+                                _chartLookup.TryGetValue(chart.ToString(), out cached);
+                            }
+                        }
+                        catch { }
+                    }
+                    if (cached != null && cached.Length > 0) int.TryParse(cached[0], out vsn);
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var nursing = MoClient.QueryNursingVitalsAndDrain(chart, vsn);
+                sw.Stop();
+                SendJson(ns, 200, new { chartNumber = chart.ToString(), vsn = vsn, elapsedMs = sw.ElapsedMilliseconds, nursing = nursing }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleOs21Records(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                int chart = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+
+                int limit = 8;
+                if (q.ContainsKey("limit")) int.TryParse(q["limit"].Trim(), out limit);
+                if (limit <= 0) limit = 8;
+                if (limit > 30) limit = 30;
+
+                int days = 365;
+                if (q.ContainsKey("days")) int.TryParse(q["days"].Trim(), out days);
+                if (days < 0) days = 365;
+
+                // Ensure doctor map is populated if available
+                if (_doctorNameMap == null)
+                {
+                    try { GetOrBuildMetaJson(); } catch { }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var records = MoClient.QueryOs21Records(_moServer, chart, limit, days, _doctorNameMap);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    chartNumber = chart.ToString(),
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    count = records.Count,
+                    records = records
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleTimeline(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                int chart = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+
+                int limit = 30;
+                if (q.ContainsKey("limit")) int.TryParse(q["limit"].Trim(), out limit);
+                if (limit <= 0) limit = 30;
+                if (limit > 60) limit = 60;
+
+                if (_doctorNameMap == null || _divisionNameMap == null)
+                {
+                    try { GetOrBuildMetaJson(); } catch { }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = MoClient.QueryPatientTimeline(_moServer, chart, limit, _doctorNameMap, _divisionNameMap);
+                sw.Stop();
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleTimelineDetail(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                int chart = 0, vsn = 0, orderNo = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
+                if (q.ContainsKey("order_no")) int.TryParse(q["order_no"].Trim(), out orderNo);
+                string visitType = q.ContainsKey("type") ? q["type"].Trim().ToUpperInvariant() : "OPD";
+                string idNo = q.ContainsKey("id_no") ? q["id_no"].Trim() : "";
+                string startStr = q.ContainsKey("start") ? q["start"].Trim() : "";
+                string endStr = q.ContainsKey("end") ? q["end"].Trim() : "";
+
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var detail = MoClient.QueryTimelineVisitDetail(_moServer, chart, visitType, vsn, orderNo, idNo, startStr, endStr);
+
+                // For IPD stays, attach OR surgeries within the admission date range
+                if (visitType == "IPD")
+                {
+                    var surgeries = new List<Dictionary<string, object>>();
+                    try
+                    {
+                        DateTime sDt = ParseDate(startStr, DateTime.Today);
+                        DateTime eDt = string.IsNullOrWhiteSpace(endStr) ? DateTime.Today : ParseDate(endStr, DateTime.Today);
+                        if (eDt < sDt) eDt = sDt;
+                        DateTime q1 = sDt.AddDays(-1);
+                        DateTime q2 = eDt.AddDays(1);
+                        if ((q2 - q1).TotalDays > 58) q2 = q1.AddDays(58);
+
+                        var tbl = MidasClient.QueryByChart(_orServer, chart, q1, q2);
+                        foreach (var r in tbl.Rows)
+                        {
+                            if (GetField(r, "tc1") == "9") continue;
+                            surgeries.Add(BuildOrSurgeryItem(r));
+                        }
+                        surgeries.Sort((a, b) => string.Compare((b["opDate"] ?? "").ToString(), (a["opDate"] ?? "").ToString(), StringComparison.Ordinal));
+                    }
+                    catch { }
+                    detail["surgeries"] = surgeries;
+                }
+
+                sw.Stop();
+                detail["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, detail, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleGmrBriefing(NetworkStream ns, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                string chartStr = (reqData != null && reqData.ContainsKey("chart") && reqData["chart"] != null) ? reqData["chart"].ToString().Trim() : "";
+                string divStr = (reqData != null && reqData.ContainsKey("division") && reqData["division"] != null) ? reqData["division"].ToString().Trim() : "330";
+                string promptText = (reqData != null && reqData.ContainsKey("promptText") && reqData["promptText"] != null) ? reqData["promptText"].ToString() : "";
+                string extraNotes = (reqData != null && reqData.ContainsKey("extraNotes") && reqData["extraNotes"] != null) ? reqData["extraNotes"].ToString().Trim() : "";
+                string userId = (reqData != null && reqData.ContainsKey("userId") && reqData["userId"] != null) ? reqData["userId"].ToString().Trim() : "15300";
+
+                int chart = 0;
+                int.TryParse(chartStr, out chart);
+                if (chart <= 0 && string.IsNullOrEmpty(extraNotes))
+                {
+                    SendJson(ns, 400, new { error = "請提供病歷號 (chart) 或補充病歷文字" }, corsOrigin);
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(promptText))
+                {
+                    SendJson(ns, 400, new { error = "請提供 promptText" }, corsOrigin);
+                    return;
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var sb = new StringBuilder();
+
+                if (chart > 0)
+                {
+                    if (string.IsNullOrEmpty(_moServer))
+                        _moServer = MoClient.FindWorkingMoServer("");
+
+                    short divCode = 330;
+                    short.TryParse(divStr, out divCode);
+                    int vsn = 0;
+                    string idNo = "";
+                    Dictionary<string, object> ptInfo = null;
+
+                    try
+                    {
+                        var pts = MoClient.QueryInpatients(_moServer, divCode, "", _doctorNameMap);
+                        lock (_metaLock)
+                        {
+                            foreach (var pt in pts)
+                            {
+                                string ch = pt.ContainsKey("chartNumber") ? (pt["chartNumber"] ?? "").ToString() : "";
+                                string vs = pt.ContainsKey("vsn") ? (pt["vsn"] ?? "").ToString() : "";
+                                string id = pt.ContainsKey("idNo") ? (pt["idNo"] ?? "").ToString() : "";
+                                if (!string.IsNullOrEmpty(ch)) _chartLookup[ch] = new[] { vs, id };
+                                if (ch == chart.ToString()) ptInfo = pt;
+                            }
+                        }
+                        if (ptInfo != null)
+                        {
+                            int.TryParse((ptInfo["vsn"] ?? "").ToString(), out vsn);
+                            idNo = (ptInfo["idNo"] ?? "").ToString();
+                        }
+                    }
+                    catch { }
+
+                    sb.AppendLine("【病患基本資料】");
+                    if (ptInfo != null)
+                    {
+                        sb.AppendFormat("床號: {0} | 病歷號: {1} | 姓名: {2} | 性別: {3} | 年齡: {4} | 入院日: {5} | 主治醫師: {6}\n",
+                            ptInfo["bedNumber"], ptInfo["chartNumber"], ptInfo["name"], ptInfo["gender"], ptInfo["age"], ptInfo["admissionDate"], ptInfo["doctorName"]);
+                    }
+                    else
+                    {
+                        sb.AppendLine("病歷號: " + chart);
+                    }
+
+                    var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo);
+                    string diag = (detail.ContainsKey("diagnosis") && detail["diagnosis"] != null) ? detail["diagnosis"].ToString() : "";
+                    if (string.IsNullOrEmpty(diag) && ptInfo != null && ptInfo.ContainsKey("fallbackDiagnosis"))
+                        diag = (ptInfo["fallbackDiagnosis"] ?? "").ToString();
+                    if (!string.IsNullOrEmpty(diag))
+                    {
+                        sb.AppendLine("\n【問題清單 / 診斷】");
+                        sb.AppendLine(diag);
+                    }
+
+                    var meds = detail["medications"] as List<Dictionary<string, object>>;
+                    if (meds != null && meds.Count > 0)
+                    {
+                        sb.AppendLine("\n【現行住院用藥】");
+                        foreach (var m in meds)
+                        {
+                            sb.AppendFormat("- {0} | {1} {2} {3} (起始: {4})\n",
+                                m["name"], m["dose"], m["frequency"], m["route"], m["startDate"]);
+                        }
+                    }
+
+                    var labs = detail["labTests"] as List<Dictionary<string, object>>;
+                    if (labs != null && labs.Count > 0)
+                    {
+                        sb.AppendLine("\n【近期檢驗報告】");
+                        int maxLabs = Math.Min(labs.Count, 80);
+                        for (int i = 0; i < maxLabs; i++)
+                        {
+                            var l = labs[i];
+                            string abn = l.ContainsKey("abnormalDir") && l["abnormalDir"] != null ? (" [" + l["abnormalDir"] + "]") : "";
+                            string refR = l.ContainsKey("referenceRange") && l["referenceRange"] != null ? (" (Ref: " + l["referenceRange"] + ")") : "";
+                            sb.AppendFormat("- [{0}] {1}: {2} {3}{4}{5}\n",
+                                l["orderedDate"], l["name"], l["value"], l["unit"], abn, refR);
+                        }
+                    }
+
+                    var exams = detail["examinations"] as List<Dictionary<string, object>>;
+                    if (exams != null && exams.Count > 0)
+                    {
+                        sb.AppendLine("\n【近期檢查報告】");
+                        int maxEx = Math.Min(exams.Count, 20);
+                        for (int i = 0; i < maxEx; i++)
+                        {
+                            var ex = exams[i];
+                            string fnd = ex.ContainsKey("finding") && ex["finding"] != null ? ("\n  報告: " + ex["finding"]) : "";
+                            sb.AppendFormat("- [{0}] {1} ({2}){3}\n",
+                                ex["orderedDate"], ex["name"], ex["status"], fnd);
+                        }
+                    }
+
+                    string gmrAdmitDate = (ptInfo != null && ptInfo.ContainsKey("admissionDate")) ? (ptInfo["admissionDate"] ?? "").ToString() : "";
+                    var surgeries = GetOrSurgeriesForChart(chart, divStr, gmrAdmitDate);
+                    if (surgeries.Count > 0)
+                    {
+                        sb.AppendLine("\n【手術紀錄 (OR系統)】");
+                        foreach (var s in surgeries)
+                        {
+                            string dt = s.ContainsKey("opDate") ? (s["opDate"] ?? "").ToString() : "";
+                            string proc = s.ContainsKey("opProcedure") ? (s["opProcedure"] ?? "").ToString() : "";
+                            string preDx = s.ContainsKey("preOpDx") ? (s["preOpDx"] ?? "").ToString() : "";
+                            string st = s.ContainsKey("status") ? (s["status"] ?? "").ToString() : "";
+                            string dr = s.ContainsKey("surgeon") ? (s["surgeon"] ?? "").ToString() : "";
+                            sb.AppendFormat("- [{0}] {1}{2}{3}{4}\n",
+                                dt, proc,
+                                string.IsNullOrEmpty(preDx) ? "" : (" | 術前診斷: " + preDx),
+                                string.IsNullOrEmpty(dr) ? "" : (" | 醫師: " + dr),
+                                string.IsNullOrEmpty(st) ? "" : (" (" + st + ")"));
+                        }
+                    }
+
+                    var nursing = detail.ContainsKey("nursing") ? detail["nursing"] as Dictionary<string, object> : null;
+                    if (nursing != null && nursing.Count > 0)
+                    {
+                        sb.AppendLine("\n【最新生命徵象與引流量 (NP21)】");
+                        var vParts = new List<string>();
+                        if (nursing.ContainsKey("bt")) vParts.Add("BT " + nursing["bt"] + "°C");
+                        if (nursing.ContainsKey("btMax24h")) vParts.Add("24h max " + nursing["btMax24h"] + "°C");
+                        if (nursing.ContainsKey("hr")) vParts.Add("HR " + nursing["hr"]);
+                        if (nursing.ContainsKey("rr")) vParts.Add("RR " + nursing["rr"]);
+                        if (nursing.ContainsKey("sbp")) vParts.Add("BP " + nursing["sbp"] + "/" + (nursing.ContainsKey("dbp") ? nursing["dbp"] : ""));
+                        if (nursing.ContainsKey("spo2")) vParts.Add("SpO2 " + nursing["spo2"] + "%" + (nursing.ContainsKey("o2Device") ? " (" + nursing["o2Device"] + ")" : ""));
+                        if (nursing.ContainsKey("pain")) vParts.Add("Pain " + nursing["pain"]);
+                        if (vParts.Count > 0) sb.AppendLine("- Vital Signs (" + (nursing.ContainsKey("vitalTime") ? nursing["vitalTime"] : "") + "): " + string.Join(", ", vParts));
+
+                        var drains = nursing.ContainsKey("drains") ? nursing["drains"] as List<Dictionary<string, object>> : null;
+                        if (drains != null && drains.Count > 0)
+                        {
+                            var dParts = new List<string>();
+                            foreach (var d in drains) dParts.Add(d["date"] + ": " + d["totalMl"] + " mL");
+                            sb.AppendLine("- Drain 引流量: " + string.Join(" | ", dParts));
+                        }
+                        if (nursing.ContainsKey("urineMl")) sb.AppendLine("- Urine (" + nursing["urineDate"] + "): " + nursing["urineMl"] + " mL");
+                        if (nursing.ContainsKey("intakeMl")) sb.AppendLine("- Intake (" + nursing["intakeDate"] + "): " + nursing["intakeMl"] + " mL");
+                    }
+
+                    // Recent cleaned OPD/ER records (OS21)
+                    try
+                    {
+                        var os21 = MoClient.QueryOs21Records(_moServer, chart, 3, 180, _doctorNameMap);
+                        if (os21 != null && os21.Count > 0)
+                        {
+                            sb.AppendLine("\n【近期門急診紀錄 (OS21，已濾除制式內容)】");
+                            foreach (var rec in os21)
+                            {
+                                sb.AppendLine(string.Format("- {0} [{1} {2} {3}]", rec["date"], rec["type"], rec["dept"], rec["doctor"]));
+                                if (rec.ContainsKey("subjective")) sb.AppendLine("  S: " + rec["subjective"].ToString().Replace("\n", " / "));
+                                if (rec.ContainsKey("objective")) sb.AppendLine("  O: " + rec["objective"].ToString().Replace("\n", " / "));
+                                var prs = rec.ContainsKey("procedures") ? rec["procedures"] as List<Dictionary<string, object>> : null;
+                                if (prs != null && prs.Count > 0)
+                                {
+                                    var pNames = new List<string>();
+                                    foreach (var pr in prs)
+                                    {
+                                        string n = pr["name"].ToString();
+                                        string nt = pr.ContainsKey("note") ? ("(" + pr["note"] + ")") : "";
+                                        pNames.Add(n + nt);
+                                    }
+                                    sb.AppendLine("  檢查處置: " + string.Join("；", pNames));
+                                }
+                                var mds = rec.ContainsKey("medications") ? rec["medications"] as List<Dictionary<string, object>> : null;
+                                if (mds != null && mds.Count > 0)
+                                {
+                                    var mNames = new List<string>();
+                                    foreach (var md in mds)
+                                    {
+                                        string n = md["name"].ToString();
+                                        string u = md.ContainsKey("frequency") ? (" " + md["frequency"]) : "";
+                                        mNames.Add(n + u);
+                                    }
+                                    sb.AppendLine("  藥物: " + string.Join("；", mNames));
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                if (!string.IsNullOrEmpty(extraNotes))
+                {
+                    sb.AppendLine("\n【補充病歷 / 口頭交班資料】");
+                    sb.AppendLine(extraNotes);
+                }
+
+                string clinicalText = sb.ToString();
+                string aiOutput = GmrClient.GenerateBriefing(userId, "ENT", clinicalText, promptText);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    output = aiOutput,
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    dataLength = clinicalText.Length
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void ResolveChartMeta(int chart, string division, ref int vsn, ref string idNo)
+        {
+            if (vsn > 0 && !string.IsNullOrEmpty(idNo)) return;
+            string chartKey = chart.ToString(CultureInfo.InvariantCulture);
+            string[] cached = null;
+            lock (_metaLock)
+            {
+                _chartLookup.TryGetValue(chartKey, out cached);
+            }
+            if (cached == null)
+            {
+                short divCode = 330;
+                short.TryParse(division, out divCode);
+                try
+                {
+                    var pts = MoClient.QueryInpatients(_moServer, divCode, "", _doctorNameMap);
+                    lock (_metaLock)
+                    {
+                        foreach (var p in pts)
+                        {
+                            string c = (p["chartNumber"] ?? "").ToString();
+                            if (!string.IsNullOrEmpty(c))
+                                _chartLookup[c] = new[] {
+                                    (p["vsn"] ?? "").ToString(),
+                                    (p["idNo"] ?? "").ToString(),
+                                    (p["admissionDate"] ?? "").ToString(),
+                                    (p["fallbackDiagnosis"] ?? "").ToString()
+                                };
+                        }
+                        _chartLookup.TryGetValue(chartKey, out cached);
+                    }
+                }
+                catch { }
+            }
+            if (cached != null)
+            {
+                if (vsn <= 0) int.TryParse(cached[0], out vsn);
+                if (string.IsNullOrEmpty(idNo)) idNo = cached[1];
+            }
+            if (string.IsNullOrEmpty(idNo))
+            {
+                try
+                {
+                    var basic = MoClient.QueryPatientBasicInfo(chart);
+                    if (basic != null && basic.ContainsKey("idNo")) idNo = (basic["idNo"] ?? "").ToString();
+                }
+                catch { }
+            }
+        }
+
+        private void HandleNpAdmissionAssessment(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0, vsn = 0;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
+                string div = q.ContainsKey("div") ? q["div"].Trim() : "330";
+                if (chart <= 0 && vsn <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供 chart 或 vsn" }, corsOrigin);
+                    return;
+                }
+                if (string.IsNullOrEmpty(_moServer)) _moServer = MoClient.FindWorkingMoServer("");
+                string idNo = "";
+                if (chart > 0 && vsn <= 0) ResolveChartMeta(chart, div, ref vsn, ref idNo);
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var data = MoClient.QueryNursingAdmissionAssessment(chart, vsn);
+                sw.Stop();
+                data["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, data, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private Dictionary<string, object> BuildAdmissionBundle(int chart, int vsn, string idNo, string division, int days)
+        {
+            if (string.IsNullOrEmpty(_moServer)) _moServer = MoClient.FindWorkingMoServer("");
+            if (_doctorNameMap == null || _divisionNameMap == null) { try { GetOrBuildMetaJson(); } catch { } }
+            ResolveChartMeta(chart, division, ref vsn, ref idNo);
+            string rptSrv = MoClient.FindWorkingRptServer(_moServer);
+            if (days <= 0) days = 60;
+
+            var sb = new StringBuilder();
+            var stats = new Dictionary<string, object>();
+
+            // 1. Basic info (de-identified: age & gender only)
+            Dictionary<string, object> basic = null;
+            try { basic = MoClient.QueryPatientBasicInfo(chart); } catch { }
+            sb.AppendLine("【基本資料】");
+            if (basic != null)
+            {
+                string ageStr = basic.ContainsKey("age") ? (basic["age"] + " 歲") : "（讀不到）";
+                string sexRaw = basic.ContainsKey("gender") ? (basic["gender"] ?? "").ToString() : "";
+                string sexZh = sexRaw == "Male" ? "男" : (sexRaw == "Female" ? "女" : sexRaw);
+                sb.AppendLine(string.Format("年齡：{0}；性別：{1}", ageStr, string.IsNullOrEmpty(sexZh) ? "（讀不到）" : sexZh));
+            }
+
+            // 2. Nursing Admission Assessment (NPCLIENT: npbfr / npbfr2 / npoth / nppahr / nppohr)
+            Dictionary<string, object> npAdm = null;
+            try
+            {
+                npAdm = MoClient.QueryNursingAdmissionAssessment(chart, vsn);
+                var lines = new List<string>();
+                Action<string, string> addField = (k, lbl) => {
+                    if (npAdm.ContainsKey(k) && npAdm[k] != null && !string.IsNullOrWhiteSpace(npAdm[k].ToString()))
+                        lines.Add(lbl + "：" + npAdm[k]);
+                };
+                Action<string, string> addList = (k, lbl) => {
+                    var lst = npAdm.ContainsKey(k) ? npAdm[k] as List<string> : null;
+                    if (lst != null && lst.Count > 0) lines.Add(lbl + "：" + string.Join("、", lst));
+                };
+                addField("occupation", "職業");
+                addField("education", "教育程度");
+                addField("maritalStatus", "婚姻狀況");
+                addField("residence", "居住狀況");
+                addField("admissionWay", "入院方式");
+                addList("languages", "語言");
+                addList("caregivers", "主要照顧者/陪伴者");
+                addList("habits", "個人習慣(菸酒檳榔)");
+                addList("pastHistory", "護理評估過去病史");
+                addList("familyHistory", "護理評估家族史");
+                addList("allergies", "護理評估過敏史");
+                addList("pastAdmissions", "過去住院史");
+                addList("pastSurgeries", "過去手術史");
+                if (lines.Count > 0)
+                {
+                    sb.AppendLine("\n【入院護理評估 (NPCLIENT)】");
+                    foreach (var l in lines) sb.AppendLine("- " + l);
+                }
+                stats["npAssessmentFields"] = lines.Count;
+            }
+            catch { stats["npAssessmentFields"] = 0; }
+
+            // 3. NP21 Vitals
+            Dictionary<string, object> npVitals = null;
+            if (vsn > 0)
+            {
+                try
+                {
+                    npVitals = MoClient.QueryNursingVitalsAndDrain(chart, vsn);
+                    var vParts = new List<string>();
+                    if (npVitals.ContainsKey("bt")) vParts.Add("BT " + npVitals["bt"] + "°C");
+                    if (npVitals.ContainsKey("hr")) vParts.Add("HR " + npVitals["hr"]);
+                    if (npVitals.ContainsKey("rr")) vParts.Add("RR " + npVitals["rr"]);
+                    if (npVitals.ContainsKey("sbp") && npVitals.ContainsKey("dbp")) vParts.Add("BP " + npVitals["sbp"] + "/" + npVitals["dbp"]);
+                    if (npVitals.ContainsKey("spo2")) vParts.Add("SpO2 " + npVitals["spo2"] + "%");
+                    if (vParts.Count > 0)
+                    {
+                        sb.AppendLine("\n【最新護理生命徵象 (NP21)】");
+                        sb.AppendLine(string.Join(", ", vParts));
+                    }
+                }
+                catch { }
+            }
+
+            // 4. OR Surgery Diagnosis & Procedure (single-call QueryOrDivOpr filtered by chart — ~0.3s instead of 58 sequential daily DCOM calls!)
+            var surgeries = new List<Dictionary<string, object>>();
+            try
+            {
+                DateTime d1 = DateTime.Today.AddDays(-Math.Min(days, 60));
+                DateTime d2 = DateTime.Today.AddDays(14);
+                string d1Fmt = d1.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string d2Fmt = d2.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string chartStr = chart.ToString(CultureInfo.InvariantCulture);
+                string divCode = string.IsNullOrWhiteSpace(division) ? "330" : division.Trim();
+                var tOr = MidasClient.QueryOrDivOpr(_orServer, divCode, d1Fmt, d2Fmt);
+                foreach (var r in tOr.Rows)
+                {
+                    if (GetField(r, "tc1") == "9") continue;
+                    if (GetField(r, "chart").Trim() != chartStr) continue;
+                    surgeries.Add(BuildOrSurgeryItem(r));
+                }
+                if (surgeries.Count > 0)
+                {
+                    sb.AppendLine("\n【手術紀錄 (OR 排程/術前診斷與術式)】");
+                    foreach (var op in surgeries)
+                    {
+                        sb.AppendLine(string.Format("- 日期：{0} ({1})", op["opDate"], op["status"]));
+                        if (op.ContainsKey("preOpDx") && !string.IsNullOrWhiteSpace(op["preOpDx"].ToString()))
+                            sb.AppendLine("  Preoperative Diagnosis: " + op["preOpDx"]);
+                        if (op.ContainsKey("opProcedure") && !string.IsNullOrWhiteSpace(op["opProcedure"].ToString()))
+                            sb.AppendLine("  Operation: " + op["opProcedure"]);
+                        if (op.ContainsKey("remark") && !string.IsNullOrWhiteSpace(op["remark"].ToString()))
+                            sb.AppendLine("  備註: " + op["remark"]);
+                    }
+                }
+            }
+            catch { }
+            stats["surgeries"] = surgeries.Count;
+
+            // 5. OS21 OPD/ER Records (recent 3 visits within 180d)
+            List<Dictionary<string, object>> os21 = null;
+            try
+            {
+                os21 = MoClient.QueryOs21Records(_moServer, chart, 3, 180, _doctorNameMap);
+                if (os21 != null && os21.Count > 0)
+                {
+                    sb.AppendLine("\n【近期門急診紀錄 (OS21)】");
+                    foreach (var rec in os21)
+                    {
+                        sb.AppendLine(string.Format("- {0} [{1} {2} {3}]", rec["date"], rec["type"], rec["dept"], rec["doctor"]));
+                        if (rec.ContainsKey("subjective")) sb.AppendLine("  S: " + rec["subjective"].ToString().Replace("\n", " / "));
+                        if (rec.ContainsKey("objective")) sb.AppendLine("  O: " + rec["objective"].ToString().Replace("\n", " / "));
+                        var prs = rec.ContainsKey("procedures") ? rec["procedures"] as List<Dictionary<string, object>> : null;
+                        if (prs != null && prs.Count > 0)
+                        {
+                            var pNames = new List<string>();
+                            foreach (var pr in prs)
+                            {
+                                string n = pr["name"].ToString();
+                                string nt = pr.ContainsKey("note") ? ("(" + pr["note"] + ")") : "";
+                                pNames.Add(n + nt);
+                            }
+                            sb.AppendLine("  檢查處置: " + string.Join("；", pNames));
+                        }
+                        var mds = rec.ContainsKey("medications") ? rec["medications"] as List<Dictionary<string, object>> : null;
+                        if (mds != null && mds.Count > 0)
+                        {
+                            var mNames = new List<string>();
+                            foreach (var md in mds)
+                            {
+                                string n = md["name"].ToString();
+                                string u = md.ContainsKey("frequency") ? (" " + md["frequency"]) : "";
+                                mNames.Add(n + u);
+                            }
+                            sb.AppendLine("  藥物: " + string.Join("；", mNames));
+                        }
+                    }
+                }
+            }
+            catch { }
+            stats["os21"] = os21 != null ? os21.Count : 0;
+
+            // 6. Labs within `days` (default 60d, capped at 120 items in clinicalText to prevent GMR token overflow)
+            if (days > 180) days = 180;
+            var labs = MoClient.QueryAllLabTests(rptSrv, chart, idNo, days);
+            if (labs.Count > 0)
+            {
+                sb.AppendLine(string.Format("\n【近 {0} 天檢驗結果 (Lab)】", days));
+                int labLimit = Math.Min(labs.Count, 120);
+                for (int li = 0; li < labLimit; li++)
+                {
+                    var l = labs[li];
+                    string abn = (l.ContainsKey("isAbnormal") && (bool)l["isAbnormal"]) ? (" [" + (l.ContainsKey("abnormalDir") ? l["abnormalDir"] : "異常") + "]") : "";
+                    string unit = l.ContainsKey("unit") && !string.IsNullOrEmpty(l["unit"].ToString()) ? (" " + l["unit"]) : "";
+                    string refR = l.ContainsKey("referenceRange") ? (" (ref " + l["referenceRange"] + ")") : "";
+                    sb.AppendLine(string.Format("- [{0}] ({1}) {2}: {3}{4}{5}{6}",
+                        l["orderedDate"], l["category"], l["name"], l["value"], unit, refR, abn));
+                }
+            }
+            stats["labs"] = labs.Count;
+
+            // 7. Imaging / Examinations / Pathology within `days` (default 60d)
+            var exams = MoClient.QueryExaminationsWindow(rptSrv, chart, days, 12);
+            if (exams.Count > 0)
+            {
+                sb.AppendLine(string.Format("\n【近 {0} 天檢查／影像／病理報告】", days));
+                foreach (var ex in exams)
+                {
+                    string fnd = ex.ContainsKey("finding") && ex["finding"] != null ? ("\n  報告: " + ex["finding"]) : "";
+                    sb.AppendLine(string.Format("- [{0}] {1} ({2}){3}", ex["orderedDate"], ex["name"], ex["status"], fnd));
+                }
+            }
+            stats["exams"] = exams.Count;
+
+            Dictionary<string, object> safeBasic = null;
+            if (basic != null)
+            {
+                safeBasic = new Dictionary<string, object>(basic);
+                safeBasic.Remove("idNo"); // 不在 admission-bundle JSON 暴露身分證字號
+            }
+            var bundle = new Dictionary<string, object>();
+            bundle["chart"] = chart;
+            bundle["vsn"] = vsn;
+            bundle["days"] = days;
+            bundle["stats"] = stats;
+            bundle["basic"] = safeBasic;
+            bundle["npAssessment"] = npAdm;
+            bundle["npVitals"] = npVitals;
+            bundle["surgeries"] = surgeries;
+            bundle["os21"] = os21;
+            bundle["labTests"] = labs;
+            bundle["examinations"] = exams;
+            bundle["clinicalText"] = sb.ToString().Trim();
+            return bundle;
+        }
+
+        private void HandleAdmissionBundle(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0, vsn = 0, days = 60;
+                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
+                if (q.ContainsKey("days")) int.TryParse(q["days"].Trim(), out days);
+                string idNo = q.ContainsKey("id_no") ? q["id_no"].Trim() : "";
+                string div = q.ContainsKey("div") ? q["div"].Trim() : "330";
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    return;
+                }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var bundle = BuildAdmissionBundle(chart, vsn, idNo, div, days);
+                sw.Stop();
+                bundle["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, bundle, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleGmrAdmission(NetworkStream ns, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                var body = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                if (body == null) body = new Dictionary<string, object>();
+                int chart = 0, vsn = 0, days = 60;
+                if (body.ContainsKey("chart") && body["chart"] != null) int.TryParse(body["chart"].ToString().Trim(), out chart);
+                if (body.ContainsKey("vsn") && body["vsn"] != null) int.TryParse(body["vsn"].ToString().Trim(), out vsn);
+                if (body.ContainsKey("days") && body["days"] != null) int.TryParse(body["days"].ToString().Trim(), out days);
+                string idNo = (body.ContainsKey("id_no") && body["id_no"] != null) ? body["id_no"].ToString().Trim() : "";
+                string division = (body.ContainsKey("division") && body["division"] != null) ? body["division"].ToString().Trim() : "330";
+                string promptText = (body.ContainsKey("promptText") && body["promptText"] != null) ? body["promptText"].ToString() : "";
+                string extraNotes = (body.ContainsKey("extraNotes") && body["extraNotes"] != null) ? body["extraNotes"].ToString().Trim() : "";
+                string userId = (body.ContainsKey("userId") && body["userId"] != null && !string.IsNullOrWhiteSpace(body["userId"].ToString())) ? body["userId"].ToString().Trim() : "15300";
+                string specialty = (body.ContainsKey("specialty") && body["specialty"] != null && !string.IsNullOrWhiteSpace(body["specialty"].ToString())) ? body["specialty"].ToString().Trim() : "ENT";
+
+                if (chart <= 0) { SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin); return; }
+                if (string.IsNullOrWhiteSpace(promptText)) { SendJson(ns, 400, new { error = "請提供 promptText" }, corsOrigin); return; }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var bundle = BuildAdmissionBundle(chart, vsn, idNo, division, days);
+                string clinicalText = (bundle["clinicalText"] ?? "").ToString();
+                if (!string.IsNullOrEmpty(extraNotes)) clinicalText += "\n\n【醫師補充資料】\n" + extraNotes;
+
+                string aiOutput = GmrClient.GenerateBriefing(userId, specialty, clinicalText, promptText);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    output = aiOutput,
+                    stats = bundle["stats"],
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    dataLength = clinicalText.Length
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleOfcSchedule(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int emp = 0;
+                int year = DateTime.Today.Year;
+                int month = DateTime.Today.Month;
+                if (q.ContainsKey("emp")) int.TryParse(q["emp"].Trim(), out emp);
+                if (q.ContainsKey("year")) int.TryParse(q["year"].Trim(), out year);
+                if (q.ContainsKey("month")) int.TryParse(q["month"].Trim(), out month);
+                if (emp <= 0) { SendJson(ns, 400, new { error = "請提供有效員工編號 emp" }, corsOrigin); return; }
+                if (year < 2000 || year > 2100 || month < 1 || month > 12) { SendJson(ns, 400, new { error = "年月格式不正確" }, corsOrigin); return; }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var rows = MoClient.QueryOfcSchedule(emp, year, month);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    empNo = emp,
+                    year = year,
+                    month = month,
+                    rocYear = year - 1911,
+                    count = rows.Count,
+                    rows = rows,
+                    elapsedMs = sw.ElapsedMilliseconds
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleHisCodes(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string kw = q.ContainsKey("q") ? q["q"].Trim() : "";
+                string flt = q.ContainsKey("filter") ? q["filter"].Trim() : "all";
+                int limit = 60;
+                if (q.ContainsKey("limit")) int.TryParse(q["limit"].Trim(), out limit);
+                bool refresh = q.ContainsKey("refresh") && (q["refresh"] == "1" || q["refresh"].Equals("true", StringComparison.OrdinalIgnoreCase));
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = MoClient.SearchHisCodes(kw, flt, limit, refresh);
+                sw.Stop();
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleQuery(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string mode = q.ContainsKey("mode") ? q["mode"].Trim().ToLowerInvariant() : "div";
+                string val = q.ContainsKey("q") ? q["q"].Trim() : "";
+                string d1Str = q.ContainsKey("d1") ? q["d1"].Trim() : "";
+                string d2Str = q.ContainsKey("d2") ? q["d2"].Trim() : "";
+
+                if (string.IsNullOrEmpty(val))
+                {
+                    SendJson(ns, 400, new { error = "請輸入查詢條件" }, corsOrigin);
+                    return;
+                }
+
+                DateTime d1 = string.IsNullOrEmpty(d1Str) && mode == "chart"
+                    ? DateTime.Today.AddDays(-45)
+                    : ParseDate(d1Str, DateTime.Today);
+                DateTime d2 = string.IsNullOrEmpty(d2Str) && mode == "chart"
+                    ? DateTime.Today.AddDays(15)
+                    : ParseDate(d2Str, d1);
+                if (d2 < d1) { var tmp = d1; d1 = d2; d2 = tmp; }
+
+                string d1Fmt = d1.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string d2Fmt = d2.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                MidasTable tbl;
+
+                if (mode == "div")
+                {
+                    tbl = MidasClient.QueryOrDivOpr(_orServer, val, d1Fmt, d2Fmt);
+                }
+                else if (mode == "dr")
+                {
+                    short drCode;
+                    if (!short.TryParse(val, out drCode))
+                    {
+                        SendJson(ns, 400, new { error = "醫師代碼必須為數字：" + val }, corsOrigin);
+                        return;
+                    }
+                    tbl = MidasClient.QueryByDoctor(_orServer, drCode, d1, d2);
+                }
+                else if (mode == "chart")
+                {
+                    int chartNo;
+                    if (!int.TryParse(val, out chartNo))
+                    {
+                        SendJson(ns, 400, new { error = "病歷號必須為數字：" + val }, corsOrigin);
+                        return;
+                    }
+                    tbl = MidasClient.QueryByChart(_orServer, chartNo, d1, d2);
+                }
+                else if (mode == "room")
+                {
+                    tbl = MidasClient.QueryByRoom(_orServer, val, d1, d2);
+                }
+                else
+                {
+                    SendJson(ns, 400, new { error = "不支援的查詢模式：" + mode }, corsOrigin);
+                    return;
+                }
+
+                sw.Stop();
+
+                // Enrich div/dr results with surgical milestone times (wait/stt/atn/atd/mnd/tmo/rip/sew/stp/quit) from dspOroprreg
+                var regByOrdNo = new Dictionary<string, Dictionary<string, string>>();
+                if (mode == "div" || mode == "dr")
+                {
+                    var roomDates = new HashSet<string>();
+                    foreach (var r in tbl.Rows)
+                    {
+                        if (GetField(r, "tc1") == "9") continue;
+                        string rm = GetField(r, "opr_room").Trim();
+                        string dt = GetField(r, "opr_dat").Trim();
+                        if (!string.IsNullOrEmpty(rm) && !string.IsNullOrEmpty(dt))
+                            roomDates.Add(rm + "|" + dt);
+                    }
+                    if (roomDates.Count > 0 && roomDates.Count <= 15)
+                    {
+                        foreach (var key in roomDates)
+                        {
+                            var parts = key.Split('|');
+                            var map = GetCachedRoomReg(parts[0], parts[1]);
+                            foreach (var kv in map) regByOrdNo[kv.Key] = kv.Value;
+                        }
+                    }
+                }
+
+                var rows = new List<object>();
+                foreach (var r in tbl.Rows)
+                {
+                    string ordNo = GetField(r, "ord_no");
+                    Dictionary<string, string> reg = null;
+                    if (!string.IsNullOrEmpty(ordNo)) regByOrdNo.TryGetValue(ordNo, out reg);
+                    Func<string, string> getTimeField = (k) =>
+                    {
+                        string v = GetField(r, k);
+                        if ((string.IsNullOrEmpty(v) || v == "0") && reg != null) v = GetField(reg, k);
+                        return FormatHm(v);
+                    };
+
+                    string rm = GetField(r, "room");
+                    string bed = GetField(r, "bed");
+                    string ward = string.IsNullOrEmpty(bed) ? rm : (rm + "-" + bed);
+                    string waitHm = getTimeField("wait_hm");
+                    string stt = getTimeField("stt_hm");
+                    string atnHm = getTimeField("atn_hm");
+                    string atdHm = getTimeField("atd_hm");
+                    string mndHm = getTimeField("mnd_hm");
+                    string tmoHm = getTimeField("tmo_hm");
+                    string ripHm = getTimeField("rip_hm");
+                    string sewHm = getTimeField("sew_hm");
+                    string stp = getTimeField("stp_hm");
+                    string quitHm = getTimeField("quit_hm");
+                    string timeRange = (!string.IsNullOrEmpty(stt) && !string.IsNullOrEmpty(stp)) ? (stt + "~" + stp) : (!string.IsNullOrEmpty(stt) ? (stt + "~") : "");
+                    string sexRaw = GetField(r, "sex");
+                    string sex = (sexRaw == "1") ? "男" : (sexRaw == "2" ? "女" : sexRaw);
+
+                    rows.Add(new
+                    {
+                        opr_dat   = GetField(r, "opr_dat"),
+                        opr_room  = GetField(r, "opr_room"),
+                        opr_seq   = GetField(r, "opr_seq"),
+                        time      = timeRange,
+                        wait_hm   = waitHm,
+                        stt_hm    = stt,
+                        atn_hm    = atnHm,
+                        atd_hm    = atdHm,
+                        mnd_hm    = mndHm,
+                        tmo_hm    = tmoHm,
+                        rip_hm    = ripHm,
+                        sew_hm    = sewHm,
+                        stp_hm    = stp,
+                        quit_hm   = quitHm,
+                        chart     = GetField(r, "chart"),
+                        nam       = GetField(r, "nam"),
+                        sex       = sex,
+                        ward      = ward,
+                        emp_nam   = GetField(r, "emp_nam"),
+                        pri_typ   = FormatPriority(GetField(r, "pri_typ")),
+                        pri_code  = GetField(r, "pri_typ"),
+                        status    = FormatStatus(GetField(r, "tc1")),
+                        tc1       = GetField(r, "tc1"),
+                        sub       = GetField(r, "sub"),
+                        obj       = GetField(r, "obj"),
+                        cmt       = GetField(r, "cmt"),
+                        consent   = GetField(r, "consent"),
+                        ord_no    = ordNo,
+                        ord_dat   = GetField(r, "ord_dat")
+                    });
+                }
+
+                SendJson(ns, 200, new
+                {
+                    server = OrServerName,
+                    mode = mode,
+                    query = val,
+                    d1 = d1Fmt,
+                    d2 = d2Fmt,
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    count = rows.Count,
+                    rows = rows
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private List<Dictionary<string, object>> GetOrSurgeriesForChart(int chart, string divStr, string admitDate = "")
+        {
+            var result = new List<Dictionary<string, object>>();
+            if (chart <= 0 || string.IsNullOrEmpty(_orServer)) return result;
+            string chartKey = chart.ToString();
+
+            // Filter surgeries to current admission (>= admitDate - 1 day) when admitDate is known
+            string minOpDate = "";
+            if (!string.IsNullOrWhiteSpace(admitDate))
+            {
+                DateTime admDt;
+                if (DateTime.TryParseExact(admitDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out admDt))
+                    minOpDate = admDt.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            }
+
+            try
+            {
+                // 1. Check 5-min cached division OR list (Today-30 .. Today+30) — fast single call for all ENT patients
+                if (!string.IsNullOrWhiteSpace(divStr))
+                {
+                    Dictionary<string, List<Dictionary<string, object>>> byChart = null;
+                    lock (_orCacheLock)
+                    {
+                        KeyValuePair<DateTime, Dictionary<string, List<Dictionary<string, object>>>> cached;
+                        if (_orDivCache.TryGetValue(divStr, out cached) && (DateTime.Now - cached.Key).TotalMinutes < 5)
+                            byChart = cached.Value;
+                    }
+                    if (byChart == null)
+                    {
+                        byChart = new Dictionary<string, List<Dictionary<string, object>>>();
+                        try
+                        {
+                            string d1 = DateTime.Today.AddDays(-30).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                            string d2 = DateTime.Today.AddDays(30).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                            var tbl = MidasClient.QueryOrDivOpr(_orServer, divStr, d1, d2);
+                            foreach (var r in tbl.Rows)
+                            {
+                                if (GetField(r, "tc1") == "9") continue; // skip cancelled
+                                string ch = GetField(r, "chart").Trim();
+                                if (string.IsNullOrEmpty(ch)) continue;
+                                var entry = BuildOrSurgeryItem(r);
+                                List<Dictionary<string, object>> list;
+                                if (!byChart.TryGetValue(ch, out list))
+                                {
+                                    list = new List<Dictionary<string, object>>();
+                                    byChart[ch] = list;
+                                }
+                                list.Add(entry);
+                            }
+                            foreach (var kv in byChart)
+                                kv.Value.Sort((a, b) => string.Compare((b["opDate"] ?? "").ToString(), (a["opDate"] ?? "").ToString(), StringComparison.Ordinal));
+                        }
+                        catch { }
+                        lock (_orCacheLock)
+                        {
+                            _orDivCache[divStr] = new KeyValuePair<DateTime, Dictionary<string, List<Dictionary<string, object>>>>(DateTime.Now, byChart);
+                        }
+                    }
+                    List<Dictionary<string, object>> found;
+                    if (byChart.TryGetValue(chartKey, out found) && found.Count > 0)
+                    {
+                        foreach (var item in found)
+                        {
+                            string dt = (item["opDate"] ?? "").ToString();
+                            if (!string.IsNullOrEmpty(minOpDate) && !string.IsNullOrEmpty(dt) && string.Compare(dt, minOpDate, StringComparison.Ordinal) < 0)
+                                continue;
+                            result.Add(item);
+                        }
+                        return result;
+                    }
+                }
+
+                // 2. Fallback: per-chart OR query (Today-60 .. Today+30), cached 5 min
+                lock (_orCacheLock)
+                {
+                    KeyValuePair<DateTime, List<Dictionary<string, object>>> cachedChart;
+                    if (_orChartCache.TryGetValue(chart, out cachedChart) && (DateTime.Now - cachedChart.Key).TotalMinutes < 5)
+                    {
+                        foreach (var item in cachedChart.Value)
+                        {
+                            string dt = (item["opDate"] ?? "").ToString();
+                            if (!string.IsNullOrEmpty(minOpDate) && !string.IsNullOrEmpty(dt) && string.Compare(dt, minOpDate, StringComparison.Ordinal) < 0)
+                                continue;
+                            result.Add(item);
+                        }
+                        return result;
+                    }
+                }
+
+                var chartList = new List<Dictionary<string, object>>();
+                try
+                {
+                    var tbl = MidasClient.QueryByChart(_orServer, chart, DateTime.Today.AddDays(-45), DateTime.Today.AddDays(13));
+                    foreach (var r in tbl.Rows)
+                    {
+                        if (GetField(r, "tc1") == "9") continue;
+                        chartList.Add(BuildOrSurgeryItem(r));
+                    }
+                    chartList.Sort((a, b) => string.Compare((b["opDate"] ?? "").ToString(), (a["opDate"] ?? "").ToString(), StringComparison.Ordinal));
+                }
+                catch { }
+
+                lock (_orCacheLock)
+                {
+                    _orChartCache[chart] = new KeyValuePair<DateTime, List<Dictionary<string, object>>>(DateTime.Now, new List<Dictionary<string, object>>(chartList));
+                }
+                foreach (var item in chartList)
+                {
+                    string dt = (item["opDate"] ?? "").ToString();
+                    if (!string.IsNullOrEmpty(minOpDate) && !string.IsNullOrEmpty(dt) && string.Compare(dt, minOpDate, StringComparison.Ordinal) < 0)
+                        continue;
+                    result.Add(item);
+                }
+                return result;
+            }
+            catch
+            {
+                return result;
+            }
+        }
+
+        private static Dictionary<string, object> BuildOrSurgeryItem(Dictionary<string, string> r)
+        {
+            string oprDat = GetField(r, "opr_dat").Trim().Replace('/', '-');
+            string obj = GetField(r, "obj").Trim();
+            string sub = GetField(r, "sub").Trim();
+            string stt = FormatHm(GetField(r, "stt_hm"));
+            string stp = FormatHm(GetField(r, "stp_hm"));
+            string timeRange = (!string.IsNullOrEmpty(stt) && !string.IsNullOrEmpty(stp)) ? (stt + "~" + stp) : (!string.IsNullOrEmpty(stt) ? (stt + "~") : "");
+            return new Dictionary<string, object>
+            {
+                { "opDate", oprDat },
+                { "opProcedure", !string.IsNullOrEmpty(obj) ? obj : sub },
+                { "preOpDx", sub },
+                { "surgeon", GetField(r, "emp_nam").Trim() },
+                { "status", FormatStatus(GetField(r, "tc1")) },
+                { "time", timeRange },
+                { "room", GetField(r, "opr_room").Trim() },
+                { "remark", GetField(r, "cmt").Trim() }
+            };
+        }
+
+        private Dictionary<string, Dictionary<string, string>> GetCachedRoomReg(string roomNo, string oprDatStr)
+        {
+            string cacheKey = roomNo + "|" + oprDatStr;
+            lock (_orCacheLock)
+            {
+                KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>> cached;
+                if (_orRoomRegCache.TryGetValue(cacheKey, out cached) && (DateTime.Now - cached.Key).TotalSeconds < 60)
+                    return cached.Value;
+            }
+            var map = new Dictionary<string, Dictionary<string, string>>();
+            try
+            {
+                DateTime dt = ParseDate(oprDatStr, DateTime.Today);
+                var tbl = MidasClient.QueryByRoom(_orServer, roomNo, dt, dt);
+                foreach (var r in tbl.Rows)
+                {
+                    string ordNo = GetField(r, "ord_no");
+                    if (!string.IsNullOrEmpty(ordNo)) map[ordNo] = r;
+                }
+            }
+            catch { }
+            lock (_orCacheLock)
+            {
+                _orRoomRegCache[cacheKey] = new KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>(DateTime.Now, map);
+            }
+            return map;
+        }
+
+        private static string GetField(Dictionary<string, string> r, string key)
+        {
+            string v;
+            return r.TryGetValue(key, out v) && v != null ? v : "";
+        }
+
+        private static DateTime ParseDate(string s, DateTime fallback)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return fallback;
+            s = s.Trim().Replace("-", "/");
+            DateTime dt;
+            if (DateTime.TryParseExact(s, new[] { "yyyy/MM/dd", "yyyy/M/d", "yyyyMMdd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                return dt;
+            if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                return dt;
+            return fallback;
+        }
+
+        private static string FormatHm(string hm)
+        {
+            if (string.IsNullOrWhiteSpace(hm) || hm == "0") return "";
+            string n = hm.PadLeft(4, '0');
+            return n.Length == 4 ? (n.Substring(0, 2) + ":" + n.Substring(2, 2)) : hm;
+        }
+
+        private static string FormatPriority(string c)
+        {
+            if (c == "0") return "急診刀";
+            if (c == "1") return "一急刀";
+            if (c == "9") return "常規刀";
+            return c;
+        }
+
+        private static string FormatStatus(string c)
+        {
+            if (c == "0") return "開立";
+            if (c == "1") return "等候手術";
+            if (c == "2") return "手術中";
+            if (c == "3") return "麻醉恢復室";
+            if (c == "4") return "離開手術室";
+            if (c == "9") return "取消";
+            return c;
+        }
+
+        private static Dictionary<string, string> ParseQueryString(string qs)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrEmpty(qs)) return dict;
+            foreach (var pair in qs.Split('&'))
+            {
+                if (string.IsNullOrEmpty(pair)) continue;
+                int eq = pair.IndexOf('=');
+                if (eq >= 0)
+                {
+                    string k = Uri.UnescapeDataString(pair.Substring(0, eq).Replace('+', ' '));
+                    string v = Uri.UnescapeDataString(pair.Substring(eq + 1).Replace('+', ' '));
+                    dict[k] = v;
+                }
+                else
+                {
+                    dict[Uri.UnescapeDataString(pair.Replace('+', ' '))] = "";
+                }
+            }
+            return dict;
+        }
+
+        private static string ResolveCorsOrigin(string origin)
+        {
+            if (string.IsNullOrEmpty(origin)) return "";
+            if (origin.Equals("https://mux1r.github.io", StringComparison.OrdinalIgnoreCase) ||
+                origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase) ||
+                origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
+                (origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && origin.EndsWith(".tail54a813.ts.net", StringComparison.OrdinalIgnoreCase)))
+            {
+                return origin;
+            }
+            return "";
+        }
+
+        private static void SendJson(NetworkStream ns, int statusCode, object obj, string corsOrigin)
+        {
+            string body = Json.Serialize(obj);
+            string reason = statusCode == 200 ? "OK" : (statusCode == 401 ? "Unauthorized" : (statusCode == 400 ? "Bad Request" : (statusCode == 404 ? "Not Found" : "Internal Server Error")));
+            SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
+        }
+
+        private static void SendResponse(NetworkStream ns, int statusCode, string reason, string contentType, byte[] body, string corsOrigin)
+        {
+            var sb = new StringBuilder();
+            sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", statusCode, reason);
+            sb.AppendFormat("Content-Type: {0}\r\n", contentType);
+            sb.AppendFormat("Content-Length: {0}\r\n", body.Length);
+            if (!string.IsNullOrEmpty(corsOrigin))
+            {
+                sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", corsOrigin);
+                sb.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
+                sb.Append("Access-Control-Allow-Headers: Content-Type, X-OR-PIN\r\n");
+                sb.Append("Access-Control-Allow-Private-Network: true\r\n");
+                sb.Append("Vary: Origin\r\n");
+            }
+            sb.Append("Cache-Control: no-store\r\n");
+            sb.Append("Connection: close\r\n\r\n");
+            byte[] headerBytes = Encoding.ASCII.GetBytes(sb.ToString());
+            ns.Write(headerBytes, 0, headerBytes.Length);
+            if (body.Length > 0) ns.Write(body, 0, body.Length);
+            ns.Flush();
+        }
+    }
+}

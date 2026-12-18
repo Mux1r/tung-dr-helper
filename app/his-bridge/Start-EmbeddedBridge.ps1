@@ -1,0 +1,99 @@
+﻿#Requires -Version 5.1
+<#
+  童童醫師助手內建 HIS Bridge（純本機 127.0.0.1，免 Tailscale、免管理員權限、不開對外 port）。
+  由 app\web\server.ps1 於背景自動啟動：
+    - 若本機 127.0.0.1:<Port> 已有獨立版 HIS Bridge 在跑，直接退出不搶 port。
+    - 只綁定 127.0.0.1，不會觸發防火牆彈窗，也無外部連入風險。
+    - 監看 -ParentPid：主程式結束（即使是強制結束）後 0.5 秒內自動關閉，不留背景殘留。
+#>
+param(
+    [int]$Port = 8080,
+    [int]$ParentPid = 0
+)
+
+$ErrorActionPreference = 'Stop'
+
+# 單一實體保護（與獨立版使用不同 Mutex，避免誤擋；port 衝突改由探測與 TcpListener 處理）
+$createdNew = $false
+$mutex = New-Object System.Threading.Mutex($true, "Local\TungDrHelper_EmbeddedBridge_Port_$Port", [ref]$createdNew)
+if (-not $createdNew) {
+    $mutex.Dispose()
+    exit 0
+}
+
+$logFile = Join-Path $env:TEMP '童童醫師助手-bridge.log'
+$utf8 = New-Object System.Text.UTF8Encoding $false
+function Write-BridgeLog([string]$Msg) {
+    try {
+        if ((Test-Path $logFile) -and ((Get-Item $logFile).Length -gt 262144)) {
+            Move-Item -Path $logFile -Destination "$logFile.old" -Force -ErrorAction SilentlyContinue
+        }
+        [IO.File]::AppendAllText($logFile, ('[{0:yyyy-MM-dd HH:mm:ss}] {1}{2}' -f (Get-Date), $Msg, [Environment]::NewLine), $utf8)
+    } catch {}
+}
+
+# 先快速確認 port 是否已經有其他 HIS Bridge 在聽（例如獨立版）
+function Test-PortAlreadyServing([int]$P) {
+    try {
+        $req = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$P/api/auth")
+        $req.Proxy = $null
+        $req.Timeout = 500
+        $req.ReadWriteTimeout = 500
+        $resp = $req.GetResponse()
+        $resp.Close()
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+$srv = $null
+$parentProc = $null
+try {
+    if ($ParentPid -gt 0) {
+        try { $parentProc = [System.Diagnostics.Process]::GetProcessById($ParentPid) } catch { exit 0 }
+    }
+
+    if (Test-PortAlreadyServing $Port) {
+        Write-BridgeLog "127.0.0.1:$Port 已有其他 HIS Bridge 運行中，略過啟動內建版。"
+        exit 0
+    }
+
+    $corePath   = Join-Path $PSScriptRoot 'OrClientCore.cs'
+    $moCorePath = Join-Path $PSScriptRoot 'MoClientCore.cs'
+    $gmrPath    = Join-Path $PSScriptRoot 'GmrClient.cs'
+    $webSrvPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
+
+    if (-not ([System.Management.Automation.PSTypeName]'OrClientTool.OrWebServer').Type) {
+        Add-Type -Path @($corePath, $moCorePath, $gmrPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions')
+    }
+
+    $srv = New-Object OrClientTool.OrWebServer($Port, $PSScriptRoot, '', '', $true)
+    try {
+        $srv.Start()
+    } catch {
+        # 競態情況：編譯期間另一個 HIS Bridge 剛把 port 占走
+        if (Test-PortAlreadyServing $Port) {
+            Write-BridgeLog "127.0.0.1:$Port 已被其他 HIS Bridge 啟用，內建版退出。"
+            exit 0
+        }
+        throw
+    }
+
+    Write-BridgeLog "內建 HIS Bridge 已啟動（127.0.0.1:$Port，PID=$PID，ParentPid=$ParentPid）"
+
+    while ($true) {
+        if ($null -ne $parentProc -and $parentProc.HasExited) {
+            Write-BridgeLog "主程式（PID=$ParentPid）已結束，內建 HIS Bridge 自動關閉。"
+            break
+        }
+        Start-Sleep -Milliseconds 500
+    }
+} catch {
+    Write-BridgeLog "內建 HIS Bridge 異常：$($_.Exception.Message)"
+} finally {
+    if ($srv) { try { $srv.Stop() } catch {} }
+    if ($parentProc) { try { $parentProc.Dispose() } catch {} }
+    try { $mutex.ReleaseMutex() } catch {}
+    try { $mutex.Dispose() } catch {}
+}

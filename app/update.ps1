@@ -113,11 +113,13 @@ function Invoke-GhDownload([string]$Uri, [string]$OutFile) {
 function Restart-TraySilent {
     $trayVbs = Join-Path $Dir 'tray-launch.vbs'
     if (-not (Test-Path $trayVbs)) { return }
-    $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.ProcessId -ne $PID -and $_.Name -match 'powershell' -and $_.CommandLine -match '童童醫師助手'
+    $allPs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessId -ne $PID -and $_.Name -match 'powershell'
     })
-    if ($running.Count -eq 0) { return }   # 原本沒開在常駐就不主動啟動
-    foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    $mainRunning = @($allPs | Where-Object { $_.CommandLine -match '童童醫師助手' })
+    if ($mainRunning.Count -eq 0) { return }   # 原本沒開在常駐就不主動啟動
+    $bridgeRunning = @($allPs | Where-Object { $_.CommandLine -match 'Start-EmbeddedBridge\.ps1' })
+    foreach ($p in @($mainRunning + $bridgeRunning)) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Milliseconds 600
     Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$trayVbs`" -TrayOnly" -WindowStyle Hidden
 }

@@ -658,6 +658,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             $qs = "q=$([Uri]::EscapeDataString($qVal))&filter=$([Uri]::EscapeDataString($fVal))&limit=$([Uri]::EscapeDataString($lim))"
             if ($ref -eq '1') { $qs += '&refresh=1' }
             $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net')
+            Wait-EmbeddedHisBridgeReady
             $lastErr = ''
             foreach ($base in $hosts) {
                 try {
@@ -960,6 +961,45 @@ $ServerLog = Join-Path $env:TEMP '童童醫師助手.log'
 function Write-ServerLog([string]$Msg) { try { [IO.File]::AppendAllText($ServerLog, ('{0:yyyy-MM-dd HH:mm:ss}  {1}{2}' -f (Get-Date), $Msg, [Environment]::NewLine), $Utf8) } catch {} }
 Write-ServerLog "啟動（PID $PID，port $Port，TrayOnly=$TrayOnly）"
 
+# ── 內建 HIS Bridge（純本機 127.0.0.1:8080，免 Tailscale；若本機已有獨立版則直接共用） ──
+$script:EmbeddedBridgeProc = $null
+$script:EmbeddedBridgeStartAt = $null
+function Test-LocalHisBridge {
+    try {
+        $probe = [System.Net.HttpWebRequest]::Create('http://127.0.0.1:8080/api/auth')
+        $probe.Proxy = $null; $probe.Timeout = 400; $probe.ReadWriteTimeout = 400
+        $resp = $probe.GetResponse(); $resp.Close()
+        return $true
+    } catch { return $false }
+}
+function Wait-EmbeddedHisBridgeReady {
+    if (-not $script:EmbeddedBridgeProc -or -not $script:EmbeddedBridgeStartAt) { return }
+    if (((Get-Date) - $script:EmbeddedBridgeStartAt).TotalSeconds -gt 8) { return }
+    if ($script:EmbeddedBridgeProc.HasExited) { return }
+    for ($i = 0; $i -lt 16; $i++) {
+        if (Test-LocalHisBridge) { return }
+        if ($script:EmbeddedBridgeProc.HasExited) { return }
+        Start-Sleep -Milliseconds 250
+    }
+}
+function Start-EmbeddedHisBridge {
+    $bridgeScript = Join-Path $Dir 'his-bridge\Start-EmbeddedBridge.ps1'
+    if (-not (Test-Path $bridgeScript)) { return }
+    if (Test-LocalHisBridge) {
+        Write-ServerLog '偵測到本機 127.0.0.1:8080 已有 HIS Bridge，直接共用'
+        return
+    }
+    try {
+        $bArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$bridgeScript`"", '-Port', '8080', '-ParentPid', "$PID")
+        $script:EmbeddedBridgeProc = Start-Process -FilePath 'powershell.exe' -ArgumentList $bArgs -WindowStyle Hidden -PassThru
+        $script:EmbeddedBridgeStartAt = Get-Date
+        Write-ServerLog "已於背景啟動內建 HIS Bridge（127.0.0.1:8080，PID $($script:EmbeddedBridgeProc.Id)）"
+    } catch {
+        Write-ServerLog "啟動內建 HIS Bridge 失敗：$($_.Exception.Message)"
+    }
+}
+Start-EmbeddedHisBridge
+
 # 常駐狀態欄模式：視窗關掉不會結束伺服器，點擊系統匣圖示隨時秒開；僅在點「結束童童醫師助手」或 -NoBrowser 逾時時結束
 $started = Get-Date; $lastSeen = $null; $byeAt = $null; $script:RestartRequested = $false
 try {
@@ -1035,6 +1075,14 @@ try {
     if ($script:TrayPs) { try { $script:TrayPs.Dispose() } catch {} }
     if ($script:TrayRunspace) { try { $script:TrayRunspace.Close(); $script:TrayRunspace.Dispose() } catch {} }
     try { $listener.Stop() } catch {}
+    if ($script:EmbeddedBridgeProc) {
+        try {
+            if (-not $script:EmbeddedBridgeProc.HasExited) {
+                Stop-Process -Id $script:EmbeddedBridgeProc.Id -Force -ErrorAction SilentlyContinue
+                $null = $script:EmbeddedBridgeProc.WaitForExit(1500)
+            }
+        } catch {}
+    }
     if (Test-TaskRunning) {
         [IO.File]::WriteAllText($ControlFile, 'stop')
         if (-not $Task.Proc.WaitForExit(5000)) { try { $Task.Proc.Kill() } catch {} }
