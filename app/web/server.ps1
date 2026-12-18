@@ -533,7 +533,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             $script:QuitRequested = $true
             return @{ ok = $true }
         }
-        # ── 院內代碼快速查詢（轉發至 HIS Bridge，含叢集備援） ──
+        # ── 院內代碼快速查詢（轉發至 HIS Bridge，略過院內 Proxy，含叢集備援） ──
         'GET /api/his/codes' {
             $qVal = [string]$Ctx.Request.QueryString['q']
             $fVal = [string]$Ctx.Request.QueryString['filter']
@@ -547,7 +547,16 @@ function Invoke-Api($Ctx, [string]$Route) {
             $lastErr = ''
             foreach ($base in $hosts) {
                 try {
-                    return (Invoke-RestMethod -Uri "$base/api/his/codes?$qs" -TimeoutSec 12)
+                    $req = [System.Net.HttpWebRequest]::Create("$base/api/his/codes?$qs")
+                    $req.Proxy = $null
+                    $req.Timeout = 10000
+                    $resp = $req.GetResponse()
+                    try {
+                        $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                        $json = $sr.ReadToEnd()
+                        $sr.Close()
+                        return (ConvertFrom-Json -InputObject $json)
+                    } finally { $resp.Close() }
                 } catch { $lastErr = $_.Exception.Message }
             }
             throw "無法連線 HIS Bridge 查詢代碼（$lastErr）"
