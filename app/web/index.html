@@ -776,8 +776,8 @@ function popup(anchor, text, okLabel, danger, noCancel) {
     var r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : { left: (vw - bw) / 2, right: (vw + bw) / 2, top: vh / 2, bottom: vh / 2 };
     var top = r.top - bh - 8 >= 8 ? r.top - bh - 8 : Math.min(vh - bh - 8, r.bottom + 8);
     box.style.left = Math.max(8, Math.min(vw - bw - 8, r.right - bw)) + 'px'; box.style.top = Math.max(8, top) + 'px';
-    if (window.TDHMotion) TDHMotion.animatePopup(box);
-    var finish = function (v) { doc.removeEventListener('keydown', key, true); wrap.remove(); done(v); };
+    if (window.TDHMotion) { TDHMotion.animatePopup(box); if (!noCancel) TDHMotion.setMood('question', 0); }
+    var finish = function (v) { doc.removeEventListener('keydown', key, true); wrap.remove(); if (window.TDHMotion) TDHMotion.syncMood(); done(v); };
     var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); finish(false); } };
     doc.addEventListener('keydown', key, true);
     wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) finish(false); });
@@ -793,7 +793,10 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function 
 function setMsg(el, text, cls) {
   el.textContent = text || '';
   el.className = 'msg' + (cls ? ' ' + cls : '');
-  if (cls === 'bad' && text && window.TDHMotion) TDHMotion.shake(el);
+  if (text && window.TDHMotion) {
+    if (cls === 'bad') TDHMotion.shake(el);
+    else if (cls === 'warn' && page === 'home') TDHMotion.setMood('sweat', 2000);
+  }
   renderGuide();
 }
 var S = null;   // /api/state
@@ -812,12 +815,12 @@ var TDHMotion = (function () {
   var typeTimers = [];
   var moodTimer = null;
   var curMood = '';
-  var MOODS = ['calm', 'smile', 'sleepy', 'surprised', 'wink', 'thinking', 'sparkle'];
+  var MOODS = ['calm', 'smile', 'wink', 'thinking', 'surprised', 'sleepy', 'sparkle', 'question', 'sweat', 'ok'];
   var indInit = false;
   var toastTimer = null;
   var xfadeTimer = null;
 
-  // 預先載入 7 款臨床糰子頭去背表情，切換時 0ms 零閃爍
+  // 預先載入 10 款臨床糰子頭表情包，切換時 0ms 零閃爍
   MOODS.forEach(function (m) { var im = new Image(); im.src = '/avatars/' + m + '.png'; });
 
   function getBaseMood() {
@@ -980,7 +983,7 @@ var TDHMotion = (function () {
   }
 
   function toast(text, kind) {
-    if ((!kind || kind === 'ok') && page === 'home') setMood('sparkle', 1700);
+    if ((!kind || kind === 'ok') && page === 'home') setMood(text && text.indexOf('更新') >= 0 ? 'sparkle' : 'ok', 1700);
     var host = document.getElementById('toastHost');
     if (!host || !text) return;
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
