@@ -923,7 +923,7 @@ $script:TrayRunspace = $null
 if (-not $NoBrowser) {
     $trayIco = Join-Path $Dir 'tray.ico'
     $script:TrayState = [hashtable]::Synchronized(@{
-        Quit = $false; OpenPage = $null; ToggleBoot = $false; BootChecked = (Get-BootAutoStart)
+        Quit = $false; Restart = $false; OpenPage = $null; ToggleBoot = $false; BootChecked = (Get-BootAutoStart)
         IconPath = $(if (Test-Path $trayIco) { $trayIco } else { Join-Path $Dir 'app.ico' })
     })
     $rs = [runspacefactory]::CreateRunspace()
@@ -958,6 +958,9 @@ if (-not $NoBrowser) {
         $miBoot.Add_Click({ $TrayState.BootChecked = $miBoot.Checked; $TrayState.ToggleBoot = $true })
         [void]$menu.Items.Add($miBoot)
 
+        $miRestart = $menu.Items.Add('重新啟動童童醫師助手')
+        $miRestart.Add_Click({ $TrayState.Restart = $true; [System.Windows.Forms.Application]::ExitThread() })
+
         $miExit = $menu.Items.Add('結束童童醫師助手')
         $miExit.Add_Click({ $TrayState.Quit = $true; [System.Windows.Forms.Application]::ExitThread() })
 
@@ -972,7 +975,7 @@ if (-not $NoBrowser) {
         $tmr.Interval = 300
         $tmr.Add_Tick({
             if ($miBoot.Checked -ne [bool]$TrayState.BootChecked) { $miBoot.Checked = [bool]$TrayState.BootChecked }
-            if ($TrayState.Quit) { $tmr.Stop(); $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::ExitThread() }
+            if ($TrayState.Quit -or $TrayState.Restart) { $tmr.Stop(); $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::ExitThread() }
         })
         $tmr.Start()
         [System.Windows.Forms.Application]::Run()
@@ -1048,8 +1051,10 @@ try {
                     $script:TrayState.ToggleBoot = $false
                     try { $script:TrayState.BootChecked = Set-BootAutoStart ([bool]$script:TrayState.BootChecked) } catch {}
                 }
+                if ($script:TrayState.Restart) { $script:RestartRequested = $true }
                 if ($script:TrayState.Quit) { $script:QuitRequested = $true }
             }
+            if ($script:RestartRequested -and -not (Test-TaskRunning)) { Write-ServerLog '重新啟動：使用者從狀態欄重啟'; return }
             if ($script:QuitRequested -and -not (Test-TaskRunning)) { Write-ServerLog '結束：使用者從狀態欄關閉'; return }
             if ($NoBrowser) {
                 $now = Get-Date
