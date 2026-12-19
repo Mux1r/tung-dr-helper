@@ -1083,6 +1083,11 @@ try {
                 if (Test-Path $png) { Send $ctx 200 ([IO.File]::ReadAllBytes($png)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
                 continue
             }
+            if ($path -match '^/avatars/(calm|smile|focus|sleepy|surprised|blush)\.png$' -and $req.HttpMethod -eq 'GET') {
+                $av = Join-Path $Dir ("web\" + ($path.TrimStart('/') -replace '/', '\'))
+                if (Test-Path $av) { Send $ctx 200 ([IO.File]::ReadAllBytes($av)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
+                continue
+            }
             if (($path -eq '/vendor/gsap.min.js' -or $path -eq '/vendor/motion.min.js') -and $req.HttpMethod -eq 'GET') {
                 $js = Join-Path $Dir ("web\" + ($path.TrimStart('/') -replace '/', '\'))
                 if (Test-Path $js) { Send $ctx 200 ([IO.File]::ReadAllBytes($js)) 'application/javascript; charset=utf-8' } else { Send $ctx 404 '' 'text/plain' }
