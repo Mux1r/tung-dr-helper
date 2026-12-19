@@ -657,7 +657,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             $ref = [string]$Ctx.Request.QueryString['refresh']
             $qs = "q=$([Uri]::EscapeDataString($qVal))&filter=$([Uri]::EscapeDataString($fVal))&limit=$([Uri]::EscapeDataString($lim))"
             if ($ref -eq '1') { $qs += '&refresh=1' }
-            $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net')
+            $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net')
             Wait-EmbeddedHisBridgeReady
             $lastErr = ''
             foreach ($base in $hosts) {

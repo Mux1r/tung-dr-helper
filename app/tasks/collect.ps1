@@ -19,7 +19,7 @@ param(
     [switch]$GenLab,
     [string]$PromptName = 'AI_ADM',
     [string]$Chart = '',
-    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net'),
+    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net'),
     [string]$WorkDir = (Join-Path $env:TEMP '童童醫師助手-手動'),
     [string]$SettingsB64 = ''   # 童童醫師助手統一會傳，這支用不到
 )

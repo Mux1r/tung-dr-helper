@@ -18,7 +18,7 @@ param(
     [string]$ScheduleFile = '',  # 已讀過的班表（{Year,Month,Rows:[{D,C}]}）；有給就不再讀出勤系統的班表
     [int]$Year = 0,
     [int]$Month = 0,
-    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net'),
+    [string[]]$BridgeUrls = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net'),
     [switch]$NoSave   # 測試用：填好第一筆就停，不存檔
 )
 $ErrorActionPreference = 'Stop'
