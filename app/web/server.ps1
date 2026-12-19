@@ -317,13 +317,14 @@ function Get-VersionInfo {
     $v = @(Get-Content (Join-Path $UpdDir 'version.txt') -Encoding UTF8 -ErrorAction SilentlyContinue)
     $sha = if ($v) { "$($v[0])".Trim() } else { '' }
     # 若為 git clone 儲存庫，以 .git/HEAD 為準，避免未寫入 version.txt 時誤判有更新
-    $gitHeadFile = Join-Path $Root '.git\HEAD'
+    $repoRoot = Split-Path -Parent $Dir
+    $gitHeadFile = Join-Path $repoRoot '.git\HEAD'
     if (Test-Path $gitHeadFile) {
         try {
             $h = [IO.File]::ReadAllText($gitHeadFile).Trim()
             if ($h -like 'ref:*') {
                 $refRel = $h.Substring(4).Trim() -replace '/', '\'
-                $refFile = Join-Path $Root ".git\$refRel"
+                $refFile = Join-Path $repoRoot ".git\$refRel"
                 if (Test-Path $refFile) {
                     $gitSha = [IO.File]::ReadAllText($refFile).Trim()
                     if ($gitSha -match '^[0-9a-f]{40}$') { $sha = $gitSha }
