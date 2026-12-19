@@ -678,19 +678,22 @@ function Invoke-Api($Ctx, [string]$Route) {
             $script:QuitRequested = $true
             return @{ ok = $true }
         }
-        # ── 院內代碼快速查詢（轉發至 HIS Bridge，略過院內 Proxy，含叢集備援） ──
+        # ── 院內代碼快速查詢（轉發至 HIS Bridge，略過院內 Proxy，含叢集備援＋隱藏備註輔助搜尋） ──
         'GET /api/his/codes' {
             $qVal = [string]$Ctx.Request.QueryString['q']
             $fVal = [string]$Ctx.Request.QueryString['filter']
             if (-not $fVal) { $fVal = 'all' }
             $lim = [string]$Ctx.Request.QueryString['limit']
             if (-not $lim) { $lim = '80' }
+            $limInt = 80; [void][int]::TryParse($lim, [ref]$limInt); if ($limInt -le 0 -or $limInt -gt 200) { $limInt = 80 }
             $ref = [string]$Ctx.Request.QueryString['refresh']
             $qs = "q=$([Uri]::EscapeDataString($qVal))&filter=$([Uri]::EscapeDataString($fVal))&limit=$([Uri]::EscapeDataString($lim))"
             if ($ref -eq '1') { $qs += '&refresh=1' }
             $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net')
             Wait-EmbeddedHisBridgeReady
             $lastErr = ''
+            $activeBase = $null
+            $resultObj = $null
             foreach ($base in $hosts) {
                 try {
                     $req = [System.Net.HttpWebRequest]::Create("$base/api/his/codes?$qs")
@@ -701,11 +704,131 @@ function Invoke-Api($Ctx, [string]$Route) {
                         $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
                         $json = $sr.ReadToEnd()
                         $sr.Close()
-                        return (ConvertFrom-Json -InputObject $json)
+                        $resultObj = ConvertFrom-Json -InputObject $json
+                        $activeBase = $base
+                        break
                     } finally { $resp.Close() }
                 } catch { $lastErr = $_.Exception.Message }
             }
-            throw "無法連線 HIS Bridge 查詢代碼（$lastErr）"
+            if ($null -eq $resultObj) { throw "無法連線 HIS Bridge 查詢代碼（$lastErr）" }
+
+            # 隱藏搜尋備註（app\defaults\his-code-notes.json ＋ 本機 app\data\his-code-notes.json）：不顯示於介面，僅輔助查詢命中
+            $qTrim = $qVal.Trim()
+            if ($qTrim) {
+                try {
+                    $notesMap = @{}
+                    foreach ($np in @((Join-Path $Dir 'defaults\his-code-notes.json'), (Join-Path $Dir 'data\his-code-notes.json'))) {
+                        if (Test-Path -LiteralPath $np) {
+                            $rawNotes = [IO.File]::ReadAllText($np, [Text.Encoding]::UTF8)
+                            $parsedNotes = ConvertFrom-Json -InputObject $rawNotes
+                            if ($parsedNotes) {
+                                foreach ($prop in $parsedNotes.PSObject.Properties) {
+                                    if ($prop.Name -and $prop.Value) {
+                                        $k = $prop.Name.Trim().ToUpperInvariant()
+                                        $v = [string]$prop.Value
+                                        if ($notesMap.ContainsKey($k)) { $notesMap[$k] = ($notesMap[$k] + ' ' + $v) }
+                                        else { $notesMap[$k] = $v }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if ($notesMap.Count -gt 0) {
+                        $tokens = @($qTrim -split '[\s　]+' | Where-Object { $_ } | ForEach-Object { $_.ToUpperInvariant() })
+                        $existingCodes = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+                        $mergedItems = New-Object System.Collections.ArrayList
+                        foreach ($it in @($resultObj.items)) {
+                            if ($it -and $it.code) { [void]$existingCodes.Add([string]$it.code); [void]$mergedItems.Add($it) }
+                        }
+
+                        # 從本機 TSV 快取載入有備註的代碼基本資料（零網路延遲），以支援「部分字在備註、部分字在品項名」的混合查詢
+                        $tsvPath = Join-Path $Dir 'data\his-codes-cache.tsv'
+                        $noteRows = @{}
+                        if (Test-Path -LiteralPath $tsvPath) {
+                            foreach ($line in [IO.File]::ReadLines($tsvPath, [Text.Encoding]::UTF8)) {
+                                if (-not $line -or $line.StartsWith('#')) { continue }
+                                $tabIdx = $line.IndexOf("`t")
+                                if ($tabIdx -le 0) { continue }
+                                $cKey = $line.Substring(0, $tabIdx).ToUpperInvariant()
+                                if ($notesMap.ContainsKey($cKey) -and -not $noteRows.ContainsKey($cKey)) {
+                                    $p = $line.Split("`t")
+                                    if ($p.Length -ge 7) { $noteRows[$cKey] = $p }
+                                }
+                            }
+                        }
+
+                        $fltLow = $fVal.Trim().ToLowerInvariant()
+                        $addedByNote = 0
+                        foreach ($kv in $notesMap.GetEnumerator()) {
+                            $codeKey = $kv.Key
+                            if ($existingCodes.Contains($codeKey)) { continue }
+                            $rowParts = $noteRows[$codeKey]
+                            $haystack = ($codeKey + ' ' + $kv.Value + ' ' + $(if ($rowParts) { $rowParts[1] } else { '' })).ToUpperInvariant()
+                            $allMatch = $true
+                            foreach ($tk in $tokens) {
+                                if ($haystack.IndexOf($tk, [StringComparison]::Ordinal) -lt 0) { $allMatch = $false; break }
+                            }
+                            if (-not $allMatch) { continue }
+
+                            $itemObj = $null
+                            if ($rowParts) {
+                                $kind = $rowParts[3]
+                                $isSp = ($rowParts[6] -eq '1')
+                                if ($fltLow -eq 'selfpay' -and -not $isSp) { continue }
+                                if ($fltLow -eq 'surgery' -and $kind -ne 'surgery') { continue }
+                                if ($fltLow -eq 'order' -and $kind -ne 'order') { continue }
+                                if ($fltLow -eq 'material' -and $kind -ne 'material') { continue }
+                                if ($fltLow -eq 'drug' -and $kind -ne 'drug') { continue }
+                                $catLabel = if ($kind -eq 'surgery') { '手術' } elseif ($kind -eq 'drug') { '藥品' } elseif ($kind -eq 'material') { if ($isSp) { '自費衛材' } else { '衛材' } } else { if ($isSp) { '自費' } else { '檢查處置' } }
+                                $itemObj = [ordered]@{
+                                    code     = $rowParts[0]
+                                    name     = $rowParts[1]
+                                    tc       = $rowParts[2]
+                                    category = $catLabel
+                                    unit     = $rowParts[4]
+                                    price    = $rowParts[5]
+                                    selfPay  = $isSp
+                                }
+                            } elseif ($activeBase) {
+                                try {
+                                    $r2 = [System.Net.HttpWebRequest]::Create("$activeBase/api/his/codes?q=$([Uri]::EscapeDataString($codeKey))&filter=$([Uri]::EscapeDataString($fVal))&limit=5")
+                                    $r2.Proxy = $null; $r2.Timeout = 4000
+                                    $resp2 = $r2.GetResponse()
+                                    try {
+                                        $sr2 = New-Object IO.StreamReader($resp2.GetResponseStream(), [Text.Encoding]::UTF8)
+                                        $j2 = ConvertFrom-Json -InputObject $sr2.ReadToEnd()
+                                        $sr2.Close()
+                                        $itemObj = @($j2.items | Where-Object { ([string]$_.code).ToUpperInvariant() -eq $codeKey }) | Select-Object -First 1
+                                    } finally { $resp2.Close() }
+                                } catch {}
+                            }
+                            if ($itemObj) {
+                                [void]$existingCodes.Add($codeKey)
+                                $mergedItems.Insert($addedByNote, $itemObj)
+                                $addedByNote++
+                            }
+                        }
+
+                        if ($addedByNote -gt 0) {
+                            $finalItems = if ($mergedItems.Count -gt $limInt) { @($mergedItems[0..($limInt - 1)]) } else { @($mergedItems) }
+                            return [ordered]@{
+                                ok         = $resultObj.ok
+                                query      = $resultObj.query
+                                filter     = $resultObj.filter
+                                total      = $resultObj.total
+                                matched    = ([int]$resultObj.matched + $addedByNote)
+                                cachedAt   = $resultObj.cachedAt
+                                refreshing = $resultObj.refreshing
+                                diskCached = $resultObj.diskCached
+                                elapsedMs  = $resultObj.elapsedMs
+                                items      = $finalItems
+                            }
+                        }
+                    }
+                } catch {}
+            }
+            return $resultObj
         }
         # ── MO00 住院醫師自動掛名 ──
         'GET /api/mo00/state' {

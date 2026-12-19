@@ -807,7 +807,7 @@ html.theme-xfade,html.theme-xfade *{transition:background-color .22s ease,color 
       <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">本機自動快取全院檢查碼、處置碼、衛材與自費金額，啟動自動更新；點選任一列即可複製代碼</span></div>
       <div class="glass card">
         <div class="actbar" style="gap:10px">
-          <input type="text" id="codeQuery" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、耳鼻喉、鼻腔）" style="max-width:340px;height:36px" autocomplete="off">
+          <input type="text" id="codeQuery" placeholder="輸入代碼、品項或別名（如 65019、SMR、FESS、鼻中隔、耳鼻喉）" style="max-width:360px;height:36px" autocomplete="off">
           <button class="btn hot" id="codeSearchBtn"><svg class="i"><use href="#search"/></svg>查詢</button>
           <button class="btn" id="codeRefreshBtn" title="立即向院內 HIS 下載最新代碼並更新本機快取">更新代碼</button>
           <div class="code-flt" id="codeFilters" style="margin-left:auto">
@@ -824,7 +824,7 @@ html.theme-xfade,html.theme-xfade *{transition:background-color .22s ease,color 
           <div class="label">查詢結果<span class="r num" id="codeStat"></span></div>
           <div class="scroll" style="max-height:460px">
             <table>
-              <thead><tr><th style="width:110px">代碼</th><th>品項名稱</th><th style="width:88px">類別</th><th style="width:64px">單位</th><th style="width:100px;text-align:right">自費金額</th></tr></thead>
+              <thead><tr><th style="width:110px">代碼</th><th>品項名稱</th><th style="width:88px">類別</th><th style="width:100px;text-align:right">自費金額</th></tr></thead>
               <tbody id="codeRows"></tbody>
             </table>
             <div class="empty" id="codeEmpty">輸入代碼（如 54019）或關鍵字開始查詢。</div>
@@ -2500,7 +2500,6 @@ function runCodeQuery(forceRefresh) {
         '<td class="num" style="font-weight:700;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + esc(it.code) + '</td>' +
         '<td>' + esc(it.name) + '</td>' +
         '<td>' + chip + '</td>' +
-        '<td class="m">' + esc(it.unit || '') + '</td>' +
         '<td class="num" style="text-align:right;white-space:nowrap;font-weight:' + (it.price ? '600' : '400') + '">' + price + '</td>' +
       '</tr>';
     }).join('');
