@@ -5,5 +5,9 @@ update/
 *.csv
 *.log
 *.png
+!app/web/icon-*.png
+!app/web/avatars/*.png
+!app/extension/icon-*.png
+!docs/character-design/**/*.png
 # 捷徑含本機路徑，用 make-shortcut.ps1 在各自電腦上建立
 *.lnk
