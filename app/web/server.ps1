@@ -178,13 +178,21 @@ function Get-BootAutoStart {
         return [bool](-not [string]::IsNullOrWhiteSpace([string]$v))
     } catch { return $false }
 }
-function Set-BootAutoStart([bool]$Enable) {
+function Set-BootAutoStart([bool]$Enable, [switch]$AutoInit) {
+    $flag = Join-Path (Join-Path $Dir 'update') 'boot-disabled.txt'
     if ($Enable) {
         $vbs = Join-Path $Dir 'tray-launch.vbs'
         $cmd = "wscript.exe `"$vbs`" -TrayOnly"
         Set-ItemProperty -Path $BootRegPath -Name $BootRegName -Value $cmd
+        if (-not $AutoInit) { Remove-Item $flag -Force -ErrorAction SilentlyContinue }
     } else {
         Remove-ItemProperty -Path $BootRegPath -Name $BootRegName -ErrorAction SilentlyContinue
+        if (-not $AutoInit) {
+            try {
+                New-Item -ItemType Directory -Force (Split-Path $flag) | Out-Null
+                Set-Content $flag (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding UTF8
+            } catch {}
+        }
     }
     return (Get-BootAutoStart)
 }
@@ -346,6 +354,11 @@ if (-not (Test-Path $AutoUpdDisabledFile)) {
             Invoke-Update '-Install' 15
         }
     } catch {}
+}
+# 預設自動開啟「開機自動啟動並常駐狀態欄」（除非使用者手動關閉過，會在 app\update\boot-disabled.txt 留記號）
+$BootDisabledFile = Join-Path $UpdDir 'boot-disabled.txt'
+if (-not $NoBrowser -and -not (Test-Path $BootDisabledFile)) {
+    try { [void](Set-BootAutoStart $true -AutoInit) } catch {}
 }
 $CheckUpdate = {   # 也丟到背景工作跑（開啟時檢查），所以參數都從外面傳進來
     param($Repo, $Branch, $local)
@@ -1063,6 +1076,11 @@ try {
             if (($path -eq '/icon-128.png' -or $path -eq '/icon-256.png') -and $req.HttpMethod -eq 'GET') {
                 $png = Join-Path $Dir ("web\" + $path.TrimStart('/'))
                 if (Test-Path $png) { Send $ctx 200 ([IO.File]::ReadAllBytes($png)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
+                continue
+            }
+            if (($path -eq '/vendor/gsap.min.js' -or $path -eq '/vendor/motion.min.js') -and $req.HttpMethod -eq 'GET') {
+                $js = Join-Path $Dir ("web\" + ($path.TrimStart('/') -replace '/', '\'))
+                if (Test-Path $js) { Send $ctx 200 ([IO.File]::ReadAllBytes($js)) 'application/javascript; charset=utf-8' } else { Send $ctx 404 '' 'text/plain' }
                 continue
             }
             if ($path -eq '/install.html' -and $req.HttpMethod -eq 'GET') {
