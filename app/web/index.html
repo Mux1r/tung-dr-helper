@@ -812,16 +812,16 @@ var TDHMotion = (function () {
   var typeTimers = [];
   var moodTimer = null;
   var curMood = '';
-  var MOODS = ['calm', 'smile', 'focus', 'sleepy', 'surprised', 'blush'];
+  var MOODS = ['calm', 'smile', 'sleepy', 'surprised', 'wink', 'thinking', 'sparkle'];
   var indInit = false;
   var toastTimer = null;
   var xfadeTimer = null;
 
-  // 預先載入 6 格糰子頭去背表情，切換時 0ms 零閃爍
+  // 預先載入 7 款臨床糰子頭去背表情，切換時 0ms 零閃爍
   MOODS.forEach(function (m) { var im = new Image(); im.src = '/avatars/' + m + '.png'; });
 
   function getBaseMood() {
-    if (typeof running !== 'undefined' && running) return 'focus';
+    if (typeof running !== 'undefined' && running) return 'thinking';
     var h = new Date().getHours();
     if (h >= 5 && h < 18) return 'smile';
     if (h >= 18 && h < 23) return 'calm';
@@ -942,12 +942,12 @@ var TDHMotion = (function () {
   }
 
   function boopHomeBrand() {
-    setMood('blush', 1800);
+    setMood('wink', 1600);
     if (!hasMotion()) return;
     var targets = [document.querySelector('#brandHome .logo'), main.querySelector('.home-spark'), document.querySelector('#brandHomeMob .logo')];
     targets.forEach(function (el) {
       if (!el) return;
-      try { window.Motion.animate(el, { scale: [1, 1.12, 1], rotate: [0, -7, 5, 0] }, { duration: 0.42, ease: 'easeOut' }); } catch (e) {}
+      try { window.Motion.animate(el, { scale: [1, 1.12, 1], rotate: [0, -6, 4, 0] }, { duration: 0.4, ease: 'easeOut' }); } catch (e) {}
     });
   }
 
@@ -980,6 +980,7 @@ var TDHMotion = (function () {
   }
 
   function toast(text, kind) {
+    if ((!kind || kind === 'ok') && page === 'home') setMood('sparkle', 1700);
     var host = document.getElementById('toastHost');
     if (!host || !text) return;
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
