@@ -133,10 +133,12 @@ if (-not $gitExe) {
     }
 }
 if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
+    $prevEap = $ErrorActionPreference
     try {
         Push-Location $Root
+        $ErrorActionPreference = 'Continue'
         $fetched = $false
-        $null = & $gitExe -c "http.proxy=$HospProxy" fetch origin $Branch --quiet 2>&1
+        $null = & $gitExe -c "http.proxy=$HospProxy" -c "https.proxy=$HospProxy" fetch origin $Branch --quiet 2>&1
         if ($LASTEXITCODE -eq 0) { $fetched = $true }
         if (-not $fetched) {
             $null = & $gitExe fetch origin $Branch --quiet 2>&1
@@ -146,16 +148,23 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
             $headSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
             $remSha  = (& $gitExe rev-parse "origin/$Branch" 2>$null | Out-String).Trim()
             if ($remSha -and $headSha -eq $remSha) {
+                $curVerSha = Get-LocalSha
+                if ($curVerSha -ne $headSha) {
+                    $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
+                    $now = Get-Date
+                    $rocDate = '{0}-{1:D2}-{2:D2}' -f ($now.Year - 1911), $now.Month, $now.Day
+                    [IO.File]::WriteAllText($VersionFile, "$headSha`r`n$rocDate $msg", (New-Object Text.UTF8Encoding $false))
+                }
                 if ($Apply) { Log '目前已是最新版本' }
-                Pop-Location; return
+                Pop-Location; $ErrorActionPreference = $prevEap; return
             }
             $dirty = (& $gitExe status --porcelain -uno 2>$null | Out-String).Trim()
             if ($dirty) {
                 Log "偵測到遠端新版 ($($remSha.Substring(0,7)))，但本機 git 有未提交修改，略過自動更新。"
-                Pop-Location; return
+                Pop-Location; $ErrorActionPreference = $prevEap; return
             }
-            if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; Pop-Location; return }
-            $null = & $gitExe pull --ff-only origin $Branch 2>&1
+            if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; Pop-Location; $ErrorActionPreference = $prevEap; return }
+            $null = & $gitExe merge --ff-only "origin/$Branch" 2>&1
             if ($LASTEXITCODE -eq 0) {
                 $newSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
                 $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
@@ -165,11 +174,12 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
                 Remove-Item $SkipFile -ErrorAction SilentlyContinue
                 Log "已透過 git 更新到 $($newSha.Substring(0, 7))：$msg"
                 if (-not $Apply) { Restart-TraySilent }
-                Pop-Location; return
+                Pop-Location; $ErrorActionPreference = $prevEap; return
             }
         }
         Pop-Location
     } catch { try { Pop-Location } catch {} }
+    finally { $ErrorActionPreference = $prevEap }
 }
 
 $tmp = Join-Path $env:TEMP "tung-dr-helper-update-$PID"
