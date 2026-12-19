@@ -664,7 +664,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                 try {
                     $req = [System.Net.HttpWebRequest]::Create("$base/api/his/codes?$qs")
                     $req.Proxy = $null
-                    $req.Timeout = 10000
+                    $req.Timeout = if ($ref -eq '1') { 30000 } else { 10000 }
                     $resp = $req.GetResponse()
                     try {
                         $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)

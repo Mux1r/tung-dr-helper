@@ -636,11 +636,12 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 
     <!-- ── 院內代碼查詢 ── -->
     <section class="page" data-page="codes" aria-labelledby="h-codes">
-      <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">直連 HIS Bridge 查詢全院檢查碼、處置碼、衛材與自費收費金額；點選任一列即可複製代碼</span></div>
+      <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">本機自動快取全院檢查碼、處置碼、衛材與自費金額，啟動自動更新；點選任一列即可複製代碼</span></div>
       <div class="glass card">
         <div class="actbar" style="gap:10px">
-          <input type="text" id="codeQuery" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、耳鼻喉、鼻腔）" style="max-width:360px;height:36px" autocomplete="off">
+          <input type="text" id="codeQuery" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、耳鼻喉、鼻腔）" style="max-width:340px;height:36px" autocomplete="off">
           <button class="btn hot" id="codeSearchBtn"><svg class="i"><use href="#search"/></svg>查詢</button>
+          <button class="btn" id="codeRefreshBtn" title="立即向院內 HIS 下載最新代碼並更新本機快取">更新代碼</button>
           <div class="code-flt" id="codeFilters" style="margin-left:auto">
             <button type="button" class="on" data-cflt="all">全部</button>
             <button type="button" data-cflt="surgery">手術</button>
@@ -1762,9 +1763,9 @@ function loadState() {
 }
 // ── 院內代碼快速查詢 ──
 var codeFilter = 'all', codeTimer = null, codeSeq = 0;
-function runCodeQuery() {
+function runCodeQuery(forceRefresh) {
   var q = ($('#codeQuery').value || '').trim();
-  if (!q && codeFilter === 'all') {
+  if (!forceRefresh && !q && codeFilter === 'all') {
     $('#codeRows').innerHTML = '';
     $('#codeEmpty').hidden = false;
     $('#codeStat').textContent = '';
@@ -1772,13 +1773,23 @@ function runCodeQuery() {
     return;
   }
   var seq = ++codeSeq;
-  setMsg($('#codeMsg'), '查詢中…');
-  var qs = 'q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(codeFilter) + '&limit=80';
+  var btnRef = $('#codeRefreshBtn');
+  if (forceRefresh && btnRef) { btnRef.disabled = true; btnRef.textContent = '更新中…'; }
+  setMsg($('#codeMsg'), forceRefresh ? '正在從院內 HIS 下載最新代碼並存到本機…' : '查詢中…');
+  var qs = 'q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(codeFilter) + '&limit=80' + (forceRefresh ? '&refresh=1' : '');
   api('GET', '/api/his/codes?' + qs).then(function (d) {
+    if (forceRefresh && btnRef) { btnRef.disabled = false; btnRef.textContent = '更新代碼'; }
     if (seq !== codeSeq) return;
     var items = d.items || [];
-    $('#codeStat').textContent = '符合 ' + d.matched + ' 筆（顯示 ' + items.length + ' 筆 · 全院 ' + d.total + ' 筆 · ' + d.elapsedMs + ' ms）';
-    setMsg($('#codeMsg'), '');
+    var syncNote = d.cachedAt ? (' · 本機更新 ' + d.cachedAt.slice(5, 16)) : '';
+    if (d.refreshing) syncNote += '（背景更新中…）';
+    if (!q && codeFilter === 'all') {
+      $('#codeStat').textContent = '全院 ' + d.total + ' 筆' + syncNote;
+      setMsg($('#codeMsg'), forceRefresh ? ('代碼庫已更新並存至本機（共 ' + d.total + ' 筆）') : '', forceRefresh ? 'ok' : '');
+      return;
+    }
+    $('#codeStat').textContent = '符合 ' + d.matched + ' 筆（顯示 ' + items.length + ' 筆 · 全院 ' + d.total + ' 筆 · ' + d.elapsedMs + ' ms' + syncNote + '）';
+    setMsg($('#codeMsg'), forceRefresh ? ('代碼庫已更新並存至本機（' + d.total + ' 筆）') : '', forceRefresh ? 'ok' : '');
     $('#codeEmpty').hidden = items.length > 0;
     if (!items.length) { $('#codeEmpty').textContent = '查無符合項目，請換個代碼或關鍵字。'; $('#codeRows').innerHTML = ''; return; }
     $('#codeRows').innerHTML = items.map(function (it) {
@@ -1801,18 +1812,20 @@ function runCodeQuery() {
       };
     });
   }, function (e) {
+    if (forceRefresh && btnRef) { btnRef.disabled = false; btnRef.textContent = '更新代碼'; }
     if (seq !== codeSeq) return;
     setMsg($('#codeMsg'), e.message, 'bad');
   });
 }
-$('#codeQuery').oninput = function () { clearTimeout(codeTimer); codeTimer = setTimeout(runCodeQuery, 260); };
-$('#codeQuery').onkeydown = function (e) { if (e.key === 'Enter') { clearTimeout(codeTimer); runCodeQuery(); } };
-$('#codeSearchBtn').onclick = function () { clearTimeout(codeTimer); runCodeQuery(); };
+$('#codeQuery').oninput = function () { clearTimeout(codeTimer); codeTimer = setTimeout(function () { runCodeQuery(false); }, 260); };
+$('#codeQuery').onkeydown = function (e) { if (e.key === 'Enter') { clearTimeout(codeTimer); runCodeQuery(false); } };
+$('#codeSearchBtn').onclick = function () { clearTimeout(codeTimer); runCodeQuery(false); };
+if ($('#codeRefreshBtn')) $('#codeRefreshBtn').onclick = function () { clearTimeout(codeTimer); runCodeQuery(true); };
 $('#codeFilters').querySelectorAll('[data-cflt]').forEach(function (b) {
   b.onclick = function () {
     codeFilter = b.dataset.cflt;
     $('#codeFilters').querySelectorAll('[data-cflt]').forEach(function (x) { x.classList.toggle('on', x === b); });
-    runCodeQuery();
+    runCodeQuery(false);
   };
 });
 

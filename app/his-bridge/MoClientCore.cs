@@ -2713,9 +2713,13 @@ namespace OrClientTool
         }
 
         public static readonly Guid PCSPC_CLSID = new Guid("{16BC0224-55AD-4960-BCDB-68C640B7CDAF}");
+        public static string HisCodeCachePath = "";
         private static readonly object _codeCacheLock = new object();
-        private static List<HisCodeItem> _codeCache = null;
+        private static readonly object _codeFetchLock = new object();
+        private static volatile List<HisCodeItem> _codeCache = null;
         private static DateTime _codeCacheAt = DateTime.MinValue;
+        private static volatile bool _codeRefreshing = false;
+        private static bool _diskCacheTried = false;
 
         public class HisCodeItem
         {
@@ -2724,7 +2728,7 @@ namespace OrClientTool
             public string Name;
             public string NameUpper;
             public string Tc;
-            public string Kind; // "order", "material", "drug"
+            public string Kind; // "order", "material", "drug", "surgery"
             public string Unit;
             public string Price;
             public bool SelfPay;
@@ -2735,99 +2739,246 @@ namespace OrClientTool
             return new List<string> { "wctapf9.sltung.com.tw" };
         }
 
-        private static List<HisCodeItem> EnsureHisCodeCache(bool forceRefresh)
+        private static string CleanTsvField(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+        }
+
+        private static bool LoadHisCodeDiskCache()
         {
             lock (_codeCacheLock)
             {
-                if (!forceRefresh && _codeCache != null && (DateTime.Now - _codeCacheAt).TotalHours < 12)
-                    return _codeCache;
-
-                Exception lastErr = null;
-                foreach (string srv in GetPcspcHosts())
+                _diskCacheTried = true;
+                string path = HisCodeCachePath;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
+                try
                 {
-                    try
+                    var items = new List<HisCodeItem>(50000);
+                    DateTime ts = File.GetLastWriteTime(path);
+                    using (var sr = new StreamReader(path, new System.Text.UTF8Encoding(false)))
                     {
-                        var tItems = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
-                            "SELECT item_cod, nam, tc, sal_unit, dos_unit, usag, cast(cod_gen as char(8)) as cod_gen, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau, laubau FROM hispcd@sltpce::cgsiupp", 3);
-                        var tPrice = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
-                            "SELECT chg_cod, bai_amt FROM hispcd@sltpce::cgbai WHERE eff_dat <= today AND stp_dat >= today", 3);
-                        var tSelf = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
-                            "SELECT DISTINCT itm_cod FROM stirgitm WHERE sts = \"A\"", 3);
-
-                        var priceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var r in tPrice.Rows)
+                        string first = sr.ReadLine();
+                        if (first == null) return false;
+                        if (first.StartsWith("#cachedAt=", StringComparison.Ordinal))
                         {
-                            string c = Get(r, "chg_cod");
-                            string amt = TrimDecimal(Get(r, "bai_amt"));
-                            if (!string.IsNullOrEmpty(c) && !string.IsNullOrEmpty(amt))
-                                priceMap[c] = amt;
+                            DateTime parsed;
+                            if (DateTime.TryParseExact(first.Substring(10).Trim(), "yyyy-MM-dd HH:mm:ss",
+                                CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+                            {
+                                ts = parsed;
+                            }
                         }
-                        var selfSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var r in tSelf.Rows)
+                        string line;
+                        while ((line = sr.ReadLine()) != null)
                         {
-                            string c = Get(r, "itm_cod");
-                            if (!string.IsNullOrEmpty(c)) selfSet.Add(c);
-                        }
-
-                        var items = new List<HisCodeItem>(tItems.Rows.Count);
-                        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var r in tItems.Rows)
-                        {
-                            string code = Get(r, "item_cod");
-                            if (string.IsNullOrEmpty(code) || !seen.Add(code)) continue;
-                            string name = Get(r, "nam");
-                            string tc = Get(r, "tc");
-                            string unit = Get(r, "sal_unit");
-                            string dosUnit = Get(r, "dos_unit");
-                            string usag = Get(r, "usag");
-                            string codGen = Get(r, "cod_gen");
-                            string laubau = Get(r, "laubau");
-                            string upGenStr = TrimDecimal(Get(r, "up_gen"));
-                            string upLauStr = TrimDecimal(Get(r, "up_lau"));
-                            double upGen = 0, upLau = 0;
-                            double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
-                            double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
-
-                            string price = "";
-                            priceMap.TryGetValue(code, out price);
-                            if ((string.IsNullOrEmpty(price) || price == "0") && upGen > 0)
-                                price = upGenStr;
-
-                            bool isSelf = selfSet.Contains(code) ||
-                                          string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) ||
-                                          (upGen > 0 && upLau <= 0);
-
-                            bool isSurgery = codGen == "11" || codGen == "81";
-                            bool isDrug = !isSurgery && (codGen == "4" || codGen == "5" || codGen == "6" || codGen == "7" ||
-                                          tc == "D" || tc == "R");
-                            bool isMat = !isSurgery && !isDrug && (selfSet.Contains(code) ||
-                                         codGen == "75" || codGen == "76" || codGen == "77" || codGen == "78" || codGen == "79" ||
-                                         tc == "s" || tc == "S" || tc == "L");
-                            string kind = isSurgery ? "surgery" : (isDrug ? "drug" : (isMat ? "material" : "order"));
-
+                            if (line.Length == 0) continue;
+                            string[] p = line.Split('\t');
+                            if (p.Length < 7) continue;
+                            string code = p[0];
+                            string name = p[1];
                             items.Add(new HisCodeItem
                             {
                                 Code = code,
                                 CodeUpper = code.ToUpperInvariant(),
                                 Name = name,
-                                NameUpper = (name ?? "").ToUpperInvariant(),
-                                Tc = tc,
-                                Kind = kind,
-                                Unit = unit,
-                                Price = (price == "0") ? "" : (price ?? ""),
-                                SelfPay = isSelf
+                                NameUpper = name.ToUpperInvariant(),
+                                Tc = p[2],
+                                Kind = p[3],
+                                Unit = p[4],
+                                Price = p[5],
+                                SelfPay = p[6] == "1"
                             });
                         }
-                        _codeCache = items;
-                        _codeCacheAt = DateTime.Now;
-                        return _codeCache;
                     }
-                    catch (Exception ex) { lastErr = ex; }
+                    if (items.Count > 0)
+                    {
+                        _codeCache = items;
+                        _codeCacheAt = ts;
+                        return true;
+                    }
                 }
-                if (_codeCache != null) return _codeCache;
-                if (lastErr != null) throw lastErr;
-                return new List<HisCodeItem>();
+                catch { }
+                return false;
             }
+        }
+
+        private static void SaveHisCodeDiskCache(List<HisCodeItem> items, DateTime updatedAt)
+        {
+            string path = HisCodeCachePath;
+            if (string.IsNullOrEmpty(path) || items == null || items.Count == 0) return;
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string tmp = path + ".tmp";
+                using (var sw = new StreamWriter(tmp, false, new System.Text.UTF8Encoding(false), 65536))
+                {
+                    sw.Write("#cachedAt=");
+                    sw.WriteLine(updatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        var it = items[i];
+                        sw.Write(CleanTsvField(it.Code)); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Name)); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Tc)); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Kind)); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Unit)); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Price)); sw.Write('\t');
+                        sw.WriteLine(it.SelfPay ? "1" : "0");
+                    }
+                }
+                File.Copy(tmp, path, true);
+                try { File.Delete(tmp); } catch { }
+            }
+            catch { }
+        }
+
+        private static List<HisCodeItem> FetchHisCodesFromServer()
+        {
+            lock (_codeFetchLock)
+            {
+                _codeRefreshing = true;
+                try
+                {
+                    Exception lastErr = null;
+                    foreach (string srv in GetPcspcHosts())
+                    {
+                        try
+                        {
+                            var tItems = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                "SELECT item_cod, nam, tc, sal_unit, dos_unit, usag, cast(cod_gen as char(8)) as cod_gen, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau, laubau FROM hispcd@sltpce::cgsiupp", 3);
+                            var tPrice = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                "SELECT chg_cod, bai_amt FROM hispcd@sltpce::cgbai WHERE eff_dat <= today AND stp_dat >= today", 3);
+                            var tSelf = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                "SELECT DISTINCT itm_cod FROM stirgitm WHERE sts = \"A\"", 3);
+
+                            var priceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var r in tPrice.Rows)
+                            {
+                                string c = Get(r, "chg_cod");
+                                string amt = TrimDecimal(Get(r, "bai_amt"));
+                                if (!string.IsNullOrEmpty(c) && !string.IsNullOrEmpty(amt))
+                                    priceMap[c] = amt;
+                            }
+                            var selfSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var r in tSelf.Rows)
+                            {
+                                string c = Get(r, "itm_cod");
+                                if (!string.IsNullOrEmpty(c)) selfSet.Add(c);
+                            }
+
+                            var items = new List<HisCodeItem>(tItems.Rows.Count);
+                            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var r in tItems.Rows)
+                            {
+                                string code = Get(r, "item_cod");
+                                if (string.IsNullOrEmpty(code) || !seen.Add(code)) continue;
+                                string name = Get(r, "nam");
+                                string tc = Get(r, "tc");
+                                string unit = Get(r, "sal_unit");
+                                string codGen = Get(r, "cod_gen");
+                                string laubau = Get(r, "laubau");
+                                string upGenStr = TrimDecimal(Get(r, "up_gen"));
+                                string upLauStr = TrimDecimal(Get(r, "up_lau"));
+                                double upGen = 0, upLau = 0;
+                                double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
+                                double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
+
+                                string price = "";
+                                priceMap.TryGetValue(code, out price);
+                                if ((string.IsNullOrEmpty(price) || price == "0") && upGen > 0)
+                                    price = upGenStr;
+
+                                bool isSelf = selfSet.Contains(code) ||
+                                              string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) ||
+                                              (upGen > 0 && upLau <= 0);
+
+                                bool isSurgery = codGen == "11" || codGen == "81";
+                                bool isDrug = !isSurgery && (codGen == "4" || codGen == "5" || codGen == "6" || codGen == "7" ||
+                                              tc == "D" || tc == "R");
+                                bool isMat = !isSurgery && !isDrug && (selfSet.Contains(code) ||
+                                             codGen == "75" || codGen == "76" || codGen == "77" || codGen == "78" || codGen == "79" ||
+                                             tc == "s" || tc == "S" || tc == "L");
+                                string kind = isSurgery ? "surgery" : (isDrug ? "drug" : (isMat ? "material" : "order"));
+
+                                items.Add(new HisCodeItem
+                                {
+                                    Code = code,
+                                    CodeUpper = code.ToUpperInvariant(),
+                                    Name = name,
+                                    NameUpper = (name ?? "").ToUpperInvariant(),
+                                    Tc = tc,
+                                    Kind = kind,
+                                    Unit = unit,
+                                    Price = (price == "0") ? "" : (price ?? ""),
+                                    SelfPay = isSelf
+                                });
+                            }
+                            DateTime now = DateTime.Now;
+                            lock (_codeCacheLock)
+                            {
+                                _codeCache = items;
+                                _codeCacheAt = now;
+                            }
+                            SaveHisCodeDiskCache(items, now);
+                            return items;
+                        }
+                        catch (Exception ex) { lastErr = ex; }
+                    }
+                    var fallback = _codeCache;
+                    if (fallback != null) return fallback;
+                    if (lastErr != null) throw lastErr;
+                    return new List<HisCodeItem>();
+                }
+                finally
+                {
+                    _codeRefreshing = false;
+                }
+            }
+        }
+
+        public static void TriggerBackgroundHisCodeRefresh()
+        {
+            if (_codeRefreshing) return;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { FetchHisCodesFromServer(); } catch { }
+            });
+        }
+
+        public static void InitHisCodeCache(string cachePath)
+        {
+            if (!string.IsNullOrEmpty(cachePath))
+            {
+                HisCodeCachePath = cachePath;
+                _diskCacheTried = false;
+            }
+            bool loaded = LoadHisCodeDiskCache();
+            if (!loaded || (DateTime.Now - _codeCacheAt).TotalHours >= 1)
+            {
+                TriggerBackgroundHisCodeRefresh();
+            }
+        }
+
+        private static List<HisCodeItem> EnsureHisCodeCache(bool forceRefresh)
+        {
+            if (!forceRefresh)
+            {
+                var cur = _codeCache;
+                if (cur == null && !_diskCacheTried)
+                {
+                    LoadHisCodeDiskCache();
+                    cur = _codeCache;
+                }
+                if (cur != null)
+                {
+                    if ((DateTime.Now - _codeCacheAt).TotalHours >= 12)
+                        TriggerBackgroundHisCodeRefresh();
+                    return cur;
+                }
+            }
+            return FetchHisCodesFromServer();
         }
 
         private static string MapHisCodeCategory(string kind, bool selfPay)
@@ -2918,7 +3069,9 @@ namespace OrClientTool
                 { "filter", flt },
                 { "total", all.Count },
                 { "matched", scored.Count },
-                { "cachedAt", _codeCacheAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                { "cachedAt", _codeCacheAt == DateTime.MinValue ? "" : _codeCacheAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                { "refreshing", _codeRefreshing },
+                { "diskCached", !string.IsNullOrEmpty(HisCodeCachePath) && File.Exists(HisCodeCachePath) },
                 { "items", resItems }
             };
         }

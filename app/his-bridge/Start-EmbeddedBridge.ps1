@@ -82,6 +82,14 @@ try {
 
     Write-BridgeLog "內建 HIS Bridge 已啟動（127.0.0.1:$Port，PID=$PID，ParentPid=$ParentPid）"
 
+    # 立即載入本機院內代碼快取（若尚未下載或超過 1 小時則自動於背景從 HIS 更新存檔）
+    try {
+        $codeCachePath = Join-Path (Split-Path $PSScriptRoot) 'data\his-codes-cache.tsv'
+        [OrClientTool.MoClient]::InitHisCodeCache($codeCachePath)
+    } catch {
+        Write-BridgeLog "初始化院內代碼本機快取失敗：$($_.Exception.Message)"
+    }
+
     while ($true) {
         if ($null -ne $parentProc -and $parentProc.HasExited) {
             Write-BridgeLog "主程式（PID=$ParentPid）已結束，內建 HIS Bridge 自動關閉。"
