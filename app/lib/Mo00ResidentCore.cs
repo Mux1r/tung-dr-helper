@@ -69,8 +69,11 @@ namespace Mo00ResidentTool
         [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-        private const uint EM_SETSEL = 0x00B1;
-        private const uint WM_PASTE  = 0x0302;
+        [DllImport("user32.dll", EntryPoint = "SendMessage", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageText(IntPtr hWnd, uint Msg, IntPtr wParam, StringBuilder lParam);
+        private const uint WM_GETTEXT = 0x000D;
+        private const uint EM_SETSEL  = 0x00B1;
+        private const uint WM_PASTE   = 0x0302;
+        private const uint WM_CLEAR   = 0x0303;
 
         public static bool WaitWindowIdle(IntPtr hwnd, int maxMs, out bool aborted)
         {
@@ -213,7 +216,8 @@ namespace Mo00ResidentTool
         {
             if (hwnd == IntPtr.Zero) return "";
             var sb = new StringBuilder(256);
-            GetWindowText(hwnd, sb, 256);
+            // 跨行程讀取 EDIT 控制項文字必須用 WM_GETTEXT（GetWindowText 跨行程對 EDIT 永遠回傳空字串）
+            SendMessageText(hwnd, WM_GETTEXT, (IntPtr)sb.Capacity, sb);
             return sb.ToString().Trim();
         }
 
@@ -232,24 +236,24 @@ namespace Mo00ResidentTool
             return GetForegroundWindow() == mainHwnd;
         }
 
-        private static bool CellHasInk(Bitmap formBmp, int relX, int relY, int cellW, int cellH)
+        private static bool RegionHasTextInk(Bitmap bmp, int x0, int y0, int x1, int y1)
         {
-            if (formBmp == null) return true;
-            int halfW = Math.Max(14, cellW / 2);
-            int halfH = Math.Max(6, cellH / 2);
-            int x0 = Math.Max(0, relX - halfW + 2);
-            int x1 = Math.Min(formBmp.Width - 1, relX + halfW - 2);
-            int y0 = Math.Max(0, relY - halfH + 2);
-            int y1 = Math.Min(formBmp.Height - 1, relY + halfH - 2);
-            if (x1 <= x0 || y1 <= y0) return true;
+            if (bmp == null) return true;
+            x0 = Math.Max(0, x0);
+            y0 = Math.Max(0, y0);
+            x1 = Math.Min(bmp.Width - 1, x1);
+            y1 = Math.Min(bmp.Height - 1, y1);
+            if (x1 <= x0 || y1 <= y0) return false;
 
             int area = (x1 - x0) * (y1 - y0);
             int blueBg = 0, darkInk = 0, whiteInk = 0;
+            int dMinX = int.MaxValue, dMaxX = -1;
+            int wMinX = int.MaxValue, wMaxX = -1;
             for (int y = y0; y < y1; y++)
             {
                 for (int x = x0; x < x1; x++)
                 {
-                    Color c = formBmp.GetPixel(x, y);
+                    Color c = bmp.GetPixel(x, y);
                     bool isBlue = (c.B > 130 && c.R < 70 && c.G < 130);
                     if (isBlue)
                     {
@@ -257,14 +261,38 @@ namespace Mo00ResidentTool
                     }
                     else
                     {
-                        if (Math.Min(c.G, c.B) < 170) darkInk++;
-                        if (c.R > 190 && c.G > 190 && c.B > 190) whiteInk++;
+                        if (Math.Min(c.G, c.B) < 170)
+                        {
+                            darkInk++;
+                            if (x < dMinX) dMinX = x;
+                            if (x > dMaxX) dMaxX = x;
+                        }
+                        if (c.R > 190 && c.G > 190 && c.B > 190)
+                        {
+                            whiteInk++;
+                            if (x < wMinX) wMinX = x;
+                            if (x > wMaxX) wMaxX = x;
+                        }
                     }
                 }
             }
-            // 藍底選取列用白字筆畫判斷，一般白／灰底用深色筆畫判斷
-            if (blueBg > area * 0.35) return whiteInk >= 8;
-            return darkInk >= 8;
+            // 排除焦點虛線框與 1px 游標：需有一定墨點數且水平寬度 >= 7px
+            if (blueBg > area * 0.35) return (whiteInk >= 14 && (wMaxX - wMinX) >= 7);
+            return (darkInk >= 14 && (dMaxX - dMinX) >= 7);
+        }
+
+        private static bool CellHasInk(Bitmap formBmp, int relX, int relY, int cellW, int cellH)
+        {
+            if (formBmp == null) return true;
+            // relX 已對齊文字區中央（扣除右側 18px 的「...」查詢鈕）
+            int textW = (cellW > 52) ? (cellW - 18) : cellW;
+            int halfW = Math.Max(14, textW / 2);
+            int halfH = Math.Max(6, cellH / 2);
+            int x0 = relX - halfW + 2;
+            int x1 = relX + halfW - 2;
+            int y0 = relY - halfH + 3;
+            int y1 = relY + halfH - 2;
+            return RegionHasTextInk(formBmp, x0, y0, x1, y1);
         }
 
         private static bool FillSingleCell(IntPtr mainHwnd, IntPtr gridHwnd, int x, int y, string val, int stepDelay, bool isFirstClick, out bool aborted)
@@ -314,18 +342,24 @@ namespace Mo00ResidentTool
             string want = (val ?? "").Trim();
             if (editHwnd != IntPtr.Zero)
             {
-                // 直接透過 Win32 EM_SETSEL + WM_PASTE 寫入 TInplaceEdit，不受注音輸入法或 Ctrl+V 漏鍵影響，並正常觸發 Delphi EN_CHANGE
+                // 直接透過 Win32 EM_SETSEL + WM_CLEAR + WM_PASTE 寫入 TInplaceEdit，不受注音輸入法影響，並正常觸發 Delphi EN_CHANGE
                 SetClipboardUnicode(val);
                 SendMessage(editHwnd, EM_SETSEL, IntPtr.Zero, (IntPtr)(-1));
-                Thread.Sleep(25);
+                Thread.Sleep(20);
+                SendMessage(editHwnd, WM_CLEAR, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(20);
                 SendMessage(editHwnd, WM_PASTE, IntPtr.Zero, IntPtr.Zero);
                 Thread.Sleep(110);
 
+                // 以跨行程有效的 WM_GETTEXT 驗證；只有在真的完全沒貼進去時才退回 Ctrl+V（先清空避免疊貼兩次）
                 string cur = GetControlText(editHwnd);
-                if (!string.IsNullOrEmpty(want) && !cur.Contains(want))
+                if (!string.IsNullOrEmpty(want) && string.IsNullOrEmpty(cur))
                 {
                     SetClipboardUnicode(val);
-                    ClearInplaceEdit();
+                    SendMessage(editHwnd, EM_SETSEL, IntPtr.Zero, (IntPtr)(-1));
+                    Thread.Sleep(20);
+                    SendMessage(editHwnd, WM_CLEAR, IntPtr.Zero, IntPtr.Zero);
+                    Thread.Sleep(20);
                     SendCtrlKey(VK_V);
                     Thread.Sleep(130);
                 }
@@ -650,7 +684,7 @@ namespace Mo00ResidentTool
                         int y1 = rowYs[ri + 2] - 1;
                         int rColX0 = colXs[info.ResidentColIdx] + 2;
                         int rColX1 = colXs[info.ResidentColIdx + 1] - 2;
-                        int rInk = 0;
+                        bool rHasInk = false;
 
                         // Check if row has ink in VS column (skip empty trailing rows)
                         int vsInk = 0;
@@ -671,17 +705,22 @@ namespace Mo00ResidentTool
                         {
                             int colIdx = colsToRead[ci];
                             int x0 = colXs[colIdx] + 1;
-                            int x1 = colXs[colIdx + 1] - 1;
+                            int rawX1 = colXs[colIdx + 1] - 1;
+                            // 住院醫師欄最右側約 19px 在作用中列會顯示「...」查詢鈕，裁切與驗墨均避開它
+                            int x1 = (colIdx == info.ResidentColIdx && (rawX1 - x0) > 52) ? (rawX1 - 19) : rawX1;
+                            // 頂端從 rowYs[ri+1]+2 開始，避開表頭下方 1px 黑分隔線（否則第一列會吃進黑線變亂碼）
+                            int yCropTop = rowYs[ri + 1] + 2;
+                            int yCropBot = rowYs[ri + 2] - 1;
                             int cw = Math.Max(1, x1 - x0);
-                            int ch = Math.Max(1, (rowYs[ri + 2] - 1) - (rowYs[ri + 1] + 1));
+                            int ch = Math.Max(1, yCropBot - yCropTop);
 
-                            Color padColor = src.GetPixel(x0 + 1, rowYs[ri + 1] + 2);
+                            Color padColor = src.GetPixel(x0 + 1, Math.Min(yCropBot - 1, yCropTop + 1));
                             using (Bitmap cellCrop = new Bitmap(cw + 6, ch, PixelFormat.Format24bppRgb))
                             {
                                 using (Graphics cg = Graphics.FromImage(cellCrop))
                                 {
                                     cg.Clear(padColor);
-                                    cg.DrawImage(src, new Rectangle(3, 0, cw, ch), new Rectangle(x0, rowYs[ri + 1] + 1, cw, ch), GraphicsUnit.Pixel);
+                                    cg.DrawImage(src, new Rectangle(3, 0, cw, ch), new Rectangle(x0, yCropTop, cw, ch), GraphicsUnit.Pixel);
                                 }
                                 string matched;
                                 if (OcrCopy.GlyphMatcher.TryRecognizeExact(cellCrop, out matched))
@@ -692,34 +731,20 @@ namespace Mo00ResidentTool
 
                             if (colIdx == info.ResidentColIdx)
                             {
-                                int cellArea = Math.Max(1, (y1 - y0) * Math.Max(1, (x1 - 1) - (x0 + 1)));
-                                int blueCnt = 0, darkCnt = 0, whiteCnt = 0;
-                                for (int y = y0; y < y1; y++)
-                                {
-                                    for (int x = x0 + 1; x < x1 - 1; x++)
-                                    {
-                                        Color c = src.GetPixel(x, y);
-                                        bool isBlueBg = (c.B > 130 && c.R < 70 && c.G < 130);
-                                        if (isBlueBg) blueCnt++;
-                                        else
-                                        {
-                                            if (Math.Min(c.G, c.B) < 170) darkCnt++;
-                                            if (c.R > 190 && c.G > 190 && c.B > 190) whiteCnt++;
-                                        }
-                                    }
-                                }
-                                rInk = (blueCnt > cellArea * 0.35) ? whiteCnt : darkCnt;
+                                rHasInk = RegionHasTextInk(src, x0 + 2, yCropTop + 1, x1 - 1, yCropBot - 1);
                             }
                         }
 
-                        int clickX = info.FormLeft + (rColX0 + rColX1) / 2;
+                        // 點擊座標偏文字區中央，避開右側「...」查詢鈕
+                        int rTextRight = ((rColX1 - rColX0) > 52) ? (rColX1 - 18) : rColX1;
+                        int clickX = info.FormLeft + (rColX0 + rTextRight) / 2;
                         int clickY = info.FormTop + (y0 + y1) / 2;
                         rows.Add(new GridRowRaw
                         {
                             RowIndex = rows.Count,
                             ClickX = clickX,
                             ClickY = clickY,
-                            ResidentHasInk = (rInk >= 8 || !string.IsNullOrEmpty(exactCols[1])),
+                            ResidentHasInk = (rHasInk || !string.IsNullOrEmpty(exactCols[1])),
                             ExactBed = "",
                             ExactMrn = "",
                             ExactName = "",
