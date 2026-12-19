@@ -1084,7 +1084,7 @@ try {
                 if (Test-Path $png) { Send $ctx 200 ([IO.File]::ReadAllBytes($png)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
                 continue
             }
-            if ($path -match '^/avatars/(calm|smile|wink|thinking|surprised|sleepy|sparkle|question|sweat|ok)\.png$' -and $req.HttpMethod -eq 'GET') {
+            if ($path -match '^/avatars/(base|calm|smile|wink|thinking|surprised|sleepy|sparkle|question|sweat|ok)\.png$' -and $req.HttpMethod -eq 'GET') {
                 $av = Join-Path $Dir ("web\" + ($path.TrimStart('/') -replace '/', '\'))
                 if (Test-Path $av) { Send $ctx 200 ([IO.File]::ReadAllBytes($av)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
                 continue
