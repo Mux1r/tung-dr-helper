@@ -55,7 +55,12 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .home-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .home-head{display:flex;align-items:center;gap:14px}
 .home-spark{width:48px;height:48px;flex:none;display:block;object-fit:contain;transform-origin:50% 65%}
-.home-greet{margin:0;font-size:30px;font-weight:600;letter-spacing:.3px;line-height:1.35;color:var(--ink)}
+.home-greet{margin:0;font-size:30px;font-weight:600;letter-spacing:.3px;line-height:1.35;min-height:1.35em;color:var(--ink)}
+.home-greet.typing::after,.home-greet.typed-fade::after{content:"";display:inline-block;width:2.5px;height:.84em;margin-left:4px;vertical-align:-.08em;border-radius:2px;background:var(--c-adm)}
+.home-greet.typing::after{animation:tdhcaret .72s steps(2,end) infinite}
+.home-greet.typed-fade::after{animation:tdhcaretout .45s ease-out forwards}
+@keyframes tdhcaret{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes tdhcaretout{0%{opacity:1}100%{opacity:0}}
 .home-sub{font-size:13.5px;color:var(--ink2);padding-left:62px;margin-top:-6px}
 .home-rule{width:100%;height:1px;background:var(--line);margin-top:20px;margin-bottom:8px;transform-origin:left center}
 .home-links{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;width:100%}
@@ -804,6 +809,7 @@ var TDHMotion = (function () {
 
   var homeBooted = false;
   var homeTl = null;
+  var typeTimers = [];
   var indInit = false;
   var toastTimer = null;
   var xfadeTimer = null;
@@ -811,7 +817,49 @@ var TDHMotion = (function () {
   function hasGsap() { return !reduced && typeof window.gsap !== 'undefined'; }
   function hasMotion() { return !reduced && typeof window.Motion !== 'undefined' && typeof window.Motion.animate === 'function'; }
 
+  function clearType(restore) {
+    while (typeTimers.length) clearTimeout(typeTimers.pop());
+    var g = main.querySelector('#h-home');
+    if (g) {
+      g.classList.remove('typing', 'typed-fade');
+      if (restore && g.dataset.fullText) g.textContent = g.dataset.fullText;
+    }
+  }
+
+  function typeGreet(fast) {
+    clearType(false);
+    var g = main.querySelector('#h-home');
+    if (!g) return;
+    var full = g.dataset.fullText || g.textContent || '';
+    g.dataset.fullText = full;
+    if (!full || reduced) { g.textContent = full; return; }
+    var chars = Array.from(full);
+    g.textContent = '';
+    g.classList.add('typing');
+    var i = 0;
+    var baseDelay = fast ? 16 : 42;
+    var commaPause = fast ? 36 : 115;
+    function step() {
+      if (page !== 'home') { clearType(true); return; }
+      i++;
+      g.textContent = chars.slice(0, i).join('');
+      if (i < chars.length) {
+        var ch = chars[i - 1];
+        var d = (ch === '，' || ch === '、' || ch === '！' || ch === '？') ? baseDelay + commaPause : baseDelay;
+        typeTimers.push(setTimeout(step, d));
+      } else {
+        typeTimers.push(setTimeout(function () {
+          g.classList.remove('typing');
+          g.classList.add('typed-fade');
+          typeTimers.push(setTimeout(function () { g.classList.remove('typed-fade'); }, 460));
+        }, fast ? 180 : 420));
+      }
+    }
+    typeTimers.push(setTimeout(step, fast ? 30 : 90));
+  }
+
   function killHome() {
+    clearType(true);
     if (homeTl) { try { homeTl.kill(); } catch (e) {} homeTl = null; }
     if (typeof window.gsap !== 'undefined') {
       window.gsap.killTweensOf('.home-wrap, .home-spark, .home-greet, .home-sub, .home-rule, .home-link');
@@ -822,21 +870,22 @@ var TDHMotion = (function () {
   function bootHome() {
     homeBooted = true;
     killHome();
-    if (!hasGsap()) return;
+    if (!hasGsap()) { typeGreet(false); return; }
     var tl = window.gsap.timeline({ defaults: { overwrite: 'auto' } });
     homeTl = tl;
     tl.fromTo('.home-spark',
         { opacity: 0, scale: 0.72, rotation: -6 },
         { opacity: 1, scale: 1, rotation: 0, duration: 0.44, ease: 'back.out(1.7)', clearProps: 'transform,opacity' }, 0)
-      .fromTo(['.home-greet', '.home-sub'],
-        { opacity: 0, y: 12 },
-        { opacity: 1, y: 0, duration: 0.34, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' }, 0.06)
+      .fromTo('.home-sub',
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity' }, 0.14)
       .fromTo('.home-rule',
         { scaleX: 0, opacity: 0.35 },
-        { scaleX: 1, opacity: 1, duration: 0.36, ease: 'power2.out', clearProps: 'transform,opacity' }, 0.12)
+        { scaleX: 1, opacity: 1, duration: 0.36, ease: 'power2.out', clearProps: 'transform,opacity' }, 0.16)
       .fromTo('.home-link',
         { opacity: 0, y: 14 },
-        { opacity: 1, y: 0, duration: 0.32, stagger: 0.045, ease: 'power3.out', clearProps: 'transform,opacity' }, 0.16);
+        { opacity: 1, y: 0, duration: 0.32, stagger: 0.045, ease: 'power3.out', clearProps: 'transform,opacity' }, 0.2);
+    typeGreet(false);
   }
 
   function returnHome() {
@@ -850,6 +899,7 @@ var TDHMotion = (function () {
     if (spark && hasMotion()) {
       try { window.Motion.animate(spark, { scale: [0.92, 1] }, { type: 'spring', stiffness: 480, damping: 24 }); } catch (e) {}
     }
+    typeGreet(true);
   }
 
   function boopHomeBrand() {
@@ -1998,7 +2048,12 @@ function renderHome() {
   else if (h >= 18 && h < 23) pool = ['晚安，今天辛苦了', '晚上好，值班順利嗎？', '晚安，還有什麼要收尾嗎？'];
   else                        pool = ['深夜了，值班辛苦了', '夜深了，願今晚一切平安', '值班辛苦了，需要幫什麼忙？'];
   var greet = pool[homeGreetSeed % pool.length];
-  $('#h-home').textContent = who + '，' + greet;
+  var fullGreet = who + '，' + greet;
+  var gh = $('#h-home');
+  if (gh) {
+    gh.dataset.fullText = fullGreet;
+    if (!gh.classList.contains('typing')) gh.textContent = fullGreet;
+  }
   var wd = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
   var parts = [(now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 ' + wd];
   if (u.dept) parts.push(u.dept);
