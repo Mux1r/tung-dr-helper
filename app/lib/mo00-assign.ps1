@@ -384,6 +384,18 @@ function Invoke-Mo00Fill([string]$AppDir) {
     $dx = $fresh.FormLeft - $script:Mo00LastScan.GridInfo.FormLeft
     $dy = $fresh.FormTop  - $script:Mo00LastScan.GridInfo.FormTop
     $mainHwnd = $fresh.MainHwnd
+    $formHwnd = $fresh.FormHwnd
+    $gridHwnd = $fresh.GridHwnd
+
+    $gInfo = $script:Mo00LastScan.GridInfo
+    $cellW = 76
+    $cellH = 22
+    if ($gInfo.ColXs -and $gInfo.ColXs.Length -gt ($gInfo.ResidentColIdx + 1)) {
+        $cellW = [Math]::Max(30, [int]($gInfo.ColXs[$gInfo.ResidentColIdx + 1] - $gInfo.ColXs[$gInfo.ResidentColIdx]))
+    }
+    if ($gInfo.RowYs -and $gInfo.RowYs.Length -ge 3) {
+        $cellH = [Math]::Max(14, [int]($gInfo.RowYs[2] - $gInfo.RowYs[1]))
+    }
 
     $xs = [int[]]@($targets | ForEach-Object { [int]($_.ClickX + $dx) })
     $ys = [int[]]@($targets | ForEach-Object { [int]($_.ClickY + $dy) })
@@ -392,7 +404,18 @@ function Invoke-Mo00Fill([string]$AppDir) {
     })
     $delay = if ($cfg.delayMs -and [int]$cfg.delayMs -ge 100) { [int]$cfg.delayMs } else { 320 }
     $aborted = $false
-    $filled = [Mo00ResidentTool.Win32Helper]::FillCells($mainHwnd, $xs, $ys, $vals, $delay, [ref]$aborted)
-    $msg = if ($aborted) { "已按 ESC 中止（已完成 $filled / $($targets.Count) 筆）" } else { "已完成自動填寫 $filled 筆！請回 MO00 畫面確認後再按「完成」存檔。" }
-    return [ordered]@{ ok = $true; filled = $filled; total = $targets.Count; aborted = $aborted; message = $msg }
+    $verified = 0
+    $retries = 0
+    $filled = [Mo00ResidentTool.Win32Helper]::FillCellsVerified($mainHwnd, $formHwnd, $gridHwnd, $xs, $ys, $cellW, $cellH, $vals, $delay, [ref]$aborted, [ref]$verified, [ref]$retries)
+    $msg = if ($aborted) {
+        "已按 ESC 中止（已完成 $filled / $($targets.Count) 筆）"
+    } elseif ($verified -lt $targets.Count) {
+        $miss = $targets.Count - $verified
+        "已填入 $verified / $($targets.Count) 筆（自動補漏 $retries 次後仍有 $miss 列空白），請回 MO00 畫面確認後再按「完成」存檔。"
+    } elseif ($retries -gt 0) {
+        "已完成自動填寫 $($targets.Count) 筆（含自動補漏 $retries 筆，全數驗收通過）！請回 MO00 畫面確認後再按「完成」存檔。"
+    } else {
+        "已完成自動填寫 $($targets.Count) 筆（全數驗收通過）！請回 MO00 畫面確認後再按「完成」存檔。"
+    }
+    return [ordered]@{ ok = $true; filled = $verified; total = $targets.Count; retried = $retries; aborted = $aborted; message = $msg }
 }

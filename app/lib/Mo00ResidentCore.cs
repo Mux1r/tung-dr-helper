@@ -68,6 +68,9 @@ namespace Mo00ResidentTool
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
         [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        private const uint EM_SETSEL = 0x00B1;
+        private const uint WM_PASTE  = 0x0302;
 
         public static bool WaitWindowIdle(IntPtr hwnd, int maxMs, out bool aborted)
         {
@@ -171,42 +174,267 @@ namespace Mo00ResidentTool
             return false;
         }
 
-        public static int FillCells(IntPtr mainHwnd, int[] xs, int[] ys, string[] values, int delayMs, out bool aborted)
+        public static IntPtr FindVisibleInplaceEdit(IntPtr gridHwnd)
+        {
+            if (gridHwnd == IntPtr.Zero) return IntPtr.Zero;
+            IntPtr found = IntPtr.Zero;
+            EnumChildWindows(gridHwnd, (h, l) =>
+            {
+                if (!IsWindowVisible(h)) return true;
+                var cls = new StringBuilder(128);
+                GetClassName(h, cls, 128);
+                string c = cls.ToString();
+                if (c.IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    found = h;
+                    return false;
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static IntPtr WaitForInplaceEdit(IntPtr gridHwnd, int maxMs, out bool aborted)
         {
             aborted = false;
+            int waited = 0;
+            while (waited <= maxMs)
+            {
+                if (IsEscapePressed()) { aborted = true; return IntPtr.Zero; }
+                IntPtr ed = FindVisibleInplaceEdit(gridHwnd);
+                if (ed != IntPtr.Zero) return ed;
+                Thread.Sleep(30);
+                waited += 30;
+            }
+            return IntPtr.Zero;
+        }
+
+        private static string GetControlText(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return "";
+            var sb = new StringBuilder(256);
+            GetWindowText(hwnd, sb, 256);
+            return sb.ToString().Trim();
+        }
+
+        private static bool WaitForeground(IntPtr mainHwnd, int maxMs, out bool aborted)
+        {
+            aborted = false;
+            int waited = 0;
+            while (waited < maxMs)
+            {
+                if (IsEscapePressed()) { aborted = true; return false; }
+                if (GetForegroundWindow() == mainHwnd) return true;
+                BringToFront(mainHwnd);
+                Thread.Sleep(80);
+                waited += 80;
+            }
+            return GetForegroundWindow() == mainHwnd;
+        }
+
+        private static bool CellHasInk(Bitmap formBmp, int relX, int relY, int cellW, int cellH)
+        {
+            if (formBmp == null) return true;
+            int halfW = Math.Max(14, cellW / 2);
+            int halfH = Math.Max(6, cellH / 2);
+            int x0 = Math.Max(0, relX - halfW + 2);
+            int x1 = Math.Min(formBmp.Width - 1, relX + halfW - 2);
+            int y0 = Math.Max(0, relY - halfH + 2);
+            int y1 = Math.Min(formBmp.Height - 1, relY + halfH - 2);
+            if (x1 <= x0 || y1 <= y0) return true;
+
+            int area = (x1 - x0) * (y1 - y0);
+            int blueBg = 0, darkInk = 0, whiteInk = 0;
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    Color c = formBmp.GetPixel(x, y);
+                    bool isBlue = (c.B > 130 && c.R < 70 && c.G < 130);
+                    if (isBlue)
+                    {
+                        blueBg++;
+                    }
+                    else
+                    {
+                        if (Math.Min(c.G, c.B) < 170) darkInk++;
+                        if (c.R > 190 && c.G > 190 && c.B > 190) whiteInk++;
+                    }
+                }
+            }
+            // 藍底選取列用白字筆畫判斷，一般白／灰底用深色筆畫判斷
+            if (blueBg > area * 0.35) return whiteInk >= 8;
+            return darkInk >= 8;
+        }
+
+        private static bool FillSingleCell(IntPtr mainHwnd, IntPtr gridHwnd, int x, int y, string val, int stepDelay, bool isFirstClick, out bool aborted)
+        {
+            aborted = false;
+            bool waitAborted;
+            if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
+            {
+                aborted = waitAborted;
+                return false;
+            }
+
+            SetClipboardUnicode(val);
+            ClickAt(x, y);
+            Thread.Sleep(isFirstClick ? 200 : 140);
+            if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
+            {
+                aborted = waitAborted;
+                return false;
+            }
+
+            // 先檢查 TDBGrid 是否已經進入編輯模式，避免對已開啟的 TInplaceEdit 盲按 F2 反而把編輯關掉（常見於第一列）
+            IntPtr editHwnd = FindVisibleInplaceEdit(gridHwnd);
+            if (editHwnd == IntPtr.Zero)
+            {
+                SendKey(VK_F2);
+                editHwnd = WaitForInplaceEdit(gridHwnd, Math.Max(260, stepDelay / 2), out waitAborted);
+                if (waitAborted) { aborted = true; return false; }
+            }
+
+            // 若仍未出現編輯框（例如第一下點擊只激活了 MDI 子視窗 TfmMorcrfrm），補點一次再確認
+            if (editHwnd == IntPtr.Zero)
+            {
+                ClickAt(x, y);
+                Thread.Sleep(150);
+                editHwnd = FindVisibleInplaceEdit(gridHwnd);
+                if (editHwnd == IntPtr.Zero)
+                {
+                    SendKey(VK_F2);
+                    editHwnd = WaitForInplaceEdit(gridHwnd, 280, out waitAborted);
+                    if (waitAborted) { aborted = true; return false; }
+                }
+            }
+
+            if (IsEscapePressed()) { aborted = true; return false; }
+
+            string want = (val ?? "").Trim();
+            if (editHwnd != IntPtr.Zero)
+            {
+                // 直接透過 Win32 EM_SETSEL + WM_PASTE 寫入 TInplaceEdit，不受注音輸入法或 Ctrl+V 漏鍵影響，並正常觸發 Delphi EN_CHANGE
+                SetClipboardUnicode(val);
+                SendMessage(editHwnd, EM_SETSEL, IntPtr.Zero, (IntPtr)(-1));
+                Thread.Sleep(25);
+                SendMessage(editHwnd, WM_PASTE, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(110);
+
+                string cur = GetControlText(editHwnd);
+                if (!string.IsNullOrEmpty(want) && !cur.Contains(want))
+                {
+                    SetClipboardUnicode(val);
+                    ClearInplaceEdit();
+                    SendCtrlKey(VK_V);
+                    Thread.Sleep(130);
+                }
+            }
+            else
+            {
+                ClearInplaceEdit();
+                SendCtrlKey(VK_V);
+                Thread.Sleep(120);
+            }
+
+            SendKey(VK_RETURN);
+            Thread.Sleep(stepDelay);
+            // 等 MO00 處理完此列的 DCOM 驗證再繼續下一列，避免指令堆積漏列
+            if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
+            {
+                aborted = waitAborted;
+                return false;
+            }
+            return true;
+        }
+
+        public static int FillCells(IntPtr mainHwnd, int[] xs, int[] ys, string[] values, int delayMs, out bool aborted)
+        {
+            int verified, retries;
+            return FillCellsVerified(mainHwnd, IntPtr.Zero, IntPtr.Zero, xs, ys, 76, 22, values, delayMs, out aborted, out verified, out retries);
+        }
+
+        public static int FillCellsVerified(
+            IntPtr mainHwnd,
+            IntPtr formHwnd,
+            IntPtr gridHwnd,
+            int[] xs,
+            int[] ys,
+            int cellW,
+            int cellH,
+            string[] values,
+            int delayMs,
+            out bool aborted,
+            out int verifiedCount,
+            out int retryCount)
+        {
+            aborted = false;
+            verifiedCount = 0;
+            retryCount = 0;
             int done = 0;
             int stepDelay = Math.Max(420, delayMs);
-            BringToFront(mainHwnd);
-            Thread.Sleep(450);
 
+            BringToFront(mainHwnd);
+            bool waitAborted;
+            WaitForeground(mainHwnd, 900, out waitAborted);
+            if (waitAborted) { aborted = true; return 0; }
+            Thread.Sleep(300);
+
+            // 主輪：逐列填入
             for (int i = 0; i < xs.Length; i++)
             {
                 if (IsEscapePressed()) { aborted = true; break; }
-                bool waitAborted;
-                if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
-                {
-                    aborted = waitAborted;
-                    break;
-                }
-                SetClipboardUnicode(values[i]);
-                ClickAt(xs[i], ys[i]);
-                Thread.Sleep(150);
-                SendKey(VK_F2);
-                Thread.Sleep(Math.Max(180, stepDelay / 2));
-                ClearInplaceEdit();
-                SendCtrlKey(VK_V);
-                Thread.Sleep(110);
-                SendKey(VK_RETURN);
-                Thread.Sleep(stepDelay);
-                // 等 MO00 處理完此列的 DCOM 驗證再繼續下一列，避免指令堆積當機
-                if (!WaitWindowIdle(mainHwnd, 8000, out waitAborted))
-                {
-                    done++;
-                    aborted = waitAborted;
-                    break;
-                }
+                bool ok = FillSingleCell(mainHwnd, gridHwnd, xs[i], ys[i], values[i], stepDelay, i == 0, out waitAborted);
+                if (waitAborted) { aborted = true; break; }
+                if (!ok) break;
                 done++;
             }
+
+            if (aborted || formHwnd == IntPtr.Zero || xs.Length == 0)
+            {
+                verifiedCount = done;
+                return done;
+            }
+
+            // 事後截圖驗收 + 自動補漏（最多補 2 輪，專門抓第一列與中間偶發漏填列）
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Thread.Sleep(320);
+                if (!WaitWindowIdle(mainHwnd, 6000, out waitAborted))
+                {
+                    if (waitAborted) aborted = true;
+                    break;
+                }
+
+                RECT fr;
+                GetWindowRect(formHwnd, out fr);
+                var missing = new List<int>();
+                using (Bitmap snap = CaptureWindow(formHwnd))
+                {
+                    for (int i = 0; i < xs.Length; i++)
+                    {
+                        int relX = xs[i] - fr.Left;
+                        int relY = ys[i] - fr.Top;
+                        if (!CellHasInk(snap, relX, relY, cellW, cellH))
+                            missing.Add(i);
+                    }
+                }
+
+                verifiedCount = xs.Length - missing.Count;
+                if (missing.Count == 0 || pass == 2) break;
+
+                // 僅針對仍為空白的列放慢速度重填
+                int retryDelay = stepDelay + 140;
+                foreach (int idx in missing)
+                {
+                    if (IsEscapePressed()) { aborted = true; break; }
+                    FillSingleCell(mainHwnd, gridHwnd, xs[idx], ys[idx], values[idx], retryDelay, true, out waitAborted);
+                    if (waitAborted) { aborted = true; break; }
+                    retryCount++;
+                }
+                if (aborted) break;
+            }
+
             return done;
         }
 
@@ -464,16 +692,23 @@ namespace Mo00ResidentTool
 
                             if (colIdx == info.ResidentColIdx)
                             {
+                                int cellArea = Math.Max(1, (y1 - y0) * Math.Max(1, (x1 - 1) - (x0 + 1)));
+                                int blueCnt = 0, darkCnt = 0, whiteCnt = 0;
                                 for (int y = y0; y < y1; y++)
                                 {
                                     for (int x = x0 + 1; x < x1 - 1; x++)
                                     {
                                         Color c = src.GetPixel(x, y);
-                                        bool isBlueBg = (c.B > 140 && c.R < 60 && c.G < 120);
-                                        int lum = isBlueBg ? 255 : Math.Min(c.G, c.B);
-                                        if (lum < 170) rInk++;
+                                        bool isBlueBg = (c.B > 130 && c.R < 70 && c.G < 130);
+                                        if (isBlueBg) blueCnt++;
+                                        else
+                                        {
+                                            if (Math.Min(c.G, c.B) < 170) darkCnt++;
+                                            if (c.R > 190 && c.G > 190 && c.B > 190) whiteCnt++;
+                                        }
                                     }
                                 }
+                                rInk = (blueCnt > cellArea * 0.35) ? whiteCnt : darkCnt;
                             }
                         }
 
