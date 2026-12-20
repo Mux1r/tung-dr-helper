@@ -28,7 +28,7 @@ if (-not $TrayMutexCreated) {
     return
 }
 # 把童童醫師助手的主視窗叫到最前面（從懸浮視窗回來時）。伺服器在背景，Windows 不讓它直接搶前景，借目前前景視窗的輸入佇列切過去
-Add-Type @'
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing @'
 using System; using System.Runtime.InteropServices;
 public static class AppFront {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -159,6 +159,257 @@ public static class EscWatch {
       }
     } catch { }
     return CallNextHookEx(hook, code, w, l);
+  }
+}
+// PMENU 下方空白處自動貼附「更換使用者」按鈕（純視窗追蹤，不修改/注入 pmenu.exe，Z-order 緊貼於 pmenu 之上）
+public class PmenuBtnForm : System.Windows.Forms.Form {
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+
+  const uint GW_HWNDPREV = 3;
+  const uint SWP_NOZORDER = 0x0004;
+  const uint SWP_NOACTIVATE = 0x0010;
+  const uint SWP_SHOWWINDOW = 0x0040;
+  const int SW_HIDE = 0;
+
+  public Action OnRestartClick;
+  bool _hover, _pressed, _busy, _shown;
+  int _busyUntil;
+  int _lastX, _lastY, _lastW, _lastH;
+  System.Windows.Forms.ToolTip _tip;
+  System.Drawing.Image _avatar;
+
+  public PmenuBtnForm() {
+    FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+    ShowInTaskbar = false;
+    StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+    BackColor = System.Drawing.Color.FromArgb(240, 240, 240);
+    Cursor = System.Windows.Forms.Cursors.Hand;
+    DoubleBuffered = true;
+    SetStyle(System.Windows.Forms.ControlStyles.AllPaintingInWmPaint | System.Windows.Forms.ControlStyles.UserPaint | System.Windows.Forms.ControlStyles.OptimizedDoubleBuffer, true);
+    _tip = new System.Windows.Forms.ToolTip();
+    _tip.SetToolTip(this, "重開 PMENU（更換使用者）— 童童醫師助手");
+    CreateHandle();
+  }
+
+  public void LoadAvatar(string path) {
+    try {
+      if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
+      byte[] bytes = System.IO.File.ReadAllBytes(path);
+      using (var ms = new System.IO.MemoryStream(bytes))
+      using (var tmp = System.Drawing.Image.FromStream(ms)) {
+        if (_avatar != null) { _avatar.Dispose(); _avatar = null; }
+        _avatar = new System.Drawing.Bitmap(tmp);
+      }
+      Invalidate();
+    } catch { }
+  }
+
+  protected override void Dispose(bool disposing) {
+    if (disposing) {
+      if (_avatar != null) { _avatar.Dispose(); _avatar = null; }
+      if (_tip != null) { _tip.Dispose(); _tip = null; }
+    }
+    base.Dispose(disposing);
+  }
+
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override System.Windows.Forms.CreateParams CreateParams {
+    get {
+      var cp = base.CreateParams;
+      cp.ExStyle |= 0x08000000 | 0x00000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+      return cp;
+    }
+  }
+
+  protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+  protected override void OnMouseLeave(EventArgs e) { _hover = false; _pressed = false; Invalidate(); base.OnMouseLeave(e); }
+  protected override void OnMouseDown(System.Windows.Forms.MouseEventArgs e) {
+    if (e.Button == System.Windows.Forms.MouseButtons.Left && !_busy) { _pressed = true; Invalidate(); }
+    base.OnMouseDown(e);
+  }
+  protected override void OnMouseUp(System.Windows.Forms.MouseEventArgs e) {
+    bool fire = _pressed && e.Button == System.Windows.Forms.MouseButtons.Left && !_busy && ClientRectangle.Contains(e.Location);
+    _pressed = false;
+    if (fire) {
+      _busy = true;
+      _busyUntil = Environment.TickCount + 3500;
+      Invalidate();
+      if (OnRestartClick != null) { try { OnRestartClick(); } catch { } }
+    } else {
+      Invalidate();
+    }
+    base.OnMouseUp(e);
+  }
+
+  static System.Drawing.Drawing2D.GraphicsPath RoundRect(System.Drawing.Rectangle r, int rad) {
+    var p = new System.Drawing.Drawing2D.GraphicsPath();
+    int d = rad * 2;
+    p.AddArc(r.X, r.Y, d, d, 180, 90);
+    p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+    p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+    p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+    p.CloseFigure();
+    return p;
+  }
+
+  protected override void OnPaint(System.Windows.Forms.PaintEventArgs e) {
+    var g = e.Graphics;
+    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+    g.Clear(System.Drawing.Color.FromArgb(240, 240, 240));
+
+    var rect = new System.Drawing.Rectangle(1, 1, Width - 3, Height - 3);
+    System.Drawing.Color bg = _busy
+      ? System.Drawing.Color.FromArgb(100, 116, 139)
+      : (_pressed ? System.Drawing.Color.FromArgb(18, 94, 84)
+        : (_hover ? System.Drawing.Color.FromArgb(23, 115, 103)
+          : System.Drawing.Color.FromArgb(30, 136, 122)));
+    System.Drawing.Color bd = _busy
+      ? System.Drawing.Color.FromArgb(71, 85, 105)
+      : System.Drawing.Color.FromArgb(15, 92, 82);
+
+    using (var path = RoundRect(rect, 7))
+    using (var br = new System.Drawing.SolidBrush(bg))
+    using (var pen = new System.Drawing.Pen(bd, 1f)) {
+      g.FillPath(br, path);
+      g.DrawPath(pen, path);
+    }
+
+    string label = _busy ? "重開中…" : "更換使用者";
+    using (var font = new System.Drawing.Font("Microsoft JhengHei UI", 11.5f, System.Drawing.FontStyle.Bold))
+    using (var tbr = new System.Drawing.SolidBrush(System.Drawing.Color.White)) {
+      var tsz = g.MeasureString(label, font);
+      float cy = Height / 2f;
+      if (_avatar != null) {
+        float avSz = Math.Min(38f, Height - 10f);
+        float gap = 5f;
+        float totalW = avSz + gap + tsz.Width;
+        float sx = (Width - totalW) / 2f - 1f;
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+        g.DrawImage(_avatar, sx, cy - avSz / 2f, avSz, avSz);
+        g.DrawString(label, font, tbr, sx + avSz + gap, (Height - tsz.Height) / 2f + 0.5f);
+      } else {
+        using (var ipen = new System.Drawing.Pen(System.Drawing.Color.White, 2.2f)) {
+          ipen.StartCap = System.Drawing.Drawing2D.LineCap.Round;
+          ipen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+          float iconSz = 16f, gap = 7f;
+          float totalW = iconSz + gap + tsz.Width;
+          float sx = (Width - totalW) / 2f;
+          g.DrawArc(ipen, sx, cy - iconSz / 2f, iconSz, iconSz, -50, 290);
+          float ax = sx + iconSz - 2.5f, ay = cy - iconSz / 2f + 3.2f;
+          g.DrawLine(ipen, ax - 4.2f, ay - 0.5f, ax + 0.5f, ay + 0.5f);
+          g.DrawLine(ipen, ax + 0.5f, ay + 0.5f, ax - 0.5f, ay - 4.2f);
+          g.DrawString(label, font, tbr, sx + iconSz + gap, (Height - tsz.Height) / 2f + 0.5f);
+        }
+      }
+    }
+  }
+
+  bool TryGetSlot(IntPtr pmenu, out int bx, out int by, out int bw, out int bh) {
+    bx = by = bw = bh = 0;
+    RECT pr;
+    if (!GetWindowRect(pmenu, out pr)) return false;
+    int pw = pr.R - pr.L, ph = pr.B - pr.T;
+    if (pw < 500 || ph < 300) return false;
+
+    int rightBound = pr.R - 182;
+    int leftBound = -1;
+    int barTop = pr.B - 63;
+    int barBot = pr.B - 2;
+
+    EnumChildWindows(pmenu, (ch, l) => {
+      if (!IsWindowVisible(ch)) return true;
+      var cls = new System.Text.StringBuilder(32);
+      GetClassName(ch, cls, 32);
+      if (cls.ToString() != "TPanel") return true;
+      RECT r;
+      if (!GetWindowRect(ch, out r)) return true;
+      int w = r.R - r.L, h = r.B - r.T;
+      if (r.T >= pr.B - 80 && r.B >= pr.B - 12 && h >= 48 && h <= 70) {
+        if (r.R >= pr.R - 10 && w >= 120 && w <= 260) {
+          rightBound = r.L;
+          barTop = r.T;
+          barBot = r.B;
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+
+    EnumChildWindows(pmenu, (ch, l) => {
+      if (!IsWindowVisible(ch)) return true;
+      var cls = new System.Text.StringBuilder(32);
+      GetClassName(ch, cls, 32);
+      if (cls.ToString() != "TPanel") return true;
+      RECT r;
+      if (!GetWindowRect(ch, out r)) return true;
+      int w = r.R - r.L, h = r.B - r.T;
+      if (r.T >= pr.B - 80 && r.B >= pr.B - 12 && h >= 48 && h <= 70) {
+        if (r.R <= rightBound - 20 && w >= 55 && w <= 95 && r.R > leftBound) {
+          leftBound = r.R;
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+
+    if (leftBound < 0) leftBound = pr.L + 575;
+    int slotL = leftBound + 6;
+    int slotR = rightBound - 6;
+    int slotW = slotR - slotL;
+    if (slotW < 115) return false;
+
+    bw = Math.Min(184, slotW);
+    bh = Math.Min(52, Math.Max(40, (barBot - barTop) - 8));
+    bx = slotL + (slotW - bw) / 2;
+    by = barTop + ((barBot - barTop) - bh) / 2;
+    return true;
+  }
+
+  public void HideOverlay() {
+    if (_shown) {
+      ShowWindow(Handle, SW_HIDE);
+      _shown = false;
+      _hover = false; _pressed = false;
+    }
+  }
+
+  public void Sync(bool enabled) {
+    if (_busy && unchecked(Environment.TickCount - _busyUntil) > 0) {
+      _busy = false;
+      Invalidate();
+    }
+    if (!enabled) { HideOverlay(); return; }
+    IntPtr pmenu = FindWindow("TfmUcPmenu", null);
+    if (pmenu == IntPtr.Zero || !IsWindowVisible(pmenu) || IsIconic(pmenu)) {
+      HideOverlay();
+      return;
+    }
+    int bx, by, bw, bh;
+    if (!TryGetSlot(pmenu, out bx, out by, out bw, out bh)) {
+      HideOverlay();
+      return;
+    }
+    IntPtr prev = GetWindow(pmenu, GW_HWNDPREV);
+    bool moved = (!_shown || bx != _lastX || by != _lastY || bw != _lastW || bh != _lastH);
+    if (prev == Handle) {
+      if (moved) {
+        SetWindowPos(Handle, IntPtr.Zero, bx, by, bw, bh, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
+        _lastX = bx; _lastY = by; _lastW = bw; _lastH = bh; _shown = true;
+      }
+    } else {
+      SetWindowPos(Handle, prev, bx, by, bw, bh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+      _lastX = bx; _lastY = by; _lastW = bw; _lastH = bh; _shown = true;
+    }
   }
 }
 '@
@@ -648,6 +899,76 @@ if ((Get-OcrCopyEnabledPref) -and (Test-Path $OcrExe) -and ((Get-OcrCopyRunning)
     try { Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden } catch {}
 }
 
+# ── PMENU 重開（更換使用者）與底部按鈕貼附管理 ──
+$PmenuUcloginExe = 'O:\runtime\EXE\uclogin.exe'
+$PmenuStateFile = Join-Path $Dir 'data\pmenu-overlay.json'
+function Get-PmenuOverlayPref {
+    if (Test-Path $PmenuStateFile) {
+        try { return [bool](([IO.File]::ReadAllText($PmenuStateFile, [Text.Encoding]::UTF8) | ConvertFrom-Json).enabled) } catch {}
+    }
+    return $true   # 預設啟用：PMENU 開著時自動在下方空白處顯示「更換使用者」按鈕
+}
+function Save-PmenuOverlayPref([bool]$Enable) {
+    $d = Split-Path -Parent $PmenuStateFile
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null }
+    [IO.File]::WriteAllText($PmenuStateFile, (ConvertTo-Json @{ enabled = $Enable } -Compress), $Utf8)
+}
+function Get-PmenuState {
+    $proc = Get-Process -Name 'pmenu' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $empNo = ''
+    if ($proc) {
+        try {
+            $pm = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.Id)" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($pm -and $pm.CommandLine -match '\bT(\d{3,6})\b') { $empNo = $Matches[1] }
+        } catch {}
+    }
+    return [ordered]@{
+        running        = ($null -ne $proc)
+        pid            = $(if ($proc) { [int]$proc.Id } else { 0 })
+        empNo          = $empNo
+        exeAvailable   = (Test-Path $PmenuUcloginExe)
+        overlayEnabled = (Get-PmenuOverlayPref)
+    }
+}
+function Set-PmenuOverlayEnabled([bool]$Enable) {
+    Save-PmenuOverlayPref $Enable
+    if ($script:TrayState) { $script:TrayState.PmenuOverlay = $Enable }
+    return (Get-PmenuState)
+}
+function Invoke-RestartPmenu([switch]$Interactive) {
+    if (-not (Test-Path $PmenuUcloginExe)) {
+        $msg = "找不到院內登入程式：`n$PmenuUcloginExe`n`n請確認 O 槽已掛載。"
+        if ($Interactive) {
+            [void][System.Windows.Forms.MessageBox]::Show($msg, '重開 PMENU', 'OK', 'Warning')
+            return $false
+        }
+        throw $msg
+    }
+    foreach ($pname in @('uclogin', 'pmenu')) {
+        foreach ($p in @(Get-Process -Name $pname -ErrorAction SilentlyContinue)) {
+            try { $p.Kill(); [void]$p.WaitForExit(3000) } catch {}
+            finally { try { $p.Dispose() } catch {} }
+        }
+    }
+    Start-Sleep -Milliseconds 1000
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $PmenuUcloginExe
+        $psi.WorkingDirectory = Split-Path -Parent $PmenuUcloginExe
+        $psi.UseShellExecute = $true
+        [void][System.Diagnostics.Process]::Start($psi)
+        try { Write-ServerLog '已重新啟動 PMENU（uclogin.exe）' } catch {}
+        return $true
+    } catch {
+        $err = "啟動 uclogin.exe 失敗：$($_.Exception.Message)"
+        if ($Interactive) {
+            [void][System.Windows.Forms.MessageBox]::Show($err, '重開 PMENU', 'OK', 'Error')
+            return $false
+        }
+        throw $err
+    }
+}
+
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
         'GET /api/state' {
@@ -655,6 +976,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
                                user = (Get-CurrentUser)
                                ocr = (Get-OcrCopyState)
+                               pmenu = (Get-PmenuState)
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
                                task = $(if ($Task) { [ordered]@{ name = $Task.Name; running = (Test-TaskRunning) } } else { $null })
                                adm = [ordered]@{ fields = $AdmFieldNames; defaults = (Get-AdmDefaults); childDefaults = (Get-AdmDefaults '-18歲以下') }
@@ -1001,6 +1323,14 @@ function Invoke-Api($Ctx, [string]$Route) {
             $b = Read-Body $Ctx
             return (Set-OcrCopyTargets ([string]$b.targets))
         }
+        'POST /api/pmenu/restart' {
+            $null = Invoke-RestartPmenu
+            return [ordered]@{ ok = $true; pmenu = (Get-PmenuState) }
+        }
+        'POST /api/pmenu/overlay' {
+            $on = [bool](Read-Body $Ctx).on
+            return (Set-PmenuOverlayEnabled $on)
+        }
     }
     $null
 }
@@ -1048,6 +1378,8 @@ if (-not $NoBrowser) {
     $trayIco = Join-Path $Dir 'tray.ico'
     $script:TrayState = [hashtable]::Synchronized(@{
         Quit = $false; Restart = $false; OpenPage = $null; ToggleBoot = $false; BootChecked = (Get-BootAutoStart)
+        RestartPmenu = $false; PmenuOverlay = (Get-PmenuOverlayPref)
+        PmenuAvatarPath = (Join-Path $Dir 'web\avatars\calm.png')
         IconPath = $(if (Test-Path $trayIco) { $trayIco } else { Join-Path $Dir 'app.ico' })
     })
     $rs = [runspacefactory]::CreateRunspace()
@@ -1076,6 +1408,10 @@ if (-not $NoBrowser) {
         $miCdp  = $menu.Items.Add('作業填寫 (CDP)'); $miCdp.Add_Click({ $TrayState.OpenPage = 'cdp' })
 
         [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+        $miPmenu = $menu.Items.Add('重開 PMENU（更換使用者）')
+        $miPmenu.Add_Click({ $TrayState.RestartPmenu = $true })
+
+        [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
         $miBoot = New-Object System.Windows.Forms.ToolStripMenuItem '開機自動啟動'
         $miBoot.CheckOnClick = $true
         $miBoot.Checked = [bool]$TrayState.BootChecked
@@ -1095,14 +1431,24 @@ if (-not $NoBrowser) {
         })
         $ni.Visible = $true
 
+        $pmenuBtn = New-Object PmenuBtnForm
+        $pmenuBtn.LoadAvatar([string]$TrayState.PmenuAvatarPath)
+        $pmenuBtn.OnRestartClick = [System.Action]{ $TrayState.RestartPmenu = $true }
+
         $tmr = New-Object System.Windows.Forms.Timer
-        $tmr.Interval = 300
+        $tmr.Interval = 180
         $tmr.Add_Tick({
             if ($miBoot.Checked -ne [bool]$TrayState.BootChecked) { $miBoot.Checked = [bool]$TrayState.BootChecked }
-            if ($TrayState.Quit -or $TrayState.Restart) { $tmr.Stop(); $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::ExitThread() }
+            try { $pmenuBtn.Sync([bool]$TrayState.PmenuOverlay) } catch {}
+            if ($TrayState.Quit -or $TrayState.Restart) {
+                $tmr.Stop()
+                try { $pmenuBtn.HideOverlay(); $pmenuBtn.Dispose() } catch {}
+                $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::ExitThread()
+            }
         })
         $tmr.Start()
         [System.Windows.Forms.Application]::Run()
+        try { $pmenuBtn.HideOverlay(); $pmenuBtn.Dispose() } catch {}
         $ni.Visible = $false; $ni.Dispose()
     })
     $script:TrayAsync = $psTray.BeginInvoke()
@@ -1174,6 +1520,10 @@ try {
                 if ($script:TrayState.ToggleBoot) {
                     $script:TrayState.ToggleBoot = $false
                     try { $script:TrayState.BootChecked = Set-BootAutoStart ([bool]$script:TrayState.BootChecked) } catch {}
+                }
+                if ($script:TrayState.RestartPmenu) {
+                    $script:TrayState.RestartPmenu = $false
+                    try { $null = Invoke-RestartPmenu -Interactive } catch {}
                 }
                 if ($script:TrayState.Restart) { $script:RestartRequested = $true }
                 if ($script:TrayState.Quit) { $script:QuitRequested = $true }

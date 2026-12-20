@@ -630,6 +630,10 @@ html.theme-xfade,html.theme-xfade *{transition:background-color .22s ease,color 
             <span class="hic"><svg class="i"><use href="#search"/></svg></span>
             <span><b>院內代碼查詢</b><small>秒查全院檢查碼、處置碼與自費品項價格</small></span>
           </button>
+          <button type="button" class="home-link" id="homeRestartPmenu" style="--fc:var(--c-sys)">
+            <span class="hic"><svg class="i"><use href="#refresh"/></svg></span>
+            <span><b>重開 PMENU</b><small>一鍵關閉並重開院內登入畫面，快速更換使用者</small></span>
+          </button>
         </div>
       </div>
     </section>
@@ -839,6 +843,7 @@ html.theme-xfade,html.theme-xfade *{transition:background-color .22s ease,color 
       <div class="tabs" role="tablist" aria-label="設定分頁">
         <button type="button" role="tab" data-stab="upd" aria-selected="true">關於與更新</button>
         <button type="button" role="tab" data-stab="ocr" aria-selected="false">OCR 複製</button>
+        <button type="button" role="tab" data-stab="pmenu" aria-selected="false">PMENU 助手</button>
       </div>
 
       <div data-spanel="upd" style="display:flex;flex-direction:column;gap:22px">
@@ -879,6 +884,26 @@ html.theme-xfade,html.theme-xfade *{transition:background-color .22s ease,color 
               <button class="btn2" id="ocrSaveTargets"><svg class="i"><use href="#save"/></svg>套用</button>
             </div>
             <div class="hint">修改後若 OCR 複製正在執行，會自動重啟套用新設定。</div>
+          </div>
+        </div>
+      </div>
+
+      <div data-spanel="pmenu" style="display:none;flex-direction:column;gap:22px" hidden>
+        <div class="glass card">
+          <div class="row">
+            <div class="t">
+              <b>PMENU 下方顯示「更換使用者」按鈕<span class="chip" id="pmenuChip" style="--c:var(--ink2);margin-left:8px">偵測中</span></b>
+              <small>自動偵測院內 PMENU 視窗，在最底列圖示右側空白處貼附「更換使用者」按鈕；不修改原程式，視窗縮小或切換時會自動隱藏</small>
+            </div>
+            <button class="switch" id="pmenuOverlayToggle" role="switch" aria-checked="true" aria-label="啟用 PMENU 下方更換使用者按鈕"></button>
+          </div>
+          <div class="sec">
+            <div class="label">快速重開 PMENU</div>
+            <div class="btns" style="margin-top:8px">
+              <button type="button" class="btn" id="btnRestartPmenu"><svg class="i"><use href="#refresh"/></svg>立即重開 PMENU（更換使用者）</button>
+              <span class="msg" id="pmenuMsg"></span>
+            </div>
+            <div class="hint" style="margin-top:8px">會關閉目前的 <code>uclogin.exe</code> 與 <code>pmenu.exe</code> 並重新開啟院內登入畫面；也可隨時在右下角系統匣圖示按右鍵選擇「重開 PMENU（更換使用者）」。</div>
           </div>
         </div>
       </div>
@@ -2448,11 +2473,47 @@ $('#ocrSaveTargets').onclick = function () {
   }, function (e) { setMsg($('#ocrMsg'), e.message, 'bad'); }).then(function () { b.disabled = false; });
 };
 
+function renderPmenu(p) {
+  if (!p) return;
+  var tg = $('#pmenuOverlayToggle'), ch = $('#pmenuChip');
+  if (tg) tg.setAttribute('aria-checked', String(!!p.overlayEnabled));
+  if (ch) {
+    ch.textContent = p.running ? ('執行中' + (p.empNo ? (' · T' + p.empNo) : '')) : '未執行';
+    ch.style.setProperty('--c', p.running ? 'var(--ok)' : 'var(--ink2)');
+  }
+}
+function doRestartPmenu(anchorEl, msgEl) {
+  ask(anchorEl, '確定要關閉目前的 PMENU 並重新開啟院內登入畫面（更換使用者）？', '重開 PMENU', false).then(function (ok) {
+    if (!ok) return;
+    anchorEl.disabled = true;
+    if (msgEl) setMsg(msgEl, '正在重開 PMENU…');
+    api('POST', '/api/pmenu/restart').then(function (r) {
+      if (r && r.pmenu) { S.pmenu = r.pmenu; renderPmenu(r.pmenu); }
+      if (msgEl) setMsg(msgEl, '已重新啟動院內登入畫面（uclogin）', 'ok');
+      if (window.TDHMotion) TDHMotion.toast('已重開 PMENU，請登入新使用者', 'ok');
+    }, function (e) {
+      if (msgEl) setMsg(msgEl, e.message, 'bad');
+      else note(anchorEl, e.message);
+    }).then(function () { anchorEl.disabled = false; });
+  });
+}
+$('#pmenuOverlayToggle').onclick = function () {
+  var b = this, want = b.getAttribute('aria-checked') !== 'true';
+  b.disabled = true;
+  api('POST', '/api/pmenu/overlay', { on: want }).then(function (p) {
+    S.pmenu = p; renderPmenu(p);
+    setMsg($('#pmenuMsg'), p.overlayEnabled ? '已開啟：PMENU 視窗開啟時會自動在下方空白處顯示「更換使用者」按鈕' : '已關閉 PMENU 下方按鈕（仍可從網頁或系統匣重開）', 'ok');
+    if (window.TDHMotion) TDHMotion.toast(p.overlayEnabled ? '已顯示 PMENU 下方按鈕' : '已隱藏 PMENU 下方按鈕', 'ok');
+  }, function (e) { setMsg($('#pmenuMsg'), e.message, 'bad'); }).then(function () { b.disabled = false; });
+};
+$('#btnRestartPmenu').onclick = function () { doRestartPmenu(this, $('#pmenuMsg')); };
+$('#homeRestartPmenu').onclick = function () { doRestartPmenu(this, null); };
+
 // ── 開始 ──
 function loadState() {
   return api('GET', '/api/state').then(function (s) {
     var first = !S; S = s;
-    renderHome(); renderSchedule(); renderSettings(); renderVersion(s.version); renderOcr(s.ocr);
+    renderHome(); renderSchedule(); renderSettings(); renderVersion(s.version); renderOcr(s.ocr); renderPmenu(s.pmenu);
     $('#bootAuto').setAttribute('aria-checked', String(!!s.bootAuto));
     updateSteps();
     if (first) { admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
