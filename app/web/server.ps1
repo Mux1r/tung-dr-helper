@@ -651,6 +651,24 @@ function Read-Body($Ctx) {
     $t = $sr.ReadToEnd(); $sr.Dispose()
     if ($t) { ConvertFrom-Json $t } else { [pscustomobject]@{} }
 }
+function Get-QueryParam($Ctx, [string]$Key) {
+    # .NET Framework HttpListenerRequest.QueryString 在繁中 Windows 會以 Big5 解碼 %XX，導致中文關鍵字變亂碼；
+    # 直接從 RawUrl 以 UTF-8 解碼確保中英文查詢參數皆正確。
+    $raw = [string]$Ctx.Request.RawUrl
+    $qIdx = $raw.IndexOf('?')
+    if ($qIdx -lt 0) { return '' }
+    foreach ($pair in ($raw.Substring($qIdx + 1) -split '&')) {
+        if (-not $pair) { continue }
+        $eq = $pair.IndexOf('=')
+        $k = if ($eq -ge 0) { $pair.Substring(0, $eq) } else { $pair }
+        try { $k = [Uri]::UnescapeDataString(($k -replace '\+', ' ')) } catch {}
+        if ($k -ceq $Key) {
+            $v = if ($eq -ge 0) { $pair.Substring($eq + 1) } else { '' }
+            try { return [Uri]::UnescapeDataString(($v -replace '\+', ' ')) } catch { return $v }
+        }
+    }
+    return ''
+}
 function Test-CdpExtensionInstalled {
     $extPath = (Join-Path $Dir 'extension').TrimEnd('\').ToLowerInvariant()
     $prefs = @(
@@ -1002,13 +1020,13 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         # ── 院內代碼快速查詢（轉發至 HIS Bridge，略過院內 Proxy，含叢集備援＋隱藏備註輔助搜尋） ──
         'GET /api/his/codes' {
-            $qVal = [string]$Ctx.Request.QueryString['q']
-            $fVal = [string]$Ctx.Request.QueryString['filter']
+            $qVal = Get-QueryParam $Ctx 'q'
+            $fVal = Get-QueryParam $Ctx 'filter'
             if (-not $fVal) { $fVal = 'all' }
-            $lim = [string]$Ctx.Request.QueryString['limit']
+            $lim = Get-QueryParam $Ctx 'limit'
             if (-not $lim) { $lim = '80' }
             $limInt = 80; [void][int]::TryParse($lim, [ref]$limInt); if ($limInt -le 0 -or $limInt -gt 200) { $limInt = 80 }
-            $ref = [string]$Ctx.Request.QueryString['refresh']
+            $ref = Get-QueryParam $Ctx 'refresh'
             $qs = "q=$([Uri]::EscapeDataString($qVal))&filter=$([Uri]::EscapeDataString($fVal))&limit=$([Uri]::EscapeDataString($lim))"
             if ($ref -eq '1') { $qs += '&refresh=1' }
             $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net')
