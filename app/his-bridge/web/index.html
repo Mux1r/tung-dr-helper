@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="theme-color" content="#0F766E" />
+<meta name="theme-color" content="#161817" />
 <title>HIS 臨床查詢</title>
 <style>
   :root {
@@ -2179,18 +2179,15 @@
 
     <main id="viewCluster" class="container view-pane">
       <div class="tl-shell">
-        <section class="tl-topbar" style="flex-wrap:wrap;gap:10px;justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong style="font-size:14.5px;">HIS Bridge 叢集控制台</strong>
-            <span id="clusterSummary" style="font-size:12.5px;color:var(--text-muted);">尚未偵測</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="btnClusterRefresh" class="chip" type="button" style="height:32px;padding:0 12px;">重新偵測</button>
-            <button id="btnClusterUpdateAll" class="tl-query-btn" type="button" style="height:32px;padding:0 12px;font-size:12.5px;">全部同步更新</button>
+        <section class="tl-topbar" style="flex-wrap:wrap;gap:8px;justify-content:space-between;">
+          <span id="clusterSummary" style="font-size:13px;color:var(--text-muted);font-weight:600;">偵測中…</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btnClusterRefresh" class="chip" type="button" style="height:30px;padding:0 10px;font-size:12px;">重測</button>
+            <button id="btnClusterUpdateAll" class="tl-query-btn" type="button" style="height:30px;padding:0 12px;font-size:12px;">全部更新</button>
           </div>
         </section>
-        <div id="clusterList" style="padding:12px;display:flex;flex-direction:column;gap:10px;">
-          <div class="empty-state" style="border:none;">載入節點狀態中…</div>
+        <div id="clusterList">
+          <div class="empty-state" style="border:none;">載入中…</div>
         </div>
       </div>
     </main>
@@ -2307,14 +2304,16 @@
     drSearch.focus();
   });
 
-  // Theme
-  function applyTheme(t) {
+  // Theme (default dark)
+  function applyTheme(t, persist) {
     document.documentElement.setAttribute('data-theme', t);
     btnTheme.textContent = t === 'dark' ? '☀️' : '🌙';
-    localStorage.setItem('or_theme', t);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#161817' : '#0F766E');
+    if (persist) localStorage.setItem('his_theme', t);
   }
-  applyTheme(localStorage.getItem('or_theme') || 'light');
-  btnTheme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+  applyTheme(localStorage.getItem('his_theme') || 'dark', false);
+  btnTheme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
 
   // View toggle
   function updateViewBtn() {
@@ -4044,62 +4043,56 @@
     onlineWithGit.sort((a, b) => String(b.data.gitDate).localeCompare(String(a.data.gitDate)));
     const latestSha = onlineWithGit.length ? (onlineWithGit[0].data.gitSha || '') : '';
 
-    sumEl.textContent = `在線 ${alive.length} / ${results.length} 台` + (latestSha ? ` · 最新版本 ${latestSha}` : '');
+    sumEl.textContent = `在線 ${alive.length}/${results.length}` + (latestSha ? ` · ${latestSha}` : '');
 
     const activeNodeUrl = (window.__HIS_BRIDGE_NODE || (location.protocol.startsWith('http') ? location.origin : '')).replace(/\/$/, '');
 
     listEl.innerHTML = results.map((r, idx) => {
       const d = r.data || {};
       const isCurrent = (r.node.url && activeNodeUrl && r.node.url === activeNodeUrl) || (!r.node.url && (location.hostname === '127.0.0.1' || location.hostname === 'localhost'));
-      const dotColor = r.state === 'online' ? '#2e8b57' : (r.state === 'legacy' ? '#c48a3b' : '#b05b52');
-      const statusTxt = r.state === 'online' ? `在線 · ${r.ms} ms` : (r.state === 'legacy' ? `舊版在線 · ${r.ms} ms` : (r.err || '離線'));
+      const dotColor = r.state === 'online' ? '#34d399' : (r.state === 'legacy' ? '#fbbf24' : '#f87171');
       const isBehind = (r.state === 'legacy') || (r.state === 'online' && latestSha && d.gitSha && d.gitSha !== latestSha);
 
-      let badges = '';
-      if (isCurrent) badges += '<span style="font-size:11px;padding:1px 7px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-weight:600;">目前連線</span>';
-      if (r.state === 'online' && latestSha && d.gitSha === latestSha) {
-        badges += '<span style="font-size:11px;padding:1px 7px;border-radius:999px;background:rgba(46,139,87,.14);color:#2e8b57;font-weight:600;">最新</span>';
-      } else if (isBehind) {
-        badges += '<span style="font-size:11px;padding:1px 7px;border-radius:999px;background:rgba(217,138,60,.18);color:#b86b1e;font-weight:600;">版本落後</span>';
-      }
-
-      let metaHtml = '';
-      if (r.state === 'online') {
-        const verLine = d.gitSha
-          ? `<code style="font-family:ui-monospace,Consolas,monospace;font-weight:700;">${escapeHtml(d.gitSha)}</code> ${escapeHtml(d.gitSubject || '')} <span style="opacity:.7;">(${escapeHtml((d.gitDate || '').slice(5, 16))})</span>`
-          : '無法取得 Git 版本';
-        const codeLine = d.codesTotal
-          ? `代碼快取 ${Number(d.codesTotal).toLocaleString()} 筆（更新 ${escapeHtml((d.codesCachedAt || '').slice(5, 16) || '—')}）`
-          : '代碼快取未載入';
-        metaHtml =
-          `<div style="font-size:12.5px;margin-top:6px;line-height:1.5;">${verLine}</div>` +
-          `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;display:flex;gap:12px;flex-wrap:wrap;">` +
-            `<span>運行 ${escapeHtml(fmtUptime(d.uptimeSec))}（啟動 ${escapeHtml((d.startedAt || '').slice(5, 16))}）</span>` +
-            `<span>${codeLine}</span>` +
-          `</div>`;
-      } else if (r.state === 'legacy') {
-        metaHtml = `<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">此節點尚未更新到含狀態 API 的版本，需等排程更新一次後即可顯示版本並支援遠端觸發。</div>`;
-      }
-
-      const actionsHtml = r.state === 'online'
-        ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">` +
-            `<button type="button" class="chip" data-cl-upd="${idx}" style="height:28px;padding:0 10px;font-size:12px;">🔄 更新此台</button>` +
-            `<button type="button" class="chip" data-cl-log="${idx}" style="height:28px;padding:0 10px;font-size:12px;">📄 查看 Log</button>` +
-          `</div><pre id="clLog-${idx}" style="display:none;margin-top:8px;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;"></pre>`
+      const curTag = isCurrent
+        ? '<span style="font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-weight:600;">目前</span>'
         : '';
 
-      return `<div style="padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);">` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">` +
-          `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
-            `<span style="width:9px;height:9px;border-radius:50%;background:${dotColor};display:inline-block;"></span>` +
-            `<strong style="font-size:14px;">${escapeHtml(d.host || r.node.name)}</strong>` +
-            `<span style="font-size:12px;color:var(--text-muted);font-family:ui-monospace,Consolas,monospace;">${escapeHtml(r.node.url ? r.node.url.replace('https://', '') : '127.0.0.1:8080')}</span>` +
-            badges +
+      let subText = '';
+      if (r.state === 'online') {
+        const verTag = isBehind
+          ? '<span style="color:#fbbf24;font-weight:600;">落後</span>'
+          : '<span style="color:#34d399;">最新</span>';
+        subText = `<code style="font-family:var(--mono);">${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms`;
+      } else if (r.state === 'legacy') {
+        subText = `<span style="color:#fbbf24;">舊版</span> · ${r.ms}ms`;
+      } else {
+        subText = `<span style="color:#f87171;">離線</span>`;
+      }
+
+      const rightHtml = r.state === 'online'
+        ? `<div style="display:flex;gap:6px;shrink:0;">` +
+            `<button type="button" class="chip" data-cl-upd="${idx}" style="height:26px;padding:0 9px;font-size:11.5px;">更新</button>` +
+            `<button type="button" class="chip" data-cl-log="${idx}" style="height:26px;padding:0 9px;font-size:11.5px;">Log</button>` +
+          `</div>`
+        : '';
+
+      const logBox = r.state === 'online'
+        ? `<pre id="clLog-${idx}" style="display:none;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;font-family:var(--mono);white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto;"></pre>`
+        : '';
+
+      return `<div style="padding:11px 14px;border-bottom:1px solid var(--border);">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">` +
+          `<div style="min-width:0;">` +
+            `<div style="display:flex;align-items:center;gap:7px;">` +
+              `<span style="width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span>` +
+              `<strong style="font-size:14px;">${escapeHtml(d.host || r.node.name)}</strong>` +
+              curTag +
+            `</div>` +
+            `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;padding-left:15px;">${subText}</div>` +
           `</div>` +
-          `<span style="font-size:12px;font-weight:600;color:${dotColor};">${escapeHtml(statusTxt)}</span>` +
+          rightHtml +
         `</div>` +
-        metaHtml +
-        actionsHtml +
+        logBox +
       `</div>`;
     }).join('');
 
@@ -4108,11 +4101,11 @@
         const r = results[Number(btn.dataset.clUpd)];
         if (!r) return;
         btn.disabled = true;
-        btn.textContent = '更新中…';
+        btn.textContent = '…';
         const res = await triggerNodeUpdate(r.node);
         showToast(`${r.node.name}：${res.msg}`);
         btn.disabled = false;
-        btn.textContent = '🔄 更新此台';
+        btn.textContent = '更新';
         if (res.ok) setTimeout(() => refreshClusterConsole(), 4000);
       });
     });
@@ -4125,11 +4118,11 @@
         if (!r || !pre) return;
         if (pre.style.display === 'block') {
           pre.style.display = 'none';
-          btn.textContent = '📄 查看 Log';
+          btn.textContent = 'Log';
           return;
         }
         btn.disabled = true;
-        btn.textContent = '讀取中…';
+        btn.textContent = '…';
         try {
           const headers = {};
           if (state.pin) headers['X-OR-PIN'] = state.pin;
@@ -4143,10 +4136,10 @@
             '\n\n=== or-autoupdate.log ===\n' + (d.updateLog || '（無紀錄）');
           pre.textContent = txt;
           pre.style.display = 'block';
-          btn.textContent = '📄 隱藏 Log';
+          btn.textContent = '收合';
         } catch (err) {
           showToast('讀取 Log 失敗：' + err.message);
-          btn.textContent = '📄 查看 Log';
+          btn.textContent = 'Log';
         } finally {
           btn.disabled = false;
         }
