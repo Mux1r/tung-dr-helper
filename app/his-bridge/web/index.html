@@ -1,0 +1,3921 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#0F766E" />
+<title>HIS 臨床查詢</title>
+<style>
+  :root {
+    /* 3-Color Morandi Palette (ENT-list flat minimalist aesthetic)
+       1. Morandi Teal (Primary): #4A7C7E
+       2. Morandi Warm Stone (Neutral): #F5F4F0 / #6E6C66
+       3. Morandi Terracotta (Alert): #B05B52 */
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface-2: #f7f6f2;
+    --border: #e5e2db;
+    --border-strong: #d4d0c7;
+    --text: #2a2a28;
+    --text-2: #52504b;
+    --text-muted: #84817a;
+
+    --primary: #4a7c7e;
+    --primary-hover: #3d686a;
+    --primary-soft: #e6efef;
+    --primary-tint: #f2f7f7;
+    --primary-border: #c2d7d8;
+    --primary-ring: rgba(74, 124, 126, 0.16);
+
+    --room-bg: #f1efe9;
+    --room-fg: #52504b;
+    --room-border: #e2dfd7;
+
+    --ward-bg: #f1efe9;
+    --ward-fg: #66635c;
+
+    --dr-bg: #eef4f4;
+    --dr-fg: #4a7c7e;
+
+    --male-fg: #2a2a28;
+    --female-fg: #2a2a28;
+
+    --op-bg: #e6efef;
+    --op-fg: #3d686a;
+    --op-bar: #4a7c7e;
+
+    --wait-bg: #f1efe9;
+    --wait-fg: #5e5c56;
+    --wait-bar: #b5b1a7;
+
+    --rec-bg: #f1efe9;
+    --rec-fg: #52504b;
+    --rec-bar: #8c887f;
+
+    --open-bg: #f1efe9;
+    --open-fg: #6e6c66;
+    --open-bar: #d4d0c7;
+
+    --emg-bg: #f8eeec;
+    --emg-fg: #b05b52;
+    --urg-bg: #f8eeec;
+    --urg-fg: #b05b52;
+
+    --done-bg: #f1efe9;
+    --done-fg: #84817a;
+
+    --shadow-xs: none;
+    --shadow-sm: none;
+    --shadow-lg: 0 8px 24px rgba(42, 42, 40, 0.1);
+    --radius: 10px;
+    --mono: "HospitalEUDC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #161817;
+    --surface: #1e2120;
+    --surface-2: #252928;
+    --border: #313634;
+    --border-strong: #414745;
+    --text: #ecebe7;
+    --text-2: #c5c3bc;
+    --text-muted: #8f8d86;
+
+    --primary: #79a9ab;
+    --primary-hover: #649698;
+    --primary-soft: rgba(121, 169, 171, 0.18);
+    --primary-tint: rgba(121, 169, 171, 0.09);
+    --primary-border: rgba(121, 169, 171, 0.32);
+    --primary-ring: rgba(121, 169, 171, 0.22);
+
+    --room-bg: #2a2e2d;
+    --room-fg: #c5c3bc;
+    --room-border: #3b403e;
+
+    --ward-bg: #2a2e2d;
+    --ward-fg: #a6a49d;
+
+    --dr-bg: rgba(121, 169, 171, 0.14);
+    --dr-fg: #9cc3c5;
+
+    --male-fg: #ecebe7;
+    --female-fg: #ecebe7;
+
+    --op-bg: rgba(121, 169, 171, 0.18);
+    --op-fg: #9cc3c5;
+    --op-bar: #79a9ab;
+
+    --wait-bg: #2a2e2d;
+    --wait-fg: #c5c3bc;
+    --wait-bar: #585d5b;
+
+    --rec-bg: #2a2e2d;
+    --rec-fg: #c5c3bc;
+    --rec-bar: #727774;
+
+    --open-bg: #2a2e2d;
+    --open-fg: #8f8d86;
+    --open-bar: #414745;
+
+    --emg-bg: rgba(196, 117, 108, 0.18);
+    --emg-fg: #d9958d;
+    --urg-bg: rgba(196, 117, 108, 0.18);
+    --urg-fg: #d9958d;
+
+    --done-bg: #252928;
+    --done-fg: #8f8d86;
+
+    --shadow-xs: none;
+    --shadow-sm: none;
+    --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.4);
+  }
+
+  @font-face {
+    font-family: "HospitalEUDC";
+    src: url("/fonts/hospital-eudc.ttf") format("truetype");
+    unicode-range: U+E000-F8FF;
+    font-display: swap;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    font-family: "HospitalEUDC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    padding-bottom: 56px;
+  }
+  input, select, button, textarea { font-family: inherit; }
+
+  /* ── Topbar (Clean ENT-list minimalist surface + Teal accent) ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface);
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1420px;
+    margin: 0 auto;
+    height: 50px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+  }
+  .top-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s;
+  }
+  .icon-btn:hover { background: var(--primary-tint); border-color: var(--primary-border); color: var(--primary); }
+  .icon-btn.sq { width: 32px; padding: 0; justify-content: center; }
+
+  .container { max-width: 1240px; margin: 0 auto; padding: 12px 14px; }
+
+  /* ── Option A: Minimal 2-Row Unified Search Bar ── */
+  .search-panel {
+    background: transparent;
+    border: none;
+    padding: 0 0 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .unified-search-bar {
+    display: flex;
+    align-items: stretch;
+    height: 38px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: border-color 0.15s;
+  }
+  .unified-search-bar:focus-within { border-color: var(--primary); }
+  .unified-search-bar .search-fields {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .unified-search-bar .combo-wrap {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  .unified-search-bar .input-box {
+    height: 100%;
+    border: none;
+    border-radius: 9px 0 0 9px;
+    background: transparent;
+    padding: 0 26px 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none !important;
+  }
+  .unified-search-bar #drWrap .input-box { border-radius: 0; }
+  .unified-search-bar .combo-arrow { right: 8px; font-size: 10px; }
+  .ub-divider {
+    width: 1px;
+    background: var(--border);
+    margin: 7px 0;
+    flex-shrink: 0;
+  }
+  .unified-search-bar .btn-query-icon {
+    width: 38px;
+    height: 100%;
+    border-radius: 0 9px 9px 0;
+  }
+
+  .a-action-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 2px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .a-action-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .a-more-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .a-more-btn:hover, .a-more-btn.open { color: var(--primary); }
+  .a-more-drawer {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 2px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .a-more-drawer.open { display: flex; }
+
+  .seg-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 0;
+    margin-bottom: 8px;
+    gap: 0;
+  }
+  .seg-btn {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 6px 8px;
+    border-radius: 0;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active {
+    background: transparent;
+    color: var(--primary);
+    font-weight: 800;
+  }
+  .seg-btn.active::after {
+    content: "";
+    position: absolute;
+    left: 20%;
+    right: 20%;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--primary);
+  }
+
+  .quick-chips {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .chip {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.14s, background 0.14s;
+    white-space: nowrap;
+  }
+  .chip:hover { color: var(--text); background: var(--surface-2); }
+  .chip.active {
+    background: var(--primary-tint);
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .search-fields {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .search-fields.two-col { grid-template-columns: 1.1fr 1fr; }
+
+  .combo-wrap { position: relative; min-width: 0; }
+  .input-box {
+    width: 100%;
+    height: 36px;
+    padding: 0 30px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    outline: none;
+    text-overflow: ellipsis;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
+  .input-box.picker-mode { cursor: pointer; }
+  .combo-arrow {
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  /* Clear (×) button for text inputs */
+  .clear-btn {
+    position: absolute;
+    right: 7px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: var(--border);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.12s, color 0.12s;
+  }
+  .clear-btn.show { display: inline-flex; }
+  .clear-btn:hover { background: var(--primary); color: #fff; }
+
+  .combo-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 210px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    z-index: 60;
+    display: none;
+    overflow: hidden;
+  }
+  .combo-menu.align-right { left: auto; right: 0; }
+  .combo-menu.open { display: block; }
+  .combo-search-wrap { position: relative; padding: 7px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .combo-search-wrap .clear-btn { right: 13px; }
+  .combo-search {
+    width: 100%;
+    height: 34px;
+    padding: 0 30px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+  }
+  .combo-search:focus { border-color: var(--primary); }
+  .combo-list { max-height: 260px; overflow-y: auto; padding: 5px; }
+  .combo-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .combo-item:hover, .combo-item.highlighted { background: var(--primary-tint); color: var(--primary); }
+  .combo-code {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    min-width: 44px;
+    text-align: center;
+  }
+  .combo-item.highlighted .combo-code { background: var(--primary); color: #fff; }
+  .combo-item.no-op { opacity: 0.42; color: var(--text-muted); }
+  .combo-item.no-op:hover, .combo-item.no-op.highlighted { opacity: 0.85; }
+  .combo-cnt {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--primary-tint);
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+  .combo-item.highlighted .combo-cnt { background: var(--primary); color: #fff; }
+  .combo-sep {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 6px 10px 3px;
+    border-top: 1px solid var(--border);
+    margin-top: 3px;
+  }
+
+  .date-action-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .date-inline {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .date-input {
+    height: 34px;
+    width: 116px;
+    flex: 0 1 116px;
+    min-width: 98px;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-family: inherit;
+    font-weight: 500;
+    outline: none;
+  }
+  .date-input:focus { border-color: var(--primary); background: var(--surface); }
+  .shift-select {
+    height: 28px;
+    padding: 0 6px;
+    border: none;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    margin-left: 4px;
+    padding-left: 10px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 700;
+    outline: none;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .shift-select:focus { color: var(--primary); }
+
+  .chart-hint {
+    font-size: 12px;
+    color: var(--primary);
+    background: var(--primary-tint);
+    border: 1px solid var(--primary-border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+  .chart-hint.show { display: flex; }
+
+  .btn-primary {
+    height: 34px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn-query-icon {
+    width: 34px;
+    padding: 0;
+  }
+  .btn-query-icon.loading svg { animation: spin 0.8s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .btn-primary:hover { opacity: 0.92; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+  /* ── Summary & Controls Bar ── */
+  .summary-bar {
+    margin: 12px 2px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .summary-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .stat-total { color: var(--text); font-size: 13.5px; margin-right: 2px; }
+  .stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .stat-chip.op { background: var(--op-bg); color: var(--op-fg); }
+  .stat-chip.rec { background: var(--rec-bg); color: var(--rec-fg); }
+  .stat-chip.wait { background: var(--wait-bg); color: var(--wait-fg); }
+
+  .summary-toggles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s;
+  }
+  .toggle-pill:hover { border-color: var(--primary); color: var(--primary); }
+  .toggle-pill input { accent-color: var(--primary); width: 13.5px; height: 13.5px; margin: 0; }
+
+  /* ── Collapsible Filter & Sort Bar (Text-first, zero pill clutter) ── */
+  .filter-sort-bar {
+    margin: 4px 0 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fs-compact-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 2px;
+    min-height: 26px;
+  }
+  .fs-compact-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .fs-toggle-btn {
+    height: 26px;
+    padding: 0 4px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: color 0.15s;
+  }
+  .fs-toggle-btn:hover, .fs-toggle-btn.open { color: var(--primary); }
+  .fs-toggle-btn .fs-arrow { font-size: 10px; transition: transform 0.15s; }
+  .fs-toggle-btn.open .fs-arrow { transform: rotate(180deg); }
+  .fs-active-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+    display: none;
+  }
+  .fs-active-dot.show { display: inline-block; }
+  .fs-drawer {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 2px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+  }
+  .fs-drawer.open { display: flex; }
+  .fs-row-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .status-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+  .sf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.4;
+    transition: all 0.14s;
+  }
+  .sf-chip:hover { border-color: var(--primary); color: var(--primary); }
+  .sf-chip.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .sf-chip .sf-cnt {
+    font-family: var(--mono);
+    font-size: 11px;
+    opacity: 0.85;
+  }
+  .filter-sort-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .or-kw-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .or-kw-input {
+    height: 34px;
+    width: 100%;
+    min-width: 0;
+    padding: 0 26px 0 11px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .or-kw-input:focus { border-color: var(--primary); }
+  .or-kw-wrap .clear-btn { right: 6px; width: 17px; height: 17px; font-size: 11px; }
+  .or-sort-select {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    flex: 0 0 auto;
+    max-width: 48%;
+  }
+  .or-sort-select:focus { border-color: var(--primary); color: var(--text); }
+
+  /* ── Badges & Live Dot ── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    line-height: 1.45;
+    flex-shrink: 0;
+  }
+  .b-room {
+    background: transparent;
+    color: var(--text);
+    border: none;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 800;
+    padding: 0;
+    border-radius: 0;
+    min-width: 24px;
+    letter-spacing: 0.01em;
+    justify-content: flex-start;
+  }
+  .b-op     { background: transparent; color: var(--op-fg); padding: 0; }
+  .b-ane    { background: transparent; color: #2b6285; padding: 0; }
+  .b-anedone{ background: transparent; color: #c25e00; padding: 0; }
+  .b-surg   { background: #b5535c; color: #ffffff; padding: 2px 8px; border-radius: 6px; }
+  .b-sew    { background: transparent; color: #0f766e; padding: 0; }
+  .b-wait   { background: transparent; color: #b45309; padding: 0; }
+  .b-rec    { background: transparent; color: var(--rec-fg); padding: 0; }
+  .b-open   { background: transparent; color: var(--text-muted); padding: 0; }
+  .b-done   { background: transparent; color: var(--text-muted); padding: 0; }
+  .b-can    { background: transparent; color: var(--text-muted); text-decoration: line-through; padding: 0; }
+  [data-theme="dark"] .b-ane     { color: #7dd3fc; }
+  [data-theme="dark"] .b-anedone { color: #fbbf24; }
+  [data-theme="dark"] .b-surg    { background: #c4626b; color: #ffffff; }
+  [data-theme="dark"] .b-sew     { color: #5eead4; }
+  [data-theme="dark"] .b-wait    { color: #fcd34d; }
+  .b-emg  { background: var(--emg-bg); color: var(--emg-fg); }
+  .b-urg  { background: var(--urg-bg); color: var(--urg-fg); }
+  .b-reg  { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+
+  .live-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: currentColor;
+    display: inline-block;
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+  .status-time {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 11px;
+    margin-left: 2px;
+    opacity: 0.92;
+  }
+
+  /* ── Clean Subtle Patient Cards (Calm typography inside, no pill soup) ── */
+  .or-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: transparent;
+    border: none;
+  }
+  .shift-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px 0;
+    background: transparent;
+    border: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+  .shift-divider:not(:first-child) { margin-top: 4px; }
+  .shift-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .shift-sep-row td {
+    background: var(--surface-2) !important;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px !important;
+    border-top: 2px solid var(--border-strong) !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  .or-row {
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-xs);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+  .or-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+  /* Subtle escalating status cards: 開立 < 等候 < 麻醉 < 備刀 < 手術中(豆沙紅) */
+  .or-row.st-op      { border-color: rgba(181, 83, 92, 0.38); background: rgba(181, 83, 92, 0.045); }
+  .or-row.st-ane     { border-color: rgba(71, 133, 173, 0.38); background: rgba(71, 133, 173, 0.045); }
+  .or-row.st-anedone { border-color: rgba(217, 119, 6, 0.45); background: rgba(217, 119, 6, 0.065); }
+  .or-row.st-surg    { border-color: rgba(181, 83, 92, 0.65); background: rgba(181, 83, 92, 0.095); }
+  .or-row.st-sew     { border-color: rgba(15, 118, 110, 0.28); background: rgba(15, 118, 110, 0.035); }
+  .or-row.st-wait    { border-color: rgba(202, 138, 4, 0.28); background: rgba(202, 138, 4, 0.025); }
+  .or-row.st-open    { border-color: var(--border); background: var(--surface); }
+  .or-row.st-rec     { border-color: var(--border); background: var(--surface); opacity: 0.62; }
+  .or-row.st-done    { border-color: var(--border); background: var(--surface); opacity: 0.50; }
+  .or-row.cancelled  { border-style: dashed; background: var(--surface); opacity: 0.38; }
+  [data-theme="dark"] .or-row.st-op      { border-color: rgba(214, 118, 127, 0.45); background: rgba(196, 98, 107, 0.10); }
+  [data-theme="dark"] .or-row.st-ane     { border-color: rgba(96, 165, 250, 0.40); background: rgba(56, 189, 248, 0.08); }
+  [data-theme="dark"] .or-row.st-anedone { border-color: rgba(245, 158, 11, 0.50); background: rgba(245, 158, 11, 0.11); }
+  [data-theme="dark"] .or-row.st-surg    { border-color: rgba(214, 118, 127, 0.72); background: rgba(196, 98, 107, 0.16); }
+  [data-theme="dark"] .or-row.st-sew     { border-color: rgba(45, 212, 191, 0.30); background: rgba(20, 184, 166, 0.07); }
+  [data-theme="dark"] .or-row.st-wait    { border-color: rgba(250, 204, 21, 0.32); background: rgba(250, 204, 21, 0.05); }
+
+  .ward-muted {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    opacity: 0.78;
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pt-sep {
+    width: 1px;
+    height: 11px;
+    background: var(--border-strong);
+    opacity: 0.65;
+    flex-shrink: 0;
+  }
+  /* Fixed column widths on OR list rows for crisp vertical alignment (no pill boxes) */
+  .or-row .b-room {
+    width: 28px;
+    min-width: 28px;
+    text-align: left;
+  }
+  .or-row .b-status {
+    width: 102px;
+    min-width: 102px;
+    justify-content: flex-start;
+  }
+  .or-row .b-status.b-surg {
+    justify-content: center;
+  }
+  .or-row .meta-pill.dr {
+    width: 58px;
+    min-width: 58px;
+    background: transparent;
+    color: var(--text-2);
+    border: none;
+    border-radius: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .or-row .patient-line {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .or-row .patient-name {
+    width: 58px;
+    min-width: 58px;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .or-row .meta-mono {
+    width: 64px;
+    min-width: 64px;
+    flex-shrink: 0;
+    text-align: left;
+  }
+  .or-row .card-proc-line {
+    margin-top: 1px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .card-head-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+  .card-time {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .card-proc-line {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-dx-line {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Surgery Detail Modal ── */
+  .detail-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(3px);
+    z-index: 120;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .detail-overlay.open { display: flex; }
+  .detail-modal {
+    width: 100%;
+    max-width: 540px;
+    max-height: 86vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lg);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dm-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .dm-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .dm-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .dm-close:hover { border-color: var(--primary); color: var(--primary); }
+  .dm-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dm-section {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dm-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+  .dm-val {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .dm-val.muted { font-weight: 500; color: var(--text-2); font-size: 13px; }
+  .dm-timeline {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    padding: 6px 2px 2px;
+    gap: 0;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .dm-timeline::-webkit-scrollbar { display: none; }
+  .dm-node {
+    position: relative;
+    flex: 1 0 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+  .dm-node::before,
+  .dm-node::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    height: 2px;
+    width: 50%;
+    background: var(--border-strong);
+    z-index: 0;
+  }
+  .dm-node::before { left: 0; }
+  .dm-node::after { right: 0; }
+  .dm-node:first-child::before,
+  .dm-node:last-child::after { display: none; }
+  .dm-node.done::before,
+  .dm-node.done::after { background: var(--primary); }
+  .dm-node.current::before { background: var(--primary); }
+  .dm-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--border-strong);
+    background: var(--surface);
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+  .dm-node.done .dm-dot {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .dm-node.current .dm-dot {
+    background: #f59e0b;
+    border-color: #d97706;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+  }
+  .dm-node-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .dm-node.done .dm-node-lbl { color: var(--text); }
+  .dm-node.current .dm-node-lbl { color: #d97706; }
+  [data-theme="dark"] .dm-node.current .dm-node-lbl { color: #fbbf24; }
+  .dm-node-tm {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.1;
+  }
+  .dm-node.current .dm-node-tm { color: #d97706; }
+  [data-theme="dark"] .dm-node.current .dm-node-tm { color: #fbbf24; }
+
+  .live-sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
+  }
+  .live-sync-pill:hover { color: var(--primary); }
+  .live-sync-pill .sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+  }
+  .live-sync-pill.syncing .sync-dot {
+    background: #f59e0b;
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+  .dm-meta {
+    font-size: 11.5px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+  }
+  .dm-team-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .dm-team-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    min-width: 0;
+  }
+  .dm-team-pill .role {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .dm-team-pill .val {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .dm-team-pill .code {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    opacity: 0.72;
+  }
+  .dm-team-pill .val.empty { color: var(--text-muted); font-weight: 500; }
+  .dm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .dm-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dm-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .dm-btn.primary {
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    border-color: transparent;
+    color: #fff;
+  }
+  .dm-btn.primary:hover { opacity: 0.92; color: #fff; }
+
+  .patient-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    line-height: 1.3;
+  }
+  .patient-name {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--text);
+    padding: 1px 4px;
+    margin-left: -4px;
+    border-radius: 6px;
+  }
+  .patient-name.male { color: var(--male-fg); }
+  .patient-name.female { color: var(--female-fg); }
+
+  .meta-mono {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .meta-pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .meta-pill.ward { background: var(--ward-bg); color: var(--ward-fg); font-family: var(--mono); }
+  .meta-pill.dr   { background: var(--dr-bg); color: var(--dr-fg); }
+
+  .copyable { cursor: pointer; border-radius: 5px; transition: opacity 0.12s, background 0.12s; }
+  .copyable:hover { opacity: 0.82; }
+
+  .clinical-box {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 0 0 10px;
+    border-left: 2px solid var(--border-strong);
+  }
+  .proc-text {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    word-break: break-word;
+    cursor: pointer;
+  }
+  .dx-text {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    word-break: break-word;
+    cursor: pointer;
+  }
+  .proc-text:hover, .dx-text:hover { color: var(--primary); }
+  .cmt-text {
+    margin-top: 2px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: var(--text-2);
+    word-break: break-word;
+    cursor: pointer;
+  }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .copy-card-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-left: auto;
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .copy-card-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+  /* ── Table (Desktop) ── */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-xs);
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: var(--primary-tint);
+    color: var(--primary);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--primary-border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    cursor: pointer;
+    color: var(--text-2);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface-2); }
+  td:hover { background: var(--primary-tint) !important; }
+  tr.st-op td:first-child { box-shadow: inset 3.5px 0 0 var(--op-bar); }
+  tr.st-rec td:first-child { box-shadow: inset 3.5px 0 0 var(--rec-bar); }
+  tr.st-wait td:first-child { box-shadow: inset 3.5px 0 0 var(--wait-bar); }
+  tr.st-open td:first-child { box-shadow: inset 3.5px 0 0 var(--open-bar); }
+  tr.cancelled td { opacity: 0.5; }
+
+  .td-name { font-weight: 700; white-space: nowrap; }
+  .td-name.male { color: var(--male-fg); }
+  .td-name.female { color: var(--female-fg); }
+  .td-mono { font-family: var(--mono); white-space: nowrap; }
+  .td-proc { font-weight: 600; color: var(--text); max-width: 280px; min-width: 150px; word-break: break-word; }
+  .td-dx { color: var(--text-muted); max-width: 260px; min-width: 140px; word-break: break-word; font-size: 12.5px; }
+  .col-nowrap { white-space: nowrap; }
+
+  .empty-state {
+    text-align: center;
+    padding: 44px 16px;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%) translateY(14px);
+    background: #0f766e;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.18s ease;
+    z-index: 100;
+    max-width: 90vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.28);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── PIN Overlay ── */
+  .pin-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .pin-overlay.show { display: flex; }
+  .pin-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    width: 100%;
+    max-width: 300px;
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+  }
+  .pin-card h2 { margin: 0 0 12px; font-size: 16px; }
+
+  @media (max-width: 640px) {
+    .container { padding: 8px 10px; }
+    .cards { grid-template-columns: 1fr; }
+    .date-input { width: 118px; flex: 1 1 0; font-size: 12px; padding: 0 6px; }
+  }
+
+  /* ── App Shell & Sidebar ── */
+  .app-shell {
+    display: flex;
+    max-width: 1420px;
+    margin: 0 auto;
+    min-height: calc(100vh - 52px);
+  }
+  .sidebar {
+    width: 204px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+  }
+  .nav-section-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 4px 10px 6px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.14s ease;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active {
+    background: var(--primary-tint);
+    border-color: var(--primary-border);
+    color: var(--primary);
+  }
+  .nav-item-sub {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+  .nav-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .nav-item.active .nav-icon {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .app-main { flex: 1; min-width: 0; }
+  .menu-toggle { display: none; }
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 48;
+  }
+  .sidebar-backdrop.open { display: block; }
+  .view-pane { display: none; }
+  .view-pane.active { display: block; }
+
+  @media (max-width: 900px) {
+    .menu-toggle { display: inline-flex; }
+    .sidebar {
+      position: fixed;
+      top: 52px;
+      left: 0;
+      bottom: 0;
+      z-index: 50;
+      transform: translateX(-105%);
+      transition: transform 0.2s ease;
+      box-shadow: var(--shadow-lg);
+      height: auto;
+    }
+    .sidebar.open { transform: translateX(0); }
+  }
+
+  /* ── Jump-to-timeline link on OR cards ── */
+  .rec-jump-btn {
+    border: 1px solid var(--primary-border);
+    background: var(--primary-tint);
+    color: var(--primary);
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.5;
+    transition: all 0.14s;
+  }
+  .rec-jump-btn:hover { background: var(--primary); color: #fff; }
+
+  /* ── Timeline (MO + OS21 就醫紀錄, flat ENT-list single-surface style) ── */
+  .tl-shell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .tl-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .tl-query-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .tl-chart-wrap {
+    position: relative;
+    width: 152px;
+  }
+  .tl-chart-wrap .input-box {
+    height: 34px;
+    font-size: 13.5px;
+    font-family: var(--mono);
+    padding: 0 28px 0 10px;
+  }
+  .tl-query-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s;
+  }
+  .tl-query-btn:hover { background: var(--primary-hover); }
+
+  .tl-patient-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 200px;
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 1px solid var(--border);
+  }
+  .tl-patient-name { font-size: 15px; font-weight: 800; color: var(--text); }
+  .tl-patient-meta { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+  .tl-count-filters {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .tl-count-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .tl-count-btn:hover { border-color: var(--primary-border); color: var(--primary); }
+  .tl-count-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .tl-count-btn.er.active {
+    background: var(--emg-fg);
+    border-color: var(--emg-fg);
+    color: #fff;
+  }
+
+  /* Collapsible visit picker — flat inside .tl-shell (no nested cards) */
+  .tl-picker-wrap {
+    border-bottom: 1px solid var(--border);
+  }
+  .tl-list {
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  .tl-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 14px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .tl-item:last-child { border-bottom: none; }
+  .tl-item:hover { background: var(--surface-2); }
+  .tl-item.active {
+    background: var(--primary-tint);
+    border-left-color: var(--primary);
+  }
+  .tl-item-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .tl-item-row1 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .tl-date { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .tl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1.5px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tl-badge.ipd { background: var(--primary-soft); color: var(--primary); }
+  .tl-badge.er  { background: var(--emg-bg); color: var(--emg-fg); }
+  .tl-badge.opd { background: var(--room-bg); color: var(--text-2); }
+  .tl-badge.live { background: var(--primary); color: #fff; }
+  .tl-item-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px; align-items: center; }
+  .tl-item-dx {
+    font-size: 12px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Selected Visit View — flat inside .tl-shell (ENT-list style) */
+  .tl-detail-shell {
+    background: var(--surface);
+  }
+  .tl-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .tl-head-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .tl-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .tl-nav-btn {
+    height: 28px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.14s;
+  }
+  .tl-nav-btn:hover:not(:disabled) { border-color: var(--primary-border); color: var(--primary); background: var(--primary-tint); }
+  .tl-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* ENT-list style tab bar */
+  .tl-tab-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 0 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tl-tab-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.14s, border-color 0.14s;
+  }
+  .tl-tab-btn:hover { color: var(--text); }
+  .tl-tab-btn.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+  .tl-tab-cnt {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--border);
+    color: var(--text-2);
+    line-height: 1.5;
+  }
+  .tl-tab-btn.active .tl-tab-cnt {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .tl-tab-body {
+    padding: 14px 16px 18px;
+    min-height: 180px;
+  }
+  .tl-sec { margin-bottom: 16px; }
+  .tl-sec:last-child { margin-bottom: 0; }
+  .tl-sec-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 6px;
+  }
+  .tl-soap-text {
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 2px 0;
+  }
+  .tl-soap-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 12px 0;
+  }
+  .tl-list-ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .tl-list-ul li { margin-bottom: 3px; }
+
+  .tl-lab-group { margin-bottom: 12px; }
+  .tl-lab-group:last-child { margin-bottom: 0; }
+  .tl-lab-date {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .tl-lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tl-lab-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .tl-lab-chip.abn-h { background: var(--emg-bg); border-color: rgba(185, 28, 28, 0.22); }
+  .tl-lab-chip.abn-l { background: var(--primary-tint); border-color: var(--primary-border); }
+  .tl-lab-name { color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
+  .tl-lab-val { font-family: var(--mono); font-weight: 800; color: var(--text); }
+  .tl-lab-chip.abn-h .tl-lab-val { color: var(--emg-fg); }
+  .tl-lab-chip.abn-l .tl-lab-val { color: var(--primary); }
+  .tl-lab-unit { font-size: 10.5px; color: var(--text-muted); }
+
+  .tl-exam-item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tl-exam-item:first-child { padding-top: 0; }
+  .tl-exam-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .tl-exam-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .tl-exam-body {
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--text-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .tl-row-list { display: flex; flex-direction: column; }
+  .tl-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .tl-row:first-child { padding-top: 0; }
+  .tl-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .tl-row-name { font-weight: 700; color: var(--text); }
+  .tl-row-sig { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+
+  @media (max-width: 720px) {
+    .tl-patient-inline { border-left: none; padding-left: 0; padding-top: 6px; border-top: 1px solid var(--border); flex-basis: 100%; }
+    .tl-count-filters { margin-left: 0; }
+    .tl-query-group { width: 100%; }
+    .tl-chart-wrap { flex: 1; width: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner" style="max-width:1420px;">
+    <div class="brand">
+      <button class="icon-btn sq menu-toggle" id="btnMenuToggle" type="button" aria-label="開啟選單" title="功能選單">☰</button>
+      <div class="brand-mark" id="brandMark">OR</div>
+      <span id="brandTitle">手術清單</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn or-only" id="btnViewToggle" type="button" title="切換檢視模式"></button>
+      <button class="icon-btn or-only" id="btnExport" type="button" title="匯出 CSV">CSV</button>
+      <button class="icon-btn sq" id="btnTheme" type="button" title="切換深淺色">🌙</button>
+    </div>
+  </div>
+</header>
+
+<div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+<div class="app-shell">
+  <aside id="appSidebar" class="sidebar" aria-label="主要功能選單">
+    <div class="nav-section-title">臨床查詢</div>
+    <button class="nav-item active" data-nav="or" type="button">
+      <span class="nav-icon">🏥</span>
+      <span>OR 手術查詢<span class="nav-item-sub">開刀清單 · 即時進度</span></span>
+    </button>
+    <button class="nav-item" data-nav="timeline" type="button">
+      <span class="nav-icon">📋</span>
+      <span>就醫紀錄<span class="nav-item-sub">MO 住院 · OS21 門急診</span></span>
+    </button>
+    <button class="nav-item" data-nav="codes" type="button">
+      <span class="nav-icon">🔍</span>
+      <span>院內代碼查詢<span class="nav-item-sub">檢查 · 處置 · 自費碼</span></span>
+    </button>
+  </aside>
+
+  <div class="app-main">
+    <main id="viewOr" class="container view-pane active">
+  <section class="search-panel">
+    <div class="seg-tabs" id="modeTabs">
+      <button class="seg-btn active" data-mode="divdr" type="button">科別 / 醫師</button>
+      <button class="seg-btn" data-mode="chart" type="button">病歷號</button>
+      <button class="seg-btn" data-mode="room" type="button">房號</button>
+    </div>
+
+    <div class="unified-search-bar">
+      <div id="searchFields" class="search-fields two-col">
+        <div class="combo-wrap" id="primaryWrap">
+          <input id="primaryInput" class="input-box" type="text" autocomplete="off" />
+          <span id="primaryArrow" class="combo-arrow">▾</span>
+          <button id="primaryClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+          <div id="primaryMenu" class="combo-menu">
+            <div class="combo-search-wrap">
+              <input id="primarySearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋代碼或名稱..." />
+              <button id="primarySearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+            </div>
+            <div id="primaryList" class="combo-list"></div>
+          </div>
+        </div>
+
+        <span id="ubDiv" class="ub-divider"></span>
+
+        <div class="combo-wrap" id="drWrap">
+          <input id="drInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" value="全部醫師" />
+          <span class="combo-arrow">▾</span>
+          <div id="drMenu" class="combo-menu align-right">
+            <div class="combo-search-wrap">
+              <input id="drSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋醫師代碼或姓名..." />
+              <button id="drSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+            </div>
+            <div id="drList" class="combo-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnQuery" class="btn-primary btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+    </div>
+
+    <div class="a-action-strip">
+      <div class="quick-chips" id="quickChips">
+        <button class="chip active" data-quick="today" type="button">今天</button>
+        <button class="chip" data-quick="tomorrow" type="button">明天</button>
+        <button class="chip" data-quick="week" type="button">近7天</button>
+      </div>
+      <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size:11.5px;">
+        <span>前後 60 天</span>
+      </div>
+      <div class="a-action-right">
+        <select id="shiftSelect" class="shift-select" aria-label="時段選擇" title="篩選時段" style="border-left:none;margin-left:0;padding-left:4px;">
+          <option value="all">全天</option>
+          <option value="1">上午</option>
+          <option value="2">下午</option>
+          <option value="3">夜間</option>
+        </select>
+        <span style="color:var(--border-strong);font-size:11px;">|</span>
+        <button id="btnMoreSearch" class="a-more-btn" type="button">自訂日期 ▾</button>
+      </div>
+    </div>
+
+    <div id="searchMoreDrawer" class="a-more-drawer">
+      <div class="date-inline" id="dateInline">
+        <input id="dateStart" class="date-input" type="date" aria-label="開始日期" />
+        <span style="color:var(--text-muted);font-weight:700;font-size:11px;flex-shrink:0;">–</span>
+        <input id="dateEnd" class="date-input" type="date" aria-label="結束日期" />
+      </div>
+    </div>
+  </section>
+
+  <div id="filterSortBar" class="filter-sort-bar" style="display:none;">
+    <div class="fs-compact-bar">
+      <div class="fs-compact-left">
+        <span id="orCountLabel">共 0 台</span>
+        <button id="liveSyncPill" class="live-sync-pill" type="button" title="每 20 秒自動靜默更新，點擊立即刷新"><span class="sync-dot"></span><span id="liveSyncTime">--:--</span></button>
+      </div>
+      <button id="btnToggleFilter" class="fs-toggle-btn" type="button">
+        篩選 / 排序 <span id="filterActiveDot" class="fs-active-dot"></span><span class="fs-arrow">▾</span>
+      </button>
+    </div>
+    <div id="filterDrawer" class="fs-drawer">
+      <div class="filter-sort-right">
+        <div class="or-kw-wrap">
+          <input id="orKwFilter" class="or-kw-input" type="text" autocomplete="off" placeholder="篩選醫師 / 姓名 / 術式 / 診斷…" />
+          <button id="orKwClear" class="clear-btn" type="button" aria-label="清除篩選" title="清除">×</button>
+        </div>
+        <select id="orSortSelect" class="or-sort-select" aria-label="排序方式" title="排序方式">
+          <option value="time_dr">排序：時段·主治</option>
+          <option value="room">排序：刀房·刀序</option>
+          <option value="status">排序：狀態進度</option>
+          <option value="dr">排序：主治醫師</option>
+          <option value="time">排序：開刀時間</option>
+          <option value="pri">排序：急診優先</option>
+        </select>
+      </div>
+      <div class="summary-toggles">
+        <label class="toggle-pill" id="detailToggleWrap" style="display:none;"><input id="chkDetail" type="checkbox" /> 詳細</label>
+        <label class="toggle-pill"><input id="chkHideDone" type="checkbox" checked /> 隱藏結束</label>
+        <label class="toggle-pill"><input id="chkHideCancel" type="checkbox" checked /> 隱藏取消</label>
+      </div>
+    </div>
+  </div>
+  <div id="summaryStats" style="display:none;"></div>
+
+  <div id="resultArea">
+    <div class="empty-state">載入中…</div>
+  </div>
+</main>
+
+    <main id="viewTimeline" class="container view-pane">
+      <div class="tl-shell">
+        <section class="tl-topbar">
+          <div class="tl-query-group">
+            <div class="tl-chart-wrap">
+              <input id="tlChartInput" class="input-box" type="text" inputmode="numeric" autocomplete="off" placeholder="病歷號..." />
+              <button id="tlChartClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+            </div>
+            <button id="btnTlQuery" class="tl-query-btn" type="button">查詢</button>
+          </div>
+          <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
+        </section>
+
+        <div id="tlContent">
+          <div class="empty-state" style="border:none;">輸入病歷號檢視住院（MO）與門急診（OS21）就醫紀錄</div>
+        </div>
+      </div>
+    </main>
+
+    <main id="viewCodes" class="container view-pane">
+      <div class="tl-shell">
+        <section class="tl-topbar" style="flex-wrap:wrap;gap:10px;">
+          <div class="tl-query-group" style="flex:1;min-width:240px;">
+            <div class="tl-chart-wrap" style="flex:1;max-width:360px;">
+              <input id="codeInput" class="input-box" type="text" autocomplete="off" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、鼻腔、CT）" />
+              <button id="codeClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+            </div>
+            <button id="btnCodeQuery" class="tl-query-btn" type="button">查詢</button>
+          </div>
+          <div class="quick-chips" id="codeFilters">
+            <button class="chip active" data-cflt="all" type="button">全部</button>
+            <button class="chip" data-cflt="surgery" type="button">手術</button>
+            <button class="chip" data-cflt="order" type="button">檢查處置</button>
+            <button class="chip" data-cflt="selfpay" type="button">自費</button>
+            <button class="chip" data-cflt="material" type="button">衛材特材</button>
+            <button class="chip" data-cflt="drug" type="button">藥品</button>
+          </div>
+        </section>
+        <div id="codeMeta" style="font-size:12.5px;color:var(--text-muted);padding:8px 14px 4px;"></div>
+        <div id="codeContent" style="padding:0 10px 14px;">
+          <div class="empty-state" style="border:none;">輸入院內代碼（如 54019、ENT-15）或中英文關鍵字即可即時查詢名稱、類別與自費金額</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast">已複製</div>
+
+<div id="orDetailOverlay" class="detail-overlay" role="dialog" aria-modal="true" aria-label="手術詳細資料">
+  <div id="orDetailModal" class="detail-modal"></div>
+</div>
+
+<div id="pinOverlay" class="pin-overlay">
+  <div class="pin-card">
+    <h2>🔒 輸入存取密碼</h2>
+    <input id="pinInput" class="input-box" type="password" inputmode="numeric" placeholder="PIN" style="text-align:center;margin-bottom:10px;padding:0 12px;" />
+    <button id="btnPinSubmit" class="btn-primary" style="width:100%;" type="button">解鎖</button>
+    <div id="pinError" style="color:var(--emg-fg);font-size:12.5px;margin-top:6px;"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const savedMode = localStorage.getItem('or_mode');
+  const savedDiv = localStorage.getItem('or_div_code') || '330';
+  const state = {
+    mode: (savedMode === 'chart' || savedMode === 'room') ? savedMode : 'divdr',
+    meta: { divisions: [], doctors: [], rooms: [] },
+    divDoctors: [],
+    divDocCache: {},
+    divRowsCache: {},
+    selectedDivCode: savedDiv,
+    selectedDrCode: '',
+    rows: [],
+    detailMode: false,
+    hideDone: true,
+    hideCancel: true,
+    statusFilter: 'all',
+    shiftFilter: 'all',
+    kwFilter: '',
+    sortBy: 'time_dr',
+    viewMode: window.innerWidth < 820 ? 'card' : 'table',
+    primaryItems: [],
+    primaryFiltered: [],
+    primaryIdx: -1,
+    drFiltered: [],
+    drIdx: -1,
+    pin: sessionStorage.getItem('or_pin') || ''
+  };
+
+  const $ = id => document.getElementById(id);
+  const searchFields = $('searchFields');
+  const primaryWrap = $('primaryWrap');
+  const primaryInput = $('primaryInput');
+  const primaryArrow = $('primaryArrow');
+  const primaryClear = $('primaryClear');
+  const primaryMenu = $('primaryMenu');
+  const primarySearch = $('primarySearch');
+  const primarySearchClear = $('primarySearchClear');
+  const primaryList = $('primaryList');
+  const drWrap = $('drWrap');
+  const drInput = $('drInput');
+  const drMenu = $('drMenu');
+  const drSearch = $('drSearch');
+  const drSearchClear = $('drSearchClear');
+  const drList = $('drList');
+  const quickChips = $('quickChips');
+  const dateInline = $('dateInline');
+  const chartHint = $('chartHint');
+  const dateStart = $('dateStart');
+  const dateEnd = $('dateEnd');
+  const shiftSelect = $('shiftSelect');
+  const orDetailOverlay = $('orDetailOverlay');
+  const orDetailModal = $('orDetailModal');
+  const summaryStats = $('summaryStats');
+  const filterSortBar = $('filterSortBar');
+  const orCountLabel = $('orCountLabel');
+  const btnToggleFilter = $('btnToggleFilter');
+  const filterDrawer = $('filterDrawer');
+  const filterActiveDot = $('filterActiveDot');
+  const orStatusFilters = $('orStatusFilters');
+  const orKwFilter = $('orKwFilter');
+  const orKwClear = $('orKwClear');
+  const orSortSelect = $('orSortSelect');
+  const resultArea = $('resultArea');
+  const chkDetail = $('chkDetail');
+  const chkHideDone = $('chkHideDone');
+  const chkHideCancel = $('chkHideCancel');
+  const btnViewToggle = $('btnViewToggle');
+  const btnTheme = $('btnTheme');
+
+  // Clear button helper
+  function syncClearButtons() {
+    primaryClear.classList.toggle('show', state.mode === 'chart' && primaryInput.value.length > 0);
+    primarySearchClear.classList.toggle('show', primarySearch.value.length > 0);
+    drSearchClear.classList.toggle('show', drSearch.value.length > 0);
+  }
+  primaryInput.addEventListener('input', syncClearButtons);
+  primaryClear.addEventListener('click', () => {
+    primaryInput.value = '';
+    syncClearButtons();
+    primaryInput.focus();
+  });
+  primarySearchClear.addEventListener('click', () => {
+    primarySearch.value = '';
+    syncClearButtons();
+    renderPrimaryList('');
+    primarySearch.focus();
+  });
+  drSearchClear.addEventListener('click', () => {
+    drSearch.value = '';
+    syncClearButtons();
+    renderDrList('');
+    drSearch.focus();
+  });
+
+  // Theme
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    btnTheme.textContent = t === 'dark' ? '☀️' : '🌙';
+    localStorage.setItem('or_theme', t);
+  }
+  applyTheme(localStorage.getItem('or_theme') || 'light');
+  btnTheme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+  // View toggle
+  function updateViewBtn() {
+    btnViewToggle.textContent = state.viewMode === 'card' ? '⊞ 表格' : '☰ 清單';
+    const dtWrap = $('detailToggleWrap');
+    if (dtWrap) dtWrap.style.display = state.viewMode === 'table' ? 'inline-flex' : 'none';
+  }
+  updateViewBtn();
+  btnViewToggle.addEventListener('click', () => {
+    state.viewMode = state.viewMode === 'card' ? 'table' : 'card';
+    updateViewBtn();
+    renderResults();
+    window.scrollTo({ left: 0 });
+  });
+
+  // Dates
+  function fmtDateInput(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function setQuickDate(type, triggerQuery = false) {
+    const today = new Date();
+    let d1 = new Date(today), d2 = new Date(today);
+    if (type === 'tomorrow') { d1.setDate(d1.getDate() + 1); d2 = new Date(d1); }
+    else if (type === 'week') { d1.setDate(d1.getDate() - 6); }
+    dateStart.value = fmtDateInput(d1);
+    dateEnd.value = fmtDateInput(d2);
+    document.querySelectorAll('.chip[data-quick]').forEach(c => c.classList.toggle('active', c.dataset.quick === type));
+    if (triggerQuery && state.mode !== 'chart') runQuery();
+  }
+  setQuickDate('today', false);
+  document.querySelectorAll('.chip[data-quick]').forEach(c =>
+    c.addEventListener('click', () => setQuickDate(c.dataset.quick, true))
+  );
+  [dateStart, dateEnd].forEach(el => el.addEventListener('change', () => {
+    document.querySelectorAll('.chip[data-quick]').forEach(c => c.classList.remove('active'));
+    if (state.mode !== 'chart') runQuery();
+  }));
+
+  // Toast + Copy
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
+  }
+  function copyText(text, label) {
+    if (!text) return;
+    const done = () => showToast(`已複製${label ? ' ' + label : ''}`);
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(normalizePua(text)).then(done).catch(() => fallbackCopy(normalizePua(text), done));
+    } else {
+      fallbackCopy(normalizePua(text), done);
+    }
+  }
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { document.execCommand('copy'); onDone(); } catch {}
+    document.body.removeChild(ta);
+  }
+
+  // Clear stale caches so surgery status & chart lookups always stay fresh
+  try {
+    sessionStorage.removeItem('his_or_cache_v1');
+    sessionStorage.removeItem('his_tl_cache_v1');
+    localStorage.removeItem('or_last_chart');
+  } catch {}
+
+  const PUA_MAP = {
+    '\uEF36': '䪸'   // 張紘䪸 (Big5 EUDC -> Unicode U+4AB8，統一黑體字型)
+  };
+  function normalizePua(s) {
+    return String(s || '').replace(/[\uEF36]/g, ch => PUA_MAP[ch] || ch);
+  }
+
+  // API
+  async function apiFetch(url) {
+    const headers = {};
+    if (state.pin) headers['X-OR-PIN'] = state.pin;
+    const res = await fetch(url, { headers, cache: 'no-store' });
+    const data = await res.json();
+    if (res.status === 401 && data.requirePin) {
+      $('pinOverlay').classList.add('show');
+      $('pinInput').focus();
+      throw new Error('需要密碼');
+    }
+    if (!res.ok) throw new Error(data.error || '查詢失敗');
+    return data;
+  }
+
+  async function submitPin() {
+    const p = $('pinInput').value.trim();
+    if (!p) return;
+    state.pin = p;
+    try {
+      const r = await apiFetch('/api/auth');
+      if (r.ok) {
+        sessionStorage.setItem('or_pin', p);
+        $('pinOverlay').classList.remove('show');
+        $('pinError').textContent = '';
+        await loadMeta();
+      }
+    } catch {
+      $('pinError').textContent = '密碼錯誤';
+      state.pin = '';
+    }
+  }
+  $('btnPinSubmit').addEventListener('click', submitPin);
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+
+  async function loadDivDoctors(divCode) {
+    if (!divCode) { state.divDoctors = []; return; }
+    if (state.divDocCache[divCode]) {
+      state.divDoctors = state.divDocCache[divCode];
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/div-doctors?div=${encodeURIComponent(divCode)}`);
+      state.divDocCache[divCode] = data.doctors || [];
+      state.divDoctors = state.divDocCache[divCode];
+    } catch {
+      state.divDoctors = [];
+    }
+  }
+
+  // Mode switching
+  function setMode(mode) {
+    state.mode = mode;
+    localStorage.setItem('or_mode', mode);
+    document.querySelectorAll('#modeTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    closeAllMenus();
+
+    const isDivDr = mode === 'divdr';
+    const isRoom = mode === 'room';
+    const isChart = mode === 'chart';
+    const isPicker = isDivDr || isRoom;
+
+    searchFields.classList.toggle('two-col', isDivDr);
+    drWrap.style.display = isDivDr ? 'flex' : 'none';
+    const ubDiv = $('ubDiv');
+    if (ubDiv) ubDiv.style.display = isDivDr ? 'block' : 'none';
+    quickChips.style.display = isChart ? 'none' : 'flex';
+    dateInline.style.display = isChart ? 'none' : 'flex';
+    chartHint.classList.toggle('show', isChart);
+    if (btnMoreSearch) btnMoreSearch.style.display = isChart ? 'none' : 'inline-flex';
+    if (isChart && searchMoreDrawer) {
+      searchMoreDrawer.classList.remove('open');
+      if (btnMoreSearch) btnMoreSearch.classList.remove('open');
+    }
+
+    primaryInput.readOnly = isPicker;
+    primaryInput.inputMode = isChart ? 'numeric' : 'none';
+    primaryInput.classList.toggle('picker-mode', isPicker);
+    primaryArrow.style.display = isPicker ? 'block' : 'none';
+
+    if (isDivDr) {
+      primaryInput.placeholder = '選擇科別';
+      state.primaryItems = state.meta.divisions.map(d => ({
+        code: d.code, label: d.fullName, search: `${d.code} ${d.shortName} ${d.fullName}`.toLowerCase()
+      }));
+      const curDiv = state.meta.divisions.find(d => d.code === state.selectedDivCode) || state.meta.divisions[0];
+      if (curDiv) {
+        state.selectedDivCode = curDiv.code;
+        primaryInput.value = `${curDiv.fullName} ${curDiv.code}`;
+        loadDivDoctors(curDiv.code);
+      }
+      drInput.value = state.selectedDrCode ? formatDrLabel(state.selectedDrCode) : '全部醫師';
+    } else if (isRoom) {
+      primaryInput.placeholder = '選擇房號';
+      state.primaryItems = state.meta.rooms.map(r => ({
+        code: r, label: `手術室 ${r}`, search: r.toLowerCase()
+      }));
+      primaryInput.value = localStorage.getItem('or_last_room') || '';
+    } else {
+      primaryInput.placeholder = '輸入病歷號後按查詢';
+      state.primaryItems = [];
+      primaryInput.value = '';
+      setTimeout(() => primaryInput.focus(), 50);
+    }
+    syncClearButtons();
+  }
+
+  function formatDrLabel(code) {
+    const d = state.divDoctors.find(x => x.code === code) || state.meta.doctors.find(x => x.code === code);
+    return d ? `${normalizePua(d.name)} ${d.code}` : code;
+  }
+
+  document.querySelectorAll('#modeTabs .seg-btn').forEach(b => b.addEventListener('click', () => {
+    setMode(b.dataset.mode);
+    if (b.dataset.mode === 'divdr') runQuery();
+  }));
+
+  function closeAllMenus() {
+    primaryMenu.classList.remove('open');
+    drMenu.classList.remove('open');
+    state.primaryIdx = -1;
+    state.drIdx = -1;
+  }
+
+  // Primary Picker
+  function renderPrimaryList(kw) {
+    const q = (kw || '').trim().toLowerCase();
+    const list = !q ? state.primaryItems : state.primaryItems.filter(it => it.search.includes(q));
+    state.primaryFiltered = list.slice(0, 80);
+    state.primaryIdx = state.primaryFiltered.length > 0 ? 0 : -1;
+
+    if (state.primaryFiltered.length === 0) {
+      primaryList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:13px;">無符合項目</div>`;
+    } else {
+      primaryList.innerHTML = state.primaryFiltered.map((it, idx) => `
+        <div class="combo-item ${idx === state.primaryIdx ? 'highlighted' : ''}" data-idx="${idx}">
+          <span class="combo-code">${escapeHtml(it.code)}</span>
+          <span>${escapeHtml(it.label)}</span>
+        </div>
+      `).join('');
+      primaryList.querySelectorAll('.combo-item').forEach(el => {
+        el.addEventListener('click', () => selectPrimaryItem(Number(el.dataset.idx)));
+      });
+    }
+    drMenu.classList.remove('open');
+    primaryMenu.classList.add('open');
+  }
+
+  function selectPrimaryItem(idx) {
+    const it = state.primaryFiltered[idx];
+    if (!it) return;
+    closeAllMenus();
+    if (state.mode === 'divdr') {
+      state.selectedDivCode = it.code;
+      localStorage.setItem('or_div_code', it.code);
+      primaryInput.value = `${it.label} ${it.code}`;
+      state.selectedDrCode = '';
+      drInput.value = '全部醫師';
+      loadDivDoctors(it.code);
+      runQuery();
+    } else if (state.mode === 'room') {
+      primaryInput.value = it.code;
+      localStorage.setItem('or_last_room', it.code);
+      runQuery();
+    }
+  }
+
+  primaryInput.addEventListener('click', () => {
+    if (state.mode === 'chart') return;
+    if (primaryMenu.classList.contains('open')) closeAllMenus();
+    else { primarySearch.value = ''; syncClearButtons(); renderPrimaryList(''); }
+  });
+  primarySearch.addEventListener('input', () => { syncClearButtons(); renderPrimaryList(primarySearch.value); });
+  primarySearch.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.primaryIdx = Math.min(state.primaryFiltered.length - 1, state.primaryIdx + 1);
+      highlightList(primaryList, state.primaryIdx);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.primaryIdx = Math.max(0, state.primaryIdx - 1);
+      highlightList(primaryList, state.primaryIdx);
+    } else if (e.key === 'Escape') {
+      closeAllMenus();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (state.primaryIdx >= 0) selectPrimaryItem(state.primaryIdx);
+    }
+  });
+  primaryInput.addEventListener('keydown', e => {
+    if (state.mode === 'chart' && e.key === 'Enter') {
+      e.preventDefault();
+      runQuery();
+    }
+  });
+
+  // Doctor Picker
+  function getDivCacheKey() {
+    return `${state.selectedDivCode}|${dateStart.value}|${dateEnd.value || dateStart.value}`;
+  }
+  function getDivOpCounts() {
+    const divRows = state.divRowsCache[getDivCacheKey()];
+    if (!divRows) return null;
+    const byCode = {};
+    const byName = {};
+    divRows.forEach(r => {
+      if (state.hideCancel && r.status === '取消') return;
+      if (r.opr_dr) byCode[r.opr_dr] = (byCode[r.opr_dr] || 0) + 1;
+      if (r.emp_nam) byName[r.emp_nam] = (byName[r.emp_nam] || 0) + 1;
+    });
+    return { byCode, byName };
+  }
+  function countForDoctor(counts, d) {
+    if (!counts) return null;
+    if (d.code && counts.byCode[d.code] != null) return counts.byCode[d.code];
+    if (d.name && counts.byName[d.name] != null) return counts.byName[d.name];
+    return 0;
+  }
+
+  function renderDrList(kw) {
+    const q = (kw || '').trim().toLowerCase();
+    const counts = getDivOpCounts();
+    const items = [];
+    if (!q) {
+      items.push({ code: '', name: '全部醫師', group: 'all', opCount: null });
+      const divItems = state.divDoctors.map((d, idx) => ({ code: d.code, name: d.name, group: 'div', opCount: countForDoctor(counts, d), _ord: idx }));
+      if (counts) {
+        divItems.sort((a, b) => {
+          const aZero = a.opCount === 0 ? 1 : 0;
+          const bZero = b.opCount === 0 ? 1 : 0;
+          if (aZero !== bZero) return aZero - bZero;
+          return a._ord - b._ord;
+        });
+      }
+      divItems.forEach(x => items.push(x));
+    } else {
+      const divMatches = state.divDoctors.filter(d => `${d.code} ${d.name}`.toLowerCase().includes(q));
+      const divCodes = new Set(divMatches.map(d => d.code));
+      const divItems = divMatches.map((d, idx) => ({ code: d.code, name: d.name, group: 'div', opCount: countForDoctor(counts, d), _ord: idx }));
+      if (counts) {
+        divItems.sort((a, b) => {
+          const aZero = a.opCount === 0 ? 1 : 0;
+          const bZero = b.opCount === 0 ? 1 : 0;
+          if (aZero !== bZero) return aZero - bZero;
+          return a._ord - b._ord;
+        });
+      }
+      divItems.forEach(x => items.push(x));
+      const otherMatches = state.meta.doctors.filter(d => !divCodes.has(d.code) && `${d.code} ${d.name}`.toLowerCase().includes(q));
+      otherMatches.slice(0, 30).forEach(d => items.push({ code: d.code, name: d.name, group: 'other', opCount: null }));
+      if (/^\d+$/.test(q) && !items.some(x => x.code === q)) {
+        items.push({ code: q, name: `代碼 ${q}`, group: 'other', opCount: null });
+      }
+    }
+
+    state.drFiltered = items;
+    state.drIdx = items.length > 0 ? 0 : -1;
+
+    if (items.length === 0) {
+      drList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:13px;">無符合醫師</div>`;
+    } else {
+      let html = '';
+      let addedOtherSep = false;
+      items.forEach((it, idx) => {
+        if (it.group === 'other' && !addedOtherSep && q) {
+          addedOtherSep = true;
+          html += `<div class="combo-sep">其他科別醫師</div>`;
+        }
+        const noOpCls = (it.group === 'div' && it.opCount === 0) ? ' no-op' : '';
+        const cntBadge = (it.group === 'div' && it.opCount > 0) ? `<span class="combo-cnt">${it.opCount}台</span>` : '';
+        html += `
+          <div class="combo-item ${idx === state.drIdx ? 'highlighted' : ''}${noOpCls}" data-idx="${idx}">
+            ${it.code ? `<span class="combo-code">${escapeHtml(it.code)}</span>` : ''}
+            <span>${escapeHtml(it.name)}</span>
+            ${cntBadge}
+          </div>
+        `;
+      });
+      drList.innerHTML = html;
+      drList.querySelectorAll('.combo-item').forEach(el => {
+        el.addEventListener('click', () => selectDrItem(Number(el.dataset.idx)));
+      });
+    }
+    primaryMenu.classList.remove('open');
+    drMenu.classList.add('open');
+  }
+
+  function selectDrItem(idx) {
+    const it = state.drFiltered[idx];
+    if (!it) return;
+    closeAllMenus();
+    state.selectedDrCode = it.code;
+    drInput.value = it.code ? `${normalizePua(it.name)} ${it.code}` : '全部醫師';
+    runQuery();
+  }
+
+  drInput.addEventListener('click', async () => {
+    if (drMenu.classList.contains('open')) closeAllMenus();
+    else {
+      if (state.selectedDivCode && !state.divDocCache[state.selectedDivCode]) {
+        await loadDivDoctors(state.selectedDivCode);
+      }
+      drSearch.value = '';
+      syncClearButtons();
+      renderDrList('');
+    }
+  });
+  drSearch.addEventListener('input', () => { syncClearButtons(); renderDrList(drSearch.value); });
+  drSearch.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.drIdx = Math.min(state.drFiltered.length - 1, state.drIdx + 1);
+      highlightList(drList, state.drIdx);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.drIdx = Math.max(0, state.drIdx - 1);
+      highlightList(drList, state.drIdx);
+    } else if (e.key === 'Escape') {
+      closeAllMenus();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (state.drIdx >= 0) selectDrItem(state.drIdx);
+    }
+  });
+
+  function highlightList(container, activeIdx) {
+    container.querySelectorAll('.combo-item').forEach(el => {
+      const idx = Number(el.dataset.idx);
+      el.classList.toggle('highlighted', idx === activeIdx);
+      if (idx === activeIdx) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  document.addEventListener('click', e => {
+    if (!primaryWrap.contains(e.target) && !drWrap.contains(e.target)) closeAllMenus();
+  });
+
+  // Query (always fetch live data — supports silent background auto-refresh without closing modal)
+  let orQueryInFlight = false;
+  let openDetailOrdNo = null;
+  const liveSyncPill = $('liveSyncPill');
+  const liveSyncTime = $('liveSyncTime');
+
+  function formatNowHms() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+
+  async function runQuery(opts = {}) {
+    const silent = !!(opts && opts.silent);
+    if (silent && orQueryInFlight) return;
+
+    let apiMode = '', qVal = '';
+    if (state.mode === 'divdr') {
+      if (state.selectedDrCode) { apiMode = 'dr'; qVal = state.selectedDrCode; }
+      else { apiMode = 'div'; qVal = state.selectedDivCode; }
+    } else if (state.mode === 'chart') {
+      apiMode = 'chart';
+      qVal = primaryInput.value.trim();
+    } else if (state.mode === 'room') {
+      apiMode = 'room';
+      qVal = primaryInput.value.trim();
+      if (qVal) localStorage.setItem('or_last_room', qVal);
+    }
+
+    if (!qVal) {
+      if (!silent) showToast('請先輸入查詢條件');
+      return;
+    }
+
+    let url = `/api/query?mode=${encodeURIComponent(apiMode)}&q=${encodeURIComponent(qVal)}`;
+    if (apiMode !== 'chart') {
+      const d1 = dateStart.value;
+      const d2 = dateEnd.value || d1;
+      url += `&d1=${encodeURIComponent(d1)}&d2=${encodeURIComponent(d2)}`;
+    }
+
+    const btn = $('btnQuery');
+    orQueryInFlight = true;
+    if (liveSyncPill) liveSyncPill.classList.add('syncing');
+    if (!silent) {
+      btn.disabled = true;
+      btn.classList.add('loading');
+    }
+
+    try {
+      const data = await apiFetch(url);
+      state.rows = data.rows || [];
+      if (apiMode === 'div') state.divRowsCache[getDivCacheKey()] = state.rows;
+      if (liveSyncTime) liveSyncTime.textContent = formatNowHms();
+      renderResults();
+      if (openDetailOrdNo && orDetailOverlay.classList.contains('open')) {
+        const updated = state.rows.find(x => x.ord_no === openDetailOrdNo);
+        if (updated) openOrDetailModal(updated, true);
+      }
+    } catch (err) {
+      if (!silent) showToast('⚠ ' + err.message);
+    } finally {
+      orQueryInFlight = false;
+      if (liveSyncPill) liveSyncPill.classList.remove('syncing');
+      if (!silent) {
+        btn.disabled = false;
+        btn.classList.remove('loading');
+      }
+    }
+  }
+  $('btnQuery').addEventListener('click', () => runQuery());
+  if (liveSyncPill) liveSyncPill.addEventListener('click', () => runQuery({ silent: true }));
+
+  // Auto-refresh every 20s while OR view is active & visible (no page reload, no modal close)
+  setInterval(() => {
+    const viewOr = $('viewOr');
+    if (!viewOr || !viewOr.classList.contains('active')) return;
+    if (document.visibilityState !== 'visible') return;
+    if (state.rows.length === 0) return;
+    runQuery({ silent: true });
+  }, 20000);
+  document.addEventListener('visibilitychange', () => {
+    const viewOr = $('viewOr');
+    if (document.visibilityState === 'visible' && viewOr && viewOr.classList.contains('active') && state.rows.length > 0) {
+      runQuery({ silent: true });
+    }
+  });
+
+  chkDetail.addEventListener('change', () => { state.detailMode = chkDetail.checked; renderResults(); });
+  chkHideDone.addEventListener('change', () => { state.hideDone = chkHideDone.checked; renderResults(); });
+  chkHideCancel.addEventListener('change', () => {
+    state.hideCancel = chkHideCancel.checked;
+    if (state.hideCancel && state.statusFilter === '9') state.statusFilter = 'all';
+    renderResults();
+  });
+  orSortSelect.value = state.sortBy;
+  orSortSelect.addEventListener('change', () => {
+    state.sortBy = orSortSelect.value;
+    renderResults();
+  });
+  shiftSelect.value = state.shiftFilter;
+  shiftSelect.addEventListener('change', () => {
+    state.shiftFilter = shiftSelect.value;
+    renderResults();
+  });
+  orKwFilter.addEventListener('input', () => {
+    state.kwFilter = orKwFilter.value.trim().toLowerCase();
+    orKwClear.classList.toggle('show', orKwFilter.value.length > 0);
+    renderResults();
+  });
+  orKwClear.addEventListener('click', () => {
+    orKwFilter.value = '';
+    state.kwFilter = '';
+    orKwClear.classList.remove('show');
+    renderResults();
+    orKwFilter.focus();
+  });
+
+  function getBaseFilteredRows() {
+    const kw = state.kwFilter;
+    const sf = state.shiftFilter;
+    const shouldHideDone = state.hideDone && state.mode !== 'chart';
+    return state.rows.filter(r => {
+      if (state.hideCancel && r.status === '取消') return false;
+      if (shouldHideDone && (String(r.tc1 || '') === '3' || String(r.tc1 || '') === '4')) return false;
+      if (sf !== 'all' && String(rowShiftRank(r)) !== sf) return false;
+      if (kw) {
+        const hay = `${r.opr_room || ''} ${r.emp_nam || ''} ${r.opr_dr || ''} ${r.nam || ''} ${r.chart || ''} ${r.ward || ''} ${r.obj || ''} ${r.sub || ''} ${r.status || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+  }
+
+  function statusOrderRank(tc1) {
+    const map = { '2': 0, '1': 1, '3': 2, '0': 3, '4': 4, '9': 5 };
+    return map[String(tc1)] !== undefined ? map[String(tc1)] : 6;
+  }
+  function priOrderRank(p) {
+    const map = { '0': 0, '1': 1, '9': 2 };
+    return map[String(p)] !== undefined ? map[String(p)] : 3;
+  }
+  function rowStartTimeKey(r) {
+    return r.stt_hm || r.atn_hm || r.api_hm || r.wait_hm || '99:99';
+  }
+  function rowShiftRank(r) {
+    const s = String(r.opr_shift || '').trim();
+    if (s === '1' || s === '2' || s === '3') return Number(s);
+    const t = r.stt_hm || r.atn_hm || r.api_hm || r.wait_hm || '';
+    if (t && t.length >= 2) {
+      const h = parseInt(t.slice(0, 2), 10);
+      if (!isNaN(h)) return h < 12 ? 1 : (h < 18 ? 2 : 3);
+    }
+    return 9;
+  }
+
+  function getVisibleRows() {
+    const base = getBaseFilteredRows();
+    const filtered = state.statusFilter === 'all'
+      ? base
+      : base.filter(r => String(r.tc1 || '') === state.statusFilter);
+
+    const cmpRoom = (a, b) => {
+      if (a.opr_dat !== b.opr_dat) return (b.opr_dat || '').localeCompare(a.opr_dat || '');
+      const rmCmp = (a.opr_room || 'zz').localeCompare(b.opr_room || 'zz', undefined, { numeric: true });
+      if (rmCmp !== 0) return rmCmp;
+      return (a.opr_seq || '').localeCompare(b.opr_seq || '', undefined, { numeric: true });
+    };
+
+    return filtered.sort((a, b) => {
+      if (state.sortBy === 'time_dr') {
+        if (a.opr_dat !== b.opr_dat) return (b.opr_dat || '').localeCompare(a.opr_dat || '');
+        const sh = rowShiftRank(a) - rowShiftRank(b);
+        if (sh !== 0) return sh;
+        const dr = (a.emp_nam || 'zzz').localeCompare(b.emp_nam || 'zzz', 'zh-Hant');
+        if (dr !== 0) return dr;
+        const seq = (a.opr_seq || '999').localeCompare(b.opr_seq || '999', undefined, { numeric: true });
+        if (seq !== 0) return seq;
+        const tm = rowStartTimeKey(a).localeCompare(rowStartTimeKey(b));
+        return tm !== 0 ? tm : cmpRoom(a, b);
+      }
+      if (state.sortBy === 'status') {
+        const d = statusOrderRank(a.tc1) - statusOrderRank(b.tc1);
+        return d !== 0 ? d : cmpRoom(a, b);
+      }
+      if (state.sortBy === 'dr') {
+        const d = (a.emp_nam || 'zzz').localeCompare(b.emp_nam || 'zzz', 'zh-Hant');
+        return d !== 0 ? d : cmpRoom(a, b);
+      }
+      if (state.sortBy === 'time') {
+        if (a.opr_dat !== b.opr_dat) return (b.opr_dat || '').localeCompare(a.opr_dat || '');
+        const sh = rowShiftRank(a) - rowShiftRank(b);
+        if (sh !== 0) return sh;
+        const d = rowStartTimeKey(a).localeCompare(rowStartTimeKey(b));
+        return d !== 0 ? d : cmpRoom(a, b);
+      }
+      if (state.sortBy === 'pri') {
+        const d = priOrderRank(a.pri_code) - priOrderRank(b.pri_code);
+        return d !== 0 ? d : cmpRoom(a, b);
+      }
+      return cmpRoom(a, b);
+    });
+  }
+
+  function activeOpStage(r) {
+    if (!r || String(r.tc1 || '') !== '2') return '';
+    if (r.sew_hm) return 'sew';
+    if (r.rip_hm) return 'surg';
+    if (r.tmo_hm || r.atd_hm) return 'anedone';
+    if (r.atn_hm || r.stt_hm) return 'ane';
+    return 'op';
+  }
+  function statusClass(s, r) {
+    if (r && String(r.tc1 || '') === '2') {
+      const stg = activeOpStage(r);
+      if (stg === 'sew') return 'b-sew';
+      if (stg === 'surg') return 'b-surg';
+      if (stg === 'anedone') return 'b-anedone';
+      if (stg === 'ane') return 'b-ane';
+      return 'b-op';
+    }
+    if (s === '手術中') return 'b-op';
+    if (s === '等候手術') return 'b-wait';
+    if (s === '麻醉恢復室') return 'b-rec';
+    if (s === '開立') return 'b-open';
+    if (s === '取消') return 'b-can';
+    return 'b-done';
+  }
+  function cardToneClass(s, r) {
+    if (r && String(r.tc1 || '') === '2') {
+      const stg = activeOpStage(r);
+      if (stg === 'sew') return 'st-sew';
+      if (stg === 'surg') return 'st-surg';
+      if (stg === 'anedone') return 'st-anedone';
+      if (stg === 'ane') return 'st-ane';
+      return 'st-op';
+    }
+    if (s === '手術中') return 'st-op';
+    if (s === '等候手術') return 'st-wait';
+    if (s === '麻醉恢復室') return 'st-rec';
+    if (s === '開立') return 'st-open';
+    if (s === '取消') return 'cancelled';
+    return 'st-done';
+  }
+  function genderClass(sex) {
+    if (sex === '男') return 'male';
+    if (sex === '女') return 'female';
+    return '';
+  }
+  function priClass(p) {
+    if (p === '急診刀') return 'b-emg';
+    if (p === '一急刀') return 'b-urg';
+    return 'b-reg';
+  }
+  function formatRoomLabel(r) {
+    const rm = r.opr_room || '—';
+    return state.detailMode && r.opr_seq ? `${rm} #${r.opr_seq}` : rm;
+  }
+  function formatStatusBadge(r) {
+    const tc1 = String(r.tc1 || '');
+    let label = r.status || '';
+    let tm = '';
+    if (tc1 === '0') {
+      label = '開立';
+    } else if (tc1 === '1') {
+      label = '等候';
+      tm = r.wait_hm || '';
+    } else if (tc1 === '2') {
+      if (r.sew_hm) { label = '催醒'; tm = r.sew_hm; }
+      else if (r.rip_hm) { label = '手術中'; tm = r.rip_hm; }
+      else if (r.tmo_hm) { label = 'T/O'; tm = r.tmo_hm; }
+      else if (r.atd_hm) { label = '備刀'; tm = r.atd_hm; }
+      else if (r.atn_hm) { label = '麻醉'; tm = r.atn_hm; }
+      else if (r.stt_hm) { label = '進房'; tm = r.stt_hm; }
+      else { label = '手術中'; }
+    } else if (tc1 === '3') {
+      label = '恢復';
+      tm = r.stp_hm || '';
+    } else if (tc1 === '4') {
+      label = '離室';
+      tm = r.quit_hm || r.stp_hm || '';
+    } else if (tc1 === '9') {
+      label = '取消';
+    }
+    const dot = tc1 === '2' ? '<span class="live-dot"></span>' : '';
+    return tm
+      ? `${dot}${escapeHtml(label)}<span class="status-time">${escapeHtml(tm)}</span>`
+      : `${dot}${escapeHtml(label)}`;
+  }
+  function escapeHtml(s) {
+    return normalizePua(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderSummary(list) {
+    if (state.rows.length === 0) {
+      summaryStats.innerHTML = '';
+      return;
+    }
+    const opCnt = list.filter(r => r.tc1 === '2').length;
+    const recCnt = list.filter(r => r.tc1 === '3').length;
+    const waitCnt = list.filter(r => r.tc1 === '1').length;
+    let html = `<span class="stat-total">共 ${list.length} 台</span>`;
+    if (opCnt > 0) html += `<span class="stat-chip op"><span class="live-dot"></span>手術中 ${opCnt}</span>`;
+    if (recCnt > 0) html += `<span class="stat-chip rec">恢復室 ${recCnt}</span>`;
+    if (waitCnt > 0) html += `<span class="stat-chip wait">等候 ${waitCnt}</span>`;
+    summaryStats.innerHTML = html;
+  }
+
+  function renderStatusFilterChips() {
+    if (state.rows.length === 0) {
+      filterSortBar.style.display = 'none';
+      return;
+    }
+    filterSortBar.style.display = 'flex';
+  }
+
+  const btnMoreSearch = $('btnMoreSearch');
+  const searchMoreDrawer = $('searchMoreDrawer');
+  if (btnMoreSearch && searchMoreDrawer) {
+    btnMoreSearch.addEventListener('click', () => {
+      const open = searchMoreDrawer.classList.toggle('open');
+      btnMoreSearch.classList.toggle('open', open);
+    });
+  }
+  if (btnToggleFilter && filterDrawer) {
+    btnToggleFilter.addEventListener('click', () => {
+      const open = filterDrawer.classList.toggle('open');
+      btnToggleFilter.classList.toggle('open', open);
+    });
+  }
+  function updateFilterActiveDot() {
+    if (!filterActiveDot) return;
+    const isCustom = state.statusFilter !== 'all' || !!state.kwFilter || state.sortBy !== 'time_dr' || !state.hideDone || !state.hideCancel;
+    filterActiveDot.classList.toggle('show', isCustom);
+  }
+
+  function renderResults() {
+    const baseList = getBaseFilteredRows();
+    renderStatusFilterChips(baseList);
+    const list = getVisibleRows();
+    renderSummary(list);
+    if (orCountLabel) orCountLabel.textContent = `共 ${list.length} 台`;
+    updateFilterActiveDot();
+
+    if (list.length === 0) {
+      resultArea.innerHTML = `<div class="empty-state">${state.rows.length > 0 ? '無符合篩選條件的手術資料' : '查無手術資料'}</div>`;
+      return;
+    }
+    if (state.viewMode === 'card') renderCards(list);
+    else renderTable(list);
+  }
+
+  function shiftLabel(rank) {
+    if (rank === 1) return '上午';
+    if (rank === 2) return '下午';
+    if (rank === 3) return '夜間';
+    return '未排時段';
+  }
+
+  function closeOrDetailModal() {
+    openDetailOrdNo = null;
+    orDetailOverlay.classList.remove('open');
+  }
+  orDetailOverlay.addEventListener('click', e => {
+    if (e.target === orDetailOverlay) closeOrDetailModal();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && orDetailOverlay.classList.contains('open')) closeOrDetailModal();
+  });
+
+  function openOrDetailModal(r, preserveScroll = false) {
+    openDetailOrdNo = r.ord_no || null;
+    const prevTl = preserveScroll ? orDetailModal.querySelector('.dm-timeline') : null;
+    const prevTlScroll = prevTl ? prevTl.scrollLeft : null;
+    const shName = shiftLabel(rowShiftRank(r));
+    const allSteps = [
+      ['等候', r.wait_hm],
+      ['進房', r.stt_hm],
+      ['麻醉', r.atn_hm],
+      ['備刀', r.atd_hm],
+      ['Time-out', r.tmo_hm],
+      ['劃刀', r.rip_hm],
+      ['催醒', r.sew_hm],
+      ['出房', r.stp_hm],
+      ['離室', r.quit_hm]
+    ];
+    let lastDoneIdx = -1;
+    allSteps.forEach(([, t], idx) => { if (t) lastDoneIdx = idx; });
+    const hasAnyStep = lastDoneIdx >= 0;
+    const formatStaffHtml = raw => String(raw || '').split('、').map(part => {
+      const m = part.trim().match(/^(.+?)\s+(\d+)$/);
+      if (m) return `<span class="code">${escapeHtml(m[2])}</span><span>${escapeHtml(m[1])}</span>`;
+      return `<span>${escapeHtml(part.trim())}</span>`;
+    }).join('<span>、</span>');
+
+    const tm = r.team || {};
+    const teamRoles = [
+      ['麻醫', tm.aneDr || ''],
+      ['刀助', tm.tech || ''],
+      ['刷手', tm.scrubNurse || ''],
+      ['流動', tm.circNurse || '']
+    ];
+
+    orDetailModal.innerHTML = `
+      <div class="dm-head">
+        <div>
+          <div class="dm-title-row">
+            <span class="patient-name ${genderClass(r.sex)} copyable" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size:18px;">${escapeHtml(r.nam)}</span>
+            ${r.sex ? `<span class="meta-pill" style="background:var(--surface-2);color:var(--text-2);">${escapeHtml(r.sex)}</span>` : ''}
+            <span class="meta-mono copyable" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
+          </div>
+        </div>
+        <button class="dm-close" id="dmCloseBtn" type="button" aria-label="關閉">×</button>
+      </div>
+
+      <div class="dm-pills">
+        <span class="badge b-room copyable" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
+        <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
+        <span class="meta-pill" style="background:var(--surface-2);color:var(--text-2);">${escapeHtml(r.opr_dat || '')} ${shName}${r.api_hm ? ' ' + escapeHtml(r.api_hm) : ''}</span>
+        ${r.emp_nam ? `<span class="meta-pill dr copyable" data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀">${escapeHtml(r.emp_nam)}</span>` : ''}
+        ${r.ward ? `<span class="meta-pill ward copyable" data-copy="${escapeHtml(r.ward)}" data-label="床號">${escapeHtml(r.ward)}</span>` : ''}
+        ${r.pri_typ ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+      </div>
+
+      <div class="dm-section">
+        <div class="dm-label">手術術式</div>
+        <div class="dm-val copyable" data-copy="${escapeHtml(r.obj)}" data-label="術式">${escapeHtml(r.obj || '—')}</div>
+        ${r.sub ? `<div class="dm-label" style="margin-top:4px;">術前診斷</div><div class="dm-val muted copyable" data-copy="${escapeHtml(r.sub)}" data-label="診斷">${escapeHtml(r.sub)}</div>` : ''}
+        ${r.cmt ? `<div class="dm-label" style="margin-top:4px;">備註</div><div class="dm-val muted copyable" data-copy="${escapeHtml(r.cmt)}" data-label="備註">${escapeHtml(r.cmt)}</div>` : ''}
+      </div>
+
+      ${hasAnyStep ? `
+      <div class="dm-section">
+        <div class="dm-label">手術時間軸</div>
+        <div class="dm-timeline">
+          ${allSteps.map(([lbl, tm], idx) => {
+            const cls = idx < lastDoneIdx ? (tm ? 'done' : '') : (idx === lastDoneIdx ? 'current' : '');
+            return `<div class="dm-node ${cls}">
+              <span class="dm-dot"></span>
+              <span class="dm-node-lbl">${lbl}</span>
+              <span class="dm-node-tm">${tm ? escapeHtml(tm) : ''}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
+
+      <div class="dm-section">
+        <div class="dm-label">手術團隊</div>
+        <div class="dm-team-grid">
+          ${teamRoles.map(([role, name]) => name
+            ? `<div class="dm-team-pill copyable" data-copy="${escapeHtml(name)}" data-label="${role}"><span class="role">${role}</span><span class="val">${formatStaffHtml(name)}</span></div>`
+            : `<div class="dm-team-pill"><span class="role">${role}</span><span class="val empty">-</span></div>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="dm-meta">單號 ${escapeHtml(r.ord_no || '-')} · 同意書 ${escapeHtml(r.consent || '-')} · 開單 ${escapeHtml(r.ord_dat || '-')}</div>
+
+      <div class="dm-actions">
+        ${r.chart ? `<button class="dm-btn primary" id="dmOpenTlBtn" type="button">📋 查看就醫紀錄</button>` : ''}
+        <button class="dm-btn" id="dmCopyBtn" type="button">複製整筆</button>
+        <button class="dm-btn" id="dmCloseBtn2" type="button">關閉</button>
+      </div>
+    `;
+
+    orDetailModal.querySelectorAll('[data-copy]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        copyText(el.dataset.copy, el.dataset.label);
+      });
+    });
+    const c1 = $('dmCloseBtn'), c2 = $('dmCloseBtn2');
+    if (c1) c1.addEventListener('click', closeOrDetailModal);
+    if (c2) c2.addEventListener('click', closeOrDetailModal);
+    const tlBtn = $('dmOpenTlBtn');
+    if (tlBtn) tlBtn.addEventListener('click', () => {
+      closeOrDetailModal();
+      openTimelineForChart(r.chart);
+    });
+    const cpBtn = $('dmCopyBtn');
+    if (cpBtn) cpBtn.addEventListener('click', () => {
+      const lines = [
+        `${r.opr_dat} ${shName} ${r.opr_room}${r.opr_seq ? ' #' + r.opr_seq : ''} ${r.time || r.api_hm || ''}`.trim(),
+        `${r.chart} ${r.nam} (${r.sex}) ${r.ward || ''} ${r.emp_nam} [${r.status}]`,
+        `術式: ${r.obj || ''}`,
+        `診斷: ${r.sub || ''}`
+      ];
+      if (r.cmt) lines.push(`備註: ${r.cmt}`);
+      copyText(lines.join('\n'), '整筆');
+    });
+
+    orDetailOverlay.classList.add('open');
+    requestAnimationFrame(() => {
+      const tl = orDetailModal.querySelector('.dm-timeline');
+      if (!tl) return;
+      if (preserveScroll && prevTlScroll !== null) {
+        tl.scrollLeft = prevTlScroll;
+      } else {
+        const cur = tl.querySelector('.dm-node.current');
+        if (cur) tl.scrollLeft = Math.max(0, cur.offsetLeft - (tl.clientWidth - cur.offsetWidth) / 2);
+      }
+    });
+  }
+
+  function renderCards(list) {
+    const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
+    const showShiftDividers = state.sortBy === 'time_dr' || state.sortBy === 'time';
+    let lastGroupKey = '';
+    const chunks = [];
+
+    list.forEach((r, i) => {
+      if (showShiftDividers) {
+        const shRank = rowShiftRank(r);
+        const gKey = `${multiDay ? (r.opr_dat || '') + '|' : ''}${shRank}`;
+        if (gKey !== lastGroupKey) {
+          lastGroupKey = gKey;
+          const datePrefix = multiDay && r.opr_dat ? `${escapeHtml(r.opr_dat.slice(5))} ` : '';
+          chunks.push(`<div class="shift-divider">${datePrefix}${shiftLabel(shRank)}</div>`);
+        }
+      }
+      const timeTxt = (multiDay ? ((r.opr_dat || '').slice(5) + ' ') : '') + (r.time || r.api_hm || '');
+      const showPri = r.pri_code === '0';
+      chunks.push(`
+      <div class="or-row ${cardToneClass(r.status, r)}" data-card-idx="${i}">
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="badge b-room copyable" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
+            <span class="badge b-status ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
+            <span class="meta-pill dr ${r.emp_nam ? 'copyable' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
+            ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+          </div>
+          ${timeTxt.trim() ? `<span class="card-time">${escapeHtml(timeTxt.trim())}</span>` : ''}
+        </div>
+
+        <div class="patient-line">
+          <span class="patient-name ${genderClass(r.sex)} copyable" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam)}</span>
+          <span class="meta-mono copyable" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
+          <span class="pt-sep" aria-hidden="true"></span>
+          <span class="ward-muted ${r.ward ? 'copyable' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+        </div>
+
+        <div class="card-proc-line" title="${escapeHtml(r.obj || '')}">${escapeHtml(r.obj || '—')}</div>
+        ${r.sub ? `<div class="card-dx-line" title="${escapeHtml(r.sub)}">${escapeHtml(r.sub)}</div>` : ''}
+      </div>
+      `);
+    });
+
+    resultArea.innerHTML = `<div class="or-list">${chunks.join('')}</div>`;
+
+    resultArea.querySelectorAll('[data-copy]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        copyText(el.dataset.copy, el.dataset.label);
+      });
+    });
+    resultArea.querySelectorAll('.or-row[data-card-idx]').forEach(row => {
+      row.addEventListener('click', () => {
+        const r = list[Number(row.dataset.cardIdx)];
+        if (r) openOrDetailModal(r);
+      });
+    });
+  }
+
+  function getVisibleCols() {
+    const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
+    const all = [
+      ...(multiDay ? [{ key: 'opr_dat', label: '日期', cls: 'td-mono' }] : []),
+      { key: 'opr_room', label: '刀房', cls: 'col-nowrap' },
+      { key: 'status', label: '狀態', cls: 'col-nowrap' },
+      { key: 'time', label: '時間', cls: 'td-mono' },
+      { key: 'ward', label: '病房', cls: 'td-mono' },
+      { key: 'nam', label: '姓名', cls: 'td-name' },
+      { key: 'chart', label: '病歷號', cls: 'td-mono' },
+      { key: 'emp_nam', label: '主刀', cls: 'col-nowrap' },
+      { key: 'obj', label: '術式', cls: 'td-proc' },
+      { key: 'sub', label: '診斷', cls: 'td-dx' },
+      { key: 'pri_typ', label: '類別', cls: 'col-nowrap', detailOnly: true },
+      { key: 'cmt', label: '備註', cls: 'td-dx', detailOnly: true },
+      { key: 'consent', label: '同意書', cls: 'col-nowrap', detailOnly: true },
+      { key: 'ord_no', label: '單號', cls: 'td-mono', detailOnly: true }
+    ];
+    return state.detailMode ? all : all.filter(c => !c.detailOnly);
+  }
+
+  function renderTable(list) {
+    const cols = getVisibleCols();
+    const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
+    const showShiftDividers = state.sortBy === 'time_dr' || state.sortBy === 'time';
+    const copyKeys = new Set(['opr_room', 'ward', 'nam', 'chart', 'emp_nam']);
+    let lastGroupKey = '';
+    const trChunks = [];
+
+    list.forEach((r, idx) => {
+      if (showShiftDividers) {
+        const shRank = rowShiftRank(r);
+        const gKey = `${multiDay ? (r.opr_dat || '') + '|' : ''}${shRank}`;
+        if (gKey !== lastGroupKey) {
+          lastGroupKey = gKey;
+          const datePrefix = multiDay && r.opr_dat ? `${escapeHtml(r.opr_dat.slice(5))} ` : '';
+          trChunks.push(`<tr class="shift-sep-row"><td colspan="${cols.length}">${datePrefix}${shiftLabel(shRank)}</td></tr>`);
+        }
+      }
+      trChunks.push(`<tr class="${cardToneClass(r.status)}" data-row-idx="${idx}" style="cursor:pointer;">
+        ${cols.map(c => {
+          const val = r[c.key] || '';
+          let inner = escapeHtml(val);
+          let tdCls = c.cls;
+          if (c.key === 'status') inner = `<span class="badge ${statusClass(val, r)}">${formatStatusBadge(r)}</span>`;
+          else if (c.key === 'pri_typ') inner = `<span class="badge ${priClass(val)}">${inner}</span>`;
+          else if (c.key === 'opr_room') inner = `<span class="badge b-room">${escapeHtml(formatRoomLabel(r))}</span>`;
+          else if (c.key === 'ward' && val) inner = `<span class="meta-pill ward">${inner}</span>`;
+          else if (c.key === 'emp_nam' && val) inner = `<span class="meta-pill dr">${inner}</span>`;
+          else if (c.key === 'nam') tdCls += ' ' + genderClass(r.sex);
+          else if (c.key === 'time' && !val && r.api_hm) inner = escapeHtml(r.api_hm);
+          const copyAttr = copyKeys.has(c.key) && val ? ` data-copy="${escapeHtml(val)}" data-label="${c.label}"` : '';
+          return `<td class="${tdCls}"${copyAttr}>${inner}</td>`;
+        }).join('')}
+      </tr>`);
+    });
+
+    resultArea.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+      <tbody>${trChunks.join('')}</tbody>
+    </table></div>`;
+
+    resultArea.querySelectorAll('td[data-copy]').forEach(td => {
+      td.addEventListener('click', e => {
+        e.stopPropagation();
+        copyText(td.dataset.copy, td.dataset.label);
+      });
+    });
+    resultArea.querySelectorAll('tr[data-row-idx]').forEach(tr => {
+      tr.addEventListener('click', () => {
+        const r = list[Number(tr.dataset.rowIdx)];
+        if (r) openOrDetailModal(r);
+      });
+    });
+  }
+
+  // Export CSV
+  $('btnExport').addEventListener('click', () => {
+    const list = getVisibleRows();
+    if (list.length === 0) { showToast('無資料可匯出'); return; }
+    const cols = getVisibleCols();
+    const esc = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+    const csv = [cols.map(c => esc(c.label)).join(',')]
+      .concat(list.map(r => cols.map(c => esc(r[c.key])).join(',')))
+      .join('\r\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `OR_${dateStart.value.replace(/-/g, '')}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`已匯出 ${list.length} 筆`);
+  });
+
+  // ── Sidebar Navigation & Timeline (MO + OS21 就醫紀錄) ──
+  const appSidebar = $('appSidebar');
+  const sidebarBackdrop = $('sidebarBackdrop');
+  const brandMark = $('brandMark');
+  const brandTitle = $('brandTitle');
+  const tlChartInput = $('tlChartInput');
+  const tlChartClear = $('tlChartClear');
+  const tlPatientBar = $('tlPatientBar');
+  const tlContent = $('tlContent');
+
+  const tlState = {
+    chart: '',
+    patient: null,
+    items: [],
+    filter: 'ALL',
+    selectedId: '',
+    listOpen: true,
+    activeTab: '',
+    timelineCache: {},
+    detailCache: {}
+  };
+  function saveTlCache() {}
+
+  function closeSidebar() {
+    appSidebar.classList.remove('open');
+    sidebarBackdrop.classList.remove('open');
+  }
+  $('btnMenuToggle').addEventListener('click', () => {
+    appSidebar.classList.toggle('open');
+    sidebarBackdrop.classList.toggle('open');
+  });
+  sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  function switchView(nav) {
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
+    $('viewOr').classList.toggle('active', nav === 'or');
+    $('viewTimeline').classList.toggle('active', nav === 'timeline');
+    $('viewCodes').classList.toggle('active', nav === 'codes');
+    document.querySelectorAll('.or-only').forEach(el => { el.style.display = (nav === 'or') ? '' : 'none'; });
+    if (nav === 'timeline') {
+      brandMark.textContent = 'HIS';
+      brandTitle.textContent = '就醫紀錄';
+      if (!tlState.chart) setTimeout(() => tlChartInput.focus(), 60);
+    } else if (nav === 'codes') {
+      brandMark.textContent = 'HIS';
+      brandTitle.textContent = '院內代碼查詢';
+      setTimeout(() => $('codeInput').focus(), 60);
+    } else {
+      brandMark.textContent = 'OR';
+      brandTitle.textContent = '手術清單';
+    }
+    localStorage.setItem('his_active_nav', nav);
+    closeSidebar();
+  }
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.nav));
+  });
+
+  function openTimelineForChart(chart) {
+    switchView('timeline');
+    tlChartInput.value = chart;
+    syncTlClear();
+    runTimelineQuery(false);
+  }
+
+  function syncTlClear() {
+    tlChartClear.classList.toggle('show', Boolean(tlChartInput.value.trim()));
+  }
+  tlChartInput.addEventListener('input', syncTlClear);
+  tlChartClear.addEventListener('click', () => {
+    tlChartInput.value = '';
+    syncTlClear();
+    tlChartInput.focus();
+  });
+  tlChartInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') runTimelineQuery(false);
+  });
+  $('btnTlQuery').addEventListener('click', () => runTimelineQuery(true));
+
+  async function runTimelineQuery(force = false) {
+    const ch = tlChartInput.value.trim();
+    if (!ch) { showToast('請輸入病歷號'); tlChartInput.focus(); return; }
+
+    // Use cached timeline immediately if available and not forced
+    if (!force && tlState.timelineCache[ch]) {
+      const cached = tlState.timelineCache[ch];
+      const sameChart = (tlState.chart === ch);
+      tlState.chart = ch;
+      tlState.patient = cached.patient || { chartNumber: ch };
+      tlState.items = cached.items || [];
+      if (!sameChart) {
+        tlState.filter = 'ALL';
+        tlState.selectedId = '';
+        tlState.listOpen = true;
+        tlState.activeTab = '';
+      }
+      saveTlCache();
+      renderTimelinePatientBar();
+      renderTimelineLayout();
+      return;
+    }
+
+    tlState.chart = ch;
+    tlState.filter = 'ALL';
+    if (force) {
+      // Clear cached details for this chart on explicit refresh
+      Object.keys(tlState.detailCache).forEach(k => {
+        if (k.startsWith(ch + ':')) delete tlState.detailCache[k];
+      });
+    }
+    tlState.selectedId = '';
+    tlState.listOpen = true;
+    tlState.activeTab = '';
+    tlPatientBar.style.display = 'none';
+    tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢就醫紀錄中…</div>`;
+    try {
+      const data = await apiFetch(`/api/timeline?chart=${encodeURIComponent(ch)}&limit=30`);
+      tlState.patient = data.patient || { chartNumber: ch };
+      tlState.items = data.items || [];
+      tlState.timelineCache[ch] = { patient: tlState.patient, items: tlState.items };
+      saveTlCache();
+      renderTimelinePatientBar();
+      renderTimelineLayout();
+    } catch (err) {
+      tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderTimelinePatientBar() {
+    const p = tlState.patient || {};
+    const sexLabel = p.gender === 'Male' ? '男' : (p.gender === 'Female' ? '女' : '');
+    const totalCnt = tlState.items.length;
+    const ipdCnt = tlState.items.filter(x => x.type === 'IPD').length;
+    const erCnt = tlState.items.filter(x => x.type === 'ER').length;
+    const opdCnt = tlState.items.filter(x => x.type === 'OPD').length;
+
+    const filterBtns = [
+      `<button class="tl-count-btn ${tlState.filter === 'ALL' ? 'active' : ''}" data-tl-filter="ALL" type="button">全部 ${totalCnt}</button>`,
+      ipdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'IPD' ? 'active' : ''}" data-tl-filter="IPD" type="button">住院 ${ipdCnt}</button>` : '',
+      erCnt > 0  ? `<button class="tl-count-btn er ${tlState.filter === 'ER' ? 'active' : ''}" data-tl-filter="ER" type="button">急診 ${erCnt}</button>` : '',
+      opdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'OPD' ? 'active' : ''}" data-tl-filter="OPD" type="button">門診 ${opdCnt}</button>` : ''
+    ].filter(Boolean).join('');
+
+    tlPatientBar.style.display = 'flex';
+    tlPatientBar.innerHTML = `
+      <span class="tl-patient-name copyable" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
+      ${(sexLabel || p.age) ? `<span class="tl-patient-meta">${escapeHtml(sexLabel)}${p.age ? ' · ' + p.age + '歲' : ''}</span>` : ''}
+      <div class="tl-count-filters">${filterBtns}</div>`;
+
+    tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
+      el.addEventListener('click', () => copyText(el.dataset.copy, el.dataset.label));
+    });
+    tlPatientBar.querySelectorAll('[data-tl-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.tlFilter;
+        tlState.filter = (tlState.filter === next && next !== 'ALL') ? 'ALL' : next;
+        tlState.listOpen = true;
+        saveTlCache();
+        renderTimelinePatientBar();
+        renderTimelineLayout();
+      });
+    });
+  }
+
+  function getFilteredTimelineItems() {
+    if (tlState.filter === 'ALL') return tlState.items;
+    return tlState.items.filter(x => x.type === tlState.filter);
+  }
+
+  function renderTimelineLayout() {
+    const list = getFilteredTimelineItems();
+    if (list.length === 0) {
+      tlContent.innerHTML = `<div class="empty-state" style="margin-top:12px;">查無符合條件的就醫紀錄</div>`;
+      return;
+    }
+
+    // If list is open (before selecting, or user clicked 切換紀錄), show the clean chronological picker
+    if (tlState.listOpen) {
+      const listHtml = list.map(it => {
+        const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
+        const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
+        const dateDisp = it.type === 'IPD'
+          ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : ((it.endDate || '').slice(5) || '')}`
+          : (it.date || '');
+        return `
+          <button class="tl-item ${it.id === tlState.selectedId ? 'active' : ''}" data-tl-id="${escapeHtml(it.id)}" type="button">
+            <div class="tl-item-main">
+              <div class="tl-item-row1">
+                <span class="tl-date">${escapeHtml(dateDisp)}</span>
+                <span class="tl-badge ${typeCls}">${typeText}</span>
+                ${it.isCurrent ? `<span class="tl-badge live">住院中</span>` : ''}
+                <span class="tl-item-meta">
+                  ${it.dept ? `<span>${escapeHtml(it.dept)}</span>` : ''}
+                  ${it.doctor ? `<span>${escapeHtml(it.doctor)}</span>` : ''}
+                  ${it.bed ? `<span style="font-family:var(--mono);">${escapeHtml(it.bed)}</span>` : ''}
+                </span>
+              </div>
+              ${it.diagnosis ? `<div class="tl-item-dx">${escapeHtml(it.diagnosis)}</div>` : ''}
+            </div>
+            <span style="color:var(--text-muted);font-size:13px;">›</span>
+          </button>`;
+      }).join('');
+
+      tlContent.innerHTML = `
+        <div class="tl-picker-wrap">
+          <div class="tl-list" id="tlListEl">${listHtml}</div>
+        </div>
+        ${tlState.selectedId && list.some(x => x.id === tlState.selectedId) ? `<div class="tl-detail-shell" id="tlDetailEl"></div>` : ''}`;
+
+      $('tlListEl').querySelectorAll('.tl-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tlState.selectedId = btn.dataset.tlId;
+          tlState.activeTab = '';
+          tlState.listOpen = false;
+          saveTlCache();
+          renderTimelineLayout();
+        });
+      });
+
+      if (tlState.selectedId && list.some(x => x.id === tlState.selectedId)) {
+        loadTimelineDetail(tlState.selectedId);
+      }
+      return;
+    }
+
+    // Collapsed mode: show ONLY the selected visit header + tabbed clinical content
+    if (!tlState.selectedId || !list.some(x => x.id === tlState.selectedId)) {
+      tlState.selectedId = list[0].id;
+    }
+    tlContent.innerHTML = `<div class="tl-detail-shell" id="tlDetailEl"><div class="empty-state">載入詳細紀錄中…</div></div>`;
+    loadTimelineDetail(tlState.selectedId);
+  }
+
+  async function loadTimelineDetail(id) {
+    const it = tlState.items.find(x => x.id === id);
+    const box = $('tlDetailEl');
+    if (!it || !box) return;
+    const cacheKey = `${tlState.chart}:${id}`;
+
+    if (tlState.detailCache[cacheKey]) {
+      renderTimelineDetail(it, tlState.detailCache[cacheKey]);
+      return;
+    }
+
+    box.innerHTML = `<div class="empty-state" style="border:none;">載入 ${escapeHtml(it.date)} 詳細臨床資料中…</div>`;
+    try {
+      const idNo = (tlState.patient && tlState.patient.idNo) || '';
+      const qs = new URLSearchParams({
+        chart: tlState.chart,
+        type: it.type,
+        vsn: String(it.vsn || 0),
+        order_no: String(it.orderNo || 0),
+        id_no: idNo,
+        start: it.date || '',
+        end: it.endDate || ''
+      });
+      const detail = await apiFetch('/api/timeline/detail?' + qs.toString());
+      tlState.detailCache[cacheKey] = detail;
+      saveTlCache();
+      if (tlState.selectedId === id) renderTimelineDetail(it, detail);
+    } catch (err) {
+      if (tlState.selectedId === id) {
+        box.innerHTML = `<div class="empty-state" style="border:none;">載入失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
+
+  function renderLabsContent(labs) {
+    if (!labs || labs.length === 0) return `<div class="empty-state">無檢驗資料</div>`;
+    const byDate = {};
+    labs.forEach(l => {
+      const d = l.date || '檢驗';
+      if (!byDate[d]) byDate[d] = [];
+      byDate[d].push(l);
+    });
+    const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
+    return dates.map(d => `
+      <div class="tl-lab-group">
+        <div class="tl-lab-date">${escapeHtml(d)}</div>
+        <div class="tl-lab-chips">
+          ${byDate[d].map(l => {
+            const cls = l.abnormalDir === 'H' ? 'abn-h' : (l.abnormalDir === 'L' ? 'abn-l' : '');
+            const arrow = l.abnormalDir === 'H' ? '↑' : (l.abnormalDir === 'L' ? '↓' : '');
+            return `<span class="tl-lab-chip ${cls}" title="${escapeHtml(l.referenceRange ? '參考值: ' + l.referenceRange : '')}">
+              <span class="tl-lab-name">${escapeHtml(l.name)}</span>
+              <span class="tl-lab-val">${escapeHtml(l.value || '待出')}${arrow}</span>
+              ${l.unit ? `<span class="tl-lab-unit">${escapeHtml(l.unit)}</span>` : ''}
+            </span>`;
+          }).join('')}
+        </div>
+      </div>`).join('');
+  }
+
+  function renderExamsContent(exams) {
+    if (!exams || exams.length === 0) return `<div class="empty-state">無影像或檢查報告</div>`;
+    return exams.map(ex => `
+      <div class="tl-exam-item">
+        <div class="tl-exam-head">
+          <span>${escapeHtml(ex.name)}</span>
+          <span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <span style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${escapeHtml(ex.date || '')}</span>
+            <span class="tl-badge ${ex.status === 'resulted' ? 'ipd' : 'er'}">${ex.status === 'resulted' ? '已出報告' : '待報告'}</span>
+          </span>
+        </div>
+        ${ex.finding ? `<div class="tl-exam-body">${escapeHtml(ex.finding)}</div>` : ''}
+      </div>`).join('');
+  }
+
+  function renderMedsContent(meds) {
+    if (!meds || meds.length === 0) return `<div class="empty-state">無用藥紀錄</div>`;
+    return `<div class="tl-row-list">
+      ${meds.map(m => `
+        <div class="tl-row">
+          <span class="tl-row-name">${escapeHtml(m.name)}</span>
+          <span class="tl-row-sig">${escapeHtml([m.dose, m.frequency, m.route].filter(Boolean).join(' · '))}${m.note ? ' — ' + escapeHtml(m.note) : ''}</span>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  function renderProcsContent(procs) {
+    if (!procs || procs.length === 0) return `<div class="empty-state">無其他處置</div>`;
+    return `<div class="tl-row-list">
+      ${procs.map(p => `
+        <div class="tl-row">
+          <span class="tl-row-name">${escapeHtml(p.name)}</span>
+          ${p.note ? `<span class="tl-row-sig">${escapeHtml(p.note)}</span>` : ''}
+        </div>`).join('')}
+    </div>`;
+  }
+
+  function renderTimelineDetail(it, d) {
+    const box = $('tlDetailEl');
+    if (!box) return;
+    const list = getFilteredTimelineItems();
+    const curIdx = list.findIndex(x => x.id === it.id);
+    const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
+    const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
+    const dateRange = it.type === 'IPD'
+      ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (it.endDate || '')}`
+      : (it.date || '');
+
+    // Build tabs dynamically (ENT-list style: SO in its own tab, only show tabs with data)
+    const tabs = [];
+    if (it.type === 'IPD') {
+      const probs = (d.problems && d.problems.length > 0) ? d.problems : (it.problems || []);
+      const surgs = d.surgeries || [];
+      if (probs.length > 0 || surgs.length > 0) {
+        let sumHtml = '';
+        if (probs.length > 0) {
+          sumHtml += `<div class="tl-sec"><div class="tl-sec-title">問題清單</div><ol class="tl-list-ul">${probs.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol></div>`;
+        }
+        if (surgs.length > 0) {
+          sumHtml += `<div class="tl-sec"><div class="tl-sec-title">手術紀錄 (OR)</div><div class="tl-row-list">${surgs.map(s => `
+            <div class="tl-row">
+              <div><span class="badge b-room" style="margin-right:6px;">${escapeHtml(s.room || 'OR')}</span><span class="tl-row-name">${escapeHtml(s.opProcedure || '—')}</span></div>
+              <span class="tl-row-sig">${escapeHtml([s.opDate, s.time, s.surgeon, s.status].filter(Boolean).join(' · '))}</span>
+            </div>`).join('')}</div></div>`;
+        }
+        tabs.push({ key: 'summary', label: '問題與手術', count: probs.length + surgs.length, html: sumHtml });
+      }
+    } else {
+      if (d.subjective || d.objective) {
+        let soHtml = '';
+        if (d.subjective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Subjective (S)</div><div class="tl-soap-text">${escapeHtml(d.subjective)}</div></div>`;
+        if (d.subjective && d.objective) soHtml += `<div class="tl-soap-divider"></div>`;
+        if (d.objective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Objective (O)</div><div class="tl-soap-text">${escapeHtml(d.objective)}</div></div>`;
+        tabs.push({ key: 'so', label: 'S / O', count: 0, html: soHtml });
+      }
+    }
+
+    if (d.labs && d.labs.length > 0) {
+      tabs.push({ key: 'labs', label: '檢驗', count: d.labs.length, html: renderLabsContent(d.labs) });
+    }
+    if (d.exams && d.exams.length > 0) {
+      tabs.push({ key: 'exams', label: '檢查', count: d.exams.length, html: renderExamsContent(d.exams) });
+    }
+    if (d.medications && d.medications.length > 0) {
+      tabs.push({ key: 'meds', label: '用藥', count: d.medications.length, html: renderMedsContent(d.medications) });
+    }
+    if (d.procedures && d.procedures.length > 0) {
+      tabs.push({ key: 'procs', label: '處置', count: d.procedures.length, html: renderProcsContent(d.procedures) });
+    }
+
+    if (tabs.length === 0) {
+      tabs.push({ key: 'empty', label: '紀錄', count: 0, html: `<div class="empty-state">此筆就醫無可顯示的實質臨床資料</div>` });
+    }
+    if (!tlState.activeTab || !tabs.some(t => t.key === tlState.activeTab)) {
+      tlState.activeTab = tabs[0].key;
+    }
+    const activeTabObj = tabs.find(t => t.key === tlState.activeTab) || tabs[0];
+
+    box.innerHTML = `
+      <div class="tl-detail-head">
+        <div class="tl-head-left">
+          <span class="tl-badge ${typeCls}">${typeText}</span>
+          <span style="font-family:var(--mono);font-size:13.5px;font-weight:800;">${escapeHtml(dateRange)}</span>
+          ${it.dept ? `<span class="meta-pill dr">${escapeHtml(it.dept)}</span>` : ''}
+          ${it.doctor ? `<span style="font-size:13px;font-weight:700;color:var(--text-2);">${escapeHtml(it.doctor)}</span>` : ''}
+          ${it.bed ? `<span class="meta-pill ward">${escapeHtml(it.bed)}</span>` : ''}
+        </div>
+        <div class="tl-head-actions">
+          <button class="tl-nav-btn" id="btnTlPrev" type="button" title="較新的一筆" ${curIdx <= 0 ? 'disabled' : ''}>‹</button>
+          <button class="tl-nav-btn" id="btnTlNext" type="button" title="較舊的一筆" ${curIdx < 0 || curIdx >= list.length - 1 ? 'disabled' : ''}>›</button>
+          <button class="tl-nav-btn" id="btnTlToggleList" type="button">${tlState.listOpen ? '▴ 收起清單' : `▾ 切換紀錄 (${list.length})`}</button>
+        </div>
+      </div>
+      <div class="tl-tab-bar">
+        ${tabs.map(t => `
+          <button class="tl-tab-btn ${t.key === activeTabObj.key ? 'active' : ''}" data-tl-tab="${t.key}" type="button">
+            <span>${t.label}</span>
+            ${t.count > 0 ? `<span class="tl-tab-cnt">${t.count}</span>` : ''}
+          </button>`).join('')}
+      </div>
+      <div class="tl-tab-body">${activeTabObj.html}</div>`;
+
+    box.querySelectorAll('[data-tl-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tlState.activeTab = btn.dataset.tlTab;
+        saveTlCache();
+        renderTimelineDetail(it, d);
+      });
+    });
+    const btnToggle = $('btnTlToggleList');
+    if (btnToggle) {
+      btnToggle.addEventListener('click', () => {
+        tlState.listOpen = !tlState.listOpen;
+        saveTlCache();
+        renderTimelineLayout();
+      });
+    }
+    const btnPrev = $('btnTlPrev');
+    if (btnPrev && curIdx > 0) {
+      btnPrev.addEventListener('click', () => {
+        tlState.selectedId = list[curIdx - 1].id;
+        tlState.activeTab = '';
+        saveTlCache();
+        renderTimelineLayout();
+      });
+    }
+    const btnNext = $('btnTlNext');
+    if (btnNext && curIdx >= 0 && curIdx < list.length - 1) {
+      btnNext.addEventListener('click', () => {
+        tlState.selectedId = list[curIdx + 1].id;
+        tlState.activeTab = '';
+        saveTlCache();
+        renderTimelineLayout();
+      });
+    }
+  }
+
+  // Init & auto-query today's division schedule (using cache when available)
+  async function loadMeta() {
+    const savedNav = localStorage.getItem('his_active_nav');
+    if (tlState.chart && tlState.timelineCache[tlState.chart]) {
+      tlChartInput.value = tlState.chart;
+      syncTlClear();
+      const cached = tlState.timelineCache[tlState.chart];
+      tlState.patient = cached.patient || { chartNumber: tlState.chart };
+      tlState.items = cached.items || [];
+      renderTimelinePatientBar();
+      renderTimelineLayout();
+    }
+    if (savedNav === 'timeline') switchView('timeline');
+    else if (savedNav === 'codes') switchView('codes');
+    try {
+      state.meta = await apiFetch('/api/meta');
+      setMode(state.mode);
+      if (state.mode === 'divdr') runQuery(false);
+      else resultArea.innerHTML = `<div class="empty-state">請輸入條件後點擊查詢</div>`;
+    } catch (err) {
+      showToast('⚠ ' + err.message);
+      resultArea.innerHTML = `<div class="empty-state">無法連線至院內伺服器</div>`;
+    }
+  }
+  // ── 院內代碼快速查詢（cgsiupp + cgbai + stirgitm） ──
+  const codeInput = $('codeInput');
+  const codeClear = $('codeClear');
+  const codeMeta = $('codeMeta');
+  const codeContent = $('codeContent');
+  let codeFilter = 'all';
+  let codeTimer = null;
+  let codeReqSeq = 0;
+
+  function syncCodeClear() {
+    if (codeClear) codeClear.classList.toggle('show', codeInput.value.length > 0);
+  }
+  async function runCodeSearch(refresh) {
+    const q = codeInput.value.trim();
+    if (!q && codeFilter === 'all' && !refresh) {
+      codeMeta.textContent = '';
+      codeContent.innerHTML = '<div class="empty-state" style="border:none;">輸入院內代碼（如 54019、ENT-15）或中英文關鍵字即可即時查詢名稱、類別與自費金額</div>';
+      return;
+    }
+    const seq = ++codeReqSeq;
+    codeMeta.textContent = '查詢中…';
+    try {
+      const qs = new URLSearchParams({ q, filter: codeFilter, limit: '80' });
+      if (refresh) qs.set('refresh', '1');
+      const data = await apiFetch('/api/his/codes?' + qs.toString());
+      if (seq !== codeReqSeq) return;
+      const items = data.items || [];
+      codeMeta.textContent = `符合 ${data.matched} 筆（顯示前 ${items.length} 筆 · 全院共 ${data.total} 筆 · ${data.elapsedMs} ms）`;
+      if (!items.length) {
+        codeContent.innerHTML = '<div class="empty-state" style="border:none;">查無符合項目，請換個代碼或關鍵字試試</div>';
+        return;
+      }
+      const rowsHtml = items.map(it => {
+        const badge = it.selfPay
+          ? '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(217,138,60,.16);color:#b86b1e;">自費</span>'
+          : `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:rgba(100,116,139,.12);color:var(--text-muted);">${escHtml(it.category || it.tc || '')}</span>`;
+        const priceTxt = it.price ? `NT$ ${Number(it.price).toLocaleString()}` : '—';
+        return `<tr data-copy-code="${escHtml(it.code)}" style="cursor:pointer;" title="點擊複製代碼 ${escHtml(it.code)}">` +
+          `<td style="font-family:ui-monospace,Consolas,monospace;font-weight:700;white-space:nowrap;">${escHtml(it.code)}</td>` +
+          `<td>${escHtml(it.name)}</td>` +
+          `<td style="white-space:nowrap;">${badge}</td>` +
+          `<td style="white-space:nowrap;color:var(--text-muted);">${escHtml(it.unit || '')}</td>` +
+          `<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:${it.price ? '600' : '400'};">${priceTxt}</td>` +
+        `</tr>`;
+      }).join('');
+      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:64px;">單位</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+      codeContent.querySelectorAll('tr[data-copy-code]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const c = tr.dataset.copyCode;
+          if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => showToast('已複製代碼：' + c));
+        });
+      });
+    } catch (err) {
+      if (seq !== codeReqSeq) return;
+      codeMeta.textContent = '';
+      codeContent.innerHTML = `<div class="empty-state" style="border:none;color:var(--emg-fg);">查詢失敗：${escHtml(err.message)}</div>`;
+    }
+  }
+  codeInput.addEventListener('input', () => {
+    syncCodeClear();
+    clearTimeout(codeTimer);
+    codeTimer = setTimeout(() => runCodeSearch(false), 260);
+  });
+  codeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(codeTimer); runCodeSearch(false); } });
+  codeClear.addEventListener('click', () => { codeInput.value = ''; syncCodeClear(); runCodeSearch(false); codeInput.focus(); });
+  $('btnCodeQuery').addEventListener('click', () => { clearTimeout(codeTimer); runCodeSearch(false); });
+  $('codeFilters').querySelectorAll('[data-cflt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      codeFilter = btn.dataset.cflt;
+      $('codeFilters').querySelectorAll('[data-cflt]').forEach(b => b.classList.toggle('active', b === btn));
+      runCodeSearch(false);
+    });
+  });
+
+  loadMeta();
+})();
+</script>
+</body>
+</html>

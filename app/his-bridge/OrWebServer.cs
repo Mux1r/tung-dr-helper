@@ -25,6 +25,9 @@ namespace OrClientTool
         private readonly object _metaLock = new object();
         private string _cachedMetaJson;
         private DateTime _metaCachedAt = DateTime.MinValue;
+        private HashSet<string> _resignedDoctors;
+        private DateTime _resignedCachedAt = DateTime.MinValue;
+        private readonly Dictionary<string, string> _empNameCache = new Dictionary<string, string>();
         private readonly Dictionary<int, string> _divDocCache = new Dictionary<int, string>();
         private Dictionary<string, string> _doctorNameMap;
         private Dictionary<string, string> _divisionNameMap;
@@ -368,13 +371,15 @@ namespace OrClientTool
                 }
                 _divisionNameMap = divMap;
 
+                var resigned = GetResignedDoctorSet();
                 var docsRaw = MidasClient.GetAllOprDoctors(_orServer);
                 var docs = new List<object>();
                 var drMap = new Dictionary<string, string>();
                 foreach (var d in docsRaw)
                 {
-                    docs.Add(new { code = d[0], name = d[1] });
                     drMap[d[0]] = d[1];
+                    if (!resigned.Contains(d[0]))
+                        docs.Add(new { code = d[0], name = d[1] });
                 }
                 _doctorNameMap = drMap;
 
@@ -411,13 +416,15 @@ namespace OrClientTool
                 {
                     if (!_divDocCache.TryGetValue(divCode, out json))
                     {
+                        var resigned = GetResignedDoctorSet();
                         var docsRaw = MidasClient.GetDivDoctors(_orServer, divCode);
                         var docs = new List<object>();
                         if (_doctorNameMap == null) _doctorNameMap = new Dictionary<string, string>();
                         foreach (var d in docsRaw)
                         {
-                            docs.Add(new { code = d[0], name = d[1] });
                             _doctorNameMap[d[0]] = d[1];
+                            if (!resigned.Contains(d[0]))
+                                docs.Add(new { code = d[0], name = d[1] });
                         }
                         json = Json.Serialize(new { division = divCode, doctors = docs });
                         _divDocCache[divCode] = json;
@@ -1515,12 +1522,35 @@ namespace OrClientTool
                     }
                 }
 
+                // Enrich with orexec2 (anesthesia start + OR team) and orexec (shift / api_hm / opr_dr1..3)
+                var exec2ByOrdNo = GetOrExec2Info(tbl.Rows);
+                var shiftInfoByOrdNo = GetOrderShiftMap(tbl.Rows);
+
+                // Resolve all staff emp_nos to names in one cached batch lookup
+                var staffIdsToResolve = new HashSet<string>();
+                foreach (var kv in exec2ByOrdNo)
+                {
+                    foreach (var roleList in kv.Value.Roles.Values)
+                        foreach (var emp in roleList) staffIdsToResolve.Add(emp);
+                }
+                foreach (var kv in shiftInfoByOrdNo)
+                {
+                    for (int idx = 2; idx <= 4; idx++)
+                        if (kv.Value.Length > idx && !string.IsNullOrEmpty(kv.Value[idx]) && kv.Value[idx] != "0")
+                            staffIdsToResolve.Add(kv.Value[idx]);
+                }
+                var empNames = ResolveEmployeeNames(staffIdsToResolve);
+
                 var rows = new List<object>();
                 foreach (var r in tbl.Rows)
                 {
                     string ordNo = GetField(r, "ord_no");
                     Dictionary<string, string> reg = null;
                     if (!string.IsNullOrEmpty(ordNo)) regByOrdNo.TryGetValue(ordNo, out reg);
+                    string[] shiftInfo = null;
+                    if (!string.IsNullOrEmpty(ordNo)) shiftInfoByOrdNo.TryGetValue(ordNo, out shiftInfo);
+                    OrExec2Record exec2 = null;
+                    if (!string.IsNullOrEmpty(ordNo)) exec2ByOrdNo.TryGetValue(ordNo, out exec2);
                     Func<string, string> getTimeField = (k) =>
                     {
                         string v = GetField(r, k);
@@ -1531,10 +1561,20 @@ namespace OrClientTool
                     string rm = GetField(r, "room");
                     string bed = GetField(r, "bed");
                     string ward = string.IsNullOrEmpty(bed) ? rm : (rm + "-" + bed);
+                    string oprShift = GetField(r, "opr_shift");
+                    if (string.IsNullOrEmpty(oprShift) && reg != null) oprShift = GetField(reg, "opr_shift");
+                    if (string.IsNullOrEmpty(oprShift) && shiftInfo != null) oprShift = shiftInfo[0];
+                    string apiHm = getTimeField("api_hm");
+                    if (string.IsNullOrEmpty(apiHm) && shiftInfo != null && !string.IsNullOrEmpty(shiftInfo[1]))
+                        apiHm = FormatHm(shiftInfo[1]);
                     string waitHm = getTimeField("wait_hm");
                     string stt = getTimeField("stt_hm");
                     string atnHm = getTimeField("atn_hm");
+                    if (string.IsNullOrEmpty(atnHm) && exec2 != null && !string.IsNullOrEmpty(exec2.AneStartHm))
+                        atnHm = exec2.AneStartHm;
                     string atdHm = getTimeField("atd_hm");
+                    if (string.IsNullOrEmpty(atdHm) && exec2 != null && !string.IsNullOrEmpty(exec2.AneDoneHm))
+                        atdHm = exec2.AneDoneHm;
                     string mndHm = getTimeField("mnd_hm");
                     string tmoHm = getTimeField("tmo_hm");
                     string ripHm = getTimeField("rip_hm");
@@ -1544,12 +1584,59 @@ namespace OrClientTool
                     string timeRange = (!string.IsNullOrEmpty(stt) && !string.IsNullOrEmpty(stp)) ? (stt + "~" + stp) : (!string.IsNullOrEmpty(stt) ? (stt + "~") : "");
                     string sexRaw = GetField(r, "sex");
                     string sex = (sexRaw == "1") ? "男" : (sexRaw == "2" ? "女" : sexRaw);
+                    string oprDr = GetField(r, "opr_dr");
+                    if (string.IsNullOrEmpty(oprDr) && reg != null) oprDr = GetField(reg, "opr_dr");
+
+                    Func<string, bool, string> joinRole = (roleKey, withCode) =>
+                    {
+                        if (exec2 == null) return "";
+                        List<string> emps;
+                        if (!exec2.Roles.TryGetValue(roleKey, out emps) || emps.Count == 0) return "";
+                        var names = new List<string>();
+                        foreach (var eId in emps)
+                        {
+                            string nm;
+                            bool hasNm = empNames.TryGetValue(eId, out nm) && !string.IsNullOrEmpty(nm);
+                            string disp = hasNm ? (withCode ? (nm + " " + eId) : nm) : eId;
+                            if (!names.Contains(disp)) names.Add(disp);
+                        }
+                        return string.Join("、", names.ToArray());
+                    };
+                    var assistDrNames = new List<string>();
+                    if (shiftInfo != null)
+                    {
+                        for (int idx = 2; idx <= 4; idx++)
+                        {
+                            string eId = shiftInfo.Length > idx ? shiftInfo[idx] : "";
+                            if (string.IsNullOrEmpty(eId) || eId == "0") continue;
+                            string nm;
+                            bool hasNm = empNames.TryGetValue(eId, out nm) && !string.IsNullOrEmpty(nm);
+                            string disp = hasNm ? (nm + " " + eId) : eId;
+                            if (!assistDrNames.Contains(disp)) assistDrNames.Add(disp);
+                        }
+                    }
+                    string techStr = joinRole("T", true);
+                    if (string.IsNullOrEmpty(techStr)) techStr = joinRole("H", true);
+                    string assistDrStr = string.Join("、", assistDrNames.ToArray());
+                    var teamObj = new
+                    {
+                        aneDr       = joinRole("Q", true),
+                        aneNurse    = joinRole("R", false),
+                        circNurse   = joinRole("P", false),
+                        scrubNurse  = joinRole("F", false),
+                        tech        = techStr,
+                        assistantDr = assistDrStr,
+                        assistant   = !string.IsNullOrEmpty(techStr) ? techStr : assistDrStr,
+                        porNurse    = joinRole("r", false)
+                    };
 
                     rows.Add(new
                     {
                         opr_dat   = GetField(r, "opr_dat"),
                         opr_room  = GetField(r, "opr_room"),
+                        opr_shift = oprShift,
                         opr_seq   = GetField(r, "opr_seq"),
+                        api_hm    = apiHm,
                         time      = timeRange,
                         wait_hm   = waitHm,
                         stt_hm    = stt,
@@ -1565,7 +1652,9 @@ namespace OrClientTool
                         nam       = GetField(r, "nam"),
                         sex       = sex,
                         ward      = ward,
+                        opr_dr    = oprDr,
                         emp_nam   = GetField(r, "emp_nam"),
+                        team      = teamObj,
                         pri_typ   = FormatPriority(GetField(r, "pri_typ")),
                         pri_code  = GetField(r, "pri_typ"),
                         status    = FormatStatus(GetField(r, "tc1")),
@@ -1739,13 +1828,236 @@ namespace OrClientTool
             };
         }
 
+        private HashSet<string> GetResignedDoctorSet()
+        {
+            if (_resignedDoctors != null && (DateTime.Now - _resignedCachedAt).TotalMinutes < 30)
+                return _resignedDoctors;
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string osSrv = MoClient.FindWorkingOsServer("");
+                if (!string.IsNullOrEmpty(osSrv))
+                {
+                    var tbl = MoClient.GetTableWithSql(
+                        osSrv,
+                        MoClient.OSQRY_CLSID,
+                        "dspSelect",
+                        "select emp_no from psepbdat where typ = 'D' and quit_dat < today",
+                        7);
+                    foreach (var r in tbl.Rows)
+                    {
+                        string emp = GetField(r, "emp_no").Trim();
+                        if (!string.IsNullOrEmpty(emp)) set.Add(emp);
+                    }
+                    _resignedDoctors = set;
+                    _resignedCachedAt = DateTime.Now;
+                }
+            }
+            catch { }
+            return set;
+        }
+
+        private class OrExec2Record
+        {
+            public string AneStartHm = "";
+            public string AneDoneHm = "";
+            public Dictionary<string, List<string>> Roles = new Dictionary<string, List<string>>();
+        }
+
+        private static string ExtractExec2Hm(string eff)
+        {
+            if (string.IsNullOrEmpty(eff) || eff.StartsWith("1899")) return "";
+            int tIdx = eff.IndexOf('T');
+            if (tIdx >= 0 && eff.Length >= tIdx + 6)
+            {
+                string hm = eff.Substring(tIdx + 1, 5);
+                if (hm.Length == 5 && hm[2] == ':') return hm;
+            }
+            return "";
+        }
+
+        private static Dictionary<string, OrExec2Record> GetOrExec2Info(List<Dictionary<string, string>> rows)
+        {
+            var map = new Dictionary<string, OrExec2Record>();
+            if (rows == null || rows.Count == 0) return map;
+            var ordIds = new List<string>();
+            var seen = new HashSet<string>();
+            foreach (var r in rows)
+            {
+                if (GetField(r, "tc1") == "9") continue;
+                string ordNo = GetField(r, "ord_no").Trim();
+                long tmp;
+                if (!string.IsNullOrEmpty(ordNo) && long.TryParse(ordNo, out tmp) && seen.Add(ordNo))
+                    ordIds.Add(ordNo);
+            }
+            if (ordIds.Count == 0) return map;
+            try
+            {
+                string osSrv = MoClient.FindWorkingOsServer("");
+                if (string.IsNullOrEmpty(osSrv)) return map;
+                const int batchSize = 80;
+                for (int i = 0; i < ordIds.Count; i += batchSize)
+                {
+                    int take = Math.Min(batchSize, ordIds.Count - i);
+                    string inClause = string.Join(",", ordIds.GetRange(i, take).ToArray());
+                    var tbl = MoClient.GetTableWithSql(
+                        osSrv,
+                        MoClient.OSQRY_CLSID,
+                        "dspSelect",
+                        "select ord_no, typ, eff_tim, emp_no from orexec2 where ord_no in (" + inClause + ") and typ in ('S','C','Q','R','P','F','T','H','r') and tsc <> 'D' order by rec_no",
+                        7);
+                    foreach (var r in tbl.Rows)
+                    {
+                        string ordNo = GetField(r, "ord_no").Trim();
+                        string typ = GetField(r, "typ").Trim();
+                        if (string.IsNullOrEmpty(ordNo) || string.IsNullOrEmpty(typ)) continue;
+                        OrExec2Record rec;
+                        if (!map.TryGetValue(ordNo, out rec))
+                        {
+                            rec = new OrExec2Record();
+                            map[ordNo] = rec;
+                        }
+                        if (typ == "S")
+                        {
+                            if (string.IsNullOrEmpty(rec.AneStartHm))
+                                rec.AneStartHm = ExtractExec2Hm(GetField(r, "eff_tim").Trim());
+                        }
+                        else if (typ == "C")
+                        {
+                            if (string.IsNullOrEmpty(rec.AneDoneHm))
+                                rec.AneDoneHm = ExtractExec2Hm(GetField(r, "eff_tim").Trim());
+                        }
+                        else
+                        {
+                            string empNo = GetField(r, "emp_no").Trim();
+                            long empTmp;
+                            if (!string.IsNullOrEmpty(empNo) && empNo != "0" && long.TryParse(empNo, out empTmp))
+                            {
+                                List<string> list;
+                                if (!rec.Roles.TryGetValue(typ, out list))
+                                {
+                                    list = new List<string>();
+                                    rec.Roles[typ] = list;
+                                }
+                                if (!list.Contains(empNo)) list.Add(empNo);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return map;
+        }
+
+        private Dictionary<string, string> ResolveEmployeeNames(HashSet<string> empNos)
+        {
+            var result = new Dictionary<string, string>();
+            if (empNos == null || empNos.Count == 0) return result;
+            var missing = new List<string>();
+            lock (_metaLock)
+            {
+                foreach (var id in empNos)
+                {
+                    string cached;
+                    if (_empNameCache.TryGetValue(id, out cached))
+                        result[id] = cached;
+                    else
+                        missing.Add(id);
+                }
+            }
+            if (missing.Count > 0)
+            {
+                try
+                {
+                    string osSrv = MoClient.FindWorkingOsServer("");
+                    if (!string.IsNullOrEmpty(osSrv))
+                    {
+                        const int batchSize = 100;
+                        for (int i = 0; i < missing.Count; i += batchSize)
+                        {
+                            int take = Math.Min(batchSize, missing.Count - i);
+                            string inClause = string.Join(",", missing.GetRange(i, take).ToArray());
+                            var tbl = MoClient.GetTableWithSql(
+                                osSrv,
+                                MoClient.OSQRY_CLSID,
+                                "dspSelect",
+                                "select emp_no, emp_nam from psepbdat where emp_no in (" + inClause + ")",
+                                7);
+                            lock (_metaLock)
+                            {
+                                foreach (var r in tbl.Rows)
+                                {
+                                    string eId = GetField(r, "emp_no").Trim();
+                                    string eNm = GetField(r, "emp_nam").Trim();
+                                    if (!string.IsNullOrEmpty(eId) && !string.IsNullOrEmpty(eNm))
+                                    {
+                                        _empNameCache[eId] = eNm;
+                                        result[eId] = eNm;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return result;
+        }
+
+        private static Dictionary<string, string[]> GetOrderShiftMap(List<Dictionary<string, string>> rows)
+        {
+            var map = new Dictionary<string, string[]>();
+            if (rows == null || rows.Count == 0) return map;
+            var ordIds = new List<string>();
+            var seen = new HashSet<string>();
+            foreach (var r in rows)
+            {
+                string ordNo = GetField(r, "ord_no").Trim();
+                long tmp;
+                if (!string.IsNullOrEmpty(ordNo) && long.TryParse(ordNo, out tmp) && seen.Add(ordNo))
+                    ordIds.Add(ordNo);
+            }
+            if (ordIds.Count == 0) return map;
+            try
+            {
+                string osSrv = MoClient.FindWorkingOsServer("");
+                if (string.IsNullOrEmpty(osSrv)) return map;
+                const int batchSize = 80;
+                for (int i = 0; i < ordIds.Count; i += batchSize)
+                {
+                    int take = Math.Min(batchSize, ordIds.Count - i);
+                    string inClause = string.Join(",", ordIds.GetRange(i, take).ToArray());
+                    var tbl = MoClient.GetTableWithSql(
+                        osSrv,
+                        MoClient.OSQRY_CLSID,
+                        "dspSelect",
+                        "select ord_no, opr_shift, api_hm, opr_dr1, opr_dr2, opr_dr3 from orexec where ord_no in (" + inClause + ")",
+                        7);
+                    foreach (var r in tbl.Rows)
+                    {
+                        string ordNo = GetField(r, "ord_no").Trim();
+                        if (!string.IsNullOrEmpty(ordNo))
+                            map[ordNo] = new[] {
+                                GetField(r, "opr_shift").Trim(),
+                                GetField(r, "api_hm").Trim(),
+                                GetField(r, "opr_dr1").Trim(),
+                                GetField(r, "opr_dr2").Trim(),
+                                GetField(r, "opr_dr3").Trim()
+                            };
+                    }
+                }
+            }
+            catch { }
+            return map;
+        }
+
         private Dictionary<string, Dictionary<string, string>> GetCachedRoomReg(string roomNo, string oprDatStr)
         {
             string cacheKey = roomNo + "|" + oprDatStr;
             lock (_orCacheLock)
             {
                 KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>> cached;
-                if (_orRoomRegCache.TryGetValue(cacheKey, out cached) && (DateTime.Now - cached.Key).TotalSeconds < 60)
+                if (_orRoomRegCache.TryGetValue(cacheKey, out cached) && (DateTime.Now - cached.Key).TotalSeconds < 10)
                     return cached.Value;
             }
             var map = new Dictionary<string, Dictionary<string, string>>();
@@ -1867,7 +2179,7 @@ namespace OrClientTool
                 sb.Append("Access-Control-Allow-Private-Network: true\r\n");
                 sb.Append("Vary: Origin\r\n");
             }
-            sb.Append("Cache-Control: no-store\r\n");
+            sb.Append(contentType == "font/ttf" ? "Cache-Control: public, max-age=604800\r\n" : "Cache-Control: no-store\r\n");
             sb.Append("Connection: close\r\n\r\n");
             byte[] headerBytes = Encoding.ASCII.GetBytes(sb.ToString());
             ns.Write(headerBytes, 0, headerBytes.Length);

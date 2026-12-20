@@ -68,7 +68,9 @@ try {
         Add-Type -Path @($corePath, $moCorePath, $gmrPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions')
     }
 
-    $srv = New-Object OrClientTool.OrWebServer($Port, $PSScriptRoot, '', '', $true)
+    $webRoot = Join-Path $PSScriptRoot 'web'
+    if (-not (Test-Path $webRoot)) { $webRoot = $PSScriptRoot }
+    $srv = New-Object OrClientTool.OrWebServer($Port, $webRoot, '', '', $true)
     try {
         $srv.Start()
     } catch {

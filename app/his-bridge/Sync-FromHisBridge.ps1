@@ -24,6 +24,12 @@ if (Test-Path $fontSrc) {
     Copy-Item $fontSrc (Join-Path $PSScriptRoot 'fonts\hospital-eudc.ttf') -Force
 }
 
+$webIdxSrc = Join-Path $SourceDir 'web\index.html'
+if (Test-Path $webIdxSrc) {
+    New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'web') | Out-Null
+    Copy-Item $webIdxSrc (Join-Path $PSScriptRoot 'web\index.html') -Force
+}
+
 # 自動套用 OrWebServer.cs 的 loopbackOnly 支援（若上游尚未內建，兼容 CRLF/LF）
 $wsPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
 $code = [IO.File]::ReadAllText($wsPath, [Text.Encoding]::UTF8)
