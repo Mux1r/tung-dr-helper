@@ -177,7 +177,7 @@ function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptNa
     $ui.text = $UserInput
     [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $Id; reference_documents = $docs; prompt_text = $text; prompt_id = $pr._id })
     try {
-        $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000)
+        $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $Id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 0 } 300000)
         # 輸出層做了 HTML 轉義（' → &#x27;），還原成原本的字；作業填寫的 JSON 也靠這步才解析得了
         if ($out -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { $out = [System.Net.WebUtility]::HtmlDecode($out) }
         $out
@@ -226,7 +226,7 @@ function Invoke-GenLabDirect([string]$UserInput, [string]$PromptName = 'AI_ADM',
     if (-not $id) { throw 'GenLab /upload_his_data 未回傳 his_data_id' }
 
     [void](Invoke-GenLab '/update_his_data' @{ his_data_id = $id; reference_documents = $docs; prompt_text = $text; prompt_id = $pr._id })
-    $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 1 } 300000)
+    $out = [string](Invoke-GenLab '/get_generative_result' @{ his_data_id = $id; citation_enable = 0; citation_override = 0; use_default_prompt = 0; pii_annotation = 0 } 300000)
     if ($out -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { $out = [System.Net.WebUtility]::HtmlDecode($out) }
     $out
 }

@@ -242,7 +242,7 @@ function cdpFill(mode) {
       if (!pr) throw new Error('院內 AI 查無可用的提示詞。');
       return gl('/update_his_data', { his_data_id: id, reference_documents: docs, prompt_text: promptText, prompt_id: pr._id });
     }).then(function () {
-      return gl('/get_generative_result', { his_data_id: id, citation_enable: 0, citation_override: 0, use_default_prompt: 0, pii_annotation: 1 }, 300000)
+      return gl('/get_generative_result', { his_data_id: id, citation_enable: 0, citation_override: 0, use_default_prompt: 0, pii_annotation: 0 }, 300000)
         .then(function (out) { return decodeHtml(String(out || '')); });
     });
   }

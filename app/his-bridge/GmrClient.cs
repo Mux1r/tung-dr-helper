@@ -154,7 +154,7 @@ namespace OrClientTool
                 citation_enable = 0,
                 citation_override = 0,
                 use_default_prompt = 0,
-                pii_annotation = 1
+                pii_annotation = 0
             }, 180000);
 
             string output = (genRes["value"] ?? "").ToString();
