@@ -3881,11 +3881,10 @@
           `<td style="font-family:ui-monospace,Consolas,monospace;font-weight:700;white-space:nowrap;">${escapeHtml(it.code)}</td>` +
           `<td>${escapeHtml(it.name)}</td>` +
           `<td style="white-space:nowrap;">${badge}</td>` +
-          `<td style="white-space:nowrap;color:var(--text-muted);">${escapeHtml(it.unit || '')}</td>` +
           `<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:${it.price ? '600' : '400'};">${priceTxt}</td>` +
         `</tr>`;
       }).join('');
-      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:64px;">單位</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
       codeContent.querySelectorAll('tr[data-copy-code]').forEach(tr => {
         tr.addEventListener('click', () => {
           const c = tr.dataset.copyCode;
