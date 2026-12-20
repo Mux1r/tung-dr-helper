@@ -2014,6 +2014,11 @@
       <span class="nav-icon">🔍</span>
       <span>院內代碼查詢<span class="nav-item-sub">檢查 · 處置 · 自費碼</span></span>
     </button>
+    <div class="nav-section-title" style="margin-top:14px;">叢集維護</div>
+    <button class="nav-item" id="btnSyncCluster" type="button">
+      <span class="nav-icon">🔄</span>
+      <span>同步更新節點<span class="nav-item-sub" id="syncClusterSub">通知全部院內電腦更新</span></span>
+    </button>
   </aside>
 
   <div class="app-main">
@@ -3420,7 +3425,7 @@
     localStorage.setItem('his_active_nav', nav);
     closeSidebar();
   }
-  document.querySelectorAll('.nav-item').forEach(btn => {
+  document.querySelectorAll('.nav-item[data-nav]').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.nav));
   });
 
@@ -3912,6 +3917,53 @@
       runCodeSearch(false);
     });
   });
+
+  const btnSyncCluster = $('btnSyncCluster');
+  if (btnSyncCluster) {
+    const CLUSTER_NODES = [
+      { name: 'wpb005', url: 'https://wpb005.tail54a813.ts.net' },
+      { name: 'wpb128', url: 'https://wpb128.tail54a813.ts.net' },
+      { name: 'wpb265', url: 'https://wpb265.tail54a813.ts.net' },
+      { name: 'wpi018', url: 'https://wpi018.tail54a813.ts.net' }
+    ];
+    btnSyncCluster.addEventListener('click', async () => {
+      if (btnSyncCluster.disabled) return;
+      btnSyncCluster.disabled = true;
+      const subEl = $('syncClusterSub');
+      if (subEl) subEl.textContent = '正在通知所有節點…';
+      const headers = {};
+      if (state.pin) headers['X-OR-PIN'] = state.pin;
+      const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+      const targets = isLocal
+        ? [{ name: '本機', url: '' }, ...CLUSTER_NODES]
+        : CLUSTER_NODES;
+      const results = await Promise.all(targets.map(async n => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4500);
+        try {
+          const res = await fetch(n.url + '/api/admin/update?broadcast=0', {
+            method: 'POST',
+            headers,
+            mode: n.url ? 'cors' : 'same-origin',
+            cache: 'no-store',
+            signal: ctrl.signal
+          });
+          if (!res.ok) return { name: n.name, ok: false, label: res.status === 404 ? '舊版' : ('HTTP ' + res.status) };
+          const d = await res.json().catch(() => ({}));
+          return { name: n.name, ok: !!d.ok, label: d.ok ? '已觸發' : (d.error || '失敗') };
+        } catch (_) {
+          return { name: n.name, ok: false, label: '離線' };
+        } finally {
+          clearTimeout(t);
+        }
+      }));
+      const okNames = results.filter(r => r.ok).map(r => r.name);
+      const summary = results.map(r => `${r.name}:${r.ok ? '✓' : r.label}`).join(' · ');
+      if (subEl) subEl.textContent = okNames.length ? `已通知 ${okNames.length} 台` : '無節點回應';
+      showToast('節點更新：' + summary);
+      btnSyncCluster.disabled = false;
+    });
+  }
 
   loadMeta();
 })();

@@ -15,7 +15,6 @@ namespace OrClientTool
         private readonly int _port;
         private readonly string _webRoot;
         private readonly string _pin;
-        private readonly bool _loopbackOnly;
         private string _orServer;
         private string _moServer;
         private TcpListener _listener;
@@ -42,21 +41,12 @@ namespace OrClientTool
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin)
         {
             _port = port;
             _webRoot = webRoot;
             _pin = (pin ?? "").Trim();
-            _loopbackOnly = loopbackOnly;
-            if (loopbackOnly)
-            {
-                _orServer = "";
-                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
-            }
-            else
-            {
-                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
-            }
+            _orServer = MidasClient.FindWorkingServer(preferredOrServer);
             _moServer = "";
             ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
         }
@@ -66,7 +56,7 @@ namespace OrClientTool
 
         public void Start()
         {
-            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
+            _listener = new TcpListener(IPAddress.Any, _port);
             _listener.Start();
             _running = true;
 
@@ -332,6 +322,12 @@ namespace OrClientTool
                         if (path.Equals("/api/gmr/briefing", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleGmrBriefing(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/admin/update", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleAdminUpdate(ns, query, corsOrigin);
                             return;
                         }
 
@@ -1408,6 +1404,56 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleAdminUpdate(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+                string s1 = Path.Combine(parentDir, "AutoUpdate-HisBridge.ps1");
+                string s2 = Path.Combine(_webRoot, "AutoUpdate-HisBridge.ps1");
+                string scriptPath = File.Exists(s1) ? s1 : (File.Exists(s2) ? s2 : null);
+
+                if (string.IsNullOrEmpty(scriptPath))
+                {
+                    SendJson(ns, 200, new
+                    {
+                        ok = false,
+                        triggered = false,
+                        host = Environment.MachineName,
+                        error = "此節點無獨立自動更新腳本（可能為內建版）"
+                    }, corsOrigin);
+                    return;
+                }
+
+                bool noBroadcast = q.ContainsKey("broadcast") && (q["broadcast"] == "0" || q["broadcast"].Equals("false", StringComparison.OrdinalIgnoreCase));
+                string args = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + "\"" + (noBroadcast ? " -NoBroadcast" : "");
+
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = args,
+                    WorkingDirectory = Path.GetDirectoryName(scriptPath),
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+                };
+                System.Diagnostics.Process.Start(psi);
+
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    triggered = true,
+                    host = Environment.MachineName,
+                    broadcast = !noBroadcast,
+                    message = "已觸發背景更新（若有新版將自動重啟）"
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { ok = false, host = Environment.MachineName, error = ex.Message }, corsOrigin);
             }
         }
 
