@@ -2961,6 +2961,17 @@ namespace OrClientTool
             }
         }
 
+        public static Dictionary<string, object> GetHisCodeCacheStatus()
+        {
+            var cur = _codeCache;
+            return new Dictionary<string, object>
+            {
+                { "total", cur != null ? cur.Count : 0 },
+                { "cachedAt", _codeCacheAt == DateTime.MinValue ? "" : _codeCacheAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                { "refreshing", _codeRefreshing }
+            };
+        }
+
         private static List<HisCodeItem> EnsureHisCodeCache(bool forceRefresh)
         {
             if (!forceRefresh)

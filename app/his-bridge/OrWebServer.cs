@@ -19,6 +19,12 @@ namespace OrClientTool
         private string _moServer;
         private TcpListener _listener;
         private volatile bool _running;
+        private readonly DateTime _startedAt = DateTime.Now;
+        private readonly object _gitInfoLock = new object();
+        private string _gitSha = "";
+        private string _gitDate = "";
+        private string _gitSubject = "";
+        private DateTime _gitInfoAt = DateTime.MinValue;
 
         // Cached metadata
         private readonly object _metaLock = new object();
@@ -328,6 +334,12 @@ namespace OrClientTool
                         if (path.Equals("/api/admin/update", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleAdminUpdate(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/admin/status", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleAdminStatus(ns, query, corsOrigin);
                             return;
                         }
 
@@ -1404,6 +1416,112 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private string ResolveRepoDir()
+        {
+            string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+            if (Directory.Exists(Path.Combine(parentDir, ".git")) || File.Exists(Path.Combine(parentDir, "AutoUpdate-HisBridge.ps1")))
+                return parentDir;
+            return _webRoot;
+        }
+
+        private void RefreshGitInfoIfStale(string repoDir)
+        {
+            lock (_gitInfoLock)
+            {
+                if ((DateTime.Now - _gitInfoAt).TotalSeconds < 15 && !string.IsNullOrEmpty(_gitSha)) return;
+                _gitInfoAt = DateTime.Now;
+                try
+                {
+                    if (!Directory.Exists(Path.Combine(repoDir, ".git"))) return;
+                    string gitExe = "git";
+                    string pfGit = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "cmd", "git.exe");
+                    if (File.Exists(pfGit)) gitExe = pfGit;
+
+                    var psi = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = gitExe,
+                        Arguments = "-C \"" + repoDir + "\" log -1 --format=%h%n%ci%n%s",
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        StandardOutputEncoding = Encoding.UTF8,
+                        CreateNoWindow = true
+                    };
+                    using (var p = System.Diagnostics.Process.Start(psi))
+                    {
+                        string output = p.StandardOutput.ReadToEnd();
+                        p.WaitForExit(2000);
+                        if (p.ExitCode == 0 && !string.IsNullOrEmpty(output))
+                        {
+                            string[] lines = output.Replace("\r\n", "\n").Split('\n');
+                            if (lines.Length > 0) _gitSha = lines[0].Trim();
+                            if (lines.Length > 1) _gitDate = lines[1].Trim();
+                            if (lines.Length > 2) _gitSubject = lines[2].Trim();
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private static string ReadTailLines(string path, int maxLines)
+        {
+            try
+            {
+                if (!File.Exists(path)) return "";
+                string[] all = File.ReadAllLines(path, Encoding.UTF8);
+                int start = Math.Max(0, all.Length - maxLines);
+                var sb = new StringBuilder();
+                for (int i = start; i < all.Length; i++)
+                {
+                    if (sb.Length > 0) sb.Append('\n');
+                    sb.Append(all[i]);
+                }
+                return sb.ToString();
+            }
+            catch { return ""; }
+        }
+
+        private void HandleAdminStatus(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string repoDir = ResolveRepoDir();
+                RefreshGitInfoIfStale(repoDir);
+                var codeSt = MoClient.GetHisCodeCacheStatus();
+                bool wantLogs = q.ContainsKey("logs") && (q["logs"] == "1" || q["logs"].Equals("true", StringComparison.OrdinalIgnoreCase));
+                bool canSelfUpdate = File.Exists(Path.Combine(repoDir, "AutoUpdate-HisBridge.ps1"));
+
+                var res = new Dictionary<string, object>
+                {
+                    { "ok", true },
+                    { "host", Environment.MachineName },
+                    { "port", _port },
+                    { "startedAt", _startedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                    { "uptimeSec", (long)(DateTime.Now - _startedAt).TotalSeconds },
+                    { "orServer", OrServerName ?? "" },
+                    { "moServer", MoServerName ?? "" },
+                    { "gitSha", _gitSha },
+                    { "gitDate", _gitDate },
+                    { "gitSubject", _gitSubject },
+                    { "canSelfUpdate", canSelfUpdate },
+                    { "codesTotal", codeSt["total"] },
+                    { "codesCachedAt", codeSt["cachedAt"] },
+                    { "codesRefreshing", codeSt["refreshing"] }
+                };
+                if (wantLogs)
+                {
+                    res["serverLog"] = ReadTailLines(Path.Combine(repoDir, "or-webserver.log"), 25);
+                    res["updateLog"] = ReadTailLines(Path.Combine(repoDir, "or-autoupdate.log"), 25);
+                }
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { ok = false, host = Environment.MachineName, error = ex.Message }, corsOrigin);
             }
         }
 
