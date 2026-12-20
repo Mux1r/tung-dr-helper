@@ -259,14 +259,32 @@ function cdpFill(mode) {
     var msg = function (sel, t, err) { var m = $(sel); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); };
     var fields = function (p) {
       return [
-        ['導師姓名', p.name], ['導師代號', p.id], ['聯絡分機', p.ext]   // 對過填好的表：代號＝員工代號、分機＝手機簡碼；「導師科別/代號」是 CDP 的科別（例如 ENT），不是 EIP 的部門，不填
+        // [顯示名稱, 值, 部分比對清單, 精確比對清單(去星號冒號)]；不對「代號」做模糊比對，避免誤中「導師科別/代號」或「學員代號」
+        ['導師姓名', p.name, ['導師姓名'], []],
+        ['導師代號', p.id, ['導師員工代號', '導師代號'], ['代號', '員工代號']],
+        ['聯絡分機', p.ext, ['聯絡分機'], ['分機']]
       ];
     };
+    function findTutorRow(all, f) {
+      var i, j, tr, want, clean;
+      for (i = 0; i < f[2].length; i++) {
+        tr = findRow(all, f[2][i]);
+        if (tr) return tr;
+      }
+      for (i = 0; i < f[3].length; i++) {
+        want = norm(f[3][i]);
+        for (j = 0; j < all.length; j++) {
+          clean = norm(all[j].title).replace(/^[*＊]+|[*＊:：]+$/g, '');
+          if (clean === want) return all[j].tr;
+        }
+      }
+      return null;
+    }
     function show(done, res) {
       $('[data-th]').textContent = done ? '填入結果' : '預覽：會填什麼';
       if (!cur) { $('[data-r]').innerHTML = ''; $('[data-f]').disabled = true; return; }
       var all = rows();
-      res = res || fields(cur).map(function (x) { return [x[0]].concat(fillField({ type: 'text' }, findRow(all, x[0]), x[1], {}, true)).concat([x[1]]); });
+      res = res || fields(cur).map(function (x) { return [x[0]].concat(fillField({ type: 'text' }, findTutorRow(all, x), x[1], {}, true)).concat([x[1]]); });
       var name = { '✅': done ? '已填入' : '會填入', '☑': '已有', '⏭': '鎖著', '❗': '缺資料', '❌': '填不了', '⚠': '注意' }, cls = { '✅': 's-ok', '☑': 's-ok', '⏭': 's-skip', '❗': 's-bad', '❌': 's-bad', '⚠': 's-bad' };
       $('[data-r]').innerHTML = res.map(function (r) {
         return '<tr><td>' + esc(r[0]) + '</td><td class="' + cls[r[1]] + '">' + name[r[1]] + '</td><td class="cp" title="點一下複製" data-v="' + esc(r[3] || '') + '">' + esc(r[1] === '❌' ? (r[3] || '') + '（' + r[2] + '）' : r[2]) + '</td></tr>';
@@ -335,7 +353,7 @@ function cdpFill(mode) {
     $('[data-f]').addEventListener('click', function () {
       if (!cur) return;
       var all = rows();
-      var res = fields(cur).map(function (x) { var r; try { r = fillField({ type: 'text' }, findRow(all, x[0]), x[1], {}, false); } catch (e) { r = ['❌', e.message]; } return [x[0]].concat(r).concat([x[1]]); });
+      var res = fields(cur).map(function (x) { var r; try { r = fillField({ type: 'text' }, findTutorRow(all, x), x[1], {}, false); } catch (e) { r = ['❌', e.message]; } return [x[0]].concat(r).concat([x[1]]); });
       show(true, res); step(0);
       msg('[data-m]', res.some(function (r) { return r[1] === '❌'; }) ? '有欄位填不了，點右邊的值複製後自己貼上。' : '填好了，檢查後自己按暫存或送出。', res.some(function (r) { return r[1] === '❌'; }));
     });
