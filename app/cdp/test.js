@@ -4,7 +4,7 @@ const src = fs.readFileSync(__dirname + '/../extension/fill.js', 'utf8');
 global.window = { __CDP_FILL_TEST__: true };
 new Function(src)();
 window.__cdpFill();
-const { pickOption, parseJson, forms, today, valueFor } = window.__CDP_FILL_TEST__;
+const { pickOption, parseJson, stripGmrTags, extractPatientFacts, reconcileWithSource, forms, today, valueFor } = window.__CDP_FILL_TEST__;
 
 const kind = ['教學門診(請填寫: 病例個案數___人/教學地點:____診間)', '住診教學(請填寫: 病床號____/手術室:____)', '專科教學(請填寫: ______會議室)'];
 assert.strictEqual(pickOption(kind, '住診教學'), 1);
@@ -37,5 +37,29 @@ const rec = forms('ipd').fields, g = q => rec.find(x => x.q === q);
 assert.strictEqual(valueFor(g('教學病例之疾病診斷、處置、手術、主訴'), { 診斷主訴: '舊' }, {}), '舊', '舊版的鍵也認');
 assert.strictEqual(valueFor(g('對於教師給予的回饋想表達的內容'), data, {}), 'C');
 assert.strictEqual(valueFor(g('是否瞭解教師給予的回饋意見'), data, {}), '是');
+
+// GMR 結尾／欄位內 [PIL:xxx] 標籤清除
+assert.strictEqual(stripGmrTags('主訴內容 [PIL:12345]'), '主訴內容');
+assert.deepStrictEqual(
+  parseJson('{"病歷號":"123456","主訴":"咽喉痛 [PIL:abc]","學員心得":"收穫很多 [LAB:99]"} [PIL:end]'),
+  { 病歷號: '123456', 主訴: '咽喉痛', 學員心得: '收穫很多' }
+);
+
+// 原文病人事實抽取 + 與 GMR JSON 比對覆寫
+const facts1 = extractPatientFacts('病歷號：00123456 床號 9A05-2 58M 診斷：Lt tongue SCC');
+assert.deepStrictEqual(facts1, { 病歷號: '123456', 病床號: '9A05-2', 年齡: '58', 性別: '男' });
+
+const facts2 = extractPatientFacts('1151220 1701-1 62歲女 7654321 手機 0912345678');
+assert.deepStrictEqual(facts2, { 病歷號: '7654321', 病床號: '1701-1', 年齡: '62', 性別: '女' });
+
+const rec1 = reconcileWithSource(
+  { 病歷號: '123459', 病床號: '9A05-2', 年齡: '58', 性別: '女', 主訴: '喉痛' },
+  '病歷號: 123456 9A05-2 58M'
+);
+assert.strictEqual(rec1.data['病歷號'], '123456');
+assert.strictEqual(rec1.data['性別'], '男');
+assert.strictEqual(rec1.mismatches.length, 2);
+assert.strictEqual(rec1.mismatches[0].field, '病歷號');
+assert.strictEqual(rec1.mismatches[1].field, '性別');
 
 console.log('ok');

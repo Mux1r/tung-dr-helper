@@ -21,13 +21,95 @@ function cdpFill(mode) {
     return -1;
   }
 
-  // AI 回覆可能夾著 ```json 或說明文字，抓出第一個 {...}
+  // 移除 GMR 偶爾附加在文末或欄位內的引用標籤，例如 [PIL:xxx]、[LAB:123]、[EXM:45]
+  function stripGmrTags(s) {
+    return String(s == null ? '' : s).replace(/\s*\[[A-Z0-9_]{2,12}:[^\]]*\]/g, '').trim();
+  }
+  function cleanJsonValues(v) {
+    if (typeof v === 'string') return stripGmrTags(v);
+    if (Array.isArray(v)) return v.map(cleanJsonValues);
+    if (v && typeof v === 'object') {
+      var out = {};
+      Object.keys(v).forEach(function (k) { out[k] = cleanJsonValues(v[k]); });
+      return out;
+    }
+    return v;
+  }
+
+  // AI 回覆可能夾著 ```json、說明文字或結尾 [PIL:xxx] 標籤，抓出第一個 {...} 並清掉標籤
   function parseJson(text) {
-    var s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+    var s = stripGmrTags(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b <= a) throw new Error('找不到 JSON（要有 { }）');
     var o = JSON.parse(s.slice(a, b + 1));
     if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('JSON 要是一個物件');
-    return o;
+    return cleanJsonValues(o);
+  }
+
+  // 直接從使用者貼上的病人原文抽取事實欄位（病歷號、病床號、年齡、性別），用來覆寫與核對 GMR 輸出
+  function extractPatientFacts(input) {
+    var s = String(input || ''), facts = {};
+    if (!s.trim()) return facts;
+    var m;
+    // 病歷號：優先認明確標籤，次要認獨立 6–8 位數字（排除手機 09 開頭與民國 7 碼日期）
+    m = s.match(/(?:病歷號(?:碼)?|Chart\s*(?:No\.?|#)?|MRN)\s*[：:=#]?\s*0*(\d{5,10})\b/i);
+    if (m) facts['病歷號'] = m[1];
+    else {
+      var cands = s.match(/(?<![\d\-\/])\d{6,8}(?![\d\-\/])/g) || [];
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if (/^09\d{6,}$/.test(c)) continue;
+        if (/^1[01]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/.test(c)) continue;
+        facts['病歷號'] = c.replace(/^0+/, '') || c;
+        break;
+      }
+    }
+    // 病床號：明確標籤或標準院內床號格式（如 1701-1、9A05-2）
+    m = s.match(/(?:病?床號?|Bed)\s*[：:=]?\s*([A-Za-z0-9]{2,6}(?:-[A-Za-z0-9]{1,3})?)/i);
+    if (m) facts['病床號'] = m[1].toUpperCase();
+    else {
+      m = s.match(/\b(\d{1,2}[A-Z]\d{2}-\d{1,2}|\d{4}-\d{1,2})\b/i);
+      if (m) facts['病床號'] = m[1].toUpperCase();
+    }
+    // 年齡與性別：支援明確標籤與常見臨床簡寫（如 58M、62F、58歲男）
+    m = s.match(/(?:年齡|Age)\s*[：:=]?\s*(\d{1,3})\b/i) || s.match(/\b(\d{1,3})\s*(?:歲|(?:y\/?o|yo)\b)/i) || s.match(/\b(\d{1,3})\s*([MF])\b/);
+    if (m) facts['年齡'] = m[1];
+    var mSex = s.match(/(?:性別|Sex|Gender)\s*[：:=]?\s*(男性?|女性?|Male|Female|M|F)\b/i);
+    if (mSex) {
+      facts['性別'] = /^(?:男|male|m)/i.test(mSex[1]) ? '男' : '女';
+    } else if (m && m[2]) {
+      facts['性別'] = m[2] === 'M' ? '男' : '女';
+    } else {
+      var mShortSex = s.match(/\b\d{1,3}\s*歲?\s*(男性?|女性?)/);
+      if (mShortSex) facts['性別'] = mShortSex[1][0];
+    }
+    return facts;
+  }
+
+  function normFact(key, val) {
+    var v = String(val == null ? '' : val).trim();
+    if (!v) return '';
+    if (key === '病歷號') return v.replace(/\D+/g, '').replace(/^0+/, '');
+    if (key === '病床號') return v.replace(/\s+/g, '').toUpperCase();
+    if (key === '年齡') return (v.match(/\d{1,3}/) || [''])[0];
+    if (key === '性別') return /^(?:男|male|m)/i.test(v) ? '男' : (/^(?:女|female|f)/i.test(v) ? '女' : v);
+    return v;
+  }
+
+  // 以原文事實覆寫並比對 GMR JSON：缺的自動補、AI 抄錯的自動更正並回報差異清單
+  function reconcileWithSource(data, input) {
+    var out = {};
+    Object.keys(data || {}).forEach(function (k) { out[k] = data[k]; });
+    var facts = extractPatientFacts(input), mismatches = [];
+    ['病歷號', '病床號', '年齡', '性別'].forEach(function (k) {
+      if (!facts[k]) return;
+      var aiVal = out[k];
+      var nSrc = normFact(k, facts[k]), nAi = normFact(k, aiVal);
+      if (nAi && nAi !== nSrc) {
+        mismatches.push({ field: k, ai: String(aiVal), src: facts[k] });
+      }
+      out[k] = facts[k];
+    });
+    return { data: out, mismatches: mismatches };
   }
 
   function today() {
@@ -105,7 +187,7 @@ function cdpFill(mode) {
     return v === undefined && f.dflt === 'today' ? today() : v;
   }
 
-  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, forms: forms, today: today, valueFor: valueFor }; return; }
+  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, stripGmrTags: stripGmrTags, extractPatientFacts: extractPatientFacts, reconcileWithSource: reconcileWithSource, forms: forms, today: today, valueFor: valueFor }; return; }
 
   // ---------- 導師名單：存在擴充功能裡（bridge.js → background.js） ----------
   var EIP_URL = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001';
@@ -1209,9 +1291,13 @@ function cdpFill(mode) {
     $('[data-f]').disabled = true;
     if (!t) { $('[data-r]').innerHTML = ''; msg('還沒有 JSON：到第 1 步問 AI，或第 2 步貼上。', false, 3); hot(); return; }
     try {
-      var bad = render(fill(kind, parseJson(t), cfg, true, edits), false);
+      var rec = reconcileWithSource(parseJson(t), $('[data-in]').value);
+      var bad = render(fill(kind, rec.data, cfg, true, edits), false);
       $('[data-f]').disabled = false;
-      msg(bad ? '紅色驚嘆號 ' + bad + ' 題缺資料或對不到選項，可直接在上面補上；沒補的填入時會跳過。' : '內容可直接修改，確認後按「填入」。頁面已有內容的欄位不會覆蓋。', false, 3);
+      var warn = rec.mismatches.length
+        ? '⚠ 已依原文自動修正 AI 抄錯：' + rec.mismatches.map(function (m) { return m.field + '（AI:' + m.ai + ' → 原文:' + m.src + '）'; }).join('、') + '。'
+        : '';
+      msg(warn + (bad ? '紅色驚嘆號 ' + bad + ' 題缺資料或對不到選項，可直接在上面補上；沒補的填入時會跳過。' : (warn ? '確認後按「填入」。' : '內容可直接修改，確認後按「填入」。頁面已有內容的欄位不會覆蓋。')), rec.mismatches.length > 0, 3);
     } catch (e) { $('[data-r]').innerHTML = ''; msg(e.message, true, 3); }
     dupCheck(); hot();
   }
@@ -1248,8 +1334,12 @@ function cdpFill(mode) {
     if (!input) { msg('請先貼上病人資訊。', true, 1); return; }
     b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…', false, 1);
     genlabRun(prompt(kind, cfg), input, cfg.dept).then(function (text) {
-      var m = text.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json，只取 JSON 本體
-      $('[data-j]').value = m ? m[0] : text;
+      var cleaned = stripGmrTags(text);
+      var m = cleaned.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json 或結尾 [PIL:xxx]，只取乾淨 JSON 本體
+      if (m) {
+        try { cleaned = JSON.stringify(parseJson(m[0])); } catch (e) { cleaned = m[0]; }
+      }
+      $('[data-j]').value = cleaned;
       msg('', false, 1); done(1, true, '院內 AI');
       jsonReady('院內 AI 產生');
     }, function (e) { msg('院內 AI 失敗：' + e.message, true, 1); }).then(function () { b.disabled = false; hot(); });
@@ -1258,7 +1348,8 @@ function cdpFill(mode) {
   // ---------- 填入 ----------
   $('[data-f]').addEventListener('click', function () {
     try {
-      var text = $('[data-j]').value, list = fill(kind, parseJson(text), cfg, false, edits), bad = render(list, true);
+      var text = $('[data-j]').value, rec = reconcileWithSource(parseJson(text), $('[data-in]').value);
+      var list = fill(kind, rec.data, cfg, false, edits), bad = render(list, true);
       var ok = list.filter(function (r) { return r[1] === '✅'; }).length;
       filled[formKey] = Date.now(); saveSes(); dupCheck(true);
       $('[data-f]').disabled = true; done(3, true, '已填入'); hot();
