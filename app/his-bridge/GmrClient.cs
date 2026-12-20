@@ -95,9 +95,33 @@ namespace OrClientTool
 
         public static string GenerateBriefing(string userId, string specialty, string clinicalDataText, string promptText)
         {
+            var docs = new List<Dictionary<string, string>>
+            {
+                new Dictionary<string, string> { { "title", "User Input" }, { "text", clinicalDataText ?? "" } }
+            };
+            return GenerateBriefingWithDocs(userId, specialty, docs, promptText);
+        }
+
+        public static string GenerateBriefingWithDocs(string userId, string specialty, List<Dictionary<string, string>> referenceDocs, string promptText)
+        {
             string uid = string.IsNullOrWhiteSpace(userId) ? "15300" : userId.Trim();
             string spec = string.IsNullOrWhiteSpace(specialty) ? "ENT" : specialty.Trim();
             string preset = "Progress Note";
+
+            var docs = new List<Dictionary<string, string>>();
+            if (referenceDocs != null)
+            {
+                foreach (var d in referenceDocs)
+                {
+                    if (d == null) continue;
+                    string title = d.ContainsKey("title") && d["title"] != null ? d["title"].Trim() : "";
+                    string text = d.ContainsKey("text") && d["text"] != null ? d["text"].Trim() : "";
+                    if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(text))
+                        docs.Add(new Dictionary<string, string> { { "title", title }, { "text", text } });
+                }
+            }
+            if (docs.Count == 0)
+                docs.Add(new Dictionary<string, string> { { "title", "User Input" }, { "text", "" } });
 
             // 1. Upload HIS clinical data directly to create a fresh his_data_id (no MOCLIENT UI needed!)
             var upRes = PostJson("/upload_his_data", new
@@ -106,10 +130,7 @@ namespace OrClientTool
                 medical_specialty = spec,
                 generation_preset = preset,
                 output = "",
-                reference_documents = new[]
-                {
-                    new { title = "User Input", text = clinicalDataText ?? "" }
-                }
+                reference_documents = docs
             }, 20000);
 
             string hisDataId = (upRes["value"] ?? "").ToString();
@@ -135,14 +156,11 @@ namespace OrClientTool
             if (string.IsNullOrEmpty(promptId))
                 throw new Exception("GenLab 查無可用的 prompt_id");
 
-            // 3. Attach custom prompt_text + clinical reference document
+            // 3. Attach custom prompt_text + categorized clinical reference documents
             PostJson("/update_his_data", new
             {
                 his_data_id = hisDataId,
-                reference_documents = new[]
-                {
-                    new { title = "User Input", text = clinicalDataText ?? "" }
-                },
+                reference_documents = docs,
                 prompt_text = promptText ?? "",
                 prompt_id = promptId
             }, 20000);

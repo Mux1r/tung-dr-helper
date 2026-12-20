@@ -817,7 +817,9 @@ namespace OrClientTool
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var sb = new StringBuilder();
+                var refDocs = new List<Dictionary<string, string>>();
+                var userSb = new StringBuilder();
+                int totalChars = 0;
 
                 if (chart > 0)
                 {
@@ -852,15 +854,15 @@ namespace OrClientTool
                     }
                     catch { }
 
-                    sb.AppendLine("【病患基本資料】");
+                    userSb.AppendLine("【病患基本資料】");
                     if (ptInfo != null)
                     {
-                        sb.AppendFormat("床號: {0} | 病歷號: {1} | 姓名: {2} | 性別: {3} | 年齡: {4} | 入院日: {5} | 主治醫師: {6}\n",
+                        userSb.AppendFormat("床號: {0} | 病歷號: {1} | 姓名: {2} | 性別: {3} | 年齡: {4} | 入院日: {5} | 主治醫師: {6}\n",
                             ptInfo["bedNumber"], ptInfo["chartNumber"], ptInfo["name"], ptInfo["gender"], ptInfo["age"], ptInfo["admissionDate"], ptInfo["doctorName"]);
                     }
                     else
                     {
-                        sb.AppendLine("病歷號: " + chart);
+                        userSb.AppendLine("病歷號: " + chart);
                     }
 
                     var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo);
@@ -869,55 +871,61 @@ namespace OrClientTool
                         diag = (ptInfo["fallbackDiagnosis"] ?? "").ToString();
                     if (!string.IsNullOrEmpty(diag))
                     {
-                        sb.AppendLine("\n【問題清單 / 診斷】");
-                        sb.AppendLine(diag);
+                        userSb.AppendLine("\n【問題清單 / 診斷】");
+                        userSb.AppendLine(diag);
                     }
 
                     var meds = detail["medications"] as List<Dictionary<string, object>>;
                     if (meds != null && meds.Count > 0)
                     {
-                        sb.AppendLine("\n【現行住院用藥】");
+                        var sec = new StringBuilder();
                         foreach (var m in meds)
                         {
-                            sb.AppendFormat("- {0} | {1} {2} {3} (起始: {4})\n",
+                            sec.AppendFormat("- {0} | {1} {2} {3} (起始: {4})\n",
                                 m["name"], m["dose"], m["frequency"], m["route"], m["startDate"]);
                         }
+                        string t = sec.ToString().Trim();
+                        if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "Medication" }, { "text", t } }); totalChars += t.Length; }
                     }
 
                     var labs = detail["labTests"] as List<Dictionary<string, object>>;
                     if (labs != null && labs.Count > 0)
                     {
-                        sb.AppendLine("\n【近期檢驗報告】");
+                        var sec = new StringBuilder();
                         int maxLabs = Math.Min(labs.Count, 80);
                         for (int i = 0; i < maxLabs; i++)
                         {
                             var l = labs[i];
                             string abn = l.ContainsKey("abnormalDir") && l["abnormalDir"] != null ? (" [" + l["abnormalDir"] + "]") : "";
                             string refR = l.ContainsKey("referenceRange") && l["referenceRange"] != null ? (" (Ref: " + l["referenceRange"] + ")") : "";
-                            sb.AppendFormat("- [{0}] {1}: {2} {3}{4}{5}\n",
+                            sec.AppendFormat("- [{0}] {1}: {2} {3}{4}{5}\n",
                                 l["orderedDate"], l["name"], l["value"], l["unit"], abn, refR);
                         }
+                        string t = sec.ToString().Trim();
+                        if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "Lab Data" }, { "text", t } }); totalChars += t.Length; }
                     }
 
                     var exams = detail["examinations"] as List<Dictionary<string, object>>;
                     if (exams != null && exams.Count > 0)
                     {
-                        sb.AppendLine("\n【近期檢查報告】");
+                        var sec = new StringBuilder();
                         int maxEx = Math.Min(exams.Count, 20);
                         for (int i = 0; i < maxEx; i++)
                         {
                             var ex = exams[i];
                             string fnd = ex.ContainsKey("finding") && ex["finding"] != null ? ("\n  報告: " + ex["finding"]) : "";
-                            sb.AppendFormat("- [{0}] {1} ({2}){3}\n",
+                            sec.AppendFormat("- [{0}] {1} ({2}){3}\n",
                                 ex["orderedDate"], ex["name"], ex["status"], fnd);
                         }
+                        string t = sec.ToString().Trim();
+                        if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "Exam Data" }, { "text", t } }); totalChars += t.Length; }
                     }
 
                     string gmrAdmitDate = (ptInfo != null && ptInfo.ContainsKey("admissionDate")) ? (ptInfo["admissionDate"] ?? "").ToString() : "";
                     var surgeries = GetOrSurgeriesForChart(chart, divStr, gmrAdmitDate);
                     if (surgeries.Count > 0)
                     {
-                        sb.AppendLine("\n【手術紀錄 (OR系統)】");
+                        var sec = new StringBuilder();
                         foreach (var s in surgeries)
                         {
                             string dt = s.ContainsKey("opDate") ? (s["opDate"] ?? "").ToString() : "";
@@ -925,18 +933,20 @@ namespace OrClientTool
                             string preDx = s.ContainsKey("preOpDx") ? (s["preOpDx"] ?? "").ToString() : "";
                             string st = s.ContainsKey("status") ? (s["status"] ?? "").ToString() : "";
                             string dr = s.ContainsKey("surgeon") ? (s["surgeon"] ?? "").ToString() : "";
-                            sb.AppendFormat("- [{0}] {1}{2}{3}{4}\n",
+                            sec.AppendFormat("- [{0}] {1}{2}{3}{4}\n",
                                 dt, proc,
                                 string.IsNullOrEmpty(preDx) ? "" : (" | 術前診斷: " + preDx),
                                 string.IsNullOrEmpty(dr) ? "" : (" | 醫師: " + dr),
                                 string.IsNullOrEmpty(st) ? "" : (" (" + st + ")"));
                         }
+                        string t = sec.ToString().Trim();
+                        if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "Operation Note" }, { "text", t } }); totalChars += t.Length; }
                     }
 
                     var nursing = detail.ContainsKey("nursing") ? detail["nursing"] as Dictionary<string, object> : null;
                     if (nursing != null && nursing.Count > 0)
                     {
-                        sb.AppendLine("\n【最新生命徵象與引流量 (NP21)】");
+                        var sec = new StringBuilder();
                         var vParts = new List<string>();
                         if (nursing.ContainsKey("bt")) vParts.Add("BT " + nursing["bt"] + "°C");
                         if (nursing.ContainsKey("btMax24h")) vParts.Add("24h max " + nursing["btMax24h"] + "°C");
@@ -945,17 +955,19 @@ namespace OrClientTool
                         if (nursing.ContainsKey("sbp")) vParts.Add("BP " + nursing["sbp"] + "/" + (nursing.ContainsKey("dbp") ? nursing["dbp"] : ""));
                         if (nursing.ContainsKey("spo2")) vParts.Add("SpO2 " + nursing["spo2"] + "%" + (nursing.ContainsKey("o2Device") ? " (" + nursing["o2Device"] + ")" : ""));
                         if (nursing.ContainsKey("pain")) vParts.Add("Pain " + nursing["pain"]);
-                        if (vParts.Count > 0) sb.AppendLine("- Vital Signs (" + (nursing.ContainsKey("vitalTime") ? nursing["vitalTime"] : "") + "): " + string.Join(", ", vParts));
+                        if (vParts.Count > 0) sec.AppendLine("- Vital Signs (" + (nursing.ContainsKey("vitalTime") ? nursing["vitalTime"] : "") + "): " + string.Join(", ", vParts));
 
                         var drains = nursing.ContainsKey("drains") ? nursing["drains"] as List<Dictionary<string, object>> : null;
                         if (drains != null && drains.Count > 0)
                         {
                             var dParts = new List<string>();
                             foreach (var d in drains) dParts.Add(d["date"] + ": " + d["totalMl"] + " mL");
-                            sb.AppendLine("- Drain 引流量: " + string.Join(" | ", dParts));
+                            sec.AppendLine("- Drain 引流量: " + string.Join(" | ", dParts));
                         }
-                        if (nursing.ContainsKey("urineMl")) sb.AppendLine("- Urine (" + nursing["urineDate"] + "): " + nursing["urineMl"] + " mL");
-                        if (nursing.ContainsKey("intakeMl")) sb.AppendLine("- Intake (" + nursing["intakeDate"] + "): " + nursing["intakeMl"] + " mL");
+                        if (nursing.ContainsKey("urineMl")) sec.AppendLine("- Urine (" + nursing["urineDate"] + "): " + nursing["urineMl"] + " mL");
+                        if (nursing.ContainsKey("intakeMl")) sec.AppendLine("- Intake (" + nursing["intakeDate"] + "): " + nursing["intakeMl"] + " mL");
+                        string t = sec.ToString().Trim();
+                        if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "Vital Sign" }, { "text", t } }); totalChars += t.Length; }
                     }
 
                     // Recent cleaned OPD/ER records (OS21)
@@ -964,12 +976,12 @@ namespace OrClientTool
                         var os21 = MoClient.QueryOs21Records(_moServer, chart, 3, 180, _doctorNameMap);
                         if (os21 != null && os21.Count > 0)
                         {
-                            sb.AppendLine("\n【近期門急診紀錄 (OS21，已濾除制式內容)】");
+                            var sec = new StringBuilder();
                             foreach (var rec in os21)
                             {
-                                sb.AppendLine(string.Format("- {0} [{1} {2} {3}]", rec["date"], rec["type"], rec["dept"], rec["doctor"]));
-                                if (rec.ContainsKey("subjective")) sb.AppendLine("  S: " + rec["subjective"].ToString().Replace("\n", " / "));
-                                if (rec.ContainsKey("objective")) sb.AppendLine("  O: " + rec["objective"].ToString().Replace("\n", " / "));
+                                sec.AppendLine(string.Format("- {0} [{1} {2} {3}]", rec["date"], rec["type"], rec["dept"], rec["doctor"]));
+                                if (rec.ContainsKey("subjective")) sec.AppendLine("  S: " + rec["subjective"].ToString().Replace("\n", " / "));
+                                if (rec.ContainsKey("objective")) sec.AppendLine("  O: " + rec["objective"].ToString().Replace("\n", " / "));
                                 var prs = rec.ContainsKey("procedures") ? rec["procedures"] as List<Dictionary<string, object>> : null;
                                 if (prs != null && prs.Count > 0)
                                 {
@@ -980,7 +992,7 @@ namespace OrClientTool
                                         string nt = pr.ContainsKey("note") ? ("(" + pr["note"] + ")") : "";
                                         pNames.Add(n + nt);
                                     }
-                                    sb.AppendLine("  檢查處置: " + string.Join("；", pNames));
+                                    sec.AppendLine("  檢查處置: " + string.Join("；", pNames));
                                 }
                                 var mds = rec.ContainsKey("medications") ? rec["medications"] as List<Dictionary<string, object>> : null;
                                 if (mds != null && mds.Count > 0)
@@ -992,9 +1004,11 @@ namespace OrClientTool
                                         string u = md.ContainsKey("frequency") ? (" " + md["frequency"]) : "";
                                         mNames.Add(n + u);
                                     }
-                                    sb.AppendLine("  藥物: " + string.Join("；", mNames));
+                                    sec.AppendLine("  藥物: " + string.Join("；", mNames));
                                 }
                             }
+                            string t = sec.ToString().Trim();
+                            if (t.Length > 0) { refDocs.Add(new Dictionary<string, string> { { "title", "OPD/ER Note" }, { "text", t } }); totalChars += t.Length; }
                         }
                     }
                     catch { }
@@ -1002,19 +1016,26 @@ namespace OrClientTool
 
                 if (!string.IsNullOrEmpty(extraNotes))
                 {
-                    sb.AppendLine("\n【補充病歷 / 口頭交班資料】");
-                    sb.AppendLine(extraNotes);
+                    userSb.AppendLine("\n【補充病歷 / 口頭交班資料】");
+                    userSb.AppendLine(extraNotes);
                 }
 
-                string clinicalText = sb.ToString();
-                string aiOutput = GmrClient.GenerateBriefing(userId, "ENT", clinicalText, promptText);
+                string userText = userSb.ToString().Trim();
+                if (userText.Length > 0)
+                {
+                    refDocs.Insert(0, new Dictionary<string, string> { { "title", "User Input" }, { "text", userText } });
+                    totalChars += userText.Length;
+                }
+
+                string aiOutput = GmrClient.GenerateBriefingWithDocs(userId, "ENT", refDocs, promptText);
                 sw.Stop();
 
                 SendJson(ns, 200, new
                 {
                     output = aiOutput,
                     elapsedMs = sw.ElapsedMilliseconds,
-                    dataLength = clinicalText.Length
+                    dataLength = totalChars,
+                    docCount = refDocs.Count
                 }, corsOrigin);
             }
             catch (Exception ex)
