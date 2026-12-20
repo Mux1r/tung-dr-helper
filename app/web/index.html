@@ -31,7 +31,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
-body{margin:0;font-family:"Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei","HospitalEUDC",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+body{margin:0;font-family:"HospitalEUDC","Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:var(--bg)}   /* 純色背景，不用漸層 */
 button,input,select,textarea{font:inherit;color:inherit;transition:color,background-color,border-color,box-shadow,opacity,transform;transition-duration:150ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
 button{cursor:pointer}button:disabled{cursor:default;opacity:.45}
@@ -178,7 +178,7 @@ td.m{color:var(--ink2)}
 .scroll{overflow:auto;max-height:340px}
 .empty{color:var(--ink2);font-size:13px;padding:18px 10px;text-align:center}
 .grid2{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
-.log{background:var(--surface2);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:12px;color:var(--ink2);line-height:1.75;border:1px solid var(--line);height:280px;overflow:auto;white-space:pre-wrap;margin:0}
+.log{background:var(--surface2);border-radius:10px;padding:10px 12px;font-family:"HospitalEUDC",ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:12px;color:var(--ink2);line-height:1.75;border:1px solid var(--line);height:280px;overflow:auto;white-space:pre-wrap;margin:0}
 .log .ok{color:var(--ok)}.log .warn{color:var(--warn)}.log .bad{color:var(--bad)}
 input[type=checkbox]{accent-color:var(--accent);cursor:pointer}
 input[type=text],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
@@ -221,7 +221,7 @@ textarea{resize:vertical}
 .flist button[aria-current=true]{background:var(--f-soft);color:var(--ink);border-color:color-mix(in srgb,var(--accent) 25%,var(--line));font-weight:600}
 .flist i{display:block;width:9px;height:4.5px;margin-top:-3px;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg);flex:none}
 .adm-ed{display:flex;flex-direction:column;min-width:0}
-.editor{font-family:ui-monospace,Consolas,"Noto Sans TC","HospitalEUDC",monospace;font-size:13px;line-height:1.7;flex:1;min-height:400px;height:100%;resize:vertical}
+.editor{font-family:"HospitalEUDC",ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7;flex:1;min-height:400px;height:100%;resize:vertical}
 .adm-side{display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line);padding-left:18px;min-width:0}
 .adm-side .checks{display:flex;flex-direction:column;gap:8px}
 .adm-meta{padding:10px 12px;border-radius:10px;background:var(--f-soft);border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));font-size:12.5px;color:var(--ink);line-height:1.6}
@@ -2558,7 +2558,7 @@ function runCodeQuery(forceRefresh) {
         : '<span class="chip" style="--c:var(--ink2)">' + esc(it.category || it.tc || '') + '</span>';
       var price = it.price ? 'NT$ ' + Number(it.price).toLocaleString() : '—';
       return '<tr class="code-row" data-cp="' + esc(it.code) + '" title="點擊複製代碼 ' + esc(it.code) + '">' +
-        '<td class="num" style="font-weight:700;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + esc(it.code) + '</td>' +
+        '<td class="num" style="font-weight:700;font-family:\'HospitalEUDC\',ui-monospace,Consolas,monospace;white-space:nowrap">' + esc(it.code) + '</td>' +
         '<td>' + esc(it.name) + '</td>' +
         '<td>' + chip + '</td>' +
         '<td class="num" style="text-align:right;white-space:nowrap;font-weight:' + (it.price ? '600' : '400') + '">' + price + '</td>' +

@@ -3906,7 +3906,7 @@
           : `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:rgba(100,116,139,.12);color:var(--text-muted);">${escapeHtml(it.category || it.tc || '')}</span>`;
         const priceTxt = it.price ? `NT$ ${Number(it.price).toLocaleString()}` : '—';
         return `<tr data-copy-code="${escapeHtml(it.code)}" style="cursor:pointer;" title="點擊複製代碼 ${escapeHtml(it.code)}">` +
-          `<td style="font-family:ui-monospace,Consolas,monospace;font-weight:700;white-space:nowrap;">${escapeHtml(it.code)}</td>` +
+          `<td style="font-family:var(--mono);font-weight:700;white-space:nowrap;">${escapeHtml(it.code)}</td>` +
           `<td>${escapeHtml(it.name)}</td>` +
           `<td style="white-space:nowrap;">${badge}</td>` +
           `<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:${it.price ? '600' : '400'};">${priceTxt}</td>` +
