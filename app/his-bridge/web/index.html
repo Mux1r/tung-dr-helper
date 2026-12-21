@@ -525,13 +525,26 @@
     justify-content: space-between;
     gap: 8px;
   }
+  .dp-footer .dp-hint-wrap {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
   .dp-footer .dp-hint {
     margin-top: 0;
     text-align: left;
     font-family: var(--mono);
-    font-weight: 600;
-    color: var(--text-2);
-    min-width: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dp-footer .dp-subhint {
+    font-size: 10.5px;
+    color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2368,7 +2381,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.2</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.3</button>
     </div>
   </aside>
 
@@ -2460,7 +2473,10 @@
           <button type="button" class="dp-shift-btn" data-shift="3">夜間</button>
         </div>
         <div class="dp-footer">
-          <div id="dpHint" class="dp-hint">點選 1 或 2 個日期</div>
+          <div class="dp-hint-wrap">
+            <div id="dpHint" class="dp-hint">點選日期</div>
+            <div id="dpSubHint" class="dp-subhint">點兩天可選區間</div>
+          </div>
           <button id="dpConfirmBtn" class="dp-confirm-btn" type="button">確認</button>
         </div>
       </div>
@@ -2686,6 +2702,7 @@
   const dpMonthTitle = $('dpMonthTitle');
   const dpGrid = $('dpGrid');
   const dpHint = $('dpHint');
+  const dpSubHint = $('dpSubHint');
   const dpPrevMonth = $('dpPrevMonth');
   const dpNextMonth = $('dpNextMonth');
   const dpTodayBtn = $('dpTodayBtn');
@@ -2783,12 +2800,16 @@
       if (selStart && selEnd && selStart !== selEnd) {
         const days = Math.round((parseLocalDate(selEnd) - parseLocalDate(selStart)) / 86400000) + 1;
         dpHint.textContent = `${md(selStart)} – ${md(selEnd)}（${days}天）`;
+        if (dpSubHint) dpSubHint.textContent = '點外延伸 · 點起迄可單日重選';
       } else if (selStart && !dpFreshSingle) {
-        dpHint.textContent = `${md(selStart)}（再點別天可拉區間）`;
+        dpHint.textContent = `${md(selStart)}（單日）`;
+        if (dpSubHint) dpSubHint.textContent = '再點另一天拉區間，或按確認';
       } else if (selStart) {
         dpHint.textContent = `${md(selStart)}（單日）`;
+        if (dpSubHint) dpSubHint.textContent = '點任一天切換，再點一天拉區間';
       } else {
-        dpHint.textContent = '點選 1 或 2 個日期';
+        dpHint.textContent = '點選日期';
+        if (dpSubHint) dpSubHint.textContent = '點兩天可選區間';
       }
     }
   }
