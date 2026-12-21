@@ -181,19 +181,18 @@
     color: var(--text);
   }
   .brand-mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--bm, var(--primary)) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--bm, var(--primary)) 32%, transparent);
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    border: none;
     color: var(--bm, var(--primary));
     display: grid;
     place-items: center;
     flex-shrink: 0;
   }
   .brand-mark svg {
-    width: 16px;
-    height: 16px;
+    width: 19px;
+    height: 19px;
     stroke: currentColor;
     fill: none;
     stroke-width: 2;
@@ -204,11 +203,11 @@
   .sidebar-brand-icon {
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: 7px;
     object-fit: cover;
     display: block;
     flex-shrink: 0;
-    border: 1px solid var(--border);
+    border: none;
   }
   .top-actions { display: flex; align-items: center; gap: 6px; }
   .icon-btn {
@@ -226,7 +225,7 @@
     cursor: pointer;
     transition: background 0.14s, border-color 0.14s, color 0.14s;
   }
-  .icon-btn:hover { background: var(--primary-tint); border-color: var(--primary-border); color: var(--primary); }
+  .icon-btn:active { transform: scale(0.92); background: var(--primary-tint); border-color: var(--primary-border); color: var(--primary); }
   .icon-btn.sq { width: 32px; padding: 0; justify-content: center; }
 
   .container { max-width: 1240px; margin: 0 auto; padding: 12px 14px; }
@@ -368,7 +367,13 @@
     outline: none;
   }
   .date-nav-arrow .chev-icon { width: 13.5px; height: 13.5px; }
-  .date-nav-arrow:active { transform: scale(0.92); border-color: var(--primary); color: var(--primary); }
+  .date-nav-arrow:active,
+  .date-nav-arrow.tap-flash {
+    transform: scale(0.88);
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
   .date-nav-pill {
     width: 96px;
     height: 24px;
@@ -437,6 +442,7 @@
     color: var(--text);
   }
   @media (hover: hover) and (pointer: fine) {
+    .icon-btn:hover { background: var(--primary-tint); border-color: var(--primary-border); color: var(--primary); }
     .date-nav-arrow:hover { border-color: var(--primary); color: var(--primary); background: var(--surface); }
     .date-nav-pill:hover { background: var(--surface); color: var(--primary); }
     .shift-nav-wrap:hover { background: var(--surface); }
@@ -444,6 +450,30 @@
     .dp-nav-btn:hover { background: var(--surface-2); color: var(--primary); }
     .dp-close-btn:hover { background: var(--surface-2); color: var(--text); }
     .dp-day:hover { background: var(--surface-2); }
+    .dp-today-btn:hover { border-color: var(--primary); background: var(--primary-tint); }
+    .dp-shift-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .dp-confirm-btn:hover { opacity: 0.92; }
+    .seg-btn:hover { color: var(--text); }
+    .chip:hover { color: var(--text); background: var(--surface-2); }
+    .clear-btn:hover { background: var(--primary); color: #fff; }
+    .btn-primary:hover { opacity: 0.92; }
+    .toggle-pill:hover { border-color: var(--primary); color: var(--primary); }
+    .fs-toggle-btn:hover { color: var(--primary); background: var(--primary-tint); border-color: var(--primary-border); }
+    .sf-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .dm-close:hover { border-color: var(--primary); color: var(--primary); }
+    .live-sync-pill:hover { color: var(--primary); }
+    .dm-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .dm-btn.primary:hover { opacity: 0.92; color: #fff; }
+    .copy-card-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .sidebar-close:hover { background: var(--surface); color: var(--text); }
+    .nav-item:hover { background: color-mix(in srgb, var(--fc, var(--primary)) 8%, transparent); color: var(--text); }
+    .nav-item:hover svg { opacity: 1; }
+    .sidebar-ver:hover { opacity: 1; color: var(--primary); }
+    .rec-jump-btn:hover { background: var(--primary); color: #fff; }
+    .tl-query-btn:hover { background: var(--primary-hover); }
+    .tl-count-btn:hover { border-color: var(--primary-border); color: var(--primary); }
+    .tl-nav-btn:hover:not(:disabled) { border-color: var(--primary-border); color: var(--primary); background: var(--primary-tint); }
+    .tl-tab-btn:hover { color: var(--text); }
   }
 
   /* ── Centered Floating Date Range Picker Popover ── */
@@ -606,7 +636,7 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  .dp-today-btn:hover { border-color: var(--primary); background: var(--primary-tint); }
+  .dp-today-btn:active { transform: scale(0.95); border-color: var(--primary); background: var(--primary-tint); }
   .dp-weekdays {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -679,7 +709,7 @@
     cursor: pointer;
     transition: all 0.12s;
   }
-  .dp-shift-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .dp-shift-btn:active { transform: scale(0.96); }
   .dp-shift-btn.active {
     background: var(--primary);
     border-color: var(--primary);
@@ -735,7 +765,6 @@
     flex-shrink: 0;
     transition: opacity 0.12s, transform 0.1s;
   }
-  .dp-confirm-btn:hover { opacity: 0.92; }
   .dp-confirm-btn:active { transform: scale(0.96); }
   .dp-confirm-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 
@@ -762,7 +791,7 @@
     cursor: pointer;
     transition: color 0.14s ease;
   }
-  .seg-btn:hover { color: var(--text); }
+  .seg-btn:active { opacity: 0.78; }
   .seg-btn.active {
     background: transparent;
     color: var(--primary);
@@ -797,7 +826,7 @@
     transition: color 0.14s, background 0.14s;
     white-space: nowrap;
   }
-  .chip:hover { color: var(--text); background: var(--surface-2); }
+  .chip:active { opacity: 0.78; }
   .chip.active {
     background: var(--primary-tint);
     color: var(--primary);
@@ -872,7 +901,7 @@
     transition: background 0.12s, color 0.12s;
   }
   .clear-btn.show { display: inline-flex; }
-  .clear-btn:hover { background: var(--primary); color: #fff; }
+  .clear-btn:active { transform: scale(0.9); background: var(--primary); color: #fff; }
 
   .combo-menu {
     position: absolute;
@@ -1033,11 +1062,19 @@
     width: 34px;
     padding: 0;
   }
-  .btn-query-icon.loading svg { animation: spin 0.8s linear infinite; }
+  .btn-query-icon.loading svg { display: none; }
+  .btn-query-icon.loading::after {
+    content: "";
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.32);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
   @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  .btn-primary:hover { opacity: 0.92; }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+  .btn-primary:active { transform: scale(0.96); }
+  .btn-primary:disabled { opacity: 0.85; cursor: wait; }
 
   /* ── Summary & Controls Bar ── */
   .summary-bar {
@@ -1091,7 +1128,7 @@
     user-select: none;
     transition: border-color 0.15s;
   }
-  .toggle-pill:hover { border-color: var(--primary); color: var(--primary); }
+  .toggle-pill:active { opacity: 0.8; }
   .toggle-pill input { accent-color: var(--primary); width: 13.5px; height: 13.5px; margin: 0; }
 
   /* ── Collapsible Filter & Sort Drawer ── */
@@ -1112,7 +1149,8 @@
     transition: color 0.15s, background 0.15s, border-color 0.15s;
     -webkit-tap-highlight-color: transparent;
   }
-  .fs-toggle-btn:hover, .fs-toggle-btn.open {
+  .fs-toggle-btn:active { transform: scale(0.9); background: var(--primary-soft); color: var(--primary); }
+  .fs-toggle-btn.open {
     color: var(--primary);
     background: var(--primary-tint);
     border-color: var(--primary-border);
@@ -1167,7 +1205,7 @@
     line-height: 1.4;
     transition: all 0.14s;
   }
-  .sf-chip:hover { border-color: var(--primary); color: var(--primary); }
+  .sf-chip:active { transform: scale(0.95); }
   .sf-chip.active {
     background: var(--primary);
     border-color: var(--primary);
@@ -1517,7 +1555,7 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  .dm-close:hover { border-color: var(--primary); color: var(--primary); }
+  .dm-close:active { transform: scale(0.92); border-color: var(--primary); color: var(--primary); }
   .dm-pills {
     display: flex;
     flex-wrap: wrap;
@@ -1642,7 +1680,7 @@
     flex-shrink: 0;
     transition: color 0.15s;
   }
-  .live-sync-pill:hover { color: var(--primary); }
+  .live-sync-pill:active { opacity: 0.7; }
   .live-sync-pill .sync-dot {
     width: 6px;
     height: 6px;
@@ -1724,13 +1762,12 @@
     align-items: center;
     gap: 5px;
   }
-  .dm-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .dm-btn:active { transform: scale(0.97); }
   .dm-btn.primary {
     background: linear-gradient(135deg, #0f766e, #0d9488);
     border-color: transparent;
     color: #fff;
   }
-  .dm-btn.primary:hover { opacity: 0.92; color: #fff; }
 
   .patient-line {
     display: flex;
@@ -1820,7 +1857,7 @@
     margin-left: auto;
     transition: border-color 0.12s, color 0.12s;
   }
-  .copy-card-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .copy-card-btn:active { transform: scale(0.95); }
 
   /* ── Table (Desktop) ── */
   .table-wrap {
@@ -1979,7 +2016,7 @@
     cursor: pointer;
     transition: background 0.14s, color 0.14s;
   }
-  .sidebar-close:hover { background: var(--surface); color: var(--text); }
+  .sidebar-close:active { transform: scale(0.92); background: var(--surface); color: var(--text); }
   .nav-section-title {
     font-size: 10.5px;
     font-weight: 700;
@@ -2019,11 +2056,7 @@
     opacity: 0.85;
     transition: opacity 0.14s ease;
   }
-  .nav-item:hover {
-    background: color-mix(in srgb, var(--fc, var(--primary)) 8%, transparent);
-    color: var(--text);
-  }
-  .nav-item:hover svg { opacity: 1; }
+  .nav-item:active { background: color-mix(in srgb, var(--fc, var(--primary)) 10%, transparent); }
   .nav-item.active {
     background: color-mix(in srgb, var(--fc, var(--primary)) 13%, transparent);
     color: var(--text);
@@ -2105,7 +2138,7 @@
     opacity: 0.75;
     transition: opacity 0.14s, color 0.14s;
   }
-  .sidebar-ver:hover { opacity: 1; color: var(--primary); }
+  .sidebar-ver:active { opacity: 1; color: var(--primary); }
   .app-main { flex: 1; min-width: 0; }
   .menu-toggle { display: none; }
   .sidebar-backdrop {
@@ -2153,7 +2186,7 @@
     line-height: 1.5;
     transition: all 0.14s;
   }
-  .rec-jump-btn:hover { background: var(--primary); color: #fff; }
+  .rec-jump-btn:active { background: var(--primary); color: #fff; }
 
   /* ── Timeline (MO + OS21 就醫紀錄, flat ENT-list single-surface style) ── */
   .tl-shell {
@@ -2199,7 +2232,7 @@
     cursor: pointer;
     transition: background 0.14s;
   }
-  .tl-query-btn:hover { background: var(--primary-hover); }
+  .tl-query-btn:active { opacity: 0.85; transform: scale(0.97); }
 
   .tl-patient-inline {
     display: flex;
@@ -2234,7 +2267,7 @@
     cursor: pointer;
     transition: all 0.14s;
   }
-  .tl-count-btn:hover { border-color: var(--primary-border); color: var(--primary); }
+  .tl-count-btn:active { transform: scale(0.95); }
   .tl-count-btn.active {
     background: var(--primary);
     border-color: var(--primary);
@@ -2355,7 +2388,7 @@
     gap: 4px;
     transition: all 0.14s;
   }
-  .tl-nav-btn:hover:not(:disabled) { border-color: var(--primary-border); color: var(--primary); background: var(--primary-tint); }
+  .tl-nav-btn:active:not(:disabled) { transform: scale(0.95); }
   .tl-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
   /* ENT-list style tab bar */
@@ -2384,7 +2417,7 @@
     white-space: nowrap;
     transition: color 0.14s, border-color 0.14s;
   }
-  .tl-tab-btn:hover { color: var(--text); }
+  .tl-tab-btn:active { opacity: 0.78; }
   .tl-tab-btn.active {
     color: var(--primary);
     border-bottom-color: var(--primary);
@@ -2573,7 +2606,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.3</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.4</button>
     </div>
   </aside>
 
@@ -3073,8 +3106,25 @@
   }
   setSingleOrRangeDate(fmtDateInput(new Date()), fmtDateInput(new Date()), false);
 
-  if (btnDatePrev) btnDatePrev.addEventListener('click', (e) => { e.currentTarget.blur(); shiftDate(-1); });
-  if (btnDateNext) btnDateNext.addEventListener('click', (e) => { e.currentTarget.blur(); shiftDate(1); });
+  function flashTap(el) {
+    if (!el) return;
+    clearTimeout(el._tapTimer);
+    el.classList.remove('tap-flash');
+    void el.offsetWidth;
+    el.classList.add('tap-flash');
+    el._tapTimer = setTimeout(() => {
+      el.classList.remove('tap-flash');
+      el.blur();
+    }, 160);
+  }
+  // 確保所有按鈕點按結束後不會殘留焦點高光
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (btn) setTimeout(() => { if (document.activeElement === btn) btn.blur(); }, 180);
+  }, true);
+
+  if (btnDatePrev) btnDatePrev.addEventListener('click', (e) => { flashTap(e.currentTarget); shiftDate(-1); });
+  if (btnDateNext) btnDateNext.addEventListener('click', (e) => { flashTap(e.currentTarget); shiftDate(1); });
   if (btnDatePicker) btnDatePicker.addEventListener('click', (e) => {
     e.stopPropagation();
     e.currentTarget.blur();
