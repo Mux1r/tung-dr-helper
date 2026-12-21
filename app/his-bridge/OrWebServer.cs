@@ -2391,9 +2391,121 @@ namespace OrClientTool
             return "";
         }
 
+        // Verified hospital Big5-EUDC (PUA U+E000..U+F8FF) -> standard Unicode CJK map.
+        // Every entry is visually verified side-by-side against hospital-eudc.ttf and renders
+        // in native sans-serif (黑體) on Android / iOS / Windows without falling back to serif EUDC.
+        private static readonly Dictionary<char, char> PuaToUnicode = new Dictionary<char, char>
+        {
+            { '\uE45B', '\u8B69' }, // 譩
+            { '\uE492', '\u7E09' }, // 縉
+            { '\uE4B5', '\u6F5C' }, // 潜
+            { '\uE4C3', '\u4E9C' }, // 亜
+            { '\uE4D9', '\u5553' }, // 啓
+            { '\uE4F3', '\u79E2' }, // 秢
+            { '\uE508', '\u5F0D' }, // 弍
+            { '\uE513', '\u668E' }, // 暎
+            { '\uE51E', '\u73C9' }, // 珉
+            { '\uE563', '\u5F64' }, // 彤
+            { '\uE578', '\u5024' }, // 値
+            { '\uE582', '\u5A2A' }, // 娪
+            { '\uE5BA', '\u60A6' }, // 悦
+            { '\uE7D6', '\u5414' }, // 吔
+            { '\uE7DD', '\u92B9' }, // 銹
+            { '\uE7FA', '\u784F' }, // 硏
+            { '\uE916', '\u5553' }, // 啓
+            { '\uEED8', '\u5803' }, // 堃
+            { '\uEEDA', '\u7D89' }, // 綉
+            { '\uEEDB', '\u5CEF' }, // 峯
+            { '\uEEDC', '\u6D82' }, // 涂
+            { '\uEEDD', '\u701E' }, // 瀞
+            { '\uEEDE', '\u6667' }, // 晧
+            { '\uEEE0', '\u5F63' }, // 彣
+            { '\uEEE1', '\u73C9' }, // 珉
+            { '\uEEE3', '\u5586' }, // 喆
+            { '\uEEE4', '\u4F03' }, // 伃
+            { '\uEEEB', '\u752F' }, // 甯
+            { '\uEEEE', '\u7A93' }, // 窓
+            { '\uEEF4', '\u714A' }, // 煊
+            { '\uEF07', '\u59C1' }, // 姁
+            { '\uEF0B', '\u732E' }, // 献
+            { '\uEF0C', '\u5A96' }, // 媖
+            { '\uEF17', '\u5A81' }, // 媁
+            { '\uEF19', '\u4E98' }, // 亘
+            { '\uEF1A', '\u6822' }, // 栢
+            { '\uEF1B', '\u53CC' }, // 双
+            { '\uEF23', '\u4FB0' }, // 侰
+            { '\uEF26', '\u5413' }, // 吓
+            { '\uEF2A', '\u5B11' }, // 嬑
+            { '\uEF2F', '\u743C' }, // 琼
+            { '\uEF32', '\u738A' }, // 玊
+            { '\uEF33', '\u53C2' }, // 参
+            { '\uEF35', '\u745D' }, // 瑝
+            { '\uEF36', '\u4AB8' }, // 䪸 (張紘䪸)
+            { '\uEF37', '\u6E29' }, // 温
+            { '\uEF41', '\u74C8' }, // 瓈
+            { '\uEF47', '\u598D' }, // 妍
+            { '\uEF4A', '\u6900' }, // 椀
+            { '\uEF4D', '\u8471' }, // 葱
+            { '\uEF53', '\u70F1' }, // 烱
+            { '\uEF54', '\u5374' }, // 却
+            { '\uEF59', '\u83D3' }, // 菓
+            { '\uEF5B', '\u5826' }, // 堦
+            { '\uEF64', '\u7089' }, // 炉
+            { '\uEF6C', '\u51C9' }, // 凉
+            { '\uEF6E', '\u548F' }, // 咏
+            { '\uEF80', '\u9262' }, // 鉢
+            { '\uEF83', '\u7D4C' }, // 経
+            { '\uEF8E', '\u6C37' }, // 氷
+            { '\uEF8F', '\u7448' }, // 瑈
+            { '\uEF99', '\u604A' }, // 恊
+            { '\uEF9B', '\u5F10' }, // 弐
+            { '\uEF9F', '\u9834' }, // 頴
+            { '\uEFA4', '\u4FE5' }, // 俥
+            { '\uEFB0', '\u8462' }, // 葢
+            { '\uEFB2', '\u52F2' }, // 勲 (1148289 李彥勲)
+            { '\uEFB3', '\u4FE4' }, // 俤
+            { '\uEFC6', '\u5B9D' }, // 宝
+            { '\uEFCB', '\u7FA3' }, // 羣
+            { '\uEFCF', '\u555F' }, // 啟
+            { '\uEFE3', '\u9EC4' }, // 黄
+            { '\uEFE8', '\u754A' }, // 畊
+            { '\uEFEA', '\u51ED' }, // 凭
+            { '\uF012', '\u771E' }, // 眞
+            { '\uF05E', '\u73CA' }, // 珊
+            { '\uF069', '\u8276' }, // 艶
+            { '\uF073', '\u59CD' }, // 姍
+            { '\uF07C', '\u5EC9' }  // 廉
+        };
+
+        private static string NormalizePua(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            StringBuilder sb = null;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char ch = s[i];
+                if (ch >= '\uE000' && ch <= '\uF8FF')
+                {
+                    char mapped;
+                    if (PuaToUnicode.TryGetValue(ch, out mapped))
+                    {
+                        if (sb == null)
+                        {
+                            sb = new StringBuilder(s.Length);
+                            sb.Append(s, 0, i);
+                        }
+                        sb.Append(mapped);
+                        continue;
+                    }
+                }
+                if (sb != null) sb.Append(ch);
+            }
+            return sb != null ? sb.ToString() : s;
+        }
+
         private static void SendJson(NetworkStream ns, int statusCode, object obj, string corsOrigin)
         {
-            string body = Json.Serialize(obj);
+            string body = NormalizePua(Json.Serialize(obj));
             string reason = statusCode == 200 ? "OK" : (statusCode == 401 ? "Unauthorized" : (statusCode == 400 ? "Bad Request" : (statusCode == 404 ? "Not Found" : "Internal Server Error")));
             SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
         }

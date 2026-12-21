@@ -2650,7 +2650,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.7.2</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.8.0</button>
     </div>
   </aside>
 
@@ -3331,10 +3331,11 @@
   } catch {}
 
   const PUA_MAP = {
-    '\uEF36': '䪸'   // 張紘䪸 (Big5 EUDC -> Unicode U+4AB8，統一黑體字型)
+    '\uEF36': '䪸',  // 張紘䪸
+    '\uEFB2': '勲'   // 1148289 李彥勲（其餘 79 字已由後端 OrWebServer.cs 統一轉換）
   };
   function normalizePua(s) {
-    return String(s || '').replace(/[\uEF36]/g, ch => PUA_MAP[ch] || ch);
+    return String(s || '').replace(/[\uEF36\uEFB2]/g, ch => PUA_MAP[ch] || ch);
   }
 
   // API
