@@ -284,8 +284,8 @@
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 6px;
-    min-height: 45px;
+    gap: 4px;
+    min-height: 44px;
     padding: 6px 2px 6px;
     border-bottom: 1px solid var(--border);
   }
@@ -293,11 +293,12 @@
     justify-self: start;
     display: flex;
     align-items: center;
-    min-width: 48px;
-    font-size: 12px;
+    min-width: 32px;
+    font-size: 11.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
+    overflow: hidden;
   }
   .a-action-center {
     justify-self: center;
@@ -309,31 +310,29 @@
     justify-self: end;
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-end;
+    min-width: 32px;
     flex-shrink: 0;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
   }
   .date-nav {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
   }
   .date-capsule {
     display: inline-flex;
     align-items: center;
-    height: 32px;
+    height: 30px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 999px;
     padding: 0 3px;
-    min-width: 0;
+    flex-shrink: 0;
   }
   .date-nav-arrow {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 1px solid var(--border);
     background: var(--surface-2);
@@ -349,19 +348,19 @@
     -webkit-tap-highlight-color: transparent;
     outline: none;
   }
-  .date-nav-arrow .chev-icon { width: 14px; height: 14px; }
+  .date-nav-arrow .chev-icon { width: 13.5px; height: 13.5px; }
   .date-nav-arrow:active { transform: scale(0.92); border-color: var(--primary); color: var(--primary); }
   .date-nav-pill {
-    width: 112px;
-    height: 26px;
+    width: 96px;
+    height: 24px;
     border: none;
     background: transparent;
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
-    padding: 0 6px;
+    padding: 0 4px;
     border-radius: 999px;
     cursor: pointer;
     display: inline-flex;
@@ -378,7 +377,7 @@
   .date-nav-pill.open { background: var(--primary-tint); color: var(--primary); }
   .date-nav-sep {
     width: 1px;
-    height: 14px;
+    height: 13px;
     background: var(--border-strong);
     margin: 0 1px;
     flex-shrink: 0;
@@ -387,8 +386,8 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    width: 52px;
-    height: 26px;
+    width: 44px;
+    height: 24px;
     border-radius: 999px;
     flex-shrink: 0;
     transition: background 0.14s ease;
@@ -396,16 +395,16 @@
   .shift-nav-select {
     appearance: none;
     -webkit-appearance: none;
-    width: 52px;
-    height: 26px;
-    padding: 0 4px;
+    width: 44px;
+    height: 24px;
+    padding: 0 2px;
     border: none;
     border-radius: 999px;
     background: transparent;
     color: var(--text-2);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
-    line-height: 26px;
+    line-height: 24px;
     text-align: center;
     text-align-last: center;
     font-family: inherit;
@@ -1079,29 +1078,31 @@
   /* ── Collapsible Filter & Sort Drawer ── */
   .fs-toggle-btn {
     position: relative;
-    width: 58px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
-    border-radius: 7px;
-    border: none;
+    border-radius: 50%;
+    border: 1px solid transparent;
     background: transparent;
     color: var(--text-2);
-    font-size: 12px;
-    font-weight: 600;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
     flex-shrink: 0;
-    transition: color 0.15s;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+    -webkit-tap-highlight-color: transparent;
   }
-  .fs-toggle-btn:hover, .fs-toggle-btn.open { color: var(--primary); }
+  .fs-toggle-btn:hover, .fs-toggle-btn.open {
+    color: var(--primary);
+    background: var(--primary-tint);
+    border-color: var(--primary-border);
+  }
   .fs-toggle-btn .fs-icon { display: inline-flex; align-items: center; justify-content: center; }
   .fs-active-dot {
     position: absolute;
     top: 3px;
-    right: 2px;
+    right: 3px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -2551,7 +2552,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.0</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.1</button>
     </div>
   </aside>
 
@@ -2629,9 +2630,9 @@
         </div>
       </div>
       <div id="filterSortBar" class="a-action-right" style="display:none;">
-        <button id="btnToggleFilter" class="fs-toggle-btn" type="button" title="篩選與排序">
+        <button id="btnToggleFilter" class="fs-toggle-btn" type="button" aria-label="篩選與排序" title="篩選與排序">
           <span class="fs-icon"><svg class="chev-icon" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>
-          篩選 <span id="filterActiveDot" class="fs-active-dot"></span>
+          <span id="filterActiveDot" class="fs-active-dot"></span>
         </button>
       </div>
 
@@ -3876,7 +3877,7 @@
     renderStatusFilterChips(baseList);
     const list = getVisibleRows();
     renderSummary(list);
-    if (orCountLabel) orCountLabel.textContent = `${list.length} 台`;
+    if (orCountLabel) orCountLabel.textContent = `${list.length}台`;
     updateFilterActiveDot();
 
     if (list.length === 0) {
