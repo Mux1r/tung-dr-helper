@@ -255,7 +255,18 @@
     box-shadow: none !important;
   }
   .unified-search-bar #drWrap .input-box { border-radius: 0; }
-  .unified-search-bar .combo-arrow { right: 8px; font-size: 14px; }
+  .unified-search-bar .combo-arrow { right: 8px; }
+  .chev-icon {
+    width: 14px;
+    height: 14px;
+    display: block;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
   .ub-divider {
     width: 1px;
     background: var(--border);
@@ -305,45 +316,53 @@
   .date-nav {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 6px;
+    min-width: 0;
+  }
+  .date-capsule {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 999px;
-    padding: 3px;
+    padding: 0 3px;
     min-width: 0;
   }
   .date-nav-arrow {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--text-muted);
     border-radius: 50%;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
-    font-weight: 700;
     line-height: 1;
     transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     flex-shrink: 0;
     -webkit-tap-highlight-color: transparent;
     outline: none;
   }
+  .date-nav-arrow .chev-icon { width: 15px; height: 15px; }
   .date-nav-arrow:active { transform: scale(0.92); border-color: var(--primary); color: var(--primary); }
   .date-nav-pill {
-    height: 28px;
+    height: 26px;
     border: none;
     background: transparent;
     color: var(--text);
     font-size: 12.5px;
     font-weight: 700;
-    padding: 0 8px;
+    line-height: 1;
+    padding: 0 8px 0 10px;
     border-radius: 999px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     white-space: nowrap;
     transition: background 0.14s ease, color 0.14s ease;
@@ -355,27 +374,29 @@
     width: 1px;
     height: 14px;
     background: var(--border-strong);
+    margin: 0 1px;
     flex-shrink: 0;
   }
   .shift-nav-wrap {
     position: relative;
     display: inline-flex;
     align-items: center;
-    height: 28px;
+    height: 26px;
     border-radius: 999px;
     transition: background 0.14s ease;
   }
   .shift-nav-select {
     appearance: none;
     -webkit-appearance: none;
-    height: 28px;
-    padding: 0 20px 0 8px;
+    height: 26px;
+    padding: 0 22px 0 8px;
     border: none;
     border-radius: 999px;
     background: transparent;
     color: var(--text-2);
     font-size: 12.5px;
     font-weight: 700;
+    line-height: 26px;
     font-family: inherit;
     cursor: pointer;
     outline: none;
@@ -389,13 +410,16 @@
   .shift-nav-caret {
     position: absolute;
     right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
     pointer-events: none;
-    font-size: 13.5px;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--text-muted);
   }
   @media (hover: hover) and (pointer: fine) {
-    .date-nav-arrow:hover { border-color: var(--primary); color: var(--primary); }
+    .date-nav-arrow:hover { border-color: var(--primary); color: var(--primary); background: var(--surface); }
     .date-nav-pill:hover { background: var(--surface); color: var(--primary); }
     .shift-nav-wrap:hover { background: var(--surface); }
     .shift-nav-wrap:hover .shift-nav-select, .shift-nav-wrap:hover .shift-nav-caret { color: var(--primary); }
@@ -404,8 +428,9 @@
     .dp-day:hover { background: var(--surface-2); }
   }
   .date-nav-caret {
-    font-size: 13.5px;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     opacity: 0.78;
     transition: transform 0.15s ease;
   }
@@ -753,7 +778,9 @@
     top: 50%;
     transform: translateY(-50%);
     color: var(--text-muted);
-    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
   }
 
@@ -1019,7 +1046,7 @@
     transition: color 0.15s;
   }
   .fs-toggle-btn:hover, .fs-toggle-btn.open { color: var(--primary); }
-  .fs-toggle-btn .fs-arrow { font-size: 13.5px; line-height: 1; transition: transform 0.15s; }
+  .fs-toggle-btn .fs-arrow { display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s; }
   .fs-toggle-btn.open .fs-arrow { transform: rotate(180deg); }
   .fs-active-dot {
     width: 6px;
@@ -2466,7 +2493,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.5.0</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.5.1</button>
     </div>
   </aside>
 
@@ -2483,7 +2510,7 @@
       <div id="searchFields" class="search-fields two-col">
         <div class="combo-wrap" id="primaryWrap">
           <input id="primaryInput" class="input-box" type="text" autocomplete="off" />
-          <span id="primaryArrow" class="combo-arrow">▾</span>
+          <span id="primaryArrow" class="combo-arrow"><svg class="chev-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
           <button id="primaryClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
           <div id="primaryMenu" class="combo-menu">
             <div class="combo-search-wrap">
@@ -2498,7 +2525,7 @@
 
         <div class="combo-wrap" id="drWrap">
           <input id="drInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" value="全部醫師" />
-          <span class="combo-arrow">▾</span>
+          <span class="combo-arrow"><svg class="chev-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
           <div id="drMenu" class="combo-menu align-right">
             <div class="combo-search-wrap">
               <input id="drSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋醫師代碼或姓名..." />
@@ -2518,22 +2545,28 @@
       </div>
       <div class="a-action-center">
         <div class="date-nav" id="quickChips">
-          <button id="btnDatePrev" class="date-nav-arrow" type="button" aria-label="前一天" title="前一天">‹</button>
-          <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="點選開啟日期區間選擇器">
-            <span id="dateNavLabel">今天</span>
-            <span class="date-nav-caret">▾</span>
+          <button id="btnDatePrev" class="date-nav-arrow" type="button" aria-label="前一天" title="前一天">
+            <svg class="chev-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <span class="date-nav-sep" aria-hidden="true"></span>
-          <div class="shift-nav-wrap">
-            <select id="shiftSelect" class="shift-nav-select" aria-label="篩選時段" title="篩選時段">
-              <option value="all">全天</option>
-              <option value="1">早上</option>
-              <option value="2">下午</option>
-              <option value="3">晚上</option>
-            </select>
-            <span class="shift-nav-caret" aria-hidden="true">▾</span>
+          <div class="date-capsule">
+            <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="點選開啟日期區間選擇器">
+              <span id="dateNavLabel">今天</span>
+              <span class="date-nav-caret"><svg class="chev-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <span class="date-nav-sep" aria-hidden="true"></span>
+            <div class="shift-nav-wrap">
+              <select id="shiftSelect" class="shift-nav-select" aria-label="篩選時段" title="篩選時段">
+                <option value="all">全天</option>
+                <option value="1">早上</option>
+                <option value="2">下午</option>
+                <option value="3">晚上</option>
+              </select>
+              <span class="shift-nav-caret" aria-hidden="true"><svg class="chev-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            </div>
           </div>
-          <button id="btnDateNext" class="date-nav-arrow" type="button" aria-label="後一天" title="後一天">›</button>
+          <button id="btnDateNext" class="date-nav-arrow" type="button" aria-label="後一天" title="後一天">
+            <svg class="chev-icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
         </div>
         <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size:11.5px;">
           <span>前後 60 天</span>
@@ -2541,7 +2574,7 @@
       </div>
       <div id="filterSortBar" class="a-action-right" style="display:none;">
         <button id="btnToggleFilter" class="fs-toggle-btn" type="button">
-          篩選 <span id="filterActiveDot" class="fs-active-dot"></span><span class="fs-arrow">▾</span>
+          篩選 <span id="filterActiveDot" class="fs-active-dot"></span><span class="fs-arrow"><svg class="chev-icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
         </button>
       </div>
 
@@ -2551,13 +2584,19 @@
       <div id="datePopover" class="date-popover" role="dialog" aria-label="日期選擇器">
         <div class="dp-topbar">
           <span id="dpTopRange" class="dp-top-range">今天</span>
-          <button id="dpCloseBtn" class="dp-close-btn" type="button" aria-label="關閉">×</button>
+          <button id="dpCloseBtn" class="dp-close-btn" type="button" aria-label="關閉">
+            <svg class="chev-icon" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
         <div class="dp-head">
           <div class="dp-month-nav">
-            <button id="dpPrevMonth" class="dp-nav-btn" type="button" aria-label="上個月">‹</button>
+            <button id="dpPrevMonth" class="dp-nav-btn" type="button" aria-label="上個月">
+              <svg class="chev-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
             <span id="dpMonthTitle" class="dp-month-title"></span>
-            <button id="dpNextMonth" class="dp-nav-btn" type="button" aria-label="下個月">›</button>
+            <button id="dpNextMonth" class="dp-nav-btn" type="button" aria-label="下個月">
+              <svg class="chev-icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </div>
           <button id="dpTodayBtn" class="dp-today-btn" type="button">今天</button>
         </div>
@@ -3151,7 +3190,7 @@
     primaryInput.readOnly = isPicker;
     primaryInput.inputMode = isChart ? 'numeric' : 'none';
     primaryInput.classList.toggle('picker-mode', isPicker);
-    primaryArrow.style.display = isPicker ? 'block' : 'none';
+    primaryArrow.style.display = isPicker ? 'inline-flex' : 'none';
 
     if (isDivDr) {
       primaryInput.placeholder = '選擇科別';
