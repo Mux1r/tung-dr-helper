@@ -2381,12 +2381,184 @@ namespace OrClientTool
             return fallbackMoServer;
         }
 
+        private static string TrimZeroNum(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return "";
+            double d;
+            if (double.TryParse(s.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out d))
+                return d.ToString("0.####", CultureInfo.InvariantCulture);
+            return s.Trim();
+        }
+
+        private static void EvaluateLabAbnormal(string val, string lv, string hv, out string refRange, out bool isAbn, out string abnDir)
+        {
+            string lClean = TrimZeroNum(lv);
+            string hClean = TrimZeroNum(hv);
+            double lNum, hNum;
+            bool hasH = double.TryParse(hClean, NumberStyles.Any, CultureInfo.InvariantCulture, out hNum) && hNum > 0;
+            bool hasL = double.TryParse(lClean, NumberStyles.Any, CultureInfo.InvariantCulture, out lNum);
+            if (!hasH) hClean = "";
+            if (!hasL || (lNum == 0 && !hasH)) lClean = "";
+
+            if (!string.IsNullOrEmpty(lClean) && !string.IsNullOrEmpty(hClean)) refRange = lClean + "-" + hClean;
+            else if (!string.IsNullOrEmpty(hClean)) refRange = "<" + hClean;
+            else if (!string.IsNullOrEmpty(lClean)) refRange = ">" + lClean;
+            else refRange = "";
+
+            isAbn = false;
+            abnDir = null;
+            if (string.IsNullOrWhiteSpace(val)) return;
+
+            string v = val.Trim();
+            int op = 0; // -1 = '<', 1 = '>'
+            if (v.StartsWith("<") || v.StartsWith("≦")) { op = -1; v = v.Substring(1).Trim(); }
+            else if (v.StartsWith(">") || v.StartsWith("≧")) { op = 1; v = v.Substring(1).Trim(); }
+
+            double vNum;
+            if (!double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out vNum)) return;
+
+            if (hasH && (vNum > hNum || (op == 1 && vNum >= hNum)))
+            {
+                isAbn = true;
+                abnDir = "H";
+            }
+            else if (hasL && lNum > 0 && (vNum < lNum || (op == -1 && vNum <= lNum)))
+            {
+                isAbn = true;
+                abnDir = "L";
+            }
+        }
+
+        public static string NormalizeLabName(string rawName)
+        {
+            if (string.IsNullOrWhiteSpace(rawName)) return "";
+            string s = rawName.Trim();
+            string up = s.ToUpperInvariant();
+
+            // 精確／高頻院內檢驗簡稱對照（合併不同機台與中英混雜寫法）
+            if (up.Contains("HS-CRP") || up.Contains("HSCRP") || s.Contains("高敏感C反應")) return "hs-CRP";
+            if (up.Contains("C.R.P") || up.Contains("C-REACTIVE") || up == "CRP" || up.StartsWith("CRP ")) return "CRP";
+            if (up.Contains("ALB(U)/CRE(U)") || up.Contains("ALB/CRE")) return "ALB/CRE(u)";
+            if (up.Contains("MICROALB") || s.Contains("尿微蛋白")) return "Microalb(u)";
+            if (up.Contains("URINE CREATININE") || s.Contains("肌酐、尿")) return "U-Cr";
+            if (up.Contains("APTT") || s.Contains("部份凝血")) return "APTT";
+            if (up.Contains("INR")) return "INR";
+            if (up.Contains("PROTHROM") || up == "PT" || up.StartsWith("PT ") || s.Contains("凝血") && s.Contains("原時間")) return "PT";
+            if (up.Contains("CKMB") || up.Contains("CK-MB")) return "CK-MB";
+            if (up.Contains("C.P.K") || up == "CPK" || up == "CK" || s.Contains("肌酸磷化")) return "CPK";
+            if (up.Contains("TROPONIN I") || up.Contains("TROP I") || up == "TNI") return "Trop I";
+            if (up.Contains("TROPONIN T") || up.Contains("TROP T") || up == "TNT") return "Trop T";
+            if (up.Contains("NT-PROBNP") || up.Contains("PROBNP")) return "NT-proBNP";
+            if (up.Contains("AMMONIA") || s.Contains("血氨")) return "Ammonia";
+            if (up.Contains("FREE T4") || up == "FT4") return "free T4";
+            if (up.Contains("FREE T3") || up == "FT3") return "free T3";
+            if (up.StartsWith("TSH")) return "TSH";
+            if (up.Contains("E.S.R") || up == "ESR") return "ESR";
+            if (up.Contains("HBA1C") || s.Contains("醣化血紅素")) return "HbA1c";
+            if (up.StartsWith("PCT") || up.Contains("PROCALCITONIN")) return "PCT";
+            if (up.Contains("SGOT") || up == "AST" || up.StartsWith("AST ") || up.StartsWith("AST(") || up.StartsWith("GOT")) return "AST";
+            if (up.Contains("SGPT") || up == "ALT" || up.StartsWith("ALT ") || up.StartsWith("ALT(") || up.StartsWith("GPT")) return "ALT";
+            if (up.Contains("B.U.N") || up == "BUN" || up.StartsWith("BUN ") || up.StartsWith("BUN(")) return "BUN";
+            if (up.Contains("EGFR")) return "eGFR";
+            if (up == "CREA" || up == "CR" || up.StartsWith("CREA ") || up.StartsWith("CREA(") || up.StartsWith("CREATININE")) return "Cr";
+            if (up.Contains("T-BIL") || up.Contains("TOTAL BILIRUBIN") || up.Contains("BIL-T") || up.Contains("TBIL")) return "T-Bil";
+            if (up.Contains("D-BIL") || up.Contains("DIRECT BILIRUBIN") || up.Contains("BIL-D") || up.Contains("DBIL")) return "D-Bil";
+            if (up.StartsWith("ALBUMIN") || up == "ALB" || up.StartsWith("ALB ")) return "Alb";
+            if (up.Contains("GLUCOSE") || up == "GLU" || up.StartsWith("GLU ") || s.Contains("血糖")) return "Glu";
+            if (up == "NA" || up.StartsWith("NA ") || up.StartsWith("NA(") || up.StartsWith("SODIUM")) return "Na";
+            if (up == "K" || up.StartsWith("K ") || up.StartsWith("K(") || up.StartsWith("POTASSIUM")) return "K";
+            if (up == "CL" || up.StartsWith("CL ") || up.StartsWith("CL(") || up.StartsWith("CHLORIDE")) return "Cl";
+            if (up.Contains("FREE CA") || up.Contains("IONIZED CA") || up == "ICA") return "iCa";
+            if (up == "CA" || up.StartsWith("CA ") || up.StartsWith("CA(") || up.StartsWith("CALCIUM")) return "Ca";
+            if (up == "MG" || up.StartsWith("MG ") || up.StartsWith("MG(") || up.StartsWith("MAGNESIUM")) return "Mg";
+            if (up == "P" || up.StartsWith("P ") || up.StartsWith("P(") || up.StartsWith("PHOSPHORUS") || up.StartsWith("INORGANIC P")) return "P";
+            if (up.Contains("HDL")) return "HDL";
+            if (up.Contains("LDL")) return "LDL";
+            if (up.Contains("TRIGLYCERIDE") || up == "TG") return "TG";
+            if (up.Contains("CHOLESTEROL") || up == "T-CHOL" || up == "CHOL") return "T-Chol";
+            if (up.Contains("URIC ACID") || up == "UA") return "UA";
+            if (up.Contains("ALK-P") || up.Contains("ALP") || up.Contains("ALKALINE PHOS")) return "ALP";
+            if (up.Contains("R-GT") || up.Contains("GGT") || up.Contains("GAMMA-GT")) return "GGT";
+            if (up.StartsWith("LDH")) return "LDH";
+            if (up.Contains("LACTATE") || up.Contains("LACTIC ACID")) return "Lactate";
+            if (up.Contains("AMYLASE")) return "Amylase";
+            if (up.Contains("LIPASE")) return "Lipase";
+            if (up.Contains("HBS AG") || up.Contains("HBSAG")) return "HBsAg";
+            if (up.Contains("ANTI-HBS")) return "Anti-HBs";
+            if (up.Contains("ANTI-HBC IGM")) return "Anti-HBc IgM";
+            if (up.Contains("ANTI-HBC")) return "Anti-HBc";
+            if (up.Contains("HBEAG")) return "HBeAg";
+            if (up.Contains("ANTI-HBE")) return "Anti-HBe";
+            if (up.Contains("ANTI-HCV")) return "Anti-HCV";
+            if (s.Contains("B型肝炎DNA") || up.Contains("HBV DNA")) return "HBV DNA";
+            if (up.Contains("AFP") || up.Contains("FETOPROTEIN")) return "AFP";
+            if (up.StartsWith("SCC")) return "SCC";
+            if (up.StartsWith("CEA")) return "CEA";
+            if (up.StartsWith("IGE")) return "IgE";
+            if (up.Contains("HIV")) return "HIV";
+            if (up.Contains("TPPA")) return "TPPA";
+            if (up.Contains("RPR")) return "RPR";
+            if (up.Contains("CLO TEST")) return "CLO test";
+            if (s.Contains("幽門") && !up.Contains("CLO")) return "H. pylori";
+            if (up.Contains("VARICELLA ZOSTER IGM") || up.Contains("VZV IGM")) return "VZV IgM";
+            if (up.Contains("VARICELLA ZOSTER IGG") || up.Contains("VZV IGG")) return "VZV IgG";
+            if (up.Contains("AMPHETAMINE")) return "Amphetamine";
+            if (up.Contains("MORPHINE")) return "Morphine";
+            if (up.Contains("BLEEDING TIME")) return "Bleeding time";
+            if (up.Contains("CLOTTING TIME")) return "Clotting time";
+            if (up.Contains("BLOOD TYPE")) return "Blood type";
+
+            // 通用清理：去掉中文字、造字與常見方法括號，保留英文縮寫；若清完為空則回原名
+            string cleaned = System.Text.RegularExpressions.Regex.Replace(s, @"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\ue000-\uf8ff]+", " ");
+            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\((?:EIA|LIA|CLIA|ECLIA|快速法|[^)]{0,12})\)", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim(' ', '-', '/', '(', ')', ',', '、');
+            return string.IsNullOrEmpty(cleaned) ? s : cleaned;
+        }
+
+        private static string ResolveLabCategory(string normName, string defaultCat)
+        {
+            if (normName == "Na" || normName == "K" || normName == "Cl" || normName == "Ca" || normName == "iCa" || normName == "Mg" || normName == "P")
+                return "電解質";
+            if (normName == "PT" || normName == "APTT" || normName == "INR" || normName == "Bleeding time" || normName == "Clotting time" || normName == "D-dimer" || normName == "Fibrinogen")
+                return "凝血";
+            if (normName == "HbA1c") return "生化";
+            if (defaultCat == "血液凝血") return "其他";
+            if (defaultCat == "血清免疫") return "其他";
+            if (defaultCat == "尿液常規") return "尿液";
+            if (defaultCat == "糞便常規" || defaultCat == "糞便檢驗") return "其他";
+            return defaultCat;
+        }
+
         public static List<Dictionary<string, object>> QueryAllLabTests(string rptServer, int chart, string idNo, int days)
         {
             var labs = new List<Dictionary<string, object>>();
             if (string.IsNullOrEmpty(idNo)) return labs;
             if (days <= 0) days = 60;
             string since = DateTime.Today.AddDays(-days).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+            // 從院內 lbplval 讀取該病患重點檢驗官方參考值（含 CBC 的 WBC / HGB / PLT！）
+            var plRefByDate = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            var plRefByName = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string osSrv = FindWorkingOsServer("");
+                string sinceCompact = DateTime.Today.AddDays(-days).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                var tPl = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "select lab_nam, lv, hv, rpt_tim from lbplval where chart = " + chart.ToString(CultureInfo.InvariantCulture) +
+                    " and rpt_tim >= '" + sinceCompact + "'", 7);
+                foreach (var r in tPl.Rows)
+                {
+                    string ln = Get(r, "lab_nam").Trim().ToUpperInvariant();
+                    string lv = Get(r, "lv").Trim();
+                    string hv = Get(r, "hv").Trim();
+                    if (string.IsNullOrEmpty(ln) || (string.IsNullOrEmpty(lv) && string.IsNullOrEmpty(hv))) continue;
+                    string dt = FormatIsoDate(Get(r, "rpt_tim"));
+                    string[] pair = new[] { lv, hv };
+                    if (!string.IsNullOrEmpty(dt)) plRefByDate[dt + "|" + ln] = pair;
+                    if (!plRefByName.ContainsKey(ln)) plRefByName[ln] = pair;
+                }
+            }
+            catch { }
 
             object[] p3 = new object[]
             {
@@ -2395,39 +2567,55 @@ namespace OrClientTool
                 new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
             };
 
-            // 1. CBC/DC (dspLbcbcrpt)
+            // 1. CBC/DC (dspLbcbcrpt) — WBC/Hb/PLT 優先用院內 lbplval 官方參考值，其餘 DC 補標準參考範圍
             try
             {
                 var tCbc = GetTable(rptServer, MORPT_CLSID, "dspLbcbcrpt", p3, 7);
                 var cbcCols = new[] {
-                    new[] { "wbc", "WBC", "10^3/uL" },
-                    new[] { "rbc", "RBC", "10^6/uL" },
-                    new[] { "hgb", "Hb", "g/dL" },
-                    new[] { "hct", "Hct", "%" },
-                    new[] { "mcv", "MCV", "fL" },
-                    new[] { "plt", "PLT", "10^3/uL" },
-                    new[] { "band", "Band", "%" },
-                    new[] { "seg", "Seg", "%" },
-                    new[] { "lymp", "Lymph", "%" },
-                    new[] { "mono", "Mono", "%" },
-                    new[] { "eosi", "Eos", "%" },
-                    new[] { "baso", "Baso", "%" }
+                    new[] { "wbc", "WBC", "10^3/uL", "WBC", "4.0", "10.0" },
+                    new[] { "rbc", "RBC", "10^6/uL", "RBC", "4.0", "5.8" },
+                    new[] { "hgb", "Hb", "g/dL", "HGB", "12.0", "18.0" },
+                    new[] { "hct", "Hct", "%", "HCT", "36.0", "52.0" },
+                    new[] { "mcv", "MCV", "fL", "MCV", "80.0", "100.0" },
+                    new[] { "plt", "PLT", "10^3/uL", "PLT", "140", "520" },
+                    new[] { "band", "Band", "%", "BAND", "0", "6" },
+                    new[] { "seg", "Seg", "%", "SEG", "40", "75" },
+                    new[] { "lymp", "Lymph", "%", "LYMPH", "20", "45" },
+                    new[] { "mono", "Mono", "%", "MONO", "2", "10" },
+                    new[] { "eosi", "Eos", "%", "EOS", "0", "6" },
+                    new[] { "baso", "Baso", "%", "BASO", "0", "2" }
                 };
                 foreach (var r in tCbc.Rows)
                 {
                     string oDate = FormatIsoDate(Get(r, "reg_tim"));
                     string rDate = FormatIsoDate(Get(r, "rpt_tim"));
+                    string effDate = string.IsNullOrEmpty(rDate) ? oDate : rDate;
                     foreach (var col in cbcCols)
                     {
                         string val = Get(r, col[0]);
                         if (string.IsNullOrEmpty(val)) continue;
+                        string lv = col[4], hv = col[5];
+                        string[] hospRef;
+                        if (plRefByDate.TryGetValue(effDate + "|" + col[3], out hospRef) ||
+                            plRefByDate.TryGetValue(oDate + "|" + col[3], out hospRef) ||
+                            plRefByName.TryGetValue(col[3], out hospRef))
+                        {
+                            lv = hospRef[0];
+                            hv = hospRef[1];
+                        }
+                        string refRange, abnDir;
+                        bool isAbn;
+                        EvaluateLabAbnormal(val, lv, hv, out refRange, out isAbn, out abnDir);
+
                         var lab = new Dictionary<string, object>();
                         lab["id"] = "his-cbc-" + oDate + "-" + Get(r, "ord_no") + "-" + col[1];
                         lab["name"] = col[1];
                         lab["orderedDate"] = oDate;
-                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
+                        lab["resultDate"] = effDate;
                         lab["value"] = val;
                         lab["unit"] = col[2];
+                        if (!string.IsNullOrEmpty(refRange)) lab["referenceRange"] = refRange;
+                        if (isAbn) { lab["isAbnormal"] = true; lab["abnormalDir"] = abnDir; }
                         lab["status"] = "resulted";
                         lab["category"] = "CBC/DC";
                         labs.Add(lab);
@@ -2451,24 +2639,21 @@ namespace OrClientTool
                     foreach (var r in tLab.Rows)
                     {
                         string val = Get(r, "val");
-                        string nam = Get(r, "nam");
-                        if (string.IsNullOrEmpty(nam)) continue;
+                        string rawNam = Get(r, "nam");
+                        if (string.IsNullOrEmpty(rawNam)) continue;
+                        string normNam = NormalizeLabName(rawNam);
                         string oDate = FormatIsoDate(Get(r, "reg_tim"));
                         string rDate = FormatIsoDate(Get(r, "rpt_tim"));
                         string lv = Get(r, "lv");
                         string hv = Get(r, "hv");
-                        string refRange = (!string.IsNullOrEmpty(lv) && !string.IsNullOrEmpty(hv)) ? (lv + "-" + hv) : "";
-                        bool isAbn = false;
-                        string abnDir = null;
-                        double vNum, lNum, hNum;
-                        if (double.TryParse(val, out vNum))
-                        {
-                            if (double.TryParse(hv, out hNum) && hNum > 0 && vNum > hNum) { isAbn = true; abnDir = "H"; }
-                            else if (double.TryParse(lv, out lNum) && vNum < lNum) { isAbn = true; abnDir = "L"; }
-                        }
+                        string refRange, abnDir;
+                        bool isAbn;
+                        EvaluateLabAbnormal(val, lv, hv, out refRange, out isAbn, out abnDir);
+
                         var lab = new Dictionary<string, object>();
                         lab["id"] = "his-lab-" + pair[0] + "-" + Get(r, "ord_no") + "-" + Get(r, "chg_cod");
-                        lab["name"] = nam;
+                        lab["name"] = normNam;
+                        if (normNam != rawNam) lab["rawName"] = rawNam;
                         lab["orderedDate"] = oDate;
                         lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
                         lab["value"] = val;
@@ -2476,7 +2661,7 @@ namespace OrClientTool
                         if (!string.IsNullOrEmpty(refRange)) lab["referenceRange"] = refRange;
                         if (isAbn) { lab["isAbnormal"] = true; lab["abnormalDir"] = abnDir; }
                         lab["status"] = string.IsNullOrEmpty(val) ? "pending" : "resulted";
-                        lab["category"] = pair[1];
+                        lab["category"] = ResolveLabCategory(normNam, pair[1]);
                         labs.Add(lab);
                     }
                 }
@@ -2509,13 +2694,13 @@ namespace OrClientTool
                     {
                         var lab = new Dictionary<string, object>();
                         lab["id"] = "his-uri-" + oDate + "-" + Get(r, "ord_no");
-                        lab["name"] = "Urinalysis";
+                        lab["name"] = "U/A";
                         lab["orderedDate"] = oDate;
                         lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
                         lab["value"] = string.Join(", ", parts);
                         lab["unit"] = "";
                         lab["status"] = "resulted";
-                        lab["category"] = "尿液常規";
+                        lab["category"] = "尿液";
                         labs.Add(lab);
                     }
                 }

@@ -573,8 +573,19 @@ namespace OrClientTool
                     }
                 }
 
+                // 補查病患姓名與（已出院病患的）id_no
+                string patientName = "";
+                try
+                {
+                    var basic = MoClient.QueryPatientBasicInfo(chart);
+                    if (basic.ContainsKey("name") && basic["name"] != null) patientName = basic["name"].ToString();
+                    if (string.IsNullOrEmpty(idNo) && basic.ContainsKey("idNo") && basic["idNo"] != null) idNo = basic["idNo"].ToString();
+                }
+                catch { }
+
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo);
+                if (!string.IsNullOrEmpty(patientName)) detail["patientName"] = patientName;
                 if (string.IsNullOrWhiteSpace((detail["diagnosis"] ?? "").ToString()) && !string.IsNullOrWhiteSpace(fallbackDx))
                 {
                     detail["diagnosis"] = fallbackDx;
