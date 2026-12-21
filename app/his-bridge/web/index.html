@@ -270,14 +270,30 @@
 
   .a-action-strip {
     position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: 6px;
     padding: 6px 2px 6px;
     border-bottom: 1px solid var(--border);
   }
+  .a-action-left {
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-width: 0;
+  }
+  .a-action-center {
+    justify-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
   .a-action-right {
+    justify-self: end;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2352,7 +2368,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.1</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.2</button>
     </div>
   </aside>
 
@@ -2399,19 +2415,23 @@
     </div>
 
     <div class="a-action-strip">
-      <div class="date-nav" id="quickChips">
-        <button id="btnDatePrev" class="date-nav-arrow" type="button" aria-label="前一天" title="前一天">‹</button>
-        <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="點選開啟日期區間與時段選擇器">
-          <span id="dateNavLabel">今天</span>
-          <span class="date-nav-caret">▾</span>
-        </button>
-        <button id="btnDateNext" class="date-nav-arrow" type="button" aria-label="後一天" title="後一天">›</button>
+      <div class="a-action-left">
+        <span id="orCountLabel" style="white-space:nowrap;display:none;">0 台</span>
       </div>
-      <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size:11.5px;">
-        <span>前後 60 天</span>
+      <div class="a-action-center">
+        <div class="date-nav" id="quickChips">
+          <button id="btnDatePrev" class="date-nav-arrow" type="button" aria-label="前一天" title="前一天">‹</button>
+          <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="點選開啟日期區間與時段選擇器">
+            <span id="dateNavLabel">今天</span>
+            <span class="date-nav-caret">▾</span>
+          </button>
+          <button id="btnDateNext" class="date-nav-arrow" type="button" aria-label="後一天" title="後一天">›</button>
+        </div>
+        <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size:11.5px;">
+          <span>前後 60 天</span>
+        </div>
       </div>
       <div id="filterSortBar" class="a-action-right" style="display:none;">
-        <span id="orCountLabel" style="white-space:nowrap;">0 台</span>
         <button id="btnToggleFilter" class="fs-toggle-btn" type="button">
           篩選 <span id="filterActiveDot" class="fs-active-dot"></span><span class="fs-arrow">▾</span>
         </button>
@@ -2676,7 +2696,7 @@
   let dpDraftStart = '';
   let dpDraftEnd = '';
   let dpDraftShift = 'all';
-  let dpPickingSecond = false; // 點完第 1 個日期後為 true，再點第 2 個日期組成區間，按確認才查詢
+  let dpFreshSingle = false; // 剛從單日狀態打開時，第 1 下點別天可先切換成新單日，之後再點即延伸／微調區間
 
   function fmtDateInput(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2763,8 +2783,8 @@
       if (selStart && selEnd && selStart !== selEnd) {
         const days = Math.round((parseLocalDate(selEnd) - parseLocalDate(selStart)) / 86400000) + 1;
         dpHint.textContent = `${md(selStart)} – ${md(selEnd)}（${days}天）`;
-      } else if (selStart && dpPickingSecond) {
-        dpHint.textContent = `${md(selStart)}（可再點第2天）`;
+      } else if (selStart && !dpFreshSingle) {
+        dpHint.textContent = `${md(selStart)}（再點別天可拉區間）`;
       } else if (selStart) {
         dpHint.textContent = `${md(selStart)}（單日）`;
       } else {
@@ -2781,7 +2801,7 @@
       dpDraftStart = dateStart.value;
       dpDraftEnd = dateEnd.value || dateStart.value;
       dpDraftShift = state.shiftFilter || 'all';
-      dpPickingSecond = false;
+      dpFreshSingle = Boolean(dpDraftStart && dpDraftStart === dpDraftEnd);
       renderDatePopover();
     }
     datePopover.classList.toggle('open', open);
@@ -2837,18 +2857,36 @@
     const btn = e.target.closest('.dp-day[data-iso]');
     if (!btn) return;
     const iso = btn.dataset.iso;
-    if (!dpPickingSecond) {
+    if (!dpDraftStart || dpFreshSingle) {
+      // 剛從單日打開：第 1 下切換為新起點（單日），再點其他天就會拉出區間
       dpDraftStart = iso;
       dpDraftEnd = iso;
-      dpPickingSecond = true;
-    } else {
+      dpFreshSingle = false;
+    } else if (dpDraftStart === dpDraftEnd) {
+      // 目前是單日起點：點別天就拉出區間（起迄自動排序）
       if (iso < dpDraftStart) {
-        dpDraftEnd = dpDraftStart;
         dpDraftStart = iso;
-      } else {
+      } else if (iso > dpDraftEnd) {
         dpDraftEnd = iso;
       }
-      dpPickingSecond = false;
+    } else {
+      // 目前已是區間 [dpDraftStart, dpDraftEnd]：不清空重置，改為智慧延伸／收縮
+      if (iso > dpDraftEnd) {
+        dpDraftEnd = iso;
+      } else if (iso < dpDraftStart) {
+        dpDraftStart = iso;
+      } else if (iso === dpDraftStart || iso === dpDraftEnd) {
+        // 點到起點或終點本身 → 收斂回該單日（方便改查單日或重選起點）
+        dpDraftStart = iso;
+        dpDraftEnd = iso;
+      } else {
+        // 點到區間內部 → 調整距離較近的那一端
+        const t = parseLocalDate(iso).getTime();
+        const distStart = Math.abs(t - parseLocalDate(dpDraftStart).getTime());
+        const distEnd = Math.abs(parseLocalDate(dpDraftEnd).getTime() - t);
+        if (distEnd <= distStart) dpDraftEnd = iso;
+        else dpDraftStart = iso;
+      }
     }
     renderDatePopover();
   });
@@ -3572,9 +3610,11 @@
   function renderStatusFilterChips() {
     if (state.rows.length === 0) {
       filterSortBar.style.display = 'none';
+      if (orCountLabel) orCountLabel.style.display = 'none';
       return;
     }
     filterSortBar.style.display = 'flex';
+    if (orCountLabel) orCountLabel.style.display = 'inline';
   }
 
   if (btnToggleFilter && filterDrawer) {
