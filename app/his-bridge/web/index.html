@@ -4042,8 +4042,9 @@
     const onlineWithGit = results.filter(r => r.state === 'online' && r.data && r.data.gitDate);
     onlineWithGit.sort((a, b) => String(b.data.gitDate).localeCompare(String(a.data.gitDate)));
     const latestSha = onlineWithGit.length ? (onlineWithGit[0].data.gitSha || '') : '';
+    const latestVer = onlineWithGit.length ? (onlineWithGit[0].data.version || '') : '';
 
-    sumEl.textContent = `在線 ${alive.length}/${results.length}` + (latestSha ? ` · ${latestSha}` : '');
+    sumEl.textContent = `在線 ${alive.length}/${results.length}` + (latestVer ? ` · v${latestVer}` : '') + (latestSha ? ` (${latestSha})` : '');
 
     const activeNodeUrl = (window.__HIS_BRIDGE_NODE || (location.protocol.startsWith('http') ? location.origin : '')).replace(/\/$/, '');
 
@@ -4062,7 +4063,8 @@
         const verTag = isBehind
           ? '<span style="color:#fbbf24;font-weight:600;">落後</span>'
           : '<span style="color:#34d399;">最新</span>';
-        subText = `<code style="font-family:var(--mono);">${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms`;
+        const verLabel = d.version ? `v${escapeHtml(d.version)} ` : '';
+        subText = `<code style="font-family:var(--mono);">${verLabel}${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms`;
       } else if (r.state === 'legacy') {
         subText = `<span style="color:#fbbf24;">舊版</span> · ${r.ms}ms`;
       } else {

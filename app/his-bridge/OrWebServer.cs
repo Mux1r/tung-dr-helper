@@ -1533,12 +1533,20 @@ namespace OrClientTool
                 var codeSt = MoClient.GetHisCodeCacheStatus();
                 bool wantLogs = q.ContainsKey("logs") && (q["logs"] == "1" || q["logs"].Equals("true", StringComparison.OrdinalIgnoreCase));
                 bool canSelfUpdate = File.Exists(Path.Combine(repoDir, "AutoUpdate-HisBridge.ps1"));
+                string appVersion = "";
+                try
+                {
+                    string vf = Path.Combine(repoDir, "VERSION");
+                    if (File.Exists(vf)) appVersion = File.ReadAllText(vf, Encoding.UTF8).Trim();
+                }
+                catch { }
 
                 var res = new Dictionary<string, object>
                 {
                     { "ok", true },
                     { "host", Environment.MachineName },
                     { "port", _port },
+                    { "version", appVersion },
                     { "startedAt", _startedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
                     { "uptimeSec", (long)(DateTime.Now - _startedAt).TotalSeconds },
                     { "orServer", OrServerName ?? "" },

@@ -1,0 +1,39 @@
+#!/bin/sh
+# 防止程式碼更新時忘記升版，並檢查主程式與擴充功能版號是否一致
+# 啟用指令：git config core.hooksPath .githooks
+ZERO="0000000000000000000000000000000000000000"
+
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue
+  [ "$remote_sha" = "$ZERO" ] && continue
+
+  changed=$(git diff --name-only "$remote_sha..$local_sha")
+  [ -z "$changed" ] && continue
+
+  # 若只有文件、hook 或設定檔變動則略過檢查
+  non_doc=$(printf '%s\n' "$changed" | grep -Ev '^(\.githooks/|\.gitignore$|\.gitattributes$|.*\.md$|LICENSE)')
+  [ -z "$non_doc" ] && continue
+
+  ps_ver=$(grep -E "AppVersion = '[0-9]+\.[0-9]+\.[0-9]+'" "app/童童醫師助手.ps1" | sed -E "s/.*'([0-9]+\.[0-9]+\.[0-9]+)'.*/\1/" | head -n 1)
+  ext_ver=$(grep -E '"version"[[:space:]]*:[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' "app/extension/manifest.json" | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/' | head -n 1)
+
+  if [ -z "$ps_ver" ] || [ "$ps_ver" != "$ext_ver" ]; then
+    echo ""
+    echo "[版本防呆] 主程式與擴充功能版號不一致！"
+    echo "  app/童童醫師助手.ps1:       ${ps_ver:-未找到}"
+    echo "  app/extension/manifest.json: ${ext_ver:-未找到}"
+    echo "請保持兩處一致後再推送。（可用 --no-verify 略過）"
+    echo ""
+    exit 1
+  fi
+
+  if ! git diff "$remote_sha..$local_sha" -- "app/extension/manifest.json" | grep -Eq '^[+][[:space:]]*"version"[[:space:]]*:'; then
+    echo ""
+    echo "[版本防呆] 本次 push 包含程式碼變更，但版本號尚未更新！"
+    echo "請同步升版 app/童童醫師助手.ps1 與 app/extension/manifest.json 後再推送。"
+    echo "（如確認不需升版，可加 --no-verify 略過）"
+    echo ""
+    exit 1
+  fi
+done
+exit 0

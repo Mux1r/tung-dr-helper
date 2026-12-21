@@ -14,6 +14,14 @@
 - `DESIGN.md`：視覺與互動設計規範。
 - `README.md`：功能與使用說明。
 
+## 版本號必升規範
+
+- 每次程式碼或功能更新（含同步 `app/his-bridge/` 或修改擴充功能），commit / push 前**必須**依 SemVer 同步更新以下兩處版號（兩邊必須完全一致）：
+  1. `app/童童醫師助手.ps1` 的 `$script:AppVersion`
+  2. `app/extension/manifest.json` 的 `"version"`
+- 升版原則：大改升 `X.0.0`、新功能升 `x.Y.0`、修 bug／微調／同步內部橋接檔升 `x.y.Z`。
+- 本 repo 附有 `.githooks/pre-push` 版本防呆檢查（啟用指令：`git config core.hooksPath .githooks`）。
+
 ## 院內造字字型（`HospitalEUDC`）統一規範
 
 本專案（含 `app/web/index.html`、`app/extension/fill.js`、`app/his-bridge/web/index.html`）與 `his-bridge`、`ENT-list`、`DS` 共用同一套院內造字字型規範，修改樣式或新增介面時必須遵守：
