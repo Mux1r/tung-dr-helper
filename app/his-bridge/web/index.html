@@ -312,9 +312,10 @@
     line-height: 1;
     transition: background 0.14s ease, color 0.14s ease;
     flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
   }
-  .date-nav-arrow:hover { background: var(--surface); color: var(--primary); }
-  .date-nav-arrow:active { transform: scale(0.94); }
+  .date-nav-arrow:active { transform: scale(0.92); background: var(--surface); color: var(--primary); }
   .date-nav-pill {
     height: 26px;
     border: none;
@@ -330,9 +331,16 @@
     gap: 4px;
     white-space: nowrap;
     transition: background 0.14s ease, color 0.14s ease;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
   }
-  .date-nav-pill:hover { background: var(--surface); color: var(--primary); }
   .date-nav-pill.open { background: var(--primary-tint); color: var(--primary); }
+  @media (hover: hover) and (pointer: fine) {
+    .date-nav-arrow:hover { background: var(--surface); color: var(--primary); }
+    .date-nav-pill:hover { background: var(--surface); color: var(--primary); }
+    .dp-nav-btn:hover { background: var(--surface-2); color: var(--primary); }
+    .dp-day:hover { background: var(--surface-2); }
+  }
   .date-nav-caret {
     font-size: 10px;
     opacity: 0.7;
@@ -340,23 +348,35 @@
   }
   .date-nav-pill.open .date-nav-caret { transform: rotate(180deg); opacity: 1; }
 
-  /* ── Floating Date Range + Shift Picker Popover ── */
+  /* ── Centered Floating Date Range + Shift Picker Popover ── */
+  .date-popover-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 79;
+  }
+  .date-popover-backdrop.open { display: block; }
   .date-popover {
     display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     z-index: 80;
-    width: 288px;
-    max-width: calc(100vw - 24px);
+    width: 304px;
+    max-width: calc(100vw - 28px);
     background: var(--surface);
     border: 1px solid var(--border-strong);
-    border-radius: 14px;
+    border-radius: 16px;
     box-shadow: var(--shadow-lg);
-    padding: 12px;
+    padding: 14px;
     user-select: none;
   }
   .date-popover.open { display: block; }
+  .live-sync-pill.offline .sync-dot { background: #f87171; animation: none; }
   .dp-head {
     display: flex;
     align-items: center;
@@ -382,8 +402,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    -webkit-tap-highlight-color: transparent;
   }
-  .dp-nav-btn:hover { background: var(--surface-2); color: var(--primary); }
   .dp-month-title {
     font-size: 13px;
     font-weight: 800;
@@ -431,8 +451,8 @@
     border-radius: 8px;
     position: relative;
     transition: background 0.1s, color 0.1s;
+    -webkit-tap-highlight-color: transparent;
   }
-  .dp-day:hover { background: var(--surface-2); }
   .dp-day.muted { color: var(--text-muted); opacity: 0.42; }
   .dp-day.today { box-shadow: inset 0 0 0 1.5px var(--primary); color: var(--primary); font-weight: 800; }
   .dp-day.in-range {
@@ -2285,9 +2305,7 @@
       <span id="brandTitle">手術清單</span>
     </div>
     <div class="top-actions">
-      <button class="icon-btn or-only" id="btnViewToggle" type="button" title="切換檢視模式"></button>
-      <button class="icon-btn or-only" id="btnExport" type="button" title="匯出 CSV">CSV</button>
-      <button class="icon-btn sq" id="btnTheme" type="button" title="切換深淺色">🌙</button>
+      <button id="liveSyncPill" class="live-sync-pill" type="button" title="連線狀態與最後更新時間，點擊立即刷新"><span class="sync-dot"></span><span id="liveSyncTime">--:--</span></button>
     </div>
   </div>
 </header>
@@ -2334,7 +2352,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.0</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.1</button>
     </div>
   </aside>
 
@@ -2394,7 +2412,6 @@
       </div>
       <div id="filterSortBar" class="a-action-right" style="display:none;">
         <span id="orCountLabel" style="white-space:nowrap;">0 台</span>
-        <button id="liveSyncPill" class="live-sync-pill" type="button" title="每 20 秒自動靜默更新，點擊立即刷新"><span class="sync-dot"></span><span id="liveSyncTime">--:--</span></button>
         <button id="btnToggleFilter" class="fs-toggle-btn" type="button">
           篩選 <span id="filterActiveDot" class="fs-active-dot"></span><span class="fs-arrow">▾</span>
         </button>
@@ -2402,6 +2419,7 @@
 
       <input id="dateStart" type="hidden" />
       <input id="dateEnd" type="hidden" />
+      <div id="datePopoverBackdrop" class="date-popover-backdrop"></div>
       <div id="datePopover" class="date-popover" role="dialog" aria-label="日期與時段選擇器">
         <div class="dp-head">
           <div class="dp-month-nav">
@@ -2444,7 +2462,6 @@
         </select>
       </div>
       <div class="summary-toggles">
-        <label class="toggle-pill" id="detailToggleWrap" style="display:none;"><input id="chkDetail" type="checkbox" /> 詳細</label>
         <label class="toggle-pill"><input id="chkHideDone" type="checkbox" checked /> 隱藏結束</label>
         <label class="toggle-pill"><input id="chkHideCancel" type="checkbox" checked /> 隱藏取消</label>
       </div>
@@ -2554,7 +2571,7 @@
     shiftFilter: 'all',
     kwFilter: '',
     sortBy: 'time_dr',
-    viewMode: window.innerWidth < 820 ? 'card' : 'table',
+    viewMode: 'card',
     primaryItems: [],
     primaryFiltered: [],
     primaryIdx: -1,
@@ -2596,11 +2613,8 @@
   const orKwClear = $('orKwClear');
   const orSortSelect = $('orSortSelect');
   const resultArea = $('resultArea');
-  const chkDetail = $('chkDetail');
   const chkHideDone = $('chkHideDone');
   const chkHideCancel = $('chkHideCancel');
-  const btnViewToggle = $('btnViewToggle');
-  const btnTheme = $('btnTheme');
 
   // Clear button helper
   function syncClearButtons() {
@@ -2627,10 +2641,9 @@
     drSearch.focus();
   });
 
-  // Theme (default dark)
+  // Theme (default dark, controlled from sidebar)
   function applyTheme(t, persist) {
     document.documentElement.setAttribute('data-theme', t);
-    btnTheme.textContent = t === 'dark' ? '☀️' : '🌙';
     document.querySelectorAll('[data-theme-set]').forEach(b =>
       b.setAttribute('aria-pressed', b.dataset.themeSet === t ? 'true' : 'false')
     );
@@ -2639,31 +2652,17 @@
     if (persist) localStorage.setItem('his_theme', t);
   }
   applyTheme(localStorage.getItem('his_theme') || 'dark', false);
-  btnTheme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
   document.querySelectorAll('[data-theme-set]').forEach(b =>
     b.addEventListener('click', () => applyTheme(b.dataset.themeSet, true))
   );
 
-  // View toggle
-  function updateViewBtn() {
-    btnViewToggle.textContent = state.viewMode === 'card' ? '⊞ 表格' : '☰ 清單';
-    const dtWrap = $('detailToggleWrap');
-    if (dtWrap) dtWrap.style.display = state.viewMode === 'table' ? 'inline-flex' : 'none';
-  }
-  updateViewBtn();
-  btnViewToggle.addEventListener('click', () => {
-    state.viewMode = state.viewMode === 'card' ? 'table' : 'card';
-    updateViewBtn();
-    renderResults();
-    window.scrollTo({ left: 0 });
-  });
-
-  // Dates + Floating Calendar Range & Shift Picker
+  // Dates + Centered Floating Calendar Range & Shift Picker
   const btnDatePrev = $('btnDatePrev');
   const btnDateNext = $('btnDateNext');
   const btnDatePicker = $('btnDatePicker');
   const dateNavLabel = $('dateNavLabel');
   const datePopover = $('datePopover');
+  const datePopoverBackdrop = $('datePopoverBackdrop');
   const dpMonthTitle = $('dpMonthTitle');
   const dpGrid = $('dpGrid');
   const dpHint = $('dpHint');
@@ -2786,8 +2785,10 @@
       renderDatePopover();
     }
     datePopover.classList.toggle('open', open);
+    if (datePopoverBackdrop) datePopoverBackdrop.classList.toggle('open', open);
     btnDatePicker.classList.toggle('open', open);
     btnDatePicker.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) btnDatePicker.blur();
   }
   function setSingleOrRangeDate(d1Str, d2Str, triggerQuery = false) {
     dateStart.value = d1Str;
@@ -2806,18 +2807,23 @@
   }
   setSingleOrRangeDate(fmtDateInput(new Date()), fmtDateInput(new Date()), false);
 
-  if (btnDatePrev) btnDatePrev.addEventListener('click', () => shiftDate(-1));
-  if (btnDateNext) btnDateNext.addEventListener('click', () => shiftDate(1));
+  if (btnDatePrev) btnDatePrev.addEventListener('click', (e) => { e.currentTarget.blur(); shiftDate(-1); });
+  if (btnDateNext) btnDateNext.addEventListener('click', (e) => { e.currentTarget.blur(); shiftDate(1); });
   if (btnDatePicker) btnDatePicker.addEventListener('click', (e) => {
     e.stopPropagation();
+    e.currentTarget.blur();
     setDatePopoverOpen(!(datePopover && datePopover.classList.contains('open')));
   });
-  if (dpPrevMonth) dpPrevMonth.addEventListener('click', () => {
+  if (datePopover) datePopover.addEventListener('click', (e) => e.stopPropagation());
+  if (datePopoverBackdrop) datePopoverBackdrop.addEventListener('click', () => setDatePopoverOpen(false));
+  if (dpPrevMonth) dpPrevMonth.addEventListener('click', (e) => {
+    e.currentTarget.blur();
     dpViewMonth -= 1;
     if (dpViewMonth < 0) { dpViewMonth = 11; dpViewYear -= 1; }
     renderDatePopover();
   });
-  if (dpNextMonth) dpNextMonth.addEventListener('click', () => {
+  if (dpNextMonth) dpNextMonth.addEventListener('click', (e) => {
+    e.currentTarget.blur();
     dpViewMonth += 1;
     if (dpViewMonth > 11) { dpViewMonth = 0; dpViewYear += 1; }
     renderDatePopover();
@@ -3309,12 +3315,14 @@
       state.rows = data.rows || [];
       if (apiMode === 'div') state.divRowsCache[getDivCacheKey()] = state.rows;
       if (liveSyncTime) liveSyncTime.textContent = formatNowHms();
+      if (liveSyncPill) liveSyncPill.classList.remove('offline');
       renderResults();
       if (openDetailOrdNo && orDetailOverlay.classList.contains('open')) {
         const updated = state.rows.find(x => x.ord_no === openDetailOrdNo);
         if (updated) openOrDetailModal(updated, true);
       }
     } catch (err) {
+      if (liveSyncPill) liveSyncPill.classList.add('offline');
       if (!silent) showToast('⚠ ' + err.message);
     } finally {
       orQueryInFlight = false;
@@ -3326,7 +3334,11 @@
     }
   }
   $('btnQuery').addEventListener('click', () => runQuery());
-  if (liveSyncPill) liveSyncPill.addEventListener('click', () => runQuery({ silent: true }));
+  if (liveSyncPill) liveSyncPill.addEventListener('click', () => {
+    const viewCluster = $('viewCluster');
+    if (viewCluster && viewCluster.classList.contains('active')) refreshClusterConsole();
+    else runQuery({ silent: true });
+  });
 
   // Auto-refresh every 20s while OR view is active & visible (no page reload, no modal close)
   setInterval(() => {
@@ -3343,7 +3355,6 @@
     }
   });
 
-  chkDetail.addEventListener('change', () => { state.detailMode = chkDetail.checked; renderResults(); });
   chkHideDone.addEventListener('change', () => { state.hideDone = chkHideDone.checked; renderResults(); });
   chkHideCancel.addEventListener('change', () => {
     state.hideCancel = chkHideCancel.checked;
@@ -3881,24 +3892,6 @@
     });
   }
 
-  // Export CSV
-  $('btnExport').addEventListener('click', () => {
-    const list = getVisibleRows();
-    if (list.length === 0) { showToast('無資料可匯出'); return; }
-    const cols = getVisibleCols();
-    const esc = v => '"' + String(v || '').replace(/"/g, '""') + '"';
-    const csv = [cols.map(c => esc(c.label)).join(',')]
-      .concat(list.map(r => cols.map(c => esc(r[c.key])).join(',')))
-      .join('\r\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `OR_${dateStart.value.replace(/-/g, '')}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    showToast(`已匯出 ${list.length} 筆`);
-  });
-
   // ── Sidebar Navigation & Timeline (MO + OS21 就醫紀錄) ──
   const appSidebar = $('appSidebar');
   const sidebarBackdrop = $('sidebarBackdrop');
@@ -3943,8 +3936,14 @@
       if (st && (st.version || st.gitSha)) {
         const ver = st.version ? `v${st.version}` : st.gitSha;
         el.textContent = st.host ? `${ver} · ${st.host}` : ver;
+        if (liveSyncPill) {
+          liveSyncPill.classList.remove('offline');
+          if (st.host) liveSyncPill.title = `已連線 ${st.host}（點擊立即刷新）`;
+        }
       }
-    } catch {}
+    } catch {
+      if (liveSyncPill) liveSyncPill.classList.add('offline');
+    }
   })();
 
   function switchView(nav) {
