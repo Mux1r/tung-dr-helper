@@ -34,6 +34,7 @@ namespace OrClientTool
         private DateTime _resignedCachedAt = DateTime.MinValue;
         private readonly Dictionary<string, string> _empNameCache = new Dictionary<string, string>();
         private readonly Dictionary<int, string> _divDocCache = new Dictionary<int, string>();
+        private readonly Dictionary<short, HashSet<string>> _divDocCodesCache = new Dictionary<short, HashSet<string>>();
         private Dictionary<string, string> _doctorNameMap;
         private Dictionary<string, string> _divisionNameMap;
         private readonly Dictionary<string, string[]> _chartLookup = new Dictionary<string, string[]>(); // chart -> [vsn, idNo, admitDate, fallbackDx]
@@ -462,23 +463,29 @@ namespace OrClientTool
                     return;
                 }
 
-                // Ensure doctor name map includes this division's VS doctors
+                // Ensure doctor name map & division doctor set include this division's VS doctors
+                HashSet<string> divDrCodes = null;
                 lock (_metaLock)
                 {
                     if (_doctorNameMap == null) _doctorNameMap = new Dictionary<string, string>();
-                    if (!_divDocCache.ContainsKey(divCode))
+                    if (!_divDocCodesCache.TryGetValue(divCode, out divDrCodes))
                     {
+                        divDrCodes = new HashSet<string>();
                         try
                         {
                             foreach (var d in MidasClient.GetDivDoctors(_orServer, divCode))
+                            {
                                 _doctorNameMap[d[0]] = d[1];
+                                if (!string.IsNullOrEmpty(d[0])) divDrCodes.Add(d[0]);
+                            }
+                            if (divDrCodes.Count > 0) _divDocCodesCache[divCode] = divDrCodes;
                         }
                         catch { }
                     }
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var patients = MoClient.QueryInpatients(_moServer, divCode, drStr, _doctorNameMap);
+                var patients = MoClient.QueryInpatients(_moServer, divCode, drStr, _doctorNameMap, divDrCodes);
                 sw.Stop();
 
                 lock (_metaLock)

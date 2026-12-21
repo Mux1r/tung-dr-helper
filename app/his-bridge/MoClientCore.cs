@@ -1018,6 +1018,93 @@ namespace OrClientTool
 
         public static List<Dictionary<string, object>> QueryInpatients(string moServer, short divCode, string doctorCodeFilter, Dictionary<string, string> doctorNameMap)
         {
+            return QueryInpatients(moServer, divCode, doctorCodeFilter, doctorNameMap, null);
+        }
+
+        private static bool IsValidDrCode(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return false;
+            int n;
+            return int.TryParse(code, out n) && n > 0;
+        }
+
+        private static Dictionary<string, object> BuildInpatientItem(
+            string moServer,
+            Dictionary<string, string> r,
+            Dictionary<string, string> doctorNameMap,
+            bool isSecondary)
+        {
+            string dr1 = Get(r, "a_dr1");
+            var secCodes = new List<string>();
+            var secNames = new List<string>();
+            foreach (var dk in new[] { "a_dr2", "a_dr3", "a_dr4" })
+            {
+                string dc = Get(r, dk);
+                if (IsValidDrCode(dc) && dc != dr1 && !secCodes.Contains(dc))
+                {
+                    secCodes.Add(dc);
+                    secNames.Add((doctorNameMap != null && doctorNameMap.ContainsKey(dc)) ? doctorNameMap[dc] : dc);
+                }
+            }
+
+            string room = Get(r, "room");
+            string bed = Get(r, "bed");
+            string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+            string sexRaw = Get(r, "sex");
+            string gender = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
+            int age = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
+            string admitDate = FormatIsoDate(Get(r, "admit_dat"));
+            string drName = "";
+            if (doctorNameMap != null && doctorNameMap.ContainsKey(dr1)) drName = doctorNameMap[dr1];
+
+            var diags = new List<string>();
+            foreach (var dk in new[] { "diag1", "diag2", "diag3" })
+            {
+                var dv = Get(r, dk);
+                if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
+            }
+
+            string chartStr = Get(r, "chart");
+            string vsnStr = Get(r, "vsn");
+            int chartInt = 0, vsnInt = 0;
+            int.TryParse(chartStr, out chartInt);
+            int.TryParse(vsnStr, out vsnInt);
+
+            // Priority 1: POMR problem list (act_txt); Priority 2: ICD-10 converted to text
+            var pomrList = QueryPomrProblems(moServer, chartInt, vsnInt, true);
+            var resolvedProblems = (pomrList.Count > 0) ? pomrList : TranslateIcd10Items(diags);
+            string resolvedDiag = string.Join("；", resolvedProblems);
+
+            var item = new Dictionary<string, object>();
+            item["chartNumber"] = chartStr;
+            item["vsn"] = vsnStr;
+            item["idNo"] = Get(r, "id_no");
+            item["name"] = Get(r, "nam");
+            item["bedNumber"] = bedNumber;
+            item["ward"] = Get(r, "ward");
+            item["gender"] = gender;
+            item["age"] = age;
+            item["admissionDate"] = admitDate;
+            item["doctorCode"] = dr1;
+            item["doctorName"] = drName;
+            item["secondaryDoctorCodes"] = secCodes;
+            item["secondaryDoctorNames"] = secNames;
+            item["isSecondary"] = isSecondary;
+            item["division"] = Get(r, "division");
+            item["diagnosis"] = resolvedDiag;
+            item["fallbackDiagnosis"] = resolvedDiag;
+            item["problems"] = resolvedProblems;
+            item["icd10Codes"] = string.Join("；", diags);
+            return item;
+        }
+
+        public static List<Dictionary<string, object>> QueryInpatients(
+            string moServer,
+            short divCode,
+            string doctorCodeFilter,
+            Dictionary<string, string> doctorNameMap,
+            HashSet<string> divDoctorCodes)
+        {
             object[] p = new object[]
             {
                 new object[] { "f_div", divCode, 2, 1, 0, 0, 0 },
@@ -1025,60 +1112,108 @@ namespace OrClientTool
             };
             var tbl = GetTable(moServer, MOQRY_CLSID, "dspIpdDiv", p, 7);
             var list = new List<Dictionary<string, object>>();
+            var seenCharts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string drFilter = (doctorCodeFilter ?? "").Trim();
 
             foreach (var r in tbl.Rows)
             {
                 string dr1 = Get(r, "a_dr1");
-                if (!string.IsNullOrEmpty(drFilter) && dr1 != drFilter) continue;
-
-                string room = Get(r, "room");
-                string bed = Get(r, "bed");
-                string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
-                string sexRaw = Get(r, "sex");
-                string gender = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
-                int age = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
-                string admitDate = FormatIsoDate(Get(r, "admit_dat"));
-                string drName = "";
-                if (doctorNameMap != null && doctorNameMap.ContainsKey(dr1)) drName = doctorNameMap[dr1];
-
-                var diags = new List<string>();
-                foreach (var dk in new[] { "diag1", "diag2", "diag3" })
+                string dr2 = Get(r, "a_dr2");
+                string dr3 = Get(r, "a_dr3");
+                string dr4 = Get(r, "a_dr4");
+                bool isSec = false;
+                if (!string.IsNullOrEmpty(drFilter))
                 {
-                    var dv = Get(r, dk);
-                    if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
+                    bool hitPrimary = (dr1 == drFilter);
+                    bool hitSecondary = (dr2 == drFilter || dr3 == drFilter || dr4 == drFilter);
+                    if (!hitPrimary && !hitSecondary) continue;
+                    isSec = !hitPrimary && hitSecondary;
                 }
 
                 string chartStr = Get(r, "chart");
-                string vsnStr = Get(r, "vsn");
-                int chartInt = 0, vsnInt = 0;
-                int.TryParse(chartStr, out chartInt);
-                int.TryParse(vsnStr, out vsnInt);
-
-                // Priority 1: POMR problem list (act_txt); Priority 2: ICD-10 converted to text
-                var pomrList = QueryPomrProblems(moServer, chartInt, vsnInt, true);
-                var resolvedProblems = (pomrList.Count > 0) ? pomrList : TranslateIcd10Items(diags);
-                string resolvedDiag = string.Join("；", resolvedProblems);
-
-                var item = new Dictionary<string, object>();
-                item["chartNumber"] = chartStr;
-                item["vsn"] = vsnStr;
-                item["idNo"] = Get(r, "id_no");
-                item["name"] = Get(r, "nam");
-                item["bedNumber"] = bedNumber;
-                item["ward"] = Get(r, "ward");
-                item["gender"] = gender;
-                item["age"] = age;
-                item["admissionDate"] = admitDate;
-                item["doctorCode"] = dr1;
-                item["doctorName"] = drName;
-                item["division"] = Get(r, "division");
-                item["diagnosis"] = resolvedDiag;
-                item["fallbackDiagnosis"] = resolvedDiag;
-                item["problems"] = resolvedProblems;
-                item["icd10Codes"] = string.Join("；", diags);
-                list.Add(item);
+                if (!string.IsNullOrEmpty(chartStr)) seenCharts.Add(chartStr);
+                list.Add(BuildInpatientItem(moServer, r, doctorNameMap, isSec));
             }
+
+            // 補查跨科／後線（a_dr2~a_dr4）住院病患：以 bmptbd 單次 SQL 篩選，約 0.3 秒完成
+            var targetDrNums = new List<string>();
+            if (!string.IsNullOrEmpty(drFilter))
+            {
+                if (IsValidDrCode(drFilter)) targetDrNums.Add(drFilter);
+            }
+            else if (divDoctorCodes != null && divDoctorCodes.Count > 0)
+            {
+                foreach (var dc in divDoctorCodes)
+                {
+                    if (IsValidDrCode(dc)) targetDrNums.Add(dc);
+                }
+            }
+
+            if (targetDrNums.Count > 0)
+            {
+                try
+                {
+                    string osSrv = FindWorkingOsServer("");
+                    string inList = string.Join(",", targetDrNums.ToArray());
+                    string sql =
+                        "select b.chart, b.visit_no, b.admit_dat, b.division," +
+                        " b.a_dr1, b.a_dr2, b.a_dr3, b.a_dr4," +
+                        " b.room, b.bed, b.diag1, b.diag2, b.diag3," +
+                        " m.vsn, p.nam, p.sex, p.born_yy, p.born_mmdd, p.id_no" +
+                        " from bmptbd b, outer mrvcsn m, outer mrpbd1 p" +
+                        " where (b.discha_sts is null or b.discha_sts = '')" +
+                        " and (b.a_dr1 in (" + inList + ") or b.a_dr2 in (" + inList + ") or b.a_dr3 in (" + inList + ") or b.a_dr4 in (" + inList + "))" +
+                        " and m.chart = b.chart and m.visit_no = b.visit_no" +
+                        " and p.chart = b.chart";
+                    var tSec = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+
+                    // 補查跨科原主治醫師姓名（若不在目前科別的 doctorNameMap 中）
+                    var missingDrs = new HashSet<string>();
+                    foreach (var r in tSec.Rows)
+                    {
+                        foreach (var dk in new[] { "a_dr1", "a_dr2", "a_dr3", "a_dr4" })
+                        {
+                            string dc = Get(r, dk);
+                            if (IsValidDrCode(dc) && (doctorNameMap == null || !doctorNameMap.ContainsKey(dc)))
+                                missingDrs.Add(dc);
+                        }
+                    }
+                    if (missingDrs.Count > 0 && doctorNameMap != null)
+                    {
+                        try
+                        {
+                            var qList = new List<string>();
+                            foreach (var dc in missingDrs) qList.Add("'" + dc + "'");
+                            var tEmp = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                                "select emp_no, emp_nam from psepbdat where emp_no in (" + string.Join(",", qList.ToArray()) + ")", 7);
+                            foreach (var er in tEmp.Rows)
+                            {
+                                string eno = Get(er, "emp_no").Trim();
+                                string enam = Get(er, "emp_nam").Trim();
+                                if (!string.IsNullOrEmpty(eno) && !string.IsNullOrEmpty(enam))
+                                    doctorNameMap[eno] = enam;
+                            }
+                        }
+                        catch { }
+                    }
+
+                    var targetSet = new HashSet<string>(targetDrNums);
+                    foreach (var r in tSec.Rows)
+                    {
+                        string chartStr = Get(r, "chart");
+                        if (string.IsNullOrEmpty(chartStr) || seenCharts.Contains(chartStr)) continue;
+                        string room = Get(r, "room");
+                        if (room.StartsWith("EPD", StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string dr1 = Get(r, "a_dr1");
+                        bool hitPrimary = targetSet.Contains(dr1);
+                        seenCharts.Add(chartStr);
+                        list.Add(BuildInpatientItem(moServer, r, doctorNameMap, !hitPrimary));
+                    }
+                }
+                catch { }
+            }
+
             return list;
         }
 
