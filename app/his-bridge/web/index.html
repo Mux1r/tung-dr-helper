@@ -1462,6 +1462,37 @@
   .or-row .card-proc-line {
     margin-top: 1px;
   }
+  /* ── Anesthesia Type Pill (low-saturation Morandi accents, never steals focus) ── */
+  .ane-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .or-row .patient-line .ane-pill { margin-left: auto; }
+  /* GA: muted slate-indigo */
+  .ane-pill.ane-ga { background: rgba(99, 102, 165, 0.10); color: #545896; border-color: rgba(99, 102, 165, 0.24); }
+  [data-theme="dark"] .ane-pill.ane-ga { background: rgba(139, 148, 214, 0.13); color: #a5aee3; border-color: rgba(139, 148, 214, 0.26); }
+  /* LA: muted sage-olive */
+  .ane-pill.ane-la { background: rgba(98, 133, 94, 0.11); color: #4d7249; border-color: rgba(98, 133, 94, 0.25); }
+  [data-theme="dark"] .ane-pill.ane-la { background: rgba(134, 179, 129, 0.13); color: #9dc599; border-color: rgba(134, 179, 129, 0.26); }
+  /* Mask / IVGA / HS: muted warm ochre */
+  .ane-pill.ane-iv { background: rgba(176, 130, 68, 0.11); color: #8c632c; border-color: rgba(176, 130, 68, 0.26); }
+  [data-theme="dark"] .ane-pill.ane-iv { background: rgba(209, 168, 106, 0.13); color: #d6b27c; border-color: rgba(209, 168, 106, 0.26); }
+  /* SA / EA / AB / SB: muted dusty plum */
+  .ane-pill.ane-reg { background: rgba(145, 98, 132, 0.11); color: #7a4d6e; border-color: rgba(145, 98, 132, 0.25); }
+  [data-theme="dark"] .ane-pill.ane-reg { background: rgba(186, 138, 173, 0.13); color: #cba2c0; border-color: rgba(186, 138, 173, 0.26); }
 
   .card-head {
     display: flex;
@@ -2606,7 +2637,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.4</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.7.0</button>
     </div>
   </aside>
 
@@ -3788,7 +3819,7 @@
       if (shouldHideDone && (String(r.tc1 || '') === '3' || String(r.tc1 || '') === '4')) return false;
       if (sf !== 'all' && String(rowShiftRank(r)) !== sf) return false;
       if (kw) {
-        const hay = `${r.opr_room || ''} ${r.emp_nam || ''} ${r.opr_dr || ''} ${r.nam || ''} ${r.chart || ''} ${r.ward || ''} ${r.obj || ''} ${r.sub || ''} ${r.status || ''}`.toLowerCase();
+        const hay = `${r.opr_room || ''} ${r.emp_nam || ''} ${r.opr_dr || ''} ${r.nam || ''} ${r.chart || ''} ${r.ward || ''} ${r.obj || ''} ${r.sub || ''} ${r.status || ''} ${r.ane_typ || ''}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
@@ -4073,6 +4104,7 @@
       <div class="dm-pills">
         <span class="badge b-room copyable" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
         <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
+        ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
         <span class="meta-pill" style="background:var(--surface-2);color:var(--text-2);">${escapeHtml(r.opr_dat || '')} ${shName}${r.api_hm ? ' ' + escapeHtml(r.api_hm) : ''}</span>
         ${r.emp_nam ? `<span class="meta-pill dr copyable" data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀">${escapeHtml(r.emp_nam)}</span>` : ''}
         ${r.ward ? `<span class="meta-pill ward copyable" data-copy="${escapeHtml(r.ward)}" data-label="床號">${escapeHtml(r.ward)}</span>` : ''}
@@ -4159,6 +4191,31 @@
     });
   }
 
+  function aneClass(r) {
+    const c = String((r && r.ane_code) || '').trim();
+    const t = String((r && r.ane_typ) || '').trim().toUpperCase();
+    if (c === '1' || t === 'GA') return 'ane-ga';
+    if (c === '8' || t === 'LA') return 'ane-la';
+    if (c === '2' || c === '5' || c === '7' || t === 'MASK' || t === 'IVGA' || t === 'HS') return 'ane-iv';
+    if (c === '3' || c === '4' || c === '6' || c === '9' || t === 'SA' || t === 'EA' || t === 'AB' || t === 'SB') return 'ane-reg';
+    return '';
+  }
+  function aneFullName(r) {
+    const map = {
+      'GA': 'GA（全身麻醉）',
+      'Mask': 'Mask（面罩／喉頭罩全麻）',
+      'SA': 'SA（脊椎麻醉）',
+      'EA': 'EA（硬脊膜外麻醉）',
+      'IVGA': 'IVGA（靜脈全身麻醉）',
+      'AB': 'AB（臂神經叢阻斷）',
+      'HS': 'HS（重度鎮靜）',
+      'LA': 'LA（局部麻醉）',
+      'SB': 'SB（神經阻斷）'
+    };
+    const t = String((r && r.ane_typ) || '').trim();
+    return map[t] || t;
+  }
+
   function renderCards(list) {
     const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
     const showShiftDividers = state.sortBy === 'time_dr' || state.sortBy === 'time';
@@ -4194,6 +4251,7 @@
           <span class="meta-mono copyable" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
           <span class="pt-sep" aria-hidden="true"></span>
           <span class="ward-muted ${r.ward ? 'copyable' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+          ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
         </div>
 
         <div class="card-proc-line" title="${escapeHtml(r.obj || '')}">${escapeHtml(r.obj || '—')}</div>

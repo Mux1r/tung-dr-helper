@@ -1797,6 +1797,10 @@ namespace OrClientTool
                     string sex = (sexRaw == "1") ? "男" : (sexRaw == "2" ? "女" : sexRaw);
                     string oprDr = GetField(r, "opr_dr");
                     if (string.IsNullOrEmpty(oprDr) && reg != null) oprDr = GetField(reg, "opr_dr");
+                    string aneCode = GetField(r, "ane_typ").Trim();
+                    if (string.IsNullOrEmpty(aneCode) && reg != null) aneCode = GetField(reg, "ane_typ").Trim();
+                    if (string.IsNullOrEmpty(aneCode) && shiftInfo != null && shiftInfo.Length > 5) aneCode = shiftInfo[5];
+                    string aneTyp = FormatAnesthesia(aneCode);
 
                     Func<string, bool, string> joinRole = (roleKey, withCode) =>
                     {
@@ -1865,6 +1869,8 @@ namespace OrClientTool
                         ward      = ward,
                         opr_dr    = oprDr,
                         emp_nam   = GetField(r, "emp_nam"),
+                        ane_code  = aneCode,
+                        ane_typ   = aneTyp,
                         team      = teamObj,
                         pri_typ   = FormatPriority(GetField(r, "pri_typ")),
                         pri_code  = GetField(r, "pri_typ"),
@@ -2242,7 +2248,7 @@ namespace OrClientTool
                         osSrv,
                         MoClient.OSQRY_CLSID,
                         "dspSelect",
-                        "select ord_no, opr_shift, api_hm, opr_dr1, opr_dr2, opr_dr3 from orexec where ord_no in (" + inClause + ")",
+                        "select ord_no, opr_shift, api_hm, opr_dr1, opr_dr2, opr_dr3, ane_typ from orexec where ord_no in (" + inClause + ")",
                         7);
                     foreach (var r in tbl.Rows)
                     {
@@ -2253,7 +2259,8 @@ namespace OrClientTool
                                 GetField(r, "api_hm").Trim(),
                                 GetField(r, "opr_dr1").Trim(),
                                 GetField(r, "opr_dr2").Trim(),
-                                GetField(r, "opr_dr3").Trim()
+                                GetField(r, "opr_dr3").Trim(),
+                                GetField(r, "ane_typ").Trim()
                             };
                     }
                 }
@@ -2313,6 +2320,21 @@ namespace OrClientTool
             if (string.IsNullOrWhiteSpace(hm) || hm == "0") return "";
             string n = hm.PadLeft(4, '0');
             return n.Length == 4 ? (n.Substring(0, 2) + ":" + n.Substring(2, 2)) : hm;
+        }
+
+        private static string FormatAnesthesia(string c)
+        {
+            string s = (c ?? "").Trim();
+            if (s == "1") return "GA";
+            if (s == "2") return "Mask";
+            if (s == "3") return "SA";
+            if (s == "4") return "EA";
+            if (s == "5") return "IVGA";
+            if (s == "6") return "AB";
+            if (s == "7") return "HS";
+            if (s == "8") return "LA";
+            if (s == "9") return "SB";
+            return "";
         }
 
         private static string FormatPriority(string c)
