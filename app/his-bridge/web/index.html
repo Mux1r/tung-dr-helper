@@ -1699,79 +1699,183 @@
     min-height: calc(100vh - 52px);
   }
   .sidebar {
-    width: 204px;
+    width: 216px;
     flex-shrink: 0;
-    background: var(--surface);
+    background: var(--surface-2);
     border-right: 1px solid var(--border);
-    padding: 14px 10px;
+    padding: 14px 12px 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     position: sticky;
     top: 52px;
     height: calc(100vh - 52px);
+    overflow-y: auto;
   }
+  .sidebar-head {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 4px 12px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-head-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .sidebar-close {
+    margin-left: auto;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+  .sidebar-close:hover { background: var(--surface); color: var(--text); }
   .nav-section-title {
     font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    font-weight: 700;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-muted);
-    padding: 4px 10px 6px;
+    padding: 8px 10px 5px;
   }
+  .nav-section-title:first-of-type { padding-top: 2px; }
   .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 9px 11px;
-    border: 1px solid transparent;
+    padding: 9px 12px;
+    border: none;
     border-radius: 10px;
     background: transparent;
     color: var(--text-2);
     font-size: 13.5px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
     text-align: left;
-    transition: all 0.14s ease;
+    transition: background 0.14s ease, color 0.14s ease;
   }
-  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+    color: var(--fc, var(--primary));
+    opacity: 0.85;
+    transition: opacity 0.14s ease;
+  }
+  .nav-item:hover {
+    background: color-mix(in srgb, var(--fc, var(--primary)) 8%, transparent);
+    color: var(--text);
+  }
+  .nav-item:hover svg { opacity: 1; }
   .nav-item.active {
-    background: var(--primary-tint);
-    border-color: var(--primary-border);
-    color: var(--primary);
+    background: color-mix(in srgb, var(--fc, var(--primary)) 13%, transparent);
+    color: var(--text);
+    font-weight: 700;
   }
-  .nav-item-sub {
-    display: block;
-    font-size: 10.5px;
-    font-weight: 500;
-    color: var(--text-muted);
-    margin-top: 1px;
+  .nav-item.active svg { opacity: 1; }
+  .nav-item.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--fc, var(--primary));
   }
-  .nav-icon {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
+  .nav-item.sys-item {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .nav-grow { flex: 1; min-height: 16px; }
+  .sidebar-footer {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .theme-seg {
+    display: flex;
+    height: 34px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .theme-seg button {
+    flex: 1;
     display: grid;
     place-items: center;
-    font-size: 13px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    flex-shrink: 0;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
   }
-  .nav-item.active .nav-icon {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
+  .theme-seg button svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
+  .theme-seg button[aria-pressed="true"] {
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.16);
+  }
+  .theme-seg button[aria-pressed="true"].seg-sun { color: #D97706; }
+  .theme-seg button[aria-pressed="true"].seg-moon { color: #F3C969; }
+  [data-theme="dark"] .theme-seg button[aria-pressed="true"] {
+    background: #303533;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+  }
+  .sidebar-ver {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
+    padding: 2px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0.75;
+    transition: opacity 0.14s, color 0.14s;
+  }
+  .sidebar-ver:hover { opacity: 1; color: var(--primary); }
   .app-main { flex: 1; min-width: 0; }
   .menu-toggle { display: none; }
   .sidebar-backdrop {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 48;
+    background: rgba(15, 23, 42, 0.38);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 55;
   }
   .sidebar-backdrop.open { display: block; }
   .view-pane { display: none; }
@@ -1781,15 +1885,17 @@
     .menu-toggle { display: inline-flex; }
     .sidebar {
       position: fixed;
-      top: 52px;
+      top: 0;
       left: 0;
       bottom: 0;
-      z-index: 50;
+      width: 248px;
+      z-index: 60;
       transform: translateX(-105%);
-      transition: transform 0.2s ease;
+      transition: transform 0.22s cubic-bezier(.2, .8, .2, 1);
       box-shadow: var(--shadow-lg);
       height: auto;
     }
+    .sidebar-head { display: flex; }
     .sidebar.open { transform: translateX(0); }
   }
 
@@ -2189,24 +2295,47 @@
 <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 <div class="app-shell">
   <aside id="appSidebar" class="sidebar" aria-label="主要功能選單">
+    <div class="sidebar-head">
+      <div class="brand-mark" style="width:28px;height:28px;font-size:11px;">HIS</div>
+      <span class="sidebar-head-title">HIS Bridge</span>
+      <button id="btnSidebarClose" class="sidebar-close" type="button" aria-label="關閉選單">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
     <div class="nav-section-title">臨床查詢</div>
-    <button class="nav-item active" data-nav="or" type="button">
-      <span class="nav-icon">🏥</span>
-      <span>OR 手術查詢<span class="nav-item-sub">開刀清單 · 即時進度</span></span>
+    <button class="nav-item active" data-nav="or" type="button" style="--fc:#2E9E8F;">
+      <svg viewBox="0 0 24 24"><path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/></svg>
+      <span>OR 手術查詢</span>
     </button>
-    <button class="nav-item" data-nav="timeline" type="button">
-      <span class="nav-icon">📋</span>
-      <span>就醫紀錄<span class="nav-item-sub">MO 住院 · OS21 門急診</span></span>
+    <button class="nav-item" data-nav="timeline" type="button" style="--fc:#4B89C8;">
+      <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+      <span>就醫紀錄</span>
     </button>
-    <button class="nav-item" data-nav="codes" type="button">
-      <span class="nav-icon">🔍</span>
-      <span>院內代碼查詢<span class="nav-item-sub">檢查 · 處置 · 自費碼</span></span>
+    <button class="nav-item" data-nav="codes" type="button" style="--fc:#C6884B;">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>院內代碼查詢</span>
     </button>
-    <div class="nav-section-title" style="margin-top:14px;">叢集維護</div>
-    <button class="nav-item" data-nav="cluster" type="button">
-      <span class="nav-icon">🖥️</span>
-      <span>叢集控制台<span class="nav-item-sub">各台版本 · 狀態 · 更新</span></span>
+
+    <div class="nav-grow"></div>
+
+    <div class="nav-section-title">系統</div>
+    <button class="nav-item sys-item" data-nav="cluster" type="button" style="--fc:#7A8B99;">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+      <span>叢集控制台</span>
     </button>
+
+    <div class="sidebar-footer">
+      <div class="theme-seg" role="group" aria-label="外觀主題">
+        <button type="button" class="seg-sun" data-theme-set="light" aria-label="淺色模式" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button type="button" class="seg-moon" data-theme-set="dark" aria-label="深色模式" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.4.0</button>
+    </div>
   </aside>
 
   <div class="app-main">
@@ -2502,12 +2631,18 @@
   function applyTheme(t, persist) {
     document.documentElement.setAttribute('data-theme', t);
     btnTheme.textContent = t === 'dark' ? '☀️' : '🌙';
+    document.querySelectorAll('[data-theme-set]').forEach(b =>
+      b.setAttribute('aria-pressed', b.dataset.themeSet === t ? 'true' : 'false')
+    );
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#161817' : '#0F766E');
     if (persist) localStorage.setItem('his_theme', t);
   }
   applyTheme(localStorage.getItem('his_theme') || 'dark', false);
   btnTheme.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
+  document.querySelectorAll('[data-theme-set]').forEach(b =>
+    b.addEventListener('click', () => applyTheme(b.dataset.themeSet, true))
+  );
 
   // View toggle
   function updateViewBtn() {
@@ -3795,7 +3930,22 @@
     appSidebar.classList.toggle('open');
     sidebarBackdrop.classList.toggle('open');
   });
+  if ($('btnSidebarClose')) $('btnSidebarClose').addEventListener('click', closeSidebar);
+  if ($('sidebarVersion')) $('sidebarVersion').addEventListener('click', () => switchView('cluster'));
   sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  // 啟動時靜默讀取目前節點版本號並顯示於側欄底部
+  (async function loadSidebarVersion() {
+    const el = $('sidebarVersion');
+    if (!el) return;
+    try {
+      const st = await apiFetch('/api/admin/status');
+      if (st && (st.version || st.gitSha)) {
+        const ver = st.version ? `v${st.version}` : st.gitSha;
+        el.textContent = st.host ? `${ver} · ${st.host}` : ver;
+      }
+    } catch {}
+  })();
 
   function switchView(nav) {
     document.querySelectorAll('.nav-item[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
