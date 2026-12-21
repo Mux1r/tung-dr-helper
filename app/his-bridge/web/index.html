@@ -285,6 +285,7 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 6px;
+    min-height: 45px;
     padding: 6px 2px 6px;
     border-bottom: 1px solid var(--border);
   }
@@ -292,10 +293,11 @@
     justify-self: start;
     display: flex;
     align-items: center;
+    min-width: 48px;
     font-size: 12px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
-    min-width: 0;
   }
   .a-action-center {
     justify-self: center;
@@ -350,20 +352,25 @@
   .date-nav-arrow .chev-icon { width: 14px; height: 14px; }
   .date-nav-arrow:active { transform: scale(0.92); border-color: var(--primary); color: var(--primary); }
   .date-nav-pill {
+    width: 112px;
     height: 26px;
     border: none;
     background: transparent;
     color: var(--text);
     font-size: 12.5px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
-    padding: 0 11px;
+    padding: 0 6px;
     border-radius: 999px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
     transition: background 0.14s ease, color 0.14s ease;
     -webkit-tap-highlight-color: transparent;
     outline: none;
@@ -380,15 +387,18 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    width: 52px;
     height: 26px;
     border-radius: 999px;
+    flex-shrink: 0;
     transition: background 0.14s ease;
   }
   .shift-nav-select {
     appearance: none;
     -webkit-appearance: none;
+    width: 52px;
     height: 26px;
-    padding: 0 10px;
+    padding: 0 4px;
     border: none;
     border-radius: 999px;
     background: transparent;
@@ -449,33 +459,76 @@
   .dp-topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     padding-bottom: 10px;
     margin-bottom: 10px;
     border-bottom: 1px solid var(--border);
   }
-  .dp-top-range {
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--primary);
+  .dp-fields {
+    flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+  }
+  .dp-field {
+    height: 44px;
+    padding: 4px 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    cursor: pointer;
+    min-width: 0;
+    transition: border-color 0.14s ease, background 0.14s ease;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+  }
+  .dp-field.active {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .dp-field-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.1;
+  }
+  .dp-field.active .dp-field-lbl { color: var(--primary); }
+  .dp-field-val {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: var(--text);
     white-space: nowrap;
   }
-  .dp-top-range.empty { color: var(--text-muted); font-weight: 600; }
+  .dp-field-val.empty {
+    color: var(--text-muted);
+    font-weight: 600;
+    opacity: 0.7;
+  }
+  .dp-field-dash {
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
   .dp-close-btn {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
     color: var(--text-muted);
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -514,19 +567,26 @@
   .dp-month-title {
     font-size: 13px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     color: var(--text);
-    min-width: 92px;
+    width: 96px;
     text-align: center;
   }
   .dp-today-btn {
+    width: 48px;
+    height: 28px;
+    padding: 0;
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--primary);
     font-size: 11.5px;
     font-weight: 700;
-    padding: 3px 8px;
     border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
   }
   .dp-today-btn:hover { border-color: var(--primary); background: var(--primary-tint); }
   .dp-weekdays {
@@ -641,14 +701,18 @@
     white-space: nowrap;
   }
   .dp-confirm-btn {
-    height: 30px;
-    padding: 0 14px;
+    width: 64px;
+    height: 32px;
+    padding: 0;
     border: none;
     border-radius: 8px;
     background: var(--primary);
     color: #fff;
     font-size: 12.5px;
     font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
     transition: opacity 0.12s, transform 0.1s;
@@ -1014,9 +1078,11 @@
 
   /* ── Collapsible Filter & Sort Drawer ── */
   .fs-toggle-btn {
-    height: 26px;
-    padding: 0 4px;
-    border-radius: 6px;
+    position: relative;
+    width: 58px;
+    height: 28px;
+    padding: 0;
+    border-radius: 7px;
     border: none;
     background: transparent;
     color: var(--text-2);
@@ -1025,12 +1091,17 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
+    flex-shrink: 0;
     transition: color 0.15s;
   }
   .fs-toggle-btn:hover, .fs-toggle-btn.open { color: var(--primary); }
   .fs-toggle-btn .fs-icon { display: inline-flex; align-items: center; justify-content: center; }
   .fs-active-dot {
+    position: absolute;
+    top: 3px;
+    right: 2px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -1533,7 +1604,10 @@
   .live-sync-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: flex-end;
+    gap: 5px;
+    width: 76px;
+    height: 28px;
     padding: 0;
     border: none;
     background: transparent;
@@ -1541,8 +1615,10 @@
     font-family: var(--mono);
     font-size: 11px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
     user-select: none;
+    flex-shrink: 0;
     transition: color 0.15s;
   }
   .live-sync-pill:hover { color: var(--primary); }
@@ -2475,7 +2551,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.5.2</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.0</button>
     </div>
   </aside>
 
@@ -2564,7 +2640,17 @@
       <div id="datePopoverBackdrop" class="date-popover-backdrop"></div>
       <div id="datePopover" class="date-popover" role="dialog" aria-label="日期選擇器">
         <div class="dp-topbar">
-          <span id="dpTopRange" class="dp-top-range">今天</span>
+          <div class="dp-fields">
+            <button id="dpStartField" class="dp-field active" type="button">
+              <span class="dp-field-lbl">開始</span>
+              <span id="dpStartVal" class="dp-field-val">—</span>
+            </button>
+            <span class="dp-field-dash" aria-hidden="true">–</span>
+            <button id="dpEndField" class="dp-field" type="button">
+              <span class="dp-field-lbl">結束</span>
+              <span id="dpEndVal" class="dp-field-val empty">單日</span>
+            </button>
+          </div>
           <button id="dpCloseBtn" class="dp-close-btn" type="button" aria-label="關閉">
             <svg class="chev-icon" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
@@ -2812,7 +2898,10 @@
   const shiftSelect = $('shiftSelect');
   const datePopover = $('datePopover');
   const datePopoverBackdrop = $('datePopoverBackdrop');
-  const dpTopRange = $('dpTopRange');
+  const dpStartField = $('dpStartField');
+  const dpEndField = $('dpEndField');
+  const dpStartVal = $('dpStartVal');
+  const dpEndVal = $('dpEndVal');
   const dpCloseBtn = $('dpCloseBtn');
   const dpMonthTitle = $('dpMonthTitle');
   const dpGrid = $('dpGrid');
@@ -2826,6 +2915,7 @@
   let dpViewMonth = new Date().getMonth(); // 0..11
   let dpDraftStart = '';
   let dpDraftEnd = '';
+  let dpActiveField = 'start'; // 預設選擇「開始」日期，點選「結束」欄位才設定結束日期（時間段）
 
   function fmtDateInput(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2899,29 +2989,33 @@
 
     const md = (iso) => {
       const d = parseLocalDate(iso);
-      return `${d.getMonth() + 1}/${d.getDate()}`;
+      const todayY = new Date().getFullYear();
+      const s = `${d.getMonth() + 1}/${d.getDate()}`;
+      return d.getFullYear() !== todayY ? `${d.getFullYear()}/${s}` : s;
     };
-    if (dpTopRange) {
-      if (selStart && selEnd && selStart !== selEnd) {
-        const days = Math.round((parseLocalDate(selEnd) - parseLocalDate(selStart)) / 86400000) + 1;
-        dpTopRange.textContent = `${md(selStart)} – ${md(selEnd)}（${days}天）`;
-        dpTopRange.classList.remove('empty');
-      } else if (selStart) {
-        const wk = ['日', '一', '二', '三', '四', '五', '六'];
-        const d = parseLocalDate(selStart);
-        dpTopRange.textContent = `${md(selStart)} (${wk[d.getDay()]})`;
-        dpTopRange.classList.remove('empty');
-      } else {
-        dpTopRange.textContent = '尚未選擇日期';
-        dpTopRange.classList.add('empty');
-      }
+    if (dpStartField) dpStartField.classList.toggle('active', dpActiveField === 'start');
+    if (dpEndField) dpEndField.classList.toggle('active', dpActiveField === 'end');
+    if (dpStartVal) {
+      dpStartVal.textContent = dpDraftStart ? md(dpDraftStart) : '未選擇';
+      dpStartVal.classList.toggle('empty', !dpDraftStart);
+    }
+    if (dpEndVal) {
+      dpEndVal.textContent = dpDraftEnd ? md(dpDraftEnd) : '單日';
+      dpEndVal.classList.toggle('empty', !dpDraftEnd);
     }
     if (dpSubHint) {
-      if (!selStart) dpSubHint.textContent = '請點選日期';
-      else if (selStart === selEnd) dpSubHint.textContent = '再點一天拉區間 · 點已選可取消';
-      else dpSubHint.textContent = '點起迄可取消該端 · 點外可延伸';
+      if (!dpDraftStart) {
+        dpSubHint.textContent = '請選擇開始日期';
+      } else if (dpDraftEnd) {
+        const days = Math.round((parseLocalDate(dpDraftEnd) - parseLocalDate(dpDraftStart)) / 86400000) + 1;
+        dpSubHint.textContent = `已選區間 ${days} 天 · 點已選日期可取消`;
+      } else if (dpActiveField === 'end') {
+        dpSubHint.textContent = '點選日期作為結束日';
+      } else {
+        dpSubHint.textContent = '點上方「結束」可選時間段';
+      }
     }
-    if (dpConfirmBtn) dpConfirmBtn.disabled = !selStart;
+    if (dpConfirmBtn) dpConfirmBtn.disabled = !dpDraftStart;
   }
   function setDatePopoverOpen(open) {
     if (!datePopover || !btnDatePicker) return;
@@ -2930,7 +3024,8 @@
       dpViewYear = base.getFullYear();
       dpViewMonth = base.getMonth();
       dpDraftStart = dateStart.value;
-      dpDraftEnd = dateEnd.value || dateStart.value;
+      dpDraftEnd = (dateEnd.value && dateEnd.value !== dateStart.value) ? dateEnd.value : '';
+      dpActiveField = 'start';
       renderDatePopover();
     }
     datePopover.classList.toggle('open', open);
@@ -2971,6 +3066,26 @@
   if (datePopover) datePopover.addEventListener('click', (e) => e.stopPropagation());
   if (datePopoverBackdrop) datePopoverBackdrop.addEventListener('click', () => setDatePopoverOpen(false));
   if (dpCloseBtn) dpCloseBtn.addEventListener('click', () => setDatePopoverOpen(false));
+  if (dpStartField) dpStartField.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    dpActiveField = 'start';
+    if (dpDraftStart) {
+      const d = parseLocalDate(dpDraftStart);
+      dpViewYear = d.getFullYear();
+      dpViewMonth = d.getMonth();
+    }
+    renderDatePopover();
+  });
+  if (dpEndField) dpEndField.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    dpActiveField = 'end';
+    if (dpDraftEnd) {
+      const d = parseLocalDate(dpDraftEnd);
+      dpViewYear = d.getFullYear();
+      dpViewMonth = d.getMonth();
+    }
+    renderDatePopover();
+  });
   if (dpPrevMonth) dpPrevMonth.addEventListener('click', (e) => {
     e.currentTarget.blur();
     dpViewMonth -= 1;
@@ -2992,39 +3107,36 @@
     const btn = e.target.closest('.dp-day[data-iso]');
     if (!btn) return;
     const iso = btn.dataset.iso;
-    if (!dpDraftStart) {
-      // 尚未選任何日期 → 選取單日
-      dpDraftStart = iso;
-      dpDraftEnd = iso;
-    } else if (dpDraftStart === dpDraftEnd) {
-      if (iso === dpDraftStart) {
-        // 點已選中的單日 → 取消選取
+    if (dpActiveField === 'start') {
+      if (iso === dpDraftStart && !dpDraftEnd) {
+        // 單日狀態下點已選日期 → 取消選取
         dpDraftStart = '';
+      } else if (iso === dpDraftStart && dpDraftEnd) {
+        // 區間狀態下點開始日 → 取消開始日，以原結束日作為新開始日（變單日）
+        dpDraftStart = dpDraftEnd;
         dpDraftEnd = '';
-      } else if (iso < dpDraftStart) {
-        dpDraftStart = iso;
       } else {
-        dpDraftEnd = iso;
+        dpDraftStart = iso;
+        if (dpDraftEnd && iso >= dpDraftEnd) {
+          dpDraftEnd = '';
+        }
       }
     } else {
-      // 目前已是區間 [dpDraftStart, dpDraftEnd]
-      if (iso === dpDraftStart) {
-        // 取消起日 → 僅保留迄日（接著再點任一天就能重拉新區間）
-        dpDraftStart = dpDraftEnd;
+      // 正在選擇「結束」日期
+      if (!dpDraftStart) {
+        dpDraftStart = iso;
+        dpDraftEnd = '';
       } else if (iso === dpDraftEnd) {
-        // 取消迄日 → 僅保留起日
-        dpDraftEnd = dpDraftStart;
-      } else if (iso > dpDraftEnd) {
-        dpDraftEnd = iso;
+        // 點已選中的結束日 → 取消結束日（回到單日）
+        dpDraftEnd = '';
+      } else if (iso === dpDraftStart) {
+        dpDraftEnd = '';
       } else if (iso < dpDraftStart) {
+        // 若選到比開始日更早的日期，自動對調確保起 <= 迄
+        dpDraftEnd = dpDraftStart;
         dpDraftStart = iso;
       } else {
-        // 點區間內部 → 調整較近的那一端
-        const t = parseLocalDate(iso).getTime();
-        const distStart = Math.abs(t - parseLocalDate(dpDraftStart).getTime());
-        const distEnd = Math.abs(parseLocalDate(dpDraftEnd).getTime() - t);
-        if (distEnd <= distStart) dpDraftEnd = iso;
-        else dpDraftStart = iso;
+        dpDraftEnd = iso;
       }
     }
     renderDatePopover();
