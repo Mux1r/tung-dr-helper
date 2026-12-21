@@ -1607,7 +1607,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 5px;
-    width: 76px;
+    width: 78px;
     height: 28px;
     padding: 0;
     border: none;
@@ -1617,6 +1617,7 @@
     font-size: 11px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     cursor: pointer;
     user-select: none;
     flex-shrink: 0;
@@ -2505,7 +2506,7 @@
       <span id="brandTitle">手術清單</span>
     </div>
     <div class="top-actions">
-      <button id="liveSyncPill" class="live-sync-pill" type="button" title="連線狀態與最後更新時間，點擊立即刷新"><span class="sync-dot"></span><span id="liveSyncTime">--:--</span></button>
+      <button id="liveSyncPill" class="live-sync-pill" type="button" title="連線狀態與即時時間，點擊立即刷新"><span class="sync-dot"></span><span id="liveSyncTime">--:--:--</span></button>
     </div>
   </div>
 </header>
@@ -2552,7 +2553,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.1</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.6.2</button>
     </div>
   </aside>
 
@@ -3548,10 +3549,51 @@
   let openDetailOrdNo = null;
   const liveSyncPill = $('liveSyncPill');
   const liveSyncTime = $('liveSyncTime');
+  let connectedHost = '';
+  let lastSyncAt = '';
 
   function formatNowHms() {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+
+  function updateLiveSyncTooltip() {
+    if (!liveSyncPill) return;
+    const isOffline = liveSyncPill.classList.contains('offline');
+    const hostTxt = connectedHost ? ` ${connectedHost}` : '';
+    const syncTxt = lastSyncAt ? ` · 最後同步 ${lastSyncAt}` : '';
+    liveSyncPill.title = isOffline
+      ? `連線異常${hostTxt}${syncTxt}（點擊重試）`
+      : `已連線${hostTxt}${syncTxt}（點擊立即刷新）`;
+  }
+
+  function tickLiveClock() {
+    if (liveSyncTime) liveSyncTime.textContent = formatNowHms();
+  }
+  tickLiveClock();
+  setInterval(tickLiveClock, 1000);
+
+  async function pingLiveStatus(showFeedback = false) {
+    if (liveSyncPill) liveSyncPill.classList.add('syncing');
+    try {
+      const st = await apiFetch('/api/admin/status');
+      const el = $('sidebarVersion');
+      if (st && (st.version || st.gitSha)) {
+        const ver = st.version ? `v${st.version}` : st.gitSha;
+        if (st.host) connectedHost = st.host;
+        if (el) el.textContent = st.host ? `${ver} · ${st.host}` : ver;
+      }
+      lastSyncAt = formatNowHms();
+      if (liveSyncPill) liveSyncPill.classList.remove('offline');
+      updateLiveSyncTooltip();
+      if (showFeedback) showToast(connectedHost ? `已連線 ${connectedHost}` : '連線正常');
+    } catch {
+      if (liveSyncPill) liveSyncPill.classList.add('offline');
+      updateLiveSyncTooltip();
+      if (showFeedback) showToast('⚠ 無法連線至院內節點');
+    } finally {
+      if (liveSyncPill) liveSyncPill.classList.remove('syncing');
+    }
   }
 
   async function runQuery(opts = {}) {
@@ -3595,8 +3637,9 @@
       const data = await apiFetch(url);
       state.rows = data.rows || [];
       if (apiMode === 'div') state.divRowsCache[getDivCacheKey()] = state.rows;
-      if (liveSyncTime) liveSyncTime.textContent = formatNowHms();
+      lastSyncAt = formatNowHms();
       if (liveSyncPill) liveSyncPill.classList.remove('offline');
+      updateLiveSyncTooltip();
       renderResults();
       if (openDetailOrdNo && orDetailOverlay.classList.contains('open')) {
         const updated = state.rows.find(x => x.ord_no === openDetailOrdNo);
@@ -3604,6 +3647,7 @@
       }
     } catch (err) {
       if (liveSyncPill) liveSyncPill.classList.add('offline');
+      updateLiveSyncTooltip();
       if (!silent) showToast('⚠ ' + err.message);
     } finally {
       orQueryInFlight = false;
@@ -3617,22 +3661,27 @@
   $('btnQuery').addEventListener('click', () => runQuery());
   if (liveSyncPill) liveSyncPill.addEventListener('click', () => {
     const viewCluster = $('viewCluster');
+    const viewOr = $('viewOr');
     if (viewCluster && viewCluster.classList.contains('active')) refreshClusterConsole();
-    else runQuery({ silent: true });
+    else if (viewOr && viewOr.classList.contains('active') && (state.mode === 'divdr' || primaryInput.value.trim())) runQuery({ silent: true });
+    else pingLiveStatus(true);
   });
 
-  // Auto-refresh every 20s while OR view is active & visible (no page reload, no modal close)
-  setInterval(() => {
-    const viewOr = $('viewOr');
-    if (!viewOr || !viewOr.classList.contains('active')) return;
+  // Auto-refresh every 20s while visible (OR refreshes schedule even if 0 rows; other tabs ping node status)
+  function runPeriodicSync() {
     if (document.visibilityState !== 'visible') return;
-    if (state.rows.length === 0) return;
-    runQuery({ silent: true });
-  }, 20000);
-  document.addEventListener('visibilitychange', () => {
     const viewOr = $('viewOr');
-    if (document.visibilityState === 'visible' && viewOr && viewOr.classList.contains('active') && state.rows.length > 0) {
+    if (viewOr && viewOr.classList.contains('active') && (state.mode === 'divdr' || primaryInput.value.trim())) {
       runQuery({ silent: true });
+    } else {
+      pingLiveStatus(false);
+    }
+  }
+  setInterval(runPeriodicSync, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      tickLiveClock();
+      runPeriodicSync();
     }
   });
 
@@ -4211,23 +4260,7 @@
   sidebarBackdrop.addEventListener('click', closeSidebar);
 
   // 啟動時靜默讀取目前節點版本號並顯示於側欄底部
-  (async function loadSidebarVersion() {
-    const el = $('sidebarVersion');
-    if (!el) return;
-    try {
-      const st = await apiFetch('/api/admin/status');
-      if (st && (st.version || st.gitSha)) {
-        const ver = st.version ? `v${st.version}` : st.gitSha;
-        el.textContent = st.host ? `${ver} · ${st.host}` : ver;
-        if (liveSyncPill) {
-          liveSyncPill.classList.remove('offline');
-          if (st.host) liveSyncPill.title = `已連線 ${st.host}（點擊立即刷新）`;
-        }
-      }
-    } catch {
-      if (liveSyncPill) liveSyncPill.classList.add('offline');
-    }
-  })();
+  pingLiveStatus(false);
 
   function switchView(nav) {
     document.querySelectorAll('.nav-item[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
