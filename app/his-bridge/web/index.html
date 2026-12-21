@@ -1372,6 +1372,10 @@
     flex-direction: column;
     gap: 4px;
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
     transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
   }
   .or-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
@@ -1834,8 +1838,17 @@
   .meta-pill.ward { background: var(--ward-bg); color: var(--ward-fg); font-family: var(--mono); }
   .meta-pill.dr   { background: var(--dr-bg); color: var(--dr-fg); }
 
-  .copyable { cursor: pointer; border-radius: 5px; transition: opacity 0.12s, background 0.12s; }
-  .copyable:hover { opacity: 0.82; }
+  .copyable, tr[data-copy-code] {
+    cursor: pointer;
+    border-radius: 5px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    transition: opacity 0.12s, background 0.12s;
+  }
+  .copyable:active, .copyable.copied-flash { opacity: 0.72; background: var(--primary-soft); }
+  @media (hover: hover) and (pointer: fine) { .copyable:hover { opacity: 0.82; } }
 
   .clinical-box {
     display: flex;
@@ -1959,7 +1972,7 @@
     opacity: 0;
     pointer-events: none;
     transition: all 0.18s ease;
-    z-index: 100;
+    z-index: 250;
     max-width: 90vw;
     white-space: nowrap;
     overflow: hidden;
@@ -2637,7 +2650,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.7.1</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.7.2</button>
     </div>
   </aside>
 
@@ -3279,24 +3292,35 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
   }
-  function copyText(text, label) {
+  function copyText(text, label, srcEl) {
     if (!text) return;
+    const clean = normalizePua(text);
+    if (srcEl) {
+      clearTimeout(srcEl._copyTimer);
+      srcEl.classList.add('copied-flash');
+      srcEl._copyTimer = setTimeout(() => srcEl.classList.remove('copied-flash'), 200);
+    }
+    try { const sel = window.getSelection && window.getSelection(); if (sel && sel.rangeCount) sel.removeAllRanges(); } catch {}
     const done = () => showToast(`已複製${label ? ' ' + label : ''}`);
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(normalizePua(text)).then(done).catch(() => fallbackCopy(normalizePua(text), done));
+      navigator.clipboard.writeText(clean).then(done).catch(() => fallbackCopy(clean, done));
     } else {
-      fallbackCopy(normalizePua(text), done);
+      fallbackCopy(clean, done);
     }
   }
   function fallbackCopy(text, onDone) {
     const ta = document.createElement('textarea');
     ta.value = text;
-    ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;font-size:16px;';
     document.body.appendChild(ta);
-    ta.focus();
+    ta.focus({ preventScroll: true });
     ta.select();
-    try { document.execCommand('copy'); onDone(); } catch {}
+    try { ta.setSelectionRange(0, text.length); } catch {}
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
     document.body.removeChild(ta);
+    if (ok) onDone();
   }
 
   // Clear stale caches so surgery status & chart lookups always stay fresh
@@ -4153,9 +4177,11 @@
     `;
 
     orDetailModal.querySelectorAll('[data-copy]').forEach(el => {
+      el.setAttribute('role', 'button');
       el.addEventListener('click', e => {
+        e.preventDefault();
         e.stopPropagation();
-        copyText(el.dataset.copy, el.dataset.label);
+        copyText(el.dataset.copy, el.dataset.label, el);
       });
     });
     const c1 = $('dmCloseBtn'), c2 = $('dmCloseBtn2');
@@ -4263,12 +4289,15 @@
     resultArea.innerHTML = `<div class="or-list">${chunks.join('')}</div>`;
 
     resultArea.querySelectorAll('[data-copy]').forEach(el => {
+      el.setAttribute('role', 'button');
       el.addEventListener('click', e => {
+        e.preventDefault();
         e.stopPropagation();
-        copyText(el.dataset.copy, el.dataset.label);
+        copyText(el.dataset.copy, el.dataset.label, el);
       });
     });
     resultArea.querySelectorAll('.or-row[data-card-idx]').forEach(row => {
+      row.setAttribute('role', 'button');
       row.addEventListener('click', () => {
         const r = list[Number(row.dataset.cardIdx)];
         if (r) openOrDetailModal(r);
@@ -4518,7 +4547,11 @@
       <div class="tl-count-filters">${filterBtns}</div>`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
-      el.addEventListener('click', () => copyText(el.dataset.copy, el.dataset.label));
+      el.setAttribute('role', 'button');
+      el.addEventListener('click', e => {
+        e.preventDefault();
+        copyText(el.dataset.copy, el.dataset.label, el);
+      });
     });
     tlPatientBar.querySelectorAll('[data-tl-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -4889,9 +4922,11 @@
       }).join('');
       codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
       codeContent.querySelectorAll('tr[data-copy-code]').forEach(tr => {
-        tr.addEventListener('click', () => {
+        tr.setAttribute('role', 'button');
+        tr.addEventListener('click', e => {
+          e.preventDefault();
           const c = tr.dataset.copyCode;
-          if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => showToast('已複製代碼：' + c));
+          copyText(c, '代碼 ' + c, tr);
         });
       });
     } catch (err) {
