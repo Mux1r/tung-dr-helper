@@ -3406,5 +3406,348 @@ namespace OrClientTool
                 { "items", resItems }
             };
         }
+
+        private static string FormatHm(string rawHm)
+        {
+            string s = (rawHm ?? "").Trim();
+            if (string.IsNullOrEmpty(s) || s == "0") return "";
+            int n;
+            if (int.TryParse(s, out n))
+            {
+                if (n <= 0) return "";
+                string p = n.ToString("D4", CultureInfo.InvariantCulture);
+                return p.Substring(0, 2) + ":" + p.Substring(2, 2);
+            }
+            return s;
+        }
+
+        private static string FormatYmd8(string raw)
+        {
+            string s = (raw ?? "").Trim();
+            if (s.Length == 8 && s != "29991231" && s != "18991231")
+                return s.Substring(0, 4) + "-" + s.Substring(4, 2) + "-" + s.Substring(6, 2);
+            return FormatIsoDate(s);
+        }
+
+        private static readonly object _onCallRLock = new object();
+        private static string _onCallRDate = "";
+        private static DateTime _onCallRCacheAt = DateTime.MinValue;
+        private static Dictionary<string, object> _onCallRCache = null;
+
+        private static Dictionary<string, object> GetTodayOnCallResident(int divCode)
+        {
+            if (divCode != 330)
+                return new Dictionary<string, object> { { "code", 0 }, { "name", "" } };
+
+            string todayKey = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            lock (_onCallRLock)
+            {
+                if (_onCallRCache != null && _onCallRDate == todayKey && (DateTime.Now - _onCallRCacheAt).TotalMinutes < 30)
+                    return _onCallRCache;
+            }
+
+            var entRs = new Dictionary<int, string>
+            {
+                { 15300, "潘昌佑" },
+                { 15631, "黃梓宸" },
+                { 14412, "林挺申" },
+                { 14812, "林孟鈞" },
+                { 14427, "洪于婷" }
+            };
+
+            var res = new Dictionary<string, object> { { "code", 0 }, { "name", "" } };
+            try
+            {
+                string d1 = DateTime.Today.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string d2 = DateTime.Today.AddDays(1).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string ids = string.Join(",", entRs.Keys);
+                string sql = string.Format(CultureInfo.InvariantCulture,
+                    "select emp_no, dat, sft from ofdofs where emp_no in ({0}) and dat >= \"{1}\" and dat <= \"{2}\"",
+                    ids, d1, d2);
+
+                var todaySft = new Dictionary<int, string>();
+                var nextSft = new Dictionary<int, string>();
+                string isoToday = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string isoNext = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+                foreach (string srv in OfcServers)
+                {
+                    try
+                    {
+                        var t = GetTableWithSql(srv, OFCMB_CLSID, "dsp_aie", sql, 7);
+                        foreach (var r in t.Rows)
+                        {
+                            int emp = 0; int.TryParse(Get(r, "emp_no"), out emp);
+                            string iso = FormatIsoDate(Get(r, "dat"));
+                            string sft = Get(r, "sft");
+                            if (emp <= 0 || string.IsNullOrEmpty(iso)) continue;
+                            if (iso == isoToday) todaySft[emp] = sft;
+                            else if (iso == isoNext) nextSft[emp] = sft;
+                        }
+                        break;
+                    }
+                    catch { }
+                }
+
+                foreach (var kv in entRs)
+                {
+                    string s1 = todaySft.ContainsKey(kv.Key) ? todaySft[kv.Key] : "";
+                    string s2 = nextSft.ContainsKey(kv.Key) ? nextSft[kv.Key] : "";
+                    if (s1 == "9076" && (s2 == "906" || s2 == "908"))
+                    {
+                        res["code"] = kv.Key;
+                        res["name"] = kv.Value;
+                        break;
+                    }
+                }
+            }
+            catch { }
+
+            lock (_onCallRLock)
+            {
+                _onCallRDate = todayKey;
+                _onCallRCacheAt = DateTime.Now;
+                _onCallRCache = res;
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// 直連院內 MO/OS 資料庫查詢指定科別會診（住院 + 急診，零延遲）與當日值班 VS（on_call=Y）及值班 R（ofdofs）
+        /// </summary>
+        public static Dictionary<string, object> QueryConsults(int divCode, int days, string statusFilter, int vsFilter, bool onlyOnCall)
+        {
+            if (divCode <= 0) divCode = 330; // 預設 ENT 耳鼻喉科
+            if (days <= 0) days = 3;
+            if (days > 30) days = 30;
+            string stFlt = (statusFilter ?? "all").Trim().ToLowerInvariant();
+
+            string moSrv = FindWorkingMoServer("");
+            string osSrv = FindWorkingOsServer("");
+
+            // 1. 取得該科會診醫師名單與今日值班 VS (on_call = 'Y')
+            var docMap = new Dictionary<int, string>();
+            var doctors = new List<Dictionary<string, object>>();
+            int onCallCode = 0;
+            string onCallName = "";
+            try
+            {
+                object[] pDoc = new object[]
+                {
+                    new object[] { "div_no", divCode },
+                    new object[] { "div_no", divCode },
+                    new object[] { "div_no", divCode }
+                };
+                var tDoc = GetTable(moSrv, MOQRY_CLSID, "dspConDct", pDoc, 7);
+                foreach (var r in tDoc.Rows)
+                {
+                    int emp = 0;
+                    int.TryParse(Get(r, "emp_no"), out emp);
+                    string nam = Get(r, "emp_nam");
+                    bool oc = string.Equals(Get(r, "on_call"), "Y", StringComparison.OrdinalIgnoreCase);
+                    if (emp > 0)
+                    {
+                        docMap[emp] = nam;
+                        doctors.Add(new Dictionary<string, object>
+                        {
+                            { "code", emp },
+                            { "name", nam },
+                            { "onCall", oc }
+                        });
+                        if (oc && onCallCode == 0)
+                        {
+                            onCallCode = emp;
+                            onCallName = nam;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // 2. 查詢全科會診主檔 modsc (map_no = 8000 + divCode) + moitm + motxt
+            int mapNo = 8000 + divCode;
+            DateTime fromDate = DateTime.Today.AddDays(-(days - 1));
+            string fromStr = fromDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+
+            string sql =
+                "SELECT FIRST 150 " +
+                "d.ord_no, d.vsn, d.map_no, d.div_no, d.ord_man, d.ord_dat, d.ord_hm, " +
+                "d.usg, d.sts, d.tsc, d.exe_man, d.exe_dat, d.exe_hm, " +
+                "i.adv, t.chart, t.sub, t.obj, t.ass, t.cmt, t.rpt_man, t.rpt_dat, t.rpt_hm, t.rpt " +
+                "FROM modsc d, outer moitm i, outer motxt t " +
+                "WHERE d.map_no = " + mapNo.ToString(CultureInfo.InvariantCulture) +
+                " AND d.ord_dat >= \"" + fromStr + "\"" +
+                " AND d.sts = \"N\"" +
+                " AND i.ord_no = d.ord_no AND i.seq_no = 1" +
+                " AND t.ord_no = d.ord_no " +
+                "ORDER BY d.ord_dat DESC, d.ord_hm DESC";
+
+            var tCon = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+
+            // 3. 批次補齊病人基本資料 (mrpbd1) 與最新在床床號 (bmptbd)
+            var chartSet = new HashSet<string>();
+            var vsnNeedChart = new HashSet<string>();
+            foreach (var r in tCon.Rows)
+            {
+                string c = Get(r, "chart");
+                if (!string.IsNullOrEmpty(c) && c != "0") chartSet.Add(c);
+                else
+                {
+                    string v = Get(r, "vsn");
+                    if (!string.IsNullOrEmpty(v) && v != "0") vsnNeedChart.Add(v);
+                }
+            }
+
+            var vsnToChart = new Dictionary<string, string>();
+            if (vsnNeedChart.Count > 0)
+            {
+                try
+                {
+                    var tV = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "SELECT vsn, chart FROM mrvcsn WHERE vsn IN (" + string.Join(",", vsnNeedChart) + ")", 7);
+                    foreach (var r in tV.Rows)
+                    {
+                        string v = Get(r, "vsn"), c = Get(r, "chart");
+                        if (!string.IsNullOrEmpty(v) && !string.IsNullOrEmpty(c))
+                        {
+                            vsnToChart[v] = c;
+                            chartSet.Add(c);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var ptMap = new Dictionary<string, Dictionary<string, string>>();
+            var bedMap = new Dictionary<string, string>();
+            if (chartSet.Count > 0)
+            {
+                string inCharts = string.Join(",", chartSet);
+                try
+                {
+                    var tPt = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "SELECT chart, nam, sex, born_yy FROM mrpbd1 WHERE chart IN (" + inCharts + ")", 7);
+                    foreach (var r in tPt.Rows)
+                    {
+                        string c = Get(r, "chart");
+                        if (!string.IsNullOrEmpty(c)) ptMap[c] = r;
+                    }
+                }
+                catch { }
+                try
+                {
+                    var tBed = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "SELECT chart, room, bed, admit_dat, acc_no FROM bmptbd WHERE chart IN (" + inCharts + ") ORDER BY admit_dat DESC, acc_no DESC", 7);
+                    foreach (var r in tBed.Rows)
+                    {
+                        string c = Get(r, "chart");
+                        if (string.IsNullOrEmpty(c) || bedMap.ContainsKey(c)) continue;
+                        string rm = Get(r, "room");
+                        string bd = Get(r, "bed");
+                        if (!string.IsNullOrEmpty(rm))
+                            bedMap[c] = string.IsNullOrEmpty(bd) ? rm : (rm + "-" + bd);
+                    }
+                }
+                catch { }
+            }
+
+            int curRocYear = DateTime.Today.Year - 1911;
+            int pendingTotal = 0;
+            var items = new List<Dictionary<string, object>>();
+
+            foreach (var r in tCon.Rows)
+            {
+                int toVs = 0; int.TryParse(Get(r, "exe_man"), out toVs);
+                int fromDr = 0; int.TryParse(Get(r, "ord_man"), out fromDr);
+                int fromDiv = 0; int.TryParse(Get(r, "div_no"), out fromDiv);
+                int rptMan = 0; int.TryParse(Get(r, "rpt_man"), out rptMan);
+                string tsc = Get(r, "tsc");
+                string exeDatRaw = Get(r, "exe_dat");
+                bool isPending = (tsc != "7") && (string.IsNullOrEmpty(exeDatRaw) || exeDatRaw == "29991231" || rptMan == 0);
+                if (isPending) pendingTotal++;
+
+                if (onlyOnCall && onCallCode > 0 && toVs != onCallCode) continue;
+                if (vsFilter > 0 && toVs != vsFilter) continue;
+                if (stFlt == "pending" && !isPending) continue;
+                if (stFlt == "done" && isPending) continue;
+
+                string chart = Get(r, "chart");
+                if (string.IsNullOrEmpty(chart) || chart == "0")
+                {
+                    string v = Get(r, "vsn");
+                    if (vsnToChart.ContainsKey(v)) chart = vsnToChart[v];
+                }
+
+                string ptName = "", sex = "", age = "";
+                if (!string.IsNullOrEmpty(chart) && ptMap.ContainsKey(chart))
+                {
+                    var pr = ptMap[chart];
+                    ptName = Get(pr, "nam");
+                    string sx = Get(pr, "sex");
+                    sex = sx == "1" ? "M" : (sx == "2" ? "F" : sx);
+                    int by = 0;
+                    if (int.TryParse(Get(pr, "born_yy"), out by) && by > 0 && by <= curRocYear)
+                        age = (curRocYear - by).ToString(CultureInfo.InvariantCulture);
+                }
+
+                string bed = (!string.IsNullOrEmpty(chart) && bedMap.ContainsKey(chart)) ? bedMap[chart] : "";
+                bool isEr = (fromDiv == 0) || bed.StartsWith("EPD", StringComparison.OrdinalIgnoreCase);
+                string ordDate = FormatYmd8(Get(r, "ord_dat"));
+                string ordTime = FormatHm(Get(r, "ord_hm"));
+                string exeDate = FormatYmd8(exeDatRaw);
+                string exeTime = FormatHm(Get(r, "exe_hm"));
+                string usg = Get(r, "usg");
+                string toVsName = docMap.ContainsKey(toVs) ? docMap[toVs] : "";
+
+                items.Add(new Dictionary<string, object>
+                {
+                    { "ordNo", Get(r, "ord_no") },
+                    { "vsn", Get(r, "vsn") },
+                    { "chart", chart },
+                    { "patientName", ptName },
+                    { "sex", sex },
+                    { "age", age },
+                    { "bed", bed },
+                    { "isEr", isEr },
+                    { "fromDiv", fromDiv },
+                    { "fromDrCode", fromDr },
+                    { "toVsCode", toVs },
+                    { "toVsName", toVsName },
+                    { "isOnCallVs", (onCallCode > 0 && toVs == onCallCode) },
+                    { "orderDate", ordDate },
+                    { "orderTime", ordTime },
+                    { "orderDateTime", string.IsNullOrEmpty(ordTime) ? ordDate : (ordDate + " " + ordTime) },
+                    { "urgency", usg },
+                    { "isUrgent", string.Equals(usg, "EMG", StringComparison.OrdinalIgnoreCase) },
+                    { "pending", isPending },
+                    { "tsc", tsc },
+                    { "execDate", exeDate },
+                    { "execTime", exeTime },
+                    { "adv", Get(r, "adv") },
+                    { "sub", Get(r, "sub") },
+                    { "obj", Get(r, "obj") },
+                    { "ass", Get(r, "ass") },
+                    { "cmt", Get(r, "cmt") },
+                    { "rpt", Get(r, "rpt") },
+                    { "rptMan", rptMan },
+                    { "rptDate", FormatYmd8(Get(r, "rpt_dat")) }
+                });
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "division", divCode },
+                { "days", days },
+                { "status", stFlt },
+                { "onCallDoctor", new Dictionary<string, object> { { "code", onCallCode }, { "name", onCallName } } },
+                { "onCallResident", GetTodayOnCallResident(divCode) },
+                { "doctors", doctors },
+                { "pendingCount", pendingTotal },
+                { "count", items.Count },
+                { "queriedAt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
+                { "items", items }
+            };
+        }
     }
 }

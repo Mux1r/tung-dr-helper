@@ -4,132 +4,108 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="theme-color" content="#161817" />
+<meta name="theme-color" content="#202322" />
 <title>HIS 臨床查詢</title>
 <link rel="icon" type="image/jpeg" href="data:image/jpeg;base64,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" />
 <style>
+  /* 設計規範見 DESIGN.md；新增樣式一律引用以下 token，不直接寫色碼／字級／圓角 */
   :root {
-    /* 3-Color Morandi Palette (ENT-list flat minimalist aesthetic)
-       1. Morandi Teal (Primary): #4A7C7E
-       2. Morandi Warm Stone (Neutral): #F5F4F0 / #6E6C66
-       3. Morandi Terracotta (Alert): #B05B52 */
-    --bg: #f5f4f0;
+    /* 基底 */
+    --bg: #f6f5f2;
     --surface: #ffffff;
-    --surface-2: #f7f6f2;
-    --border: #e5e2db;
+    --surface-2: #f8f8f6;
+    --border: #e7e5e0;
     --border-strong: #d4d0c7;
-    --text: #2a2a28;
+    --text: #33332d;
     --text-2: #52504b;
-    --text-muted: #84817a;
+    --text-muted: #6b6a64;
 
-    --primary: #4a7c7e;
-    --primary-hover: #3d686a;
+    /* 主色 */
+    --primary: #417174;
+    --primary-hover: #365f62;
     --primary-soft: #e6efef;
     --primary-tint: #f2f7f7;
     --primary-border: #c2d7d8;
-    --primary-ring: rgba(74, 124, 126, 0.16);
+    --primary-ring: rgba(65, 113, 116, 0.16);
+    --on-primary: #ffffff;
 
-    --room-bg: #f1efe9;
-    --room-fg: #52504b;
-    --room-border: #e2dfd7;
-
-    --ward-bg: #f1efe9;
-    --ward-fg: #66635c;
-
-    --dr-bg: #eef4f4;
-    --dr-fg: #4a7c7e;
-
-    --male-fg: #2a2a28;
-    --female-fg: #2a2a28;
-
-    --op-bg: #e6efef;
-    --op-fg: #3d686a;
-    --op-bar: #4a7c7e;
-
-    --wait-bg: #f1efe9;
-    --wait-fg: #5e5c56;
-    --wait-bar: #b5b1a7;
-
-    --rec-bg: #f1efe9;
-    --rec-fg: #52504b;
-    --rec-bar: #8c887f;
-
-    --open-bg: #f1efe9;
-    --open-fg: #6e6c66;
-    --open-bar: #d4d0c7;
-
+    /* 語意色：-fg 用於文字，其餘用於圓點／圖示 */
+    --ok: #2e9e8f;
+    --warn: #d98a3c;
+    --bad: #d45b76;
+    --ok-fg: #1c6f63;
+    --warn-fg: #8a4f10;
     --emg-bg: #f8eeec;
-    --emg-fg: #b05b52;
-    --urg-bg: #f8eeec;
-    --urg-fg: #b05b52;
+    --emg-fg: #a34d45;
 
-    --done-bg: #f1efe9;
-    --done-fg: #84817a;
+    /* 手術流程狀態 */
+    --st-wait: #8f5a0a;
+    --st-ane: #2b6285;
+    --st-ready: #a34f00;
+    --st-surg: #b5535c;
+    --st-sew: #0f766e;
 
-    --shadow-xs: none;
-    --shadow-sm: none;
+    /* 中性標籤 */
+    --tag-bg: #f1efe9;
+    --tag-fg: #5e5c56;
+
+    /* 字級 */
+    --fs-xs: 11px;
+    --fs-sm: 12px;
+    --fs-md: 13px;
+    --fs-lg: 14px;
+    --fs-xl: 16px;
+    --fs-2xl: 18px;
+
+    /* 圓角 */
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --r-xl: 16px;
+    --r-full: 999px;
+
     --shadow-lg: 0 8px 24px rgba(42, 42, 40, 0.1);
-    --radius: 10px;
+    --scrim: rgba(22, 24, 23, 0.55);
     --mono: "HospitalEUDC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   }
 
   [data-theme="dark"] {
     --bg: #161817;
-    --surface: #1e2120;
+    --surface: #202322;
     --surface-2: #252928;
-    --border: #313634;
+    --border: #323735;
     --border-strong: #414745;
-    --text: #ecebe7;
+    --text: #f1f0eb;
     --text-2: #c5c3bc;
-    --text-muted: #8f8d86;
+    --text-muted: #a8a79f;
 
-    --primary: #79a9ab;
-    --primary-hover: #649698;
-    --primary-soft: rgba(121, 169, 171, 0.18);
-    --primary-tint: rgba(121, 169, 171, 0.09);
-    --primary-border: rgba(121, 169, 171, 0.32);
-    --primary-ring: rgba(121, 169, 171, 0.22);
+    --primary: #86b4b6;
+    --primary-hover: #9ac3c5;
+    --primary-soft: rgba(134, 180, 182, 0.18);
+    --primary-tint: rgba(134, 180, 182, 0.09);
+    --primary-border: rgba(134, 180, 182, 0.32);
+    --primary-ring: rgba(134, 180, 182, 0.22);
+    --on-primary: #142021;
 
-    --room-bg: #2a2e2d;
-    --room-fg: #c5c3bc;
-    --room-border: #3b403e;
-
-    --ward-bg: #2a2e2d;
-    --ward-fg: #a6a49d;
-
-    --dr-bg: rgba(121, 169, 171, 0.14);
-    --dr-fg: #9cc3c5;
-
-    --male-fg: #ecebe7;
-    --female-fg: #ecebe7;
-
-    --op-bg: rgba(121, 169, 171, 0.18);
-    --op-fg: #9cc3c5;
-    --op-bar: #79a9ab;
-
-    --wait-bg: #2a2e2d;
-    --wait-fg: #c5c3bc;
-    --wait-bar: #585d5b;
-
-    --rec-bg: #2a2e2d;
-    --rec-fg: #c5c3bc;
-    --rec-bar: #727774;
-
-    --open-bg: #2a2e2d;
-    --open-fg: #8f8d86;
-    --open-bar: #414745;
-
+    --ok: #3eb8a7;
+    --warn: #e6a157;
+    --bad: #e4728c;
+    --ok-fg: #6cc4b8;
+    --warn-fg: #e6a157;
     --emg-bg: rgba(196, 117, 108, 0.18);
     --emg-fg: #d9958d;
-    --urg-bg: rgba(196, 117, 108, 0.18);
-    --urg-fg: #d9958d;
 
-    --done-bg: #252928;
-    --done-fg: #8f8d86;
+    --st-wait: #dcc07a;
+    --st-ane: #8cbfe0;
+    --st-ready: #eba75c;
+    --st-surg: #b5535c;
+    --st-sew: #6cc4b8;
 
-    --shadow-xs: none;
-    --shadow-sm: none;
+    --tag-bg: #2a2e2d;
+    --tag-fg: #c5c3bc;
+
     --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.4);
+    --scrim: rgba(0, 0, 0, 0.6);
   }
 
   @font-face {
@@ -176,7 +152,7 @@
     align-items: center;
     gap: 9px;
     font-weight: 800;
-    font-size: 15px;
+    font-size: var(--fs-xl);
     letter-spacing: 0.01em;
     color: var(--text);
   }
@@ -203,7 +179,7 @@
   .sidebar-brand-icon {
     width: 28px;
     height: 28px;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     object-fit: cover;
     display: block;
     flex-shrink: 0;
@@ -216,8 +192,8 @@
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-2);
-    border-radius: 8px;
-    font-size: 12px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-sm);
     font-weight: 600;
     display: inline-flex;
     align-items: center;
@@ -245,7 +221,7 @@
     height: 38px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     transition: border-color 0.15s;
   }
   .unified-search-bar:focus-within { border-color: var(--primary); }
@@ -265,10 +241,10 @@
   .unified-search-bar .input-box {
     height: 100%;
     border: none;
-    border-radius: 9px 0 0 9px;
+    border-radius: 11px 0 0 11px;
     background: transparent;
     padding: 0 26px 0 10px;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     box-shadow: none !important;
   }
@@ -294,7 +270,7 @@
   .unified-search-bar .btn-query-icon {
     width: 38px;
     height: 100%;
-    border-radius: 0 9px 9px 0;
+    border-radius: 0 11px 11px 0;
   }
 
   .a-action-strip {
@@ -312,7 +288,7 @@
     display: flex;
     align-items: center;
     min-width: 32px;
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
@@ -344,7 +320,7 @@
     height: 30px;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--r-full);
     padding: 0 3px;
     flex-shrink: 0;
   }
@@ -380,12 +356,12 @@
     border: none;
     background: transparent;
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     padding: 0 4px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -412,7 +388,7 @@
     align-items: center;
     width: 44px;
     height: 24px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     flex-shrink: 0;
     transition: background 0.14s ease;
   }
@@ -423,10 +399,10 @@
     height: 24px;
     padding: 0 2px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: transparent;
     color: var(--text-2);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     line-height: 24px;
     text-align: center;
@@ -454,8 +430,8 @@
     .dp-shift-btn:hover { border-color: var(--primary); color: var(--primary); }
     .dp-confirm-btn:hover { opacity: 0.92; }
     .seg-btn:hover { color: var(--text); }
-    .chip:hover { color: var(--text); background: var(--surface-2); }
-    .clear-btn:hover { background: var(--primary); color: #fff; }
+    .chip:not(:disabled):hover { color: var(--text); background: var(--surface-2); }
+    .clear-btn:hover { background: var(--primary); color: var(--on-primary); }
     .btn-primary:hover { opacity: 0.92; }
     .toggle-pill:hover { border-color: var(--primary); color: var(--primary); }
     .fs-toggle-btn:hover { color: var(--primary); background: var(--primary-tint); border-color: var(--primary-border); }
@@ -463,13 +439,13 @@
     .dm-close:hover { border-color: var(--primary); color: var(--primary); }
     .live-sync-pill:hover { color: var(--primary); }
     .dm-btn:hover { border-color: var(--primary); color: var(--primary); }
-    .dm-btn.primary:hover { opacity: 0.92; color: #fff; }
+    .dm-btn.primary:hover { opacity: 0.92; color: var(--on-primary); }
     .copy-card-btn:hover { border-color: var(--primary); color: var(--primary); }
     .sidebar-close:hover { background: var(--surface); color: var(--text); }
     .nav-item:hover { background: color-mix(in srgb, var(--fc, var(--primary)) 8%, transparent); color: var(--text); }
     .nav-item:hover svg { opacity: 1; }
     .sidebar-ver:hover { opacity: 1; color: var(--primary); }
-    .rec-jump-btn:hover { background: var(--primary); color: #fff; }
+    .rec-jump-btn:hover { background: var(--primary); color: var(--on-primary); }
     .tl-query-btn:hover { background: var(--primary-hover); }
     .tl-count-btn:hover { border-color: var(--primary-border); color: var(--primary); }
     .tl-nav-btn:hover:not(:disabled) { border-color: var(--primary-border); color: var(--primary); background: var(--primary-tint); }
@@ -481,9 +457,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.36);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+    background: var(--scrim);
     z-index: 79;
   }
   .date-popover-backdrop.open { display: block; }
@@ -498,7 +472,7 @@
     max-width: calc(100vw - 28px);
     background: var(--surface);
     border: 1px solid var(--border-strong);
-    border-radius: 16px;
+    border-radius: var(--r-xl);
     box-shadow: var(--shadow-lg);
     padding: 12px 14px 14px;
     user-select: none;
@@ -524,7 +498,7 @@
     height: 44px;
     padding: 4px 8px;
     border: 1.5px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     background: var(--surface-2);
     color: var(--text);
     display: flex;
@@ -543,7 +517,7 @@
     background: var(--primary-tint);
   }
   .dp-field-lbl {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     line-height: 1.1;
@@ -551,7 +525,7 @@
   .dp-field.active .dp-field-lbl { color: var(--primary); }
   .dp-field-val {
     font-family: var(--mono);
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -561,12 +535,11 @@
   .dp-field-val.empty {
     color: var(--text-muted);
     font-weight: 600;
-    opacity: 0.7;
   }
   .dp-field-dash {
     color: var(--text-muted);
     font-weight: 700;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     flex-shrink: 0;
   }
   .dp-close-btn {
@@ -584,7 +557,7 @@
     flex-shrink: 0;
     -webkit-tap-highlight-color: transparent;
   }
-  .live-sync-pill.offline .sync-dot { background: #f87171; animation: none; }
+  .live-sync-pill.offline .sync-dot { background: var(--bad); animation: none; }
   .dp-head {
     display: flex;
     align-items: center;
@@ -601,10 +574,10 @@
     width: 28px;
     height: 28px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: transparent;
     color: var(--text-muted);
-    font-size: 16px;
+    font-size: var(--fs-xl);
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
@@ -613,7 +586,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .dp-month-title {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     color: var(--text);
@@ -627,9 +600,9 @@
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--primary);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 700;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -644,7 +617,7 @@
   }
   .dp-weekdays span {
     text-align: center;
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     padding: 2px 0;
@@ -659,11 +632,11 @@
     border: none;
     background: transparent;
     color: var(--text);
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-family: var(--mono);
     font-weight: 600;
     cursor: pointer;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     position: relative;
     transition: background 0.1s, color 0.1s;
     -webkit-tap-highlight-color: transparent;
@@ -677,16 +650,16 @@
   }
   .dp-day.selected, .dp-day.range-start, .dp-day.range-end {
     background: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
     font-weight: 800;
     box-shadow: none;
   }
   .dp-day.range-start { border-radius: 8px 0 0 8px; }
   .dp-day.range-end { border-radius: 0 8px 8px 0; }
-  .dp-day.range-start.range-end { border-radius: 8px; }
+  .dp-day.range-start.range-end { border-radius: var(--r-md); }
   .dp-hint {
     margin-top: 7px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--text-muted);
     text-align: center;
   }
@@ -703,9 +676,9 @@
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-2);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 700;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     cursor: pointer;
     transition: all 0.12s;
   }
@@ -713,7 +686,7 @@
   .dp-shift-btn.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
   }
   .dp-footer {
     margin-top: 9px;
@@ -734,7 +707,7 @@
     margin-top: 0;
     text-align: left;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text);
     overflow: hidden;
@@ -742,7 +715,7 @@
     white-space: nowrap;
   }
   .dp-footer .dp-subhint {
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -753,10 +726,10 @@
     height: 32px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: var(--primary);
-    color: #fff;
-    font-size: 12.5px;
+    color: var(--on-primary);
+    font-size: var(--fs-md);
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -784,7 +757,7 @@
     border: none;
     background: transparent;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     padding: 4px 6px 8px;
     border-radius: 0;
@@ -818,15 +791,16 @@
     border: none;
     background: transparent;
     color: var(--text-muted);
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     padding: 3px 8px;
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-weight: 600;
     cursor: pointer;
     transition: color 0.14s, background 0.14s;
     white-space: nowrap;
   }
   .chip:active { opacity: 0.78; }
+  .chip:disabled { opacity: 0.4; cursor: default; }
   .chip.active {
     background: var(--primary-tint);
     color: var(--primary);
@@ -854,10 +828,10 @@
     height: 36px;
     padding: 0 30px 0 10px;
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--surface);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-weight: 500;
     outline: none;
     text-overflow: ellipsis;
@@ -890,7 +864,7 @@
     border-radius: 50%;
     background: var(--border);
     color: var(--text-2);
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 700;
     line-height: 1;
     display: none;
@@ -901,7 +875,7 @@
     transition: background 0.12s, color 0.12s;
   }
   .clear-btn.show { display: inline-flex; }
-  .clear-btn:active { transform: scale(0.9); background: var(--primary); color: #fff; }
+  .clear-btn:active { transform: scale(0.9); background: var(--primary); color: var(--on-primary); }
 
   .combo-menu {
     position: absolute;
@@ -911,7 +885,7 @@
     min-width: 210px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--r-lg);
     box-shadow: var(--shadow-lg);
     z-index: 60;
     display: none;
@@ -926,19 +900,19 @@
     height: 34px;
     padding: 0 30px 0 10px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: var(--surface);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     outline: none;
   }
   .combo-search:focus { border-color: var(--primary); }
   .combo-list { max-height: 260px; overflow-y: auto; padding: 5px; }
   .combo-item {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     cursor: pointer;
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -947,31 +921,31 @@
   .combo-code {
     font-family: var(--mono);
     font-weight: 700;
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     padding: 2px 6px;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     color: var(--text-2);
     min-width: 44px;
     text-align: center;
   }
-  .combo-item.highlighted .combo-code { background: var(--primary); color: #fff; }
+  .combo-item.highlighted .combo-code { background: var(--primary); color: var(--on-primary); }
   .combo-item.no-op { opacity: 0.42; color: var(--text-muted); }
   .combo-item.no-op:hover, .combo-item.no-op.highlighted { opacity: 0.85; }
   .combo-cnt {
     margin-left: auto;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--primary-tint);
     color: var(--primary);
     flex-shrink: 0;
   }
-  .combo-item.highlighted .combo-cnt { background: var(--primary); color: #fff; }
+  .combo-item.highlighted .combo-cnt { background: var(--primary); color: var(--on-primary); }
   .combo-sep {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     padding: 6px 10px 3px;
@@ -1000,10 +974,10 @@
     min-width: 98px;
     padding: 0 5px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: var(--surface);
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-family: inherit;
     font-weight: 500;
     outline: none;
@@ -1019,7 +993,7 @@
     padding-left: 10px;
     background: transparent;
     color: var(--text-2);
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-weight: 700;
     outline: none;
     cursor: pointer;
@@ -1028,11 +1002,11 @@
   .shift-select:focus { color: var(--primary); }
 
   .chart-hint {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--primary);
     background: var(--primary-tint);
     border: 1px solid var(--primary-border);
-    border-radius: 8px;
+    border-radius: var(--r-md);
     padding: 5px 10px;
     display: none;
     align-items: center;
@@ -1045,10 +1019,10 @@
     height: 34px;
     padding: 0 12px;
     border: none;
-    border-radius: 8px;
-    background: linear-gradient(135deg, #0f766e, #0d9488);
-    color: #fff;
-    font-size: 13px;
+    border-radius: var(--r-md);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: var(--fs-md);
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -1067,8 +1041,8 @@
     content: "";
     width: 15px;
     height: 15px;
-    border: 2px solid rgba(255, 255, 255, 0.32);
-    border-top-color: #fff;
+    border: 2px solid color-mix(in srgb, var(--on-primary) 32%, transparent);
+    border-top-color: var(--on-primary);
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
   }
@@ -1090,23 +1064,23 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-weight: 700;
     color: var(--text-muted);
   }
-  .stat-total { color: var(--text); font-size: 13.5px; margin-right: 2px; }
+  .stat-total { color: var(--text); font-size: var(--fs-lg); margin-right: 2px; }
   .stat-chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     padding: 2px 9px;
-    border-radius: 999px;
-    font-size: 12px;
+    border-radius: var(--r-full);
+    font-size: var(--fs-sm);
     font-weight: 700;
   }
-  .stat-chip.op { background: var(--op-bg); color: var(--op-fg); }
-  .stat-chip.rec { background: var(--rec-bg); color: var(--rec-fg); }
-  .stat-chip.wait { background: var(--wait-bg); color: var(--wait-fg); }
+  .stat-chip.op { background: var(--primary-soft); color: var(--primary); }
+  .stat-chip.rec { background: var(--tag-bg); color: var(--tag-fg); }
+  .stat-chip.wait { background: var(--tag-bg); color: var(--tag-fg); }
 
   .summary-toggles {
     display: flex;
@@ -1118,11 +1092,11 @@
     align-items: center;
     gap: 5px;
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-2);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     cursor: pointer;
     user-select: none;
@@ -1195,11 +1169,11 @@
     align-items: center;
     gap: 3px;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-2);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     cursor: pointer;
     line-height: 1.4;
@@ -1209,11 +1183,11 @@
   .sf-chip.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
   }
   .sf-chip .sf-cnt {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     opacity: 0.85;
   }
   .filter-sort-right {
@@ -1236,23 +1210,23 @@
     min-width: 0;
     padding: 0 26px 0 11px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--surface);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     outline: none;
     transition: border-color 0.15s;
   }
   .or-kw-input:focus { border-color: var(--primary); }
-  .or-kw-wrap .clear-btn { right: 6px; width: 17px; height: 17px; font-size: 11px; }
+  .or-kw-wrap .clear-btn { right: 6px; width: 17px; height: 17px; font-size: var(--fs-xs); }
   .or-sort-select {
     height: 34px;
     padding: 0 10px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--surface);
     color: var(--text-2);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     outline: none;
     cursor: pointer;
@@ -1267,8 +1241,8 @@
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11.5px;
+    border-radius: var(--r-full);
+    font-size: var(--fs-sm);
     font-weight: 700;
     white-space: nowrap;
     line-height: 1.45;
@@ -1279,7 +1253,7 @@
     color: var(--text);
     border: none;
     font-family: var(--mono);
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 800;
     padding: 0;
     border-radius: 0;
@@ -1287,23 +1261,18 @@
     letter-spacing: 0.01em;
     justify-content: flex-start;
   }
-  .b-op     { background: transparent; color: var(--op-fg); padding: 0; }
-  .b-ane    { background: transparent; color: #2b6285; padding: 0; }
-  .b-anedone{ background: transparent; color: #c25e00; padding: 0; }
-  .b-surg   { background: #b5535c; color: #ffffff; padding: 2px 8px; border-radius: 6px; }
-  .b-sew    { background: transparent; color: #0f766e; padding: 0; }
-  .b-wait   { background: transparent; color: #b45309; padding: 0; }
-  .b-rec    { background: transparent; color: var(--rec-fg); padding: 0; }
+  .b-op     { background: transparent; color: var(--primary); padding: 0; }
+  .b-ane    { background: transparent; color: var(--st-ane); padding: 0; }
+  .b-anedone{ background: transparent; color: var(--st-ready); padding: 0; }
+  .b-surg   { background: var(--st-surg); color: #ffffff; padding: 2px 8px; border-radius: var(--r-sm); }
+  .b-sew    { background: transparent; color: var(--st-sew); padding: 0; }
+  .b-wait   { background: transparent; color: var(--st-wait); padding: 0; }
+  .b-rec    { background: transparent; color: var(--tag-fg); padding: 0; }
   .b-open   { background: transparent; color: var(--text-muted); padding: 0; }
   .b-done   { background: transparent; color: var(--text-muted); padding: 0; }
   .b-can    { background: transparent; color: var(--text-muted); text-decoration: line-through; padding: 0; }
-  [data-theme="dark"] .b-ane     { color: #7dd3fc; }
-  [data-theme="dark"] .b-anedone { color: #fbbf24; }
-  [data-theme="dark"] .b-surg    { background: #c4626b; color: #ffffff; }
-  [data-theme="dark"] .b-sew     { color: #5eead4; }
-  [data-theme="dark"] .b-wait    { color: #fcd34d; }
   .b-emg  { background: var(--emg-bg); color: var(--emg-fg); }
-  .b-urg  { background: var(--urg-bg); color: var(--urg-fg); }
+  .b-urg  { background: var(--emg-bg); color: var(--emg-fg); }
   .b-reg  { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
 
   .live-dot {
@@ -1321,9 +1290,8 @@
   .status-time {
     font-family: var(--mono);
     font-weight: 600;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     margin-left: 2px;
-    opacity: 0.92;
   }
 
   /* ── Clean Subtle Patient Cards (Calm typography inside, no pill soup) ── */
@@ -1341,7 +1309,7 @@
     padding: 4px 2px 0;
     background: transparent;
     border: none;
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     color: var(--text-muted);
     letter-spacing: 0.05em;
@@ -1356,7 +1324,7 @@
   .shift-sep-row td {
     background: var(--surface-2) !important;
     color: var(--text-2);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     padding: 5px 12px !important;
     border-top: 2px solid var(--border-strong) !important;
@@ -1365,8 +1333,7 @@
   .or-row {
     padding: 11px 13px;
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: var(--shadow-xs);
+    border-radius: var(--r-lg);
     background: var(--surface);
     display: flex;
     flex-direction: column;
@@ -1378,31 +1345,24 @@
     touch-action: manipulation;
     transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
   }
-  .or-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+  .or-row:hover { border-color: var(--border-strong); }
   /* Subtle escalating status cards: 開立 < 等候 < 麻醉 < 備刀 < 手術中(豆沙紅) */
-  .or-row.st-op      { border-color: rgba(181, 83, 92, 0.38); background: rgba(181, 83, 92, 0.045); }
-  .or-row.st-ane     { border-color: rgba(71, 133, 173, 0.38); background: rgba(71, 133, 173, 0.045); }
-  .or-row.st-anedone { border-color: rgba(217, 119, 6, 0.45); background: rgba(217, 119, 6, 0.065); }
-  .or-row.st-surg    { border-color: rgba(181, 83, 92, 0.65); background: rgba(181, 83, 92, 0.095); }
-  .or-row.st-sew     { border-color: rgba(15, 118, 110, 0.28); background: rgba(15, 118, 110, 0.035); }
-  .or-row.st-wait    { border-color: rgba(202, 138, 4, 0.28); background: rgba(202, 138, 4, 0.025); }
+  .or-row.st-op      { border-color: color-mix(in srgb, var(--st-surg) 38%, transparent); background: color-mix(in srgb, var(--st-surg) 5%, var(--surface)); }
+  .or-row.st-ane     { border-color: color-mix(in srgb, var(--st-ane) 38%, transparent); background: color-mix(in srgb, var(--st-ane) 5%, var(--surface)); }
+  .or-row.st-anedone { border-color: color-mix(in srgb, var(--st-ready) 45%, transparent); background: color-mix(in srgb, var(--st-ready) 7%, var(--surface)); }
+  .or-row.st-surg    { border-color: color-mix(in srgb, var(--st-surg) 65%, transparent); background: color-mix(in srgb, var(--st-surg) 10%, var(--surface)); }
+  .or-row.st-sew     { border-color: color-mix(in srgb, var(--st-sew) 28%, transparent); background: color-mix(in srgb, var(--st-sew) 4%, var(--surface)); }
+  .or-row.st-wait    { border-color: color-mix(in srgb, var(--st-wait) 28%, transparent); background: color-mix(in srgb, var(--st-wait) 3%, var(--surface)); }
   .or-row.st-open    { border-color: var(--border); background: var(--surface); }
   .or-row.st-rec     { border-color: var(--border); background: var(--surface); opacity: 0.62; }
   .or-row.st-done    { border-color: var(--border); background: var(--surface); opacity: 0.50; }
   .or-row.cancelled  { border-style: dashed; background: var(--surface); opacity: 0.38; }
-  [data-theme="dark"] .or-row.st-op      { border-color: rgba(214, 118, 127, 0.45); background: rgba(196, 98, 107, 0.10); }
-  [data-theme="dark"] .or-row.st-ane     { border-color: rgba(96, 165, 250, 0.40); background: rgba(56, 189, 248, 0.08); }
-  [data-theme="dark"] .or-row.st-anedone { border-color: rgba(245, 158, 11, 0.50); background: rgba(245, 158, 11, 0.11); }
-  [data-theme="dark"] .or-row.st-surg    { border-color: rgba(214, 118, 127, 0.72); background: rgba(196, 98, 107, 0.16); }
-  [data-theme="dark"] .or-row.st-sew     { border-color: rgba(45, 212, 191, 0.30); background: rgba(20, 184, 166, 0.07); }
-  [data-theme="dark"] .or-row.st-wait    { border-color: rgba(250, 204, 21, 0.32); background: rgba(250, 204, 21, 0.05); }
 
   .ward-muted {
     font-family: var(--mono);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--text-muted);
-    opacity: 0.78;
     white-space: nowrap;
     flex-shrink: 0;
     width: 56px;
@@ -1437,7 +1397,7 @@
     color: var(--text-2);
     border: none;
     border-radius: 0;
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     font-weight: 600;
     justify-content: flex-start;
     text-align: left;
@@ -1472,12 +1432,12 @@
     align-items: center;
     justify-content: center;
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     line-height: 1.35;
     letter-spacing: 0.02em;
     padding: 1px 6px;
-    border-radius: 5px;
+    border-radius: var(--r-sm);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-muted);
@@ -1515,14 +1475,14 @@
   }
   .card-time {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--text-muted);
     white-space: nowrap;
     flex-shrink: 0;
   }
   .card-proc-line {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--text);
     white-space: nowrap;
@@ -1530,7 +1490,7 @@
     text-overflow: ellipsis;
   }
   .card-dx-line {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1541,8 +1501,7 @@
   .detail-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.52);
-    backdrop-filter: blur(3px);
+    background: var(--scrim);
     z-index: 120;
     display: none;
     align-items: center;
@@ -1557,7 +1516,7 @@
     overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--r-xl);
     box-shadow: var(--shadow-lg);
     padding: 16px 18px;
     display: flex;
@@ -1581,11 +1540,11 @@
   .dm-close {
     width: 30px;
     height: 30px;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-2);
-    font-size: 18px;
+    font-size: var(--fs-2xl);
     line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
@@ -1599,26 +1558,26 @@
   .dm-section {
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
   .dm-label {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     letter-spacing: 0.04em;
   }
   .dm-val {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--text);
     word-break: break-word;
     white-space: pre-wrap;
   }
-  .dm-val.muted { font-weight: 500; color: var(--text-2); font-size: 13px; }
+  .dm-val.muted { font-weight: 500; color: var(--text-2); font-size: var(--fs-md); }
   .dm-timeline {
     display: flex;
     align-items: flex-start;
@@ -1670,29 +1629,27 @@
     border-color: var(--primary);
   }
   .dm-node.current .dm-dot {
-    background: #f59e0b;
-    border-color: #d97706;
-    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+    background: var(--warn);
+    border-color: var(--warn);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 25%, transparent);
   }
   .dm-node-lbl {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     line-height: 1.2;
     white-space: nowrap;
   }
   .dm-node.done .dm-node-lbl { color: var(--text); }
-  .dm-node.current .dm-node-lbl { color: #d97706; }
-  [data-theme="dark"] .dm-node.current .dm-node-lbl { color: #fbbf24; }
+  .dm-node.current .dm-node-lbl { color: var(--warn-fg); }
   .dm-node-tm {
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--primary);
     line-height: 1.1;
   }
-  .dm-node.current .dm-node-tm { color: #d97706; }
-  [data-theme="dark"] .dm-node.current .dm-node-tm { color: #fbbf24; }
+  .dm-node.current .dm-node-tm { color: var(--warn-fg); }
 
   .live-sync-pill {
     display: inline-flex;
@@ -1706,7 +1663,7 @@
     background: transparent;
     color: var(--text-muted);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -1720,14 +1677,14 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #10b981;
+    background: var(--ok);
   }
   .live-sync-pill.syncing .sync-dot {
-    background: #f59e0b;
+    background: var(--warn);
     animation: pulse 0.8s ease-in-out infinite;
   }
   .dm-meta {
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-family: var(--mono);
     color: var(--text-muted);
   }
@@ -1742,16 +1699,16 @@
     justify-content: space-between;
     gap: 4px;
     padding: 5px 8px;
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--surface);
     border: 1px solid var(--border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text);
     min-width: 0;
   }
   .dm-team-pill .role {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     flex-shrink: 0;
@@ -1768,10 +1725,9 @@
   }
   .dm-team-pill .code {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--text-muted);
-    opacity: 0.72;
   }
   .dm-team-pill .val.empty { color: var(--text-muted); font-weight: 500; }
   .dm-actions {
@@ -1786,11 +1742,11 @@
   .dm-btn {
     height: 36px;
     padding: 0 14px;
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
@@ -1799,9 +1755,9 @@
   }
   .dm-btn:active { transform: scale(0.97); }
   .dm-btn.primary {
-    background: linear-gradient(135deg, #0f766e, #0d9488);
+    background: var(--primary);
     border-color: transparent;
-    color: #fff;
+    color: var(--on-primary);
   }
 
   .patient-line {
@@ -1812,35 +1768,35 @@
     line-height: 1.3;
   }
   .patient-name {
-    font-size: 15.5px;
+    font-size: var(--fs-xl);
     font-weight: 800;
     color: var(--text);
     padding: 1px 4px;
     margin-left: -4px;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
   }
-  .patient-name.male { color: var(--male-fg); }
-  .patient-name.female { color: var(--female-fg); }
+  .patient-name.male { color: var(--text); }
+  .patient-name.female { color: var(--text); }
 
   .meta-mono {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text-muted);
   }
   .meta-pill {
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     padding: 1px 7px;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     white-space: nowrap;
   }
-  .meta-pill.ward { background: var(--ward-bg); color: var(--ward-fg); font-family: var(--mono); }
-  .meta-pill.dr   { background: var(--dr-bg); color: var(--dr-fg); }
+  .meta-pill.ward { background: var(--tag-bg); color: var(--tag-fg); font-family: var(--mono); }
+  .meta-pill.dr   { background: var(--primary-soft); color: var(--primary); }
 
   .copyable, tr[data-copy-code] {
     cursor: pointer;
-    border-radius: 5px;
+    border-radius: var(--r-sm);
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -1858,14 +1814,14 @@
     border-left: 2px solid var(--border-strong);
   }
   .proc-text {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--text);
     word-break: break-word;
     cursor: pointer;
   }
   .dx-text {
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     color: var(--text-muted);
     word-break: break-word;
     cursor: pointer;
@@ -1875,7 +1831,7 @@
     margin-top: 2px;
     padding-top: 5px;
     border-top: 1px dashed var(--border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--text-2);
     word-break: break-word;
     cursor: pointer;
@@ -1886,17 +1842,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     color: var(--text-muted);
   }
   .copy-card-btn {
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-2);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     cursor: pointer;
     margin-left: auto;
     transition: border-color 0.12s, color 0.12s;
@@ -1907,15 +1863,14 @@
   .table-wrap {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-xs);
+    border-radius: var(--r-lg);
     overflow-x: auto;
   }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
   th {
     background: var(--primary-tint);
     color: var(--primary);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 800;
     letter-spacing: 0.03em;
     text-align: left;
@@ -1933,28 +1888,28 @@
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover td { background: var(--surface-2); }
   td:hover { background: var(--primary-tint) !important; }
-  tr.st-op td:first-child { box-shadow: inset 3.5px 0 0 var(--op-bar); }
-  tr.st-rec td:first-child { box-shadow: inset 3.5px 0 0 var(--rec-bar); }
-  tr.st-wait td:first-child { box-shadow: inset 3.5px 0 0 var(--wait-bar); }
-  tr.st-open td:first-child { box-shadow: inset 3.5px 0 0 var(--open-bar); }
+  tr.st-op td:first-child { box-shadow: inset 3.5px 0 0 var(--primary); }
+  tr.st-rec td:first-child { box-shadow: inset 3.5px 0 0 var(--text-muted); }
+  tr.st-wait td:first-child { box-shadow: inset 3.5px 0 0 var(--border-strong); }
+  tr.st-open td:first-child { box-shadow: inset 3.5px 0 0 var(--border-strong); }
   tr.cancelled td { opacity: 0.5; }
 
   .td-name { font-weight: 700; white-space: nowrap; }
-  .td-name.male { color: var(--male-fg); }
-  .td-name.female { color: var(--female-fg); }
+  .td-name.male { color: var(--text); }
+  .td-name.female { color: var(--text); }
   .td-mono { font-family: var(--mono); white-space: nowrap; }
   .td-proc { font-weight: 600; color: var(--text); max-width: 280px; min-width: 150px; word-break: break-word; }
-  .td-dx { color: var(--text-muted); max-width: 260px; min-width: 140px; word-break: break-word; font-size: 12.5px; }
+  .td-dx { color: var(--text-muted); max-width: 260px; min-width: 140px; word-break: break-word; font-size: var(--fs-md); }
   .col-nowrap { white-space: nowrap; }
 
   .empty-state {
     text-align: center;
     padding: 44px 16px;
     color: var(--text-muted);
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     background: var(--surface);
     border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
+    border-radius: var(--r-lg);
   }
 
   /* ── Toast ── */
@@ -1963,11 +1918,11 @@
     left: 50%;
     bottom: 22px;
     transform: translateX(-50%) translateY(14px);
-    background: #0f766e;
-    color: #fff;
+    background: var(--text);
+    color: var(--surface);
     padding: 8px 16px;
-    border-radius: 999px;
-    font-size: 12.5px;
+    border-radius: var(--r-full);
+    font-size: var(--fs-md);
     font-weight: 600;
     opacity: 0;
     pointer-events: none;
@@ -1977,7 +1932,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.28);
+    box-shadow: var(--shadow-lg);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -1985,8 +1940,7 @@
   .pin-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.6);
-    backdrop-filter: blur(8px);
+    background: var(--scrim);
     display: none;
     align-items: center;
     justify-content: center;
@@ -1997,19 +1951,19 @@
   .pin-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--r-xl);
     padding: 22px;
     width: 100%;
     max-width: 300px;
     text-align: center;
     box-shadow: var(--shadow-lg);
   }
-  .pin-card h2 { margin: 0 0 12px; font-size: 16px; }
+  .pin-card h2 { margin: 0 0 12px; font-size: var(--fs-xl); }
 
   @media (max-width: 640px) {
     .container { padding: 8px 10px; }
     .cards { grid-template-columns: 1fr; }
-    .date-input { width: 118px; flex: 1 1 0; font-size: 12px; padding: 0 6px; }
+    .date-input { width: 118px; flex: 1 1 0; font-size: var(--fs-sm); padding: 0 6px; }
   }
 
   /* ── App Shell & Sidebar ── */
@@ -2042,7 +1996,7 @@
     border-bottom: 1px solid var(--border);
   }
   .sidebar-head-title {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 800;
     color: var(--text);
     letter-spacing: -0.01em;
@@ -2052,7 +2006,7 @@
     width: 30px;
     height: 30px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: transparent;
     color: var(--text-muted);
     display: none;
@@ -2062,7 +2016,7 @@
   }
   .sidebar-close:active { transform: scale(0.92); background: var(--surface); color: var(--text); }
   .nav-section-title {
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -2078,10 +2032,10 @@
     width: 100%;
     padding: 9px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     background: transparent;
     color: var(--text-2);
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     cursor: pointer;
     text-align: left;
@@ -2119,7 +2073,7 @@
   }
   .nav-item.sys-item {
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: var(--fs-md);
   }
   .nav-grow { flex: 1; min-height: 16px; }
   .sidebar-footer {
@@ -2134,7 +2088,7 @@
     display: flex;
     height: 34px;
     padding: 3px;
-    border-radius: 10px;
+    border-radius: var(--r-lg);
     background: var(--bg);
     border: 1px solid var(--border);
   }
@@ -2142,7 +2096,7 @@
     flex: 1;
     display: grid;
     place-items: center;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     border: none;
     background: transparent;
     color: var(--text-muted);
@@ -2173,13 +2127,12 @@
     background: transparent;
     color: var(--text-muted);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     text-align: center;
     padding: 2px 4px;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     cursor: pointer;
-    opacity: 0.75;
     transition: opacity 0.14s, color 0.14s;
   }
   .sidebar-ver:active { opacity: 1; color: var(--primary); }
@@ -2189,9 +2142,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.38);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+    background: var(--scrim);
     z-index: 55;
   }
   .sidebar-backdrop.open { display: block; }
@@ -2222,21 +2173,21 @@
     border: 1px solid var(--primary-border);
     background: var(--primary-tint);
     color: var(--primary);
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     padding: 1px 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     cursor: pointer;
     line-height: 1.5;
     transition: all 0.14s;
   }
-  .rec-jump-btn:active { background: var(--primary); color: #fff; }
+  .rec-jump-btn:active { background: var(--primary); color: var(--on-primary); }
 
   /* ── Timeline (MO + OS21 就醫紀錄, flat ENT-list single-surface style) ── */
   .tl-shell {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: var(--r-lg);
     overflow: hidden;
   }
   .tl-topbar {
@@ -2260,7 +2211,7 @@
   }
   .tl-chart-wrap .input-box {
     height: 34px;
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-family: var(--mono);
     padding: 0 28px 0 10px;
   }
@@ -2268,10 +2219,10 @@
     height: 34px;
     padding: 0 14px;
     border: none;
-    border-radius: 9px;
+    border-radius: var(--r-md);
     background: var(--primary);
-    color: #fff;
-    font-size: 13px;
+    color: var(--on-primary);
+    font-size: var(--fs-md);
     font-weight: 700;
     cursor: pointer;
     transition: background 0.14s;
@@ -2288,8 +2239,8 @@
     padding-left: 10px;
     border-left: 1px solid var(--border);
   }
-  .tl-patient-name { font-size: 15px; font-weight: 800; color: var(--text); }
-  .tl-patient-meta { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+  .tl-patient-name { font-size: var(--fs-xl); font-weight: 800; color: var(--text); }
+  .tl-patient-meta { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; }
   .tl-count-filters {
     display: flex;
     align-items: center;
@@ -2302,11 +2253,11 @@
     align-items: center;
     gap: 4px;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-2);
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
     font-weight: 700;
     cursor: pointer;
     transition: all 0.14s;
@@ -2315,12 +2266,12 @@
   .tl-count-btn.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
   }
   .tl-count-btn.er.active {
     background: var(--emg-fg);
     border-color: var(--emg-fg);
-    color: #fff;
+    color: var(--on-primary);
   }
 
   /* Collapsible visit picker — flat inside .tl-shell (no nested cards) */
@@ -2366,24 +2317,24 @@
     gap: 7px;
     flex-wrap: wrap;
   }
-  .tl-date { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .tl-date { font-family: var(--mono); font-size: var(--fs-md); font-weight: 700; color: var(--text); }
   .tl-badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     padding: 1.5px 7px;
-    border-radius: 6px;
-    font-size: 11px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-xs);
     font-weight: 700;
     white-space: nowrap;
   }
   .tl-badge.ipd { background: var(--primary-soft); color: var(--primary); }
   .tl-badge.er  { background: var(--emg-bg); color: var(--emg-fg); }
-  .tl-badge.opd { background: var(--room-bg); color: var(--text-2); }
-  .tl-badge.live { background: var(--primary); color: #fff; }
-  .tl-item-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px; align-items: center; }
+  .tl-badge.opd { background: var(--tag-bg); color: var(--text-2); }
+  .tl-badge.live { background: var(--primary); color: var(--on-primary); }
+  .tl-item-meta { font-size: var(--fs-sm); color: var(--text-muted); display: flex; gap: 6px; align-items: center; }
   .tl-item-dx {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
@@ -2423,8 +2374,8 @@
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-2);
-    border-radius: 7px;
-    font-size: 12px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-sm);
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
@@ -2455,7 +2406,7 @@
     border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -2468,10 +2419,10 @@
   }
   .tl-tab-cnt {
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     padding: 0 5px;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     background: var(--border);
     color: var(--text-2);
     line-height: 1.5;
@@ -2488,7 +2439,7 @@
   .tl-sec { margin-bottom: 16px; }
   .tl-sec:last-child { margin-bottom: 0; }
   .tl-sec-title {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -2496,7 +2447,7 @@
     margin: 0 0 6px;
   }
   .tl-soap-text {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     line-height: 1.65;
     color: var(--text);
     white-space: pre-wrap;
@@ -2511,7 +2462,7 @@
   .tl-list-ul {
     margin: 0;
     padding-left: 18px;
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     color: var(--text);
     line-height: 1.65;
   }
@@ -2521,7 +2472,7 @@
   .tl-lab-group:last-child { margin-bottom: 0; }
   .tl-lab-date {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     margin-bottom: 6px;
@@ -2532,18 +2483,18 @@
     align-items: baseline;
     gap: 5px;
     padding: 4px 9px;
-    border-radius: 7px;
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     border: 1px solid var(--border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
   }
-  .tl-lab-chip.abn-h { background: var(--emg-bg); border-color: rgba(185, 28, 28, 0.22); }
+  .tl-lab-chip.abn-h { background: var(--emg-bg); border-color: color-mix(in srgb, var(--emg-fg) 25%, transparent); }
   .tl-lab-chip.abn-l { background: var(--primary-tint); border-color: var(--primary-border); }
-  .tl-lab-name { color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
+  .tl-lab-name { color: var(--text-muted); font-weight: 600; font-size: var(--fs-sm); }
   .tl-lab-val { font-family: var(--mono); font-weight: 800; color: var(--text); }
   .tl-lab-chip.abn-h .tl-lab-val { color: var(--emg-fg); }
   .tl-lab-chip.abn-l .tl-lab-val { color: var(--primary); }
-  .tl-lab-unit { font-size: 10.5px; color: var(--text-muted); }
+  .tl-lab-unit { font-size: var(--fs-xs); color: var(--text-muted); }
 
   .tl-exam-item {
     padding: 10px 0;
@@ -2556,13 +2507,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--text);
     margin-bottom: 4px;
   }
   .tl-exam-body {
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     line-height: 1.65;
     color: var(--text-2);
     white-space: pre-wrap;
@@ -2578,18 +2529,62 @@
     gap: 6px;
     padding: 8px 0;
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
+    font-size: var(--fs-md);
   }
   .tl-row:first-child { padding-top: 0; }
   .tl-row:last-child { border-bottom: none; padding-bottom: 0; }
   .tl-row-name { font-weight: 700; color: var(--text); }
-  .tl-row-sig { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .tl-row-sig { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-muted); }
 
   @media (max-width: 720px) {
     .tl-patient-inline { border-left: none; padding-left: 0; padding-top: 6px; border-top: 1px solid var(--border); flex-basis: 100%; }
     .tl-count-filters { margin-left: 0; }
     .tl-query-group { width: 100%; }
     .tl-chart-wrap { flex: 1; width: auto; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  /* ── ENT 會診看板（卡片沿用 .or-row，欄寬固定） ── */
+  .con-bar { gap: 8px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); margin-bottom: 8px; }
+  .con-duty { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
+  .con-duty-pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 700; }
+  .con-duty-pill:empty { display: none; }
+  .con-duty-pill.vs { background: rgba(142, 108, 184, 0.14); color: #7552a3; }
+  .con-duty-pill.r { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok-fg); }
+  [data-theme="dark"] .con-duty-pill.vs { color: #bba3dc; }
+  .con-only { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+  .con-only input { accent-color: var(--primary); margin: 0; }
+  .or-row.con-urgent, .or-row.con-urgent:hover { border-color: var(--emg-fg); box-shadow: inset 0 0 0 1px var(--emg-fg); }
+  .con-type { width: 44px; justify-content: center; }
+  .con-bed { width: 64px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--fs-md); font-weight: 800; color: var(--text); white-space: nowrap; }
+  .con-age { width: 40px; flex-shrink: 0; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+  .or-row .patient-line.con-id { gap: 6px; }
+  .con-id .con-type { margin-left: auto; }
+  .con-route { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: 600; color: var(--text-2); }
+  .con-div, .con-dr { flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .con-div { width: 66px; }
+  .con-dr { width: 54px; }
+  .con-dr.to { color: var(--primary); font-weight: 700; }
+  .con-arrow { width: 14px; flex-shrink: 0; text-align: center; color: var(--text-muted); }
+  .con-route .card-time { margin-left: auto; }
+  .con-state { width: 36px; flex-shrink: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
+  .con-state.pending { color: var(--text); }
+  .dm-pills .con-state { align-self: center; }
+  /* 內容以留白分段；只有病人資訊與回覆前各一條分隔線 */
+  .con-body { display: grid; gap: 5px; }
+  .or-row .con-body { margin-top: 5px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .con-line { display: grid; grid-template-columns: 32px minmax(0, 1fr); font-size: var(--fs-md); line-height: 1.5; }
+  .con-line > b { font-size: var(--fs-sm); line-height: 19.5px; color: var(--text-muted); }
+  .con-line > span { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .con-line.dx > span { font-weight: 700; }
+  .con-line.reply:not(:first-child) { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .or-row .con-line > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  @media (max-width: 720px) {
+    .con-duty { order: -1; margin-left: 0; flex-basis: 100%; }
+    .con-only { margin-left: auto; }
   }
 </style>
 </head>
@@ -2632,6 +2627,10 @@
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <span>院內代碼查詢</span>
     </button>
+    <button class="nav-item" data-nav="consults" type="button" style="--fc:#8E6CB8;">
+      <svg viewBox="0 0 24 24"><path d="M12 21a2 2.5 0 0 1 4 0"/><path d="M14 13.258V18.5"/><path d="M20 21a8 8 0 0 0-16 0"/><path d="M8 14.08V19"/><circle cx="12" cy="8" r="5"/></svg>
+      <span>ENT 會診看板</span>
+    </button>
 
     <div class="nav-grow"></div>
 
@@ -2650,7 +2649,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
-      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.8.0</button>
+      <button id="sidebarVersion" class="sidebar-ver" type="button" title="檢視叢集版本與狀態">v1.16.1</button>
     </div>
   </aside>
 
@@ -2723,7 +2722,7 @@
             <svg class="chev-icon" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
         </div>
-        <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size:11.5px;">
+        <div id="chartHint" class="chart-hint" style="margin:0;padding:2px 8px;font-size: var(--fs-sm);">
           <span>前後 60 天</span>
         </div>
       </div>
@@ -2845,20 +2844,41 @@
             <button class="chip" data-cflt="drug" type="button">藥品</button>
           </div>
         </section>
-        <div id="codeMeta" style="font-size:12.5px;color:var(--text-muted);padding:8px 14px 4px;"></div>
+        <div id="codeMeta" style="font-size: var(--fs-md);color:var(--text-muted);padding:8px 14px 4px;"></div>
         <div id="codeContent" style="padding:0 10px 14px;">
           <div class="empty-state" style="border:none;">輸入院內代碼（如 54019、ENT-15）或中英文關鍵字即可即時查詢名稱、類別與自費金額</div>
         </div>
       </div>
     </main>
 
+    <main id="viewConsults" class="container view-pane">
+      <section class="tl-topbar con-bar">
+        <div class="quick-chips" id="conStatusChips">
+          <button class="chip active" data-cst="pending" type="button">待看</button>
+          <button class="chip" data-cst="done" type="button">已回覆</button>
+          <button class="chip" data-cst="all" type="button">全部</button>
+        </div>
+        <div class="quick-chips" id="conDayChips">
+          <button class="chip" data-cdays="1" type="button" disabled>今天</button>
+          <button class="chip active" data-cdays="3" type="button">3 天</button>
+          <button class="chip" data-cdays="7" type="button">7 天</button>
+        </div>
+        <div class="con-duty">
+          <span id="conOnCallBadge" class="con-duty-pill vs"></span>
+          <span id="conOnCallRBadge" class="con-duty-pill r"></span>
+          <label class="con-only"><input id="conOnlyOnCall" type="checkbox">只看值班 VS</label>
+        </div>
+      </section>
+      <div id="conList"><div class="empty-state">載入中…</div></div>
+    </main>
+
     <main id="viewCluster" class="container view-pane">
       <div class="tl-shell">
         <section class="tl-topbar" style="flex-wrap:wrap;gap:8px;justify-content:space-between;">
-          <span id="clusterSummary" style="font-size:13px;color:var(--text-muted);font-weight:600;">偵測中…</span>
+          <span id="clusterSummary" style="font-size: var(--fs-md);color:var(--text-muted);font-weight:600;">偵測中…</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <button id="btnClusterRefresh" class="chip" type="button" style="height:30px;padding:0 10px;font-size:12px;">重測</button>
-            <button id="btnClusterUpdateAll" class="tl-query-btn" type="button" style="height:30px;padding:0 12px;font-size:12px;">全部更新</button>
+            <button id="btnClusterRefresh" class="chip" type="button" style="height:30px;padding:0 10px;font-size: var(--fs-sm);">重測</button>
+            <button id="btnClusterUpdateAll" class="tl-query-btn" type="button" style="height:30px;padding:0 12px;font-size: var(--fs-sm);">全部更新</button>
           </div>
         </section>
         <div id="clusterList">
@@ -2871,23 +2891,31 @@
 
 <div id="toast" class="toast">已複製</div>
 
-<div id="orDetailOverlay" class="detail-overlay" role="dialog" aria-modal="true" aria-label="手術詳細資料">
+<div id="orDetailOverlay" class="detail-overlay" role="dialog" aria-modal="true" aria-label="詳細資料">
   <div id="orDetailModal" class="detail-modal"></div>
 </div>
 
 <div id="pinOverlay" class="pin-overlay">
   <div class="pin-card">
-    <h2>🔒 輸入存取密碼</h2>
-    <input id="pinInput" class="input-box" type="password" inputmode="numeric" placeholder="PIN" style="text-align:center;margin-bottom:10px;padding:0 12px;" />
+    <h2>輸入存取密碼</h2>
+    <input id="pinInput" class="input-box" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="輸入數字密碼" style="text-align:center;margin-bottom:10px;padding:0 12px;" />
     <button id="btnPinSubmit" class="btn-primary" style="width:100%;" type="button">解鎖</button>
-    <div id="pinError" style="color:var(--emg-fg);font-size:12.5px;margin-top:6px;"></div>
+    <div id="pinError" style="color:var(--emg-fg);font-size: var(--fs-md);margin-top:6px;"></div>
   </div>
 </div>
 
 <script>
 (() => {
+  const OR00_DIV_CODES = [
+    '102', '104', '106', '119',
+    '200', '201', '202', '203', '204', '206', '208', '209', '212', '219', '270',
+    '300', '302', '304', '310', '317', '318', '330', '340', '350', '362', '363', '367',
+    '410'
+  ];
+  const OR00_DIV_ORDER = new Map(OR00_DIV_CODES.map((c, i) => [c, i]));
+
   const savedMode = localStorage.getItem('or_mode');
-  const savedDiv = localStorage.getItem('or_div_code') || '330';
+  const savedDiv = localStorage.getItem('or_div_code') || '';
   const state = {
     mode: (savedMode === 'chart' || savedMode === 'room') ? savedMode : 'divdr',
     meta: { divisions: [], doctors: [], rooms: [] },
@@ -2981,7 +3009,7 @@
       b.setAttribute('aria-pressed', b.dataset.themeSet === t ? 'true' : 'false')
     );
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#161817' : '#0F766E');
+    if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#202322' : '#FFFFFF');
     if (persist) localStorage.setItem('his_theme', t);
   }
   applyTheme(localStorage.getItem('his_theme') || 'dark', false);
@@ -3312,7 +3340,7 @@
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;font-size:16px;';
+    ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;font-size: var(--fs-xl);';
     document.body.appendChild(ta);
     ta.focus({ preventScroll: true });
     ta.select();
@@ -3344,13 +3372,29 @@
     if (state.pin) headers['X-OR-PIN'] = state.pin;
     const res = await fetch(url, { headers, cache: 'no-store' });
     const data = await res.json();
-    if (res.status === 401 && data.requirePin) {
+    if ((res.status === 401 || res.status === 429) && data.requirePin) {
       $('pinOverlay').classList.add('show');
+      if (res.status === 429 && data.error) $('pinError').textContent = data.error;
       $('pinInput').focus();
-      throw new Error('需要密碼');
+      throw new Error(data.error || '需要密碼');
     }
     if (!res.ok) throw new Error(data.error || '查詢失敗');
     return data;
+  }
+
+  function applyRole(role) {
+    state.role = role || 'general';
+    const isAdmin = state.role === 'admin';
+    const canConsults = state.role === 'admin' || state.role === 'ent';
+    const clusterNav = document.querySelector('.nav-item[data-nav="cluster"]');
+    if (clusterNav) clusterNav.style.display = isAdmin ? '' : 'none';
+    const consultsNav = document.querySelector('.nav-item[data-nav="consults"]');
+    if (consultsNav) consultsNav.style.display = canConsults ? '' : 'none';
+    const verBtn = $('sidebarVersion');
+    if (verBtn) {
+      verBtn.style.cursor = isAdmin ? 'pointer' : 'default';
+      verBtn.title = isAdmin ? '檢視叢集版本與狀態' : 'HIS Bridge 版本';
+    }
   }
 
   async function submitPin() {
@@ -3361,12 +3405,14 @@
       const r = await apiFetch('/api/auth');
       if (r.ok) {
         sessionStorage.setItem('or_pin', p);
+        state.isFunnel = !!r.isFunnel;
+        applyRole(r.role || 'general');
         $('pinOverlay').classList.remove('show');
         $('pinError').textContent = '';
         await loadMeta();
       }
-    } catch {
-      $('pinError').textContent = '密碼錯誤';
+    } catch (err) {
+      $('pinError').textContent = (err && err.message) ? err.message : '密碼錯誤';
       state.pin = '';
     }
   }
@@ -3418,11 +3464,17 @@
       state.primaryItems = state.meta.divisions.map(d => ({
         code: d.code, label: d.fullName, search: `${d.code} ${d.shortName} ${d.fullName}`.toLowerCase()
       }));
-      const curDiv = state.meta.divisions.find(d => d.code === state.selectedDivCode) || state.meta.divisions[0];
+      const curDiv = state.selectedDivCode
+        ? state.meta.divisions.find(d => d.code === state.selectedDivCode)
+        : null;
       if (curDiv) {
         state.selectedDivCode = curDiv.code;
         primaryInput.value = `${curDiv.fullName} ${curDiv.code}`;
         loadDivDoctors(curDiv.code);
+      } else {
+        state.selectedDivCode = '';
+        primaryInput.value = '';
+        state.divDoctors = [];
       }
       drInput.value = state.selectedDrCode ? formatDrLabel(state.selectedDrCode) : '全部醫師';
     } else if (isRoom) {
@@ -3465,7 +3517,7 @@
     state.primaryIdx = state.primaryFiltered.length > 0 ? 0 : -1;
 
     if (state.primaryFiltered.length === 0) {
-      primaryList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:13px;">無符合項目</div>`;
+      primaryList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size: var(--fs-md);">無符合項目</div>`;
     } else {
       primaryList.innerHTML = state.primaryFiltered.map((it, idx) => `
         <div class="combo-item ${idx === state.primaryIdx ? 'highlighted' : ''}" data-idx="${idx}">
@@ -3592,7 +3644,7 @@
     state.drIdx = items.length > 0 ? 0 : -1;
 
     if (items.length === 0) {
-      drList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:13px;">無符合醫師</div>`;
+      drList.innerHTML = `<div style="padding:10px;text-align:center;color:var(--text-muted);font-size: var(--fs-md);">無符合醫師</div>`;
     } else {
       let html = '';
       let addedOtherSep = false;
@@ -3702,12 +3754,16 @@
   async function pingLiveStatus(showFeedback = false) {
     if (liveSyncPill) liveSyncPill.classList.add('syncing');
     try {
-      const st = await apiFetch('/api/admin/status');
-      const el = $('sidebarVersion');
-      if (st && (st.version || st.gitSha)) {
-        const ver = st.version ? `v${st.version}` : st.gitSha;
-        if (st.host) connectedHost = st.host;
-        if (el) el.textContent = st.host ? `${ver} · ${st.host}` : ver;
+      if (state.role === 'admin') {
+        const st = await apiFetch('/api/admin/status');
+        const el = $('sidebarVersion');
+        if (st && (st.version || st.gitSha)) {
+          const ver = st.version ? `v${st.version}` : st.gitSha;
+          if (st.host) connectedHost = st.host;
+          if (el) el.textContent = st.host ? `${ver} · ${st.host}` : ver;
+        }
+      } else {
+        await apiFetch('/api/auth');
       }
       lastSyncAt = formatNowHms();
       if (liveSyncPill) liveSyncPill.classList.remove('offline');
@@ -3716,7 +3772,7 @@
     } catch {
       if (liveSyncPill) liveSyncPill.classList.add('offline');
       updateLiveSyncTooltip();
-      if (showFeedback) showToast('⚠ 無法連線至院內節點');
+      if (showFeedback) showToast('無法連線至院內節點');
     } finally {
       if (liveSyncPill) liveSyncPill.classList.remove('syncing');
     }
@@ -3774,7 +3830,7 @@
     } catch (err) {
       if (liveSyncPill) liveSyncPill.classList.add('offline');
       updateLiveSyncTooltip();
-      if (!silent) showToast('⚠ ' + err.message);
+      if (!silent) showToast(err.message);
     } finally {
       orQueryInFlight = false;
       if (liveSyncPill) liveSyncPill.classList.remove('syncing');
@@ -3790,7 +3846,10 @@
     const viewOr = $('viewOr');
     if (viewCluster && viewCluster.classList.contains('active')) refreshClusterConsole();
     else if (viewOr && viewOr.classList.contains('active') && (state.mode === 'divdr' || primaryInput.value.trim())) runQuery({ silent: true });
-    else pingLiveStatus(true);
+    else {
+      if ($('viewConsults') && $('viewConsults').classList.contains('active')) refreshConsults();
+      pingLiveStatus(true);
+    }
   });
 
   // Auto-refresh every 20s while visible (OR refreshes schedule even if 0 rows; other tabs ping node status)
@@ -3961,6 +4020,7 @@
     if (s === '取消') return 'cancelled';
     return 'st-done';
   }
+  function sexCode(sex) { return sex === '男' ? 'M' : (sex === '女' ? 'F' : (sex || '')); }
   function genderClass(sex) {
     if (sex === '男') return 'male';
     if (sex === '女') return 'female';
@@ -4118,8 +4178,8 @@
       <div class="dm-head">
         <div>
           <div class="dm-title-row">
-            <span class="patient-name ${genderClass(r.sex)} copyable" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size:18px;">${escapeHtml(r.nam)}</span>
-            ${r.sex ? `<span class="meta-pill" style="background:var(--surface-2);color:var(--text-2);">${escapeHtml(r.sex)}</span>` : ''}
+            <span class="patient-name ${genderClass(r.sex)} copyable" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size: var(--fs-2xl);">${escapeHtml(r.nam)}</span>
+            ${r.sex ? `<span class="meta-mono">${escapeHtml(sexCode(r.sex))}</span>` : ''}
             <span class="meta-mono copyable" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
           </div>
         </div>
@@ -4168,12 +4228,11 @@
         </div>
       </div>
 
-      <div class="dm-meta">單號 ${escapeHtml(r.ord_no || '-')} · 同意書 ${escapeHtml(r.consent || '-')} · 開單 ${escapeHtml(r.ord_dat || '-')}</div>
+      <div class="dm-meta">${[['單號', r.ord_no], ['同意書', r.consent], ['開單', r.ord_dat]].filter(x => x[1]).map(x => `${x[0]} ${escapeHtml(x[1])}`).join(' · ')}</div>
 
       <div class="dm-actions">
-        ${r.chart ? `<button class="dm-btn primary" id="dmOpenTlBtn" type="button">📋 查看就醫紀錄</button>` : ''}
         <button class="dm-btn" id="dmCopyBtn" type="button">複製整筆</button>
-        <button class="dm-btn" id="dmCloseBtn2" type="button">關閉</button>
+        ${r.chart ? `<button class="dm-btn primary" id="dmOpenTlBtn" type="button">就醫紀錄</button>` : ''}
       </div>
     `;
 
@@ -4185,9 +4244,8 @@
         copyText(el.dataset.copy, el.dataset.label, el);
       });
     });
-    const c1 = $('dmCloseBtn'), c2 = $('dmCloseBtn2');
+    const c1 = $('dmCloseBtn');
     if (c1) c1.addEventListener('click', closeOrDetailModal);
-    if (c2) c2.addEventListener('click', closeOrDetailModal);
     const tlBtn = $('dmOpenTlBtn');
     if (tlBtn) tlBtn.addEventListener('click', () => {
       closeOrDetailModal();
@@ -4197,7 +4255,7 @@
     if (cpBtn) cpBtn.addEventListener('click', () => {
       const lines = [
         `${r.opr_dat} ${shName} ${r.opr_room}${r.opr_seq ? ' #' + r.opr_seq : ''} ${r.time || r.api_hm || ''}`.trim(),
-        `${r.chart} ${r.nam} (${r.sex}) ${r.ward || ''} ${r.emp_nam} [${r.status}]`,
+        `${r.chart} ${r.nam} (${sexCode(r.sex)}) ${r.ward || ''} ${r.emp_nam} [${r.status}]`,
         `術式: ${r.obj || ''}`,
         `診斷: ${r.sub || ''}`
       ];
@@ -4414,11 +4472,10 @@
     sidebarBackdrop.classList.toggle('open');
   });
   if ($('btnSidebarClose')) $('btnSidebarClose').addEventListener('click', closeSidebar);
-  if ($('sidebarVersion')) $('sidebarVersion').addEventListener('click', () => switchView('cluster'));
+  if ($('sidebarVersion')) $('sidebarVersion').addEventListener('click', () => {
+    if (state.role === 'admin') switchView('cluster');
+  });
   sidebarBackdrop.addEventListener('click', closeSidebar);
-
-  // 啟動時靜默讀取目前節點版本號並顯示於側欄底部
-  pingLiveStatus(false);
 
   function syncBrandMark(nav) {
     const activeBtn = document.querySelector(`.nav-item[data-nav="${nav}"]`) || document.querySelector('.nav-item[data-nav="or"]');
@@ -4434,6 +4491,7 @@
     $('viewOr').classList.toggle('active', nav === 'or');
     $('viewTimeline').classList.toggle('active', nav === 'timeline');
     $('viewCodes').classList.toggle('active', nav === 'codes');
+    if ($('viewConsults')) $('viewConsults').classList.toggle('active', nav === 'consults');
     if ($('viewCluster')) $('viewCluster').classList.toggle('active', nav === 'cluster');
     document.querySelectorAll('.or-only').forEach(el => { el.style.display = (nav === 'or') ? '' : 'none'; });
     syncBrandMark(nav);
@@ -4443,6 +4501,9 @@
     } else if (nav === 'codes') {
       brandTitle.textContent = '院內代碼查詢';
       setTimeout(() => $('codeInput').focus(), 60);
+    } else if (nav === 'consults') {
+      brandTitle.textContent = 'ENT 會診看板';
+      refreshConsults();
     } else if (nav === 'cluster') {
       brandTitle.textContent = '叢集控制台';
       refreshClusterConsole();
@@ -4512,7 +4573,7 @@
     tlState.listOpen = true;
     tlState.activeTab = '';
     tlPatientBar.style.display = 'none';
-    tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢就醫紀錄中…</div>`;
+    tlContent.innerHTML = `<div class="empty-state" style="border:none;">載入中…</div>`;
     try {
       const data = await apiFetch(`/api/timeline?chart=${encodeURIComponent(ch)}&limit=30`);
       tlState.patient = data.patient || { chartNumber: ch };
@@ -4528,7 +4589,7 @@
 
   function renderTimelinePatientBar() {
     const p = tlState.patient || {};
-    const sexLabel = p.gender === 'Male' ? '男' : (p.gender === 'Female' ? '女' : '');
+    const ageSex = [p.age, p.gender === 'Male' ? 'M' : (p.gender === 'Female' ? 'F' : '')].filter(Boolean).join(' ');
     const totalCnt = tlState.items.length;
     const ipdCnt = tlState.items.filter(x => x.type === 'IPD').length;
     const erCnt = tlState.items.filter(x => x.type === 'ER').length;
@@ -4544,7 +4605,7 @@
     tlPatientBar.style.display = 'flex';
     tlPatientBar.innerHTML = `
       <span class="tl-patient-name copyable" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
-      ${(sexLabel || p.age) ? `<span class="tl-patient-meta">${escapeHtml(sexLabel)}${p.age ? ' · ' + p.age + '歲' : ''}</span>` : ''}
+      ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}
       <div class="tl-count-filters">${filterBtns}</div>`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
@@ -4601,7 +4662,7 @@
               </div>
               ${it.diagnosis ? `<div class="tl-item-dx">${escapeHtml(it.diagnosis)}</div>` : ''}
             </div>
-            <span style="color:var(--text-muted);font-size:13px;">›</span>
+            <span style="color:var(--text-muted);font-size: var(--fs-md);">›</span>
           </button>`;
       }).join('');
 
@@ -4631,7 +4692,7 @@
     if (!tlState.selectedId || !list.some(x => x.id === tlState.selectedId)) {
       tlState.selectedId = list[0].id;
     }
-    tlContent.innerHTML = `<div class="tl-detail-shell" id="tlDetailEl"><div class="empty-state">載入詳細紀錄中…</div></div>`;
+    tlContent.innerHTML = `<div class="tl-detail-shell" id="tlDetailEl"><div class="empty-state">載入中…</div></div>`;
     loadTimelineDetail(tlState.selectedId);
   }
 
@@ -4646,7 +4707,7 @@
       return;
     }
 
-    box.innerHTML = `<div class="empty-state" style="border:none;">載入 ${escapeHtml(it.date)} 詳細臨床資料中…</div>`;
+    box.innerHTML = `<div class="empty-state" style="border:none;">載入中…</div>`;
     try {
       const idNo = (tlState.patient && tlState.patient.idNo) || '';
       const qs = new URLSearchParams({
@@ -4702,7 +4763,7 @@
         <div class="tl-exam-head">
           <span>${escapeHtml(ex.name)}</span>
           <span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <span style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${escapeHtml(ex.date || '')}</span>
+            <span style="font-family:var(--mono);font-size: var(--fs-xs);color:var(--text-muted);">${escapeHtml(ex.date || '')}</span>
             <span class="tl-badge ${ex.status === 'resulted' ? 'ipd' : 'er'}">${ex.status === 'resulted' ? '已出報告' : '待報告'}</span>
           </span>
         </div>
@@ -4797,9 +4858,9 @@
       <div class="tl-detail-head">
         <div class="tl-head-left">
           <span class="tl-badge ${typeCls}">${typeText}</span>
-          <span style="font-family:var(--mono);font-size:13.5px;font-weight:800;">${escapeHtml(dateRange)}</span>
+          <span style="font-family:var(--mono);font-size: var(--fs-lg);font-weight:800;">${escapeHtml(dateRange)}</span>
           ${it.dept ? `<span class="meta-pill dr">${escapeHtml(it.dept)}</span>` : ''}
-          ${it.doctor ? `<span style="font-size:13px;font-weight:700;color:var(--text-2);">${escapeHtml(it.doctor)}</span>` : ''}
+          ${it.doctor ? `<span style="font-size: var(--fs-md);font-weight:700;color:var(--text-2);">${escapeHtml(it.doctor)}</span>` : ''}
           ${it.bed ? `<span class="meta-pill ward">${escapeHtml(it.bed)}</span>` : ''}
         </div>
         <div class="tl-head-actions">
@@ -4864,16 +4925,36 @@
       renderTimelinePatientBar();
       renderTimelineLayout();
     }
-    if (savedNav === 'timeline') switchView('timeline');
-    else if (savedNav === 'codes') switchView('codes');
-    else if (savedNav === 'cluster') switchView('cluster');
     try {
+      const auth = await apiFetch('/api/auth');
+      state.isFunnel = !!(auth && auth.isFunnel);
+      applyRole((auth && auth.role) || 'general');
+      pingLiveStatus(false);
       state.meta = await apiFetch('/api/meta');
+      if (state.meta && Array.isArray(state.meta.divisions)) {
+        state.divNames = new Map(state.meta.divisions.map(d => [String(d.code), d.shortName || d.fullName]));
+        state.meta.divisions = state.meta.divisions
+          .filter(d => OR00_DIV_ORDER.has(String(d.code)))
+          .sort((a, b) => OR00_DIV_ORDER.get(String(a.code)) - OR00_DIV_ORDER.get(String(b.code)));
+      }
+      const isEntOrAdmin = state.role === 'admin' || state.role === 'ent';
+      if (!state.selectedDivCode && isEntOrAdmin) {
+        state.selectedDivCode = '330';
+      } else if (state.selectedDivCode && !OR00_DIV_ORDER.has(String(state.selectedDivCode))) {
+        state.selectedDivCode = isEntOrAdmin ? '330' : '';
+      }
+      if (savedNav === 'timeline') switchView('timeline');
+      else if (savedNav === 'codes') switchView('codes');
+      else if (savedNav === 'consults' && (state.role === 'admin' || state.role === 'ent')) switchView('consults');
+      else if (savedNav === 'cluster' && state.role === 'admin') switchView('cluster');
+      else switchView('or');
       setMode(state.mode);
-      if (state.mode === 'divdr') runQuery(false);
+      if (state.mode === 'divdr' && state.selectedDivCode) runQuery(false);
+      else if (state.mode === 'divdr') resultArea.innerHTML = `<div class="empty-state">請先選擇科別以查詢手術清單</div>`;
       else resultArea.innerHTML = `<div class="empty-state">請輸入條件後點擊查詢</div>`;
     } catch (err) {
-      showToast('⚠ ' + err.message);
+      if ($('pinOverlay') && $('pinOverlay').classList.contains('show')) return;
+      showToast(err.message);
       resultArea.innerHTML = `<div class="empty-state">無法連線至院內伺服器</div>`;
     }
   }
@@ -4904,15 +4985,15 @@
       const data = await apiFetch('/api/his/codes?' + qs.toString());
       if (seq !== codeReqSeq) return;
       const items = data.items || [];
-      codeMeta.textContent = `符合 ${data.matched} 筆（顯示前 ${items.length} 筆 · 全院共 ${data.total} 筆 · ${data.elapsedMs} ms）`;
+      codeMeta.textContent = `符合 ${data.matched} 筆${data.matched > items.length ? `，顯示前 ${items.length} 筆` : ''}`;
       if (!items.length) {
         codeContent.innerHTML = '<div class="empty-state" style="border:none;">查無符合項目，請換個代碼或關鍵字試試</div>';
         return;
       }
       const rowsHtml = items.map(it => {
         const badge = it.selfPay
-          ? '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(217,138,60,.16);color:#b86b1e;">自費</span>'
-          : `<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:rgba(100,116,139,.12);color:var(--text-muted);">${escapeHtml(it.category || it.tc || '')}</span>`;
+          ? '<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);font-weight:600;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-fg);">自費</span>'
+          : `<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);background:var(--tag-bg);color:var(--text-muted);">${escapeHtml(it.category || it.tc || '')}</span>`;
         const priceTxt = it.price ? `NT$ ${Number(it.price).toLocaleString()}` : '—';
         return `<tr data-copy-code="${escapeHtml(it.code)}" style="cursor:pointer;" title="點擊複製代碼 ${escapeHtml(it.code)}">` +
           `<td style="font-family:var(--mono);font-weight:700;white-space:nowrap;">${escapeHtml(it.code)}</td>` +
@@ -5062,35 +5143,35 @@
     listEl.innerHTML = results.map((r, idx) => {
       const d = r.data || {};
       const isCurrent = (r.node.url && activeNodeUrl && r.node.url === activeNodeUrl) || (!r.node.url && (location.hostname === '127.0.0.1' || location.hostname === 'localhost'));
-      const dotColor = r.state === 'online' ? '#34d399' : (r.state === 'legacy' ? '#fbbf24' : '#f87171');
+      const dotColor = r.state === 'online' ? 'var(--ok)' : (r.state === 'legacy' ? 'var(--warn)' : 'var(--bad)');
       const isBehind = (r.state === 'legacy') || (r.state === 'online' && latestSha && d.gitSha && d.gitSha !== latestSha);
 
       const curTag = isCurrent
-        ? '<span style="font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-weight:600;">目前</span>'
+        ? '<span style="font-size: var(--fs-xs);padding:1px 6px;border-radius: var(--r-full);background:var(--primary-tint);color:var(--primary);font-weight:600;">目前</span>'
         : '';
 
       let subText = '';
       if (r.state === 'online') {
         const verTag = isBehind
-          ? '<span style="color:#fbbf24;font-weight:600;">落後</span>'
-          : '<span style="color:#34d399;">最新</span>';
+          ? '<span style="color:var(--warn-fg);font-weight:600;">落後</span>'
+          : '<span style="color:var(--ok-fg);">最新</span>';
         const verLabel = d.version ? `v${escapeHtml(d.version)} ` : '';
         subText = `<code style="font-family:var(--mono);">${verLabel}${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms`;
       } else if (r.state === 'legacy') {
-        subText = `<span style="color:#fbbf24;">舊版</span> · ${r.ms}ms`;
+        subText = `<span style="color:var(--warn-fg);">舊版</span> · ${r.ms}ms`;
       } else {
-        subText = `<span style="color:#f87171;">離線</span>`;
+        subText = `<span style="color:var(--emg-fg);">離線</span>`;
       }
 
       const rightHtml = r.state === 'online'
         ? `<div style="display:flex;gap:6px;shrink:0;">` +
-            `<button type="button" class="chip" data-cl-upd="${idx}" style="height:26px;padding:0 9px;font-size:11.5px;">更新</button>` +
-            `<button type="button" class="chip" data-cl-log="${idx}" style="height:26px;padding:0 9px;font-size:11.5px;">Log</button>` +
+            `<button type="button" class="chip" data-cl-upd="${idx}" style="height:26px;padding:0 9px;font-size: var(--fs-sm);">更新</button>` +
+            `<button type="button" class="chip" data-cl-log="${idx}" style="height:26px;padding:0 9px;font-size: var(--fs-sm);">Log</button>` +
           `</div>`
         : '';
 
       const logBox = r.state === 'online'
-        ? `<pre id="clLog-${idx}" style="display:none;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;font-family:var(--mono);white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto;"></pre>`
+        ? `<pre id="clLog-${idx}" style="display:none;margin:8px 0 0;padding:8px 10px;border-radius: var(--r-md);background:var(--surface-2);border:1px solid var(--border);font-size: var(--fs-xs);font-family:var(--mono);white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto;"></pre>`
         : '';
 
       return `<div style="padding:11px 14px;border-bottom:1px solid var(--border);">` +
@@ -5098,10 +5179,10 @@
           `<div style="min-width:0;">` +
             `<div style="display:flex;align-items:center;gap:7px;">` +
               `<span style="width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span>` +
-              `<strong style="font-size:14px;">${escapeHtml(d.host || r.node.name)}</strong>` +
+              `<strong style="font-size: var(--fs-lg);">${escapeHtml(d.host || r.node.name)}</strong>` +
               curTag +
             `</div>` +
-            `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;padding-left:15px;">${subText}</div>` +
+            `<div style="font-size: var(--fs-sm);color:var(--text-muted);margin-top:3px;padding-left:15px;">${subText}</div>` +
           `</div>` +
           rightHtml +
         `</div>` +
@@ -5177,6 +5258,156 @@
       setTimeout(() => refreshClusterConsole(), 4500);
     });
   }
+
+  // ── ENT 即時會診看板（直連 MO 源頭 modsc + motxt + dspConDct + ofdofs） ──
+  // 待看至少涵蓋近 3 天，避免漏看前幾日未回覆的會診；已回覆／全部預設今天
+  var conStatus = 'pending', conPendingDays = 3, conOtherDays = 1, conReqSeq = 0;
+  function syncConDayChips() {
+    const pending = conStatus === 'pending', cur = pending ? conPendingDays : conOtherDays;
+    $('conDayChips').querySelectorAll('[data-cdays]').forEach(b => {
+      const n = Number(b.dataset.cdays);
+      b.disabled = pending && n < 3;
+      b.classList.toggle('active', n === cur);
+    });
+  }
+  function consultView(it) {
+    const line = (k, t, cls = '') => t ? `<div class="con-line ${cls}"><b>${k}</b><span>${escapeHtml(t)}</span></div>` : '';
+    const divCode = String(it.fromDiv || '');
+    return {
+      typeBadge: `<span class="badge con-type ${it.isUrgent ? 'b-emg' : 'b-reg'}">${it.isUrgent ? '緊急' : '一般'}</span>`,
+      stateTag: `<span class="con-state ${it.pending ? 'pending' : ''}">${it.pending ? '待看' : '已回覆'}</span>`,
+      div: it.isEr ? '急診' : ((state.divNames && state.divNames.get(divCode)) || divCode),
+      from: String(it.fromDrName || it.fromDrCode || ''),
+      vs: String(it.toVsName || it.toVsCode || ''),
+      ageSex: [it.age, it.sex].filter(Boolean).join(' '),
+      when: String(it.orderDateTime || '').replace(/^\d{4}[-/]/, '').replace('-', '/'),
+      body: line('S', it.sub) +
+        line('O', it.obj !== it.sub && it.obj) +
+        line('A', it.ass !== it.sub && it.ass, 'dx') +
+        line('備註', it.cmt),
+      reply: line('回覆', it.rpt, 'reply')
+    };
+  }
+
+  function openConsultDetail(it) {
+    if (!it) return;
+    openDetailOrdNo = null;
+    const v = consultView(it);
+    orDetailModal.innerHTML = `
+      <div class="dm-head">
+        <div class="dm-title-row">
+          ${it.bed ? `<span class="con-bed copyable" data-copy="${escapeHtml(it.bed)}" data-label="床號" style="width:auto;font-size: var(--fs-xl);">${escapeHtml(it.bed)}</span>` : ''}
+          <span class="patient-name copyable" data-copy="${escapeHtml(it.patientName)}" data-label="姓名" style="font-size: var(--fs-2xl);">${escapeHtml(it.patientName || '—')}</span>
+          <span class="meta-mono">${escapeHtml(v.ageSex)}</span>
+          <span class="meta-mono copyable" data-copy="${escapeHtml(it.chart)}" data-label="病歷號">${escapeHtml(it.chart)}</span>
+        </div>
+        <button class="dm-close" id="conDmClose" type="button" aria-label="關閉">×</button>
+      </div>
+      <div class="dm-pills">
+        ${v.typeBadge}
+        <span class="meta-pill ward">${escapeHtml(v.when)}</span>
+        ${v.stateTag}
+      </div>
+      <div class="con-route">
+        <span>${escapeHtml(v.div || '—')}</span>
+        <span>${escapeHtml(v.from || '—')}</span>
+        <span class="con-arrow" aria-label="會診給">→</span>
+        <span class="con-dr to" style="width:auto;">${escapeHtml(v.vs || '—')}</span>
+      </div>
+      ${v.body || v.reply ? `<div class="dm-section con-body" style="gap:8px;">${v.body}${v.reply}</div>` : ''}
+      ${it.chart ? `<div class="dm-actions"><button class="dm-btn primary" id="conDmTimeline" type="button">就醫紀錄</button></div>` : ''}
+    `;
+    orDetailModal.querySelectorAll('[data-copy]').forEach(el => {
+      el.setAttribute('role', 'button');
+      el.addEventListener('click', () => copyText(el.dataset.copy, el.dataset.label, el));
+    });
+    $('conDmClose').addEventListener('click', closeOrDetailModal);
+    if ($('conDmTimeline')) $('conDmTimeline').addEventListener('click', () => {
+      closeOrDetailModal();
+      openTimelineForChart(it.chart);
+    });
+    orDetailModal.scrollTop = 0;
+    orDetailOverlay.classList.add('open');
+  }
+
+  async function refreshConsults() {
+    const listEl = $('conList');
+    if (!listEl) return;
+    const seq = ++conReqSeq, status = conStatus;
+    const days = status === 'pending' ? conPendingDays : conOtherDays;
+    const setDuty = (el, label, p) => {
+      if (el) el.textContent = `${label} ${normalizePua(p && p.code ? (p.name || p.code) : '—')}`;
+    };
+    try {
+      const qs = new URLSearchParams({ div: '330', days: String(days), status });
+      if ($('conOnlyOnCall') && $('conOnlyOnCall').checked) qs.set('onlyOnCall', '1');
+      const d = await apiFetch('/api/consults?' + qs.toString());
+      if (seq !== conReqSeq) return; // 已切換篩選，捨棄舊回應
+      setDuty($('conOnCallBadge'), '值班 VS', d.onCallDoctor);
+      setDuty($('conOnCallRBadge'), '值班 R', d.onCallResident);
+      const items = d.items || [];
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-state">${status === 'pending' ? '無待看會診' : '無會診紀錄'}</div>`;
+        return;
+      }
+      let lastDay = '';
+      listEl.innerHTML = `<div class="or-list">${items.map((it, i) => {
+        const v = consultView(it);
+        const [day, time] = v.when.split(' ');
+        const divider = days > 1 && day !== lastDay ? `<div class="shift-divider">${escapeHtml(day)}</div>` : '';
+        lastDay = day;
+        return divider + `<div class="or-row ${it.isUrgent ? 'con-urgent' : ''}" data-con-idx="${i}" role="button">` +
+          `<div class="patient-line con-id">` +
+            `<span class="con-bed">${escapeHtml(it.bed || '—')}</span>` +
+            `<span class="patient-name">${escapeHtml(it.patientName || '—')}</span>` +
+            `<span class="con-age">${escapeHtml(v.ageSex)}</span>` +
+            `<span class="meta-mono">${escapeHtml(it.chart || '—')}</span>` +
+            v.typeBadge +
+          `</div>` +
+          `<div class="con-route">` +
+            `<span class="con-div">${escapeHtml(v.div || '—')}</span>` +
+            `<span class="con-dr">${escapeHtml(v.from || '—')}</span>` +
+            `<span class="con-arrow" aria-label="會診給">→</span>` +
+            `<span class="con-dr to">${escapeHtml(v.vs || '—')}</span>` +
+            `<span class="card-time">${escapeHtml(time || '')}</span>` +
+            (status === 'all' ? v.stateTag : '') +
+          `</div>` +
+          (v.body || v.reply ? `<div class="con-body">${v.body}${v.reply}</div>` : '') +
+        `</div>`;
+      }).join('')}</div>`;
+      listEl.querySelectorAll('[data-con-idx]').forEach(row => {
+        row.addEventListener('click', () => openConsultDetail(items[Number(row.dataset.conIdx)]));
+      });
+    } catch (err) {
+      if (seq !== conReqSeq) return;
+      if ($('pinOverlay') && $('pinOverlay').classList.contains('show')) return;
+      listEl.innerHTML = `<div class="empty-state" style="color:var(--emg-fg);">讀取失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+  if ($('conOnlyOnCall')) $('conOnlyOnCall').addEventListener('change', () => refreshConsults());
+  if ($('conStatusChips')) {
+    $('conStatusChips').querySelectorAll('[data-cst]').forEach(b => {
+      b.addEventListener('click', () => {
+        conStatus = b.dataset.cst;
+        $('conStatusChips').querySelectorAll('[data-cst]').forEach(x => x.classList.toggle('active', x === b));
+        syncConDayChips();
+        refreshConsults();
+      });
+    });
+  }
+  if ($('conDayChips')) {
+    $('conDayChips').querySelectorAll('[data-cdays]').forEach(b => {
+      b.addEventListener('click', () => {
+        const n = Number(b.dataset.cdays);
+        if (conStatus === 'pending') conPendingDays = n; else conOtherDays = n;
+        syncConDayChips();
+        refreshConsults();
+      });
+    });
+  }
+  setInterval(() => {
+    if ($('viewConsults') && $('viewConsults').classList.contains('active')) refreshConsults();
+  }, 60000);
 
   loadMeta();
 })();

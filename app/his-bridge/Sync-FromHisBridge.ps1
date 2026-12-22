@@ -35,9 +35,9 @@ $wsPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
 $code = [IO.File]::ReadAllText($wsPath, [Text.Encoding]::UTF8)
 if ($code -notmatch '_loopbackOnly') {
     $nl = if ($code.Contains("`r`n")) { "`r`n" } else { "`n" }
-    $code = ([regex]'private readonly string _pin;\r?\n        private string _orServer;').Replace(
+    $code = ([regex]'private readonly string _pin;').Replace(
         $code,
-        "private readonly string _pin;${nl}        private readonly bool _loopbackOnly;${nl}        private string _orServer;",
+        "private readonly string _pin;${nl}        private readonly bool _loopbackOnly;",
         1
     )
     $ctorPattern = 'public OrWebServer\(int port, string webRoot, string preferredOrServer, string pin\)\r?\n        \{\r?\n            _port = port;\r?\n            _webRoot = webRoot;\r?\n            _pin = \(pin \?\? ""\)\.Trim\(\);\r?\n            _orServer = MidasClient\.FindWorkingServer\(preferredOrServer\);\r?\n            _moServer = "";\r?\n            ThreadPool\.QueueUserWorkItem\(_ => \{ try \{ _moServer = MoClient\.FindWorkingMoServer\(""\); \} catch \{ \} \}\);\r?\n        \}'

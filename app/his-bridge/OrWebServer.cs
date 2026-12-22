@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -15,6 +16,28 @@ namespace OrClientTool
         private readonly int _port;
         private readonly string _webRoot;
         private readonly string _pin;
+        private readonly bool _loopbackOnly;
+        private readonly object _funnelPinLock = new object();
+        private string _cachedFunnelPin = "";
+        private DateTime _cachedFunnelPinMtime = DateTime.MinValue;
+        private string _cachedFunnelPinPath = "";
+        private class FunnelHashEntry
+        {
+            public string Role;
+            public string Salt;
+            public string ExpectedHex;
+        }
+        private List<FunnelHashEntry> _cachedFunnelHashes = new List<FunnelHashEntry>();
+        private DateTime _cachedFunnelHashMtime = DateTime.MinValue;
+        private string _cachedFunnelHashPath = "";
+
+        private class PinFailState
+        {
+            public int Count;
+            public DateTime LockedUntilUtc;
+        }
+        private readonly object _pinFailLock = new object();
+        private readonly Dictionary<string, PinFailState> _pinFails = new Dictionary<string, PinFailState>(StringComparer.OrdinalIgnoreCase);
         private string _orServer;
         private string _moServer;
         private TcpListener _listener;
@@ -48,12 +71,21 @@ namespace OrClientTool
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin)
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
         {
             _port = port;
             _webRoot = webRoot;
             _pin = (pin ?? "").Trim();
-            _orServer = MidasClient.FindWorkingServer(preferredOrServer);
+            _loopbackOnly = loopbackOnly;
+            if (loopbackOnly)
+            {
+                _orServer = "";
+                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
+            }
+            else
+            {
+                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
+            }
             _moServer = "";
             ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
         }
@@ -63,7 +95,7 @@ namespace OrClientTool
 
         public void Start()
         {
-            _listener = new TcpListener(IPAddress.Any, _port);
+            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
             _listener.Start();
             _running = true;
 
@@ -193,13 +225,58 @@ namespace OrClientTool
 
                         var query = ParseQueryString(queryStr);
 
-                        // PIN check for API endpoints if PIN is configured
-                        if (!string.IsNullOrEmpty(_pin) && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
+                        bool isFunnel = headers.ContainsKey("Tailscale-Funnel-Request") && !string.IsNullOrWhiteSpace(headers["Tailscale-Funnel-Request"]);
+                        string clientIp = GetClientIp(client, headers);
+
+                        // PIN & role check for API endpoints:
+                        // - Localhost / Tailnet: admin without PIN unless -Pin (_pin) is explicitly configured
+                        // - Tailscale Funnel: always enforced via _pin, funnel-pin.txt, or funnel-pin.sha256 (fail-closed if missing)
+                        bool pinRequired = (!string.IsNullOrEmpty(_pin)) || isFunnel;
+                        if (isFunnel && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !HasFunnelPinConfigured())
                         {
-                            string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
-                            if (reqPin != _pin)
+                            SendJson(ns, 403, new { error = "伺服器尚未設定外部存取密碼（funnel-pin.sha256 / funnel-pin.txt）", requirePin = false, isFunnel = true }, corsOrigin);
+                            return;
+                        }
+
+                        string requestRole = "";
+                        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (pinRequired)
                             {
-                                SendJson(ns, 401, new { error = "需要存取密碼", requirePin = true }, corsOrigin);
+                                int remainMin;
+                                if (IsPinLocked(clientIp, out remainMin))
+                                {
+                                    SendJson(ns, 429, new { error = "密碼錯誤次數過多，請 " + remainMin + " 分鐘後再試", requirePin = true, locked = true, isFunnel = isFunnel }, corsOrigin);
+                                    return;
+                                }
+                                string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
+                                requestRole = ResolveRequestRole(isFunnel, reqPin);
+                                if (string.IsNullOrEmpty(requestRole))
+                                {
+                                    if (!string.IsNullOrEmpty(reqPin) && RecordPinFailure(clientIp, out remainMin))
+                                    {
+                                        SendJson(ns, 429, new { error = "密碼錯誤次數過多，請 " + remainMin + " 分鐘後再試", requirePin = true, locked = true, isFunnel = isFunnel }, corsOrigin);
+                                        return;
+                                    }
+                                    SendJson(ns, 401, new { error = "需要存取密碼", requirePin = true, isFunnel = isFunnel }, corsOrigin);
+                                    return;
+                                }
+                                ClearPinFailure(clientIp);
+                            }
+                            else
+                            {
+                                requestRole = "admin";
+                            }
+
+                            // Role-based API access control
+                            if (path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase) && requestRole != "admin")
+                            {
+                                SendJson(ns, 403, new { error = "此功能僅限管理員使用" }, corsOrigin);
+                                return;
+                            }
+                            if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase) && requestRole != "admin" && requestRole != "ent")
+                            {
+                                SendJson(ns, 403, new { error = "此功能僅限耳鼻喉科與管理員使用" }, corsOrigin);
                                 return;
                             }
                         }
@@ -235,9 +312,31 @@ namespace OrClientTool
 
                         if (path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
                         {
+                            if (!pinRequired)
+                            {
+                                SendJson(ns, 200, new { ok = true, requirePin = false, isFunnel = isFunnel, role = "admin" }, corsOrigin);
+                                return;
+                            }
+                            int remainMin;
+                            if (IsPinLocked(clientIp, out remainMin))
+                            {
+                                SendJson(ns, 429, new { ok = false, error = "密碼錯誤次數過多，請 " + remainMin + " 分鐘後再試", requirePin = true, locked = true, isFunnel = isFunnel }, corsOrigin);
+                                return;
+                            }
                             string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
-                            bool ok = string.IsNullOrEmpty(_pin) || reqPin == _pin;
-                            SendJson(ns, ok ? 200 : 401, new { ok = ok, requirePin = !string.IsNullOrEmpty(_pin) }, corsOrigin);
+                            string authRole = ResolveRequestRole(isFunnel, reqPin);
+                            if (!string.IsNullOrEmpty(authRole))
+                            {
+                                ClearPinFailure(clientIp);
+                                SendJson(ns, 200, new { ok = true, requirePin = true, isFunnel = isFunnel, role = authRole }, corsOrigin);
+                                return;
+                            }
+                            if (!string.IsNullOrEmpty(reqPin) && RecordPinFailure(clientIp, out remainMin))
+                            {
+                                SendJson(ns, 429, new { ok = false, error = "密碼錯誤次數過多，請 " + remainMin + " 分鐘後再試", requirePin = true, locked = true, isFunnel = isFunnel }, corsOrigin);
+                                return;
+                            }
+                            SendJson(ns, 401, new { ok = false, error = "密碼錯誤", requirePin = true, isFunnel = isFunnel }, corsOrigin);
                             return;
                         }
 
@@ -311,6 +410,12 @@ namespace OrClientTool
                         if (path.Equals("/api/his/codes", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleHisCodes(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleConsults(ns, query, corsOrigin);
                             return;
                         }
 
@@ -1644,6 +1749,47 @@ namespace OrClientTool
             }
         }
 
+        private void HandleConsults(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int div = 330;
+                int days = 3;
+                int vs = 0;
+                string status = q.ContainsKey("status") ? q["status"].Trim() : "all";
+                if (q.ContainsKey("div")) int.TryParse(q["div"].Trim(), out div);
+                if (q.ContainsKey("days")) int.TryParse(q["days"].Trim(), out days);
+                if (q.ContainsKey("vs")) int.TryParse(q["vs"].Trim(), out vs);
+                bool onlyOnCall = q.ContainsKey("onlyOnCall") && (q["onlyOnCall"] == "1" || q["onlyOnCall"].Equals("true", StringComparison.OrdinalIgnoreCase));
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = MoClient.QueryConsults(div, days, status, vs, onlyOnCall);
+
+                // 開單醫師員編轉姓名（查無時留空，由前端顯示員編）
+                var items = (List<Dictionary<string, object>>)res["items"];
+                var fromIds = new HashSet<string>();
+                foreach (var it in items)
+                {
+                    string id = Convert.ToString(it["fromDrCode"], CultureInfo.InvariantCulture);
+                    if (id != "0") fromIds.Add(id);
+                }
+                var fromNames = ResolveEmployeeNames(fromIds);
+                foreach (var it in items)
+                {
+                    string nm;
+                    fromNames.TryGetValue(Convert.ToString(it["fromDrCode"], CultureInfo.InvariantCulture), out nm);
+                    it["fromDrName"] = nm ?? "";
+                }
+                sw.Stop();
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
         private void HandleQuery(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
         {
             try
@@ -2503,10 +2649,263 @@ namespace OrClientTool
             return sb != null ? sb.ToString() : s;
         }
 
+        private string GetEffectiveFunnelPlainPin()
+        {
+            try
+            {
+                string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+                string p1 = Path.Combine(parentDir, "funnel-pin.txt");
+                string p2 = Path.Combine(_webRoot, "funnel-pin.txt");
+                string pinPath = File.Exists(p1) ? p1 : (File.Exists(p2) ? p2 : "");
+                lock (_funnelPinLock)
+                {
+                    if (string.IsNullOrEmpty(pinPath))
+                    {
+                        _cachedFunnelPin = "";
+                        _cachedFunnelPinPath = "";
+                        _cachedFunnelPinMtime = DateTime.MinValue;
+                        return "";
+                    }
+                    DateTime mtime = File.GetLastWriteTimeUtc(pinPath);
+                    if (pinPath == _cachedFunnelPinPath && mtime == _cachedFunnelPinMtime)
+                    {
+                        return _cachedFunnelPin;
+                    }
+                    string raw = File.ReadAllText(pinPath, Encoding.UTF8);
+                    _cachedFunnelPin = (raw ?? "").Trim().TrimStart('\uFEFF').Trim();
+                    _cachedFunnelPinPath = pinPath;
+                    _cachedFunnelPinMtime = mtime;
+                    return _cachedFunnelPin;
+                }
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private List<FunnelHashEntry> GetEffectiveFunnelHashes()
+        {
+            try
+            {
+                string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+                string p1 = Path.Combine(parentDir, "funnel-pin.sha256");
+                string p2 = Path.Combine(_webRoot, "funnel-pin.sha256");
+                string hashPath = File.Exists(p1) ? p1 : (File.Exists(p2) ? p2 : "");
+                lock (_funnelPinLock)
+                {
+                    if (string.IsNullOrEmpty(hashPath))
+                    {
+                        _cachedFunnelHashes = new List<FunnelHashEntry>();
+                        _cachedFunnelHashPath = "";
+                        _cachedFunnelHashMtime = DateTime.MinValue;
+                        return _cachedFunnelHashes;
+                    }
+                    DateTime mtime = File.GetLastWriteTimeUtc(hashPath);
+                    if (hashPath == _cachedFunnelHashPath && mtime == _cachedFunnelHashMtime)
+                    {
+                        return _cachedFunnelHashes;
+                    }
+                    string raw = File.ReadAllText(hashPath, Encoding.UTF8);
+                    var list = new List<FunnelHashEntry>();
+                    string[] lines = (raw ?? "").Replace("\r", "").Split('\n');
+                    foreach (string rawLine in lines)
+                    {
+                        string line = rawLine.Trim().TrimStart('\uFEFF').Trim();
+                        if (string.IsNullOrEmpty(line) || line.StartsWith("#")) continue;
+                        string role = "ent";
+                        string spec = line;
+                        int eq = line.IndexOf('=');
+                        if (eq > 0)
+                        {
+                            role = line.Substring(0, eq).Trim().ToLowerInvariant();
+                            spec = line.Substring(eq + 1).Trim();
+                        }
+                        int colon = spec.IndexOf(':');
+                        if (colon > 0)
+                        {
+                            list.Add(new FunnelHashEntry
+                            {
+                                Role = role,
+                                Salt = spec.Substring(0, colon),
+                                ExpectedHex = spec.Substring(colon + 1).Trim().ToLowerInvariant()
+                            });
+                        }
+                        else if (!string.IsNullOrEmpty(spec))
+                        {
+                            list.Add(new FunnelHashEntry
+                            {
+                                Role = role,
+                                Salt = "",
+                                ExpectedHex = spec.ToLowerInvariant()
+                            });
+                        }
+                    }
+                    _cachedFunnelHashes = list;
+                    _cachedFunnelHashPath = hashPath;
+                    _cachedFunnelHashMtime = mtime;
+                    return _cachedFunnelHashes;
+                }
+            }
+            catch
+            {
+                return new List<FunnelHashEntry>();
+            }
+        }
+
+        private bool HasFunnelPinConfigured()
+        {
+            if (!string.IsNullOrEmpty(_pin)) return true;
+            if (!string.IsNullOrEmpty(GetEffectiveFunnelPlainPin())) return true;
+            var hashes = GetEffectiveFunnelHashes();
+            if (hashes != null && hashes.Count > 0) return true;
+            return false;
+        }
+
+        private static string ComputeSha256Hex(string input)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""));
+                var sb = new StringBuilder(bytes.Length * 2);
+                for (int i = 0; i < bytes.Length; i++) sb.Append(bytes[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private string ResolveRequestRole(bool isFunnel, string reqPin)
+        {
+            if (!string.IsNullOrEmpty(_pin))
+            {
+                return FixedTimeEquals(reqPin, _pin) ? "admin" : "";
+            }
+            if (!isFunnel) return "admin";
+            if (string.IsNullOrEmpty(reqPin)) return "";
+
+            string plainPin = GetEffectiveFunnelPlainPin();
+            if (!string.IsNullOrEmpty(plainPin) && FixedTimeEquals(reqPin, plainPin))
+            {
+                return "ent";
+            }
+
+            var hashes = GetEffectiveFunnelHashes();
+            for (int i = 0; i < hashes.Count; i++)
+            {
+                var h = hashes[i];
+                string actualHex = !string.IsNullOrEmpty(h.Salt)
+                    ? ComputeSha256Hex(h.Salt + ":" + reqPin)
+                    : ComputeSha256Hex(reqPin);
+                if (FixedTimeEquals(actualHex, h.ExpectedHex))
+                {
+                    return h.Role;
+                }
+            }
+            return "";
+        }
+
+        private static string GetClientIp(TcpClient client, Dictionary<string, string> headers)
+        {
+            string xff;
+            if (headers.TryGetValue("X-Forwarded-For", out xff) && !string.IsNullOrWhiteSpace(xff))
+            {
+                int comma = xff.IndexOf(',');
+                string first = (comma >= 0 ? xff.Substring(0, comma) : xff).Trim();
+                if (!string.IsNullOrEmpty(first)) return first;
+            }
+            try
+            {
+                var ep = client.Client.RemoteEndPoint as IPEndPoint;
+                if (ep != null && ep.Address != null) return ep.Address.ToString();
+            }
+            catch { }
+            return "unknown";
+        }
+
+        private static bool FixedTimeEquals(string a, string b)
+        {
+            if (a == null || b == null) return false;
+            byte[] ba = Encoding.UTF8.GetBytes(a);
+            byte[] bb = Encoding.UTF8.GetBytes(b);
+            int diff = ba.Length ^ bb.Length;
+            int len = Math.Min(ba.Length, bb.Length);
+            for (int i = 0; i < len; i++)
+            {
+                diff |= ba[i] ^ bb[i];
+            }
+            return diff == 0;
+        }
+
+        private bool IsPinLocked(string ip, out int remainMinutes)
+        {
+            remainMinutes = 0;
+            lock (_pinFailLock)
+            {
+                PinFailState st;
+                if (!_pinFails.TryGetValue(ip, out st)) return false;
+                if (st.LockedUntilUtc > DateTime.UtcNow)
+                {
+                    remainMinutes = Math.Max(1, (int)Math.Ceiling((st.LockedUntilUtc - DateTime.UtcNow).TotalMinutes));
+                    return true;
+                }
+                if (st.LockedUntilUtc != DateTime.MinValue)
+                {
+                    st.LockedUntilUtc = DateTime.MinValue;
+                    st.Count = 0;
+                }
+                return false;
+            }
+        }
+
+        private bool RecordPinFailure(string ip, out int remainMinutes)
+        {
+            remainMinutes = 0;
+            lock (_pinFailLock)
+            {
+                if (_pinFails.Count > 500)
+                {
+                    var now = DateTime.UtcNow;
+                    var expired = new List<string>();
+                    foreach (var kv in _pinFails)
+                    {
+                        if (kv.Value.LockedUntilUtc <= now && kv.Value.Count == 0) expired.Add(kv.Key);
+                    }
+                    foreach (var k in expired) _pinFails.Remove(k);
+                }
+                PinFailState st;
+                if (!_pinFails.TryGetValue(ip, out st))
+                {
+                    st = new PinFailState();
+                    _pinFails[ip] = st;
+                }
+                st.Count++;
+                if (st.Count >= 5)
+                {
+                    st.LockedUntilUtc = DateTime.UtcNow.AddMinutes(10);
+                    st.Count = 0;
+                    remainMinutes = 10;
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        private void ClearPinFailure(string ip)
+        {
+            lock (_pinFailLock)
+            {
+                _pinFails.Remove(ip);
+            }
+        }
+
         private static void SendJson(NetworkStream ns, int statusCode, object obj, string corsOrigin)
         {
             string body = NormalizePua(Json.Serialize(obj));
-            string reason = statusCode == 200 ? "OK" : (statusCode == 401 ? "Unauthorized" : (statusCode == 400 ? "Bad Request" : (statusCode == 404 ? "Not Found" : "Internal Server Error")));
+            string reason = statusCode == 200 ? "OK"
+                : (statusCode == 400 ? "Bad Request"
+                : (statusCode == 401 ? "Unauthorized"
+                : (statusCode == 403 ? "Forbidden"
+                : (statusCode == 404 ? "Not Found"
+                : (statusCode == 429 ? "Too Many Requests" : "Internal Server Error")))));
             SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
         }
 
