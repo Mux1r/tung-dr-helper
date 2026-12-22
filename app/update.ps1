@@ -165,7 +165,20 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
             }
             if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; Pop-Location; $ErrorActionPreference = $prevEap; return }
             $null = & $gitExe merge --ff-only "origin/$Branch" 2>&1
-            if ($LASTEXITCODE -eq 0) {
+            $merged = ($LASTEXITCODE -eq 0)
+            if (-not $merged) {
+                # 遠端歷史改寫過：目前版本若曾是 origin 發布的版本（沒有本機自己的 commit），直接銜接新歷史
+                $fork = (& $gitExe merge-base --fork-point "origin/$Branch" HEAD 2>$null | Out-String).Trim()
+                if ($fork -and $fork -eq $headSha) {
+                    $null = & $gitExe reset --hard "origin/$Branch" 2>&1
+                    $merged = ($LASTEXITCODE -eq 0)
+                    if ($merged) { Log '遠端歷史已改寫，已銜接新歷史' }
+                } else {
+                    Log '遠端歷史已改寫，但本機有自己的 commit，略過自動更新，請手動處理'
+                    Pop-Location; $ErrorActionPreference = $prevEap; return
+                }
+            }
+            if ($merged) {
                 $newSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
                 $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
                 $now = Get-Date
