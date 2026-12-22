@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 try { . (Join-Path $Dir 'lib\migrate-layout.ps1'); Update-Layout $Dir } catch {}   # 整理失敗也照樣開程式
 if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser -TrayOnly:$TrayOnly; return }
-$script:AppVersion = '3.34.22'
+$script:AppVersion = '3.35.0'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')

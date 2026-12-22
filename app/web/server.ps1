@@ -987,8 +987,60 @@ function Invoke-RestartPmenu([switch]$Interactive) {
     }
 }
 
+# ── 手術表單與自費、診斷書（lib\os99）：第一次用到才載入，放在獨立模組裡，不跟這裡的同名函式互相覆蓋 ──
+$script:Os99Module = $null
+$script:Ns51Sync = $null
+function Invoke-Os99([scriptblock]$Body, [object[]]$ArgList = @()) {
+    if (-not $script:Os99Module) {
+        $script:Os99Module = New-Module -Name TdhOs99 -ArgumentList $Dir -ScriptBlock {
+            param($Os99AppDir)
+            . (Join-Path $Os99AppDir 'lib\os99\api.ps1')
+            Export-ModuleMember -Function @()
+        }
+    }
+    & $script:Os99Module $Body @ArgList
+}
+function Test-Ns51Syncing { [bool]($script:Ns51Sync -and -not $script:Ns51Sync.HasExited) }
+function Start-Ns51Sync {
+    if (Test-Ns51Syncing) { return }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Dir 'tasks\os99-sync.ps1')`" -CachePath `"$(Join-Path $Dir 'data\ns51-cache.json')`""
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    New-Item -ItemType Directory -Force (Join-Path $Dir 'data') | Out-Null
+    $script:Ns51Sync = [System.Diagnostics.Process]::Start($psi)
+}
+function Assert-NoTask { if (Test-TaskRunning) { throw "「$($Task.Name)」還在執行，請等它結束或先停止。" } }
+
 function Invoke-Api($Ctx, [string]$Route) {
     switch ($Route) {
+        # ── 手術表單與自費 ──
+        'GET /api/surgery/catalog' {
+            if (-not $script:Ns51Sync -and (Invoke-Os99 { Test-SxCatalogStale })) { Start-Ns51Sync }
+            return (Invoke-Os99 { param($s) Get-SxCatalogView $s } @((Test-Ns51Syncing)))
+        }
+        'POST /api/surgery/sync' { Start-Ns51Sync; return @{ ok = $true } }
+        'POST /api/surgery/read' {
+            Assert-NoTask
+            return (Invoke-Os99 { param($g, $u) Read-SxCase $g $u } @([bool](Read-Body $Ctx).useGmr, [string]$Settings.EmpNo))
+        }
+        'POST /api/surgery/step' {
+            $v = [string](Read-Body $Ctx).value
+            if ($v -notin 'next', 'skip') { throw '不認得的控制' }
+            if (-not (Test-TaskRunning) -or $Task.Name -ne '手術表單') { throw '手術表單沒有在執行' }
+            [IO.File]::WriteAllText((Join-Path $WorkDir 'surgery-cmd.txt'), $v); return @{ ok = $true }
+        }
+        # ── 診斷書 ──
+        'POST /api/cert/generate' {
+            Assert-NoTask
+            Wait-EmbeddedHisBridgeReady
+            return (Invoke-Os99 { param($u, $d) New-CertDraft -UserId $u -DoctorCode $d -Catalog (Get-SxCatalog).items } @([string]$Settings.EmpNo, ([string](Read-Body $Ctx).doctorCode).Trim()))
+        }
+        'POST /api/cert/fill' {
+            Assert-NoTask
+            Invoke-Os99 { param($b) Set-CertFields -Chart $b.chart -ExpectedDiag $b.expectedDiag -ExpectedOrders $b.expectedOrders -Diagnosis $b.diagnosis -Orders $b.orders } @((Read-Body $Ctx)) | Out-Null
+            return @{ ok = $true }
+        }
         'GET /api/state' {
             try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
@@ -1258,6 +1310,18 @@ function Invoke-Api($Ctx, [string]$Route) {
                         $promptArg = " -PromptFile `"$pf`""
                     }
                     Start-Task '院內 AI 產生' 'tasks\collect.ps1' "-GenLab$chartArg$promptArg"
+                }
+                'surgery' {
+                    Assert-NoTask
+                    $steps = @(@($b.job.steps) | Where-Object { $_ -in 'form1', 'form2', 'form3', 'form4', 'form6', 'ns51' })
+                    if (-not $steps.Count) { throw '請至少勾選一個步驟' }
+                    if (-not ([string]$b.job.zhDiagnosis).Trim() -or -not ([string]$b.job.zhProcedure).Trim()) { throw '中文診斷與術式不可空白' }
+                    $b.job.steps = $steps
+                    $file = Join-Path $WorkDir 'surgery-job.json'
+                    Remove-Item (Join-Path $WorkDir 'surgery-cmd.txt') -Force -ErrorAction SilentlyContinue
+                    [IO.File]::WriteAllText($file, (ConvertTo-Json $b.job -Depth 6), $Utf8)
+                    try { Start-Task '手術表單' 'tasks\surgery.ps1' '' } catch { Remove-Item $file -Force -ErrorAction SilentlyContinue; throw }
+                    [EscWatch]::ControlFile = $null   # 這個工作大多在等使用者操作醫院程式，Esc 要留給醫院程式用
                 }
                 default { throw '不認得的工作' }
             }

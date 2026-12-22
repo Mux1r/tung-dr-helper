@@ -75,7 +75,7 @@ function Copy-Program([string]$From, [string]$To) {
 # 值班加班申請、入院記錄貼上正在跑就別換檔：換到一半的腳本可能出錯
 function Test-TaskBusy {
     [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -match 'tasks\\(overtime|admission)\.ps1' })
+        Where-Object { $_.CommandLine -match 'tasks\\(overtime|admission|surgery)\.ps1' })
 }
 function Wait-TaskIdle {
     for ($i = 0; $i -lt 20 -and (Test-TaskBusy); $i++) { Start-Sleep -Seconds 30 }   # 最多等 10 分鐘

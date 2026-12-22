@@ -111,7 +111,7 @@ try {
     $d = Get-Content $DataFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $Txt = @{}; $script:PeWant = ''
     foreach ($k in 'CC', 'PI', 'PH', 'PSH', 'ROS', 'PE', 'LAB', 'DX', 'PLAN') {
-        $Txt[$k] = ConvertTo-Big5Safe ([string]$d.$k).Trim()
+        $Txt[$k] = ConvertTo-Big5Safe $(if ($k -eq 'PI') { ([string]$d.$k -replace '^(?:[ \t\u3000]*\r?\n)+', '').TrimEnd() } else { ([string]$d.$k).Trim() })   # 現病史保留第一段的縮排
         $bad = Get-NonBig5 $Txt[$k]
         if ($bad) { Log "⚠ $($AdmSectionDefs[$k]) 有系統打不出來的字（會變成 ?）：$bad" }
     }
@@ -308,6 +308,13 @@ try {
         }
     } catch {
         Log "⚠ 點擊家族樹失敗：$($_.Exception.Message)；請手動點家族樹並按「暫存」或「完成」。"
+    }
+    # 最後把這次貼的現病史放進剪貼簿，讓使用者貼到別處
+    if ($Txt.PI) {
+        try {
+            [System.Windows.Forms.Clipboard]::SetDataObject((ConvertTo-AdmText $Txt.PI), $true, 10, 100)   # 剪貼簿被占用時重試
+            Log '現病史已複製到剪貼簿。'
+        } catch { Log "⚠ 現病史複製到剪貼簿失敗：$($_.Exception.Message)" }
     }
     Emit 'STATE' 'done'
 } catch {

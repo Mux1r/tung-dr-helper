@@ -237,9 +237,8 @@ function Merge-PshIntoAdmissionNote([string]$NoteText, $Bundle, [string]$AppRoot
     $mPi = [regex]::Match($out, '(?ms)^現病史[：:][ \t]*\r?\n(.*?)(?=\r?\n(?:過去病史|個人歷史|ROS|PE|檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')
     if ($mPi.Success) {
         $piBody = $mPi.Groups[1].Value
-        $piFixed = [regex]::Replace($piBody, '(?i)([^\r\n])[ \t]+(Under\s+the\s+impression\b)', "`$1`r`n`r`n    `$2")
-        $piFixed = [regex]::Replace($piFixed, '(?im)^[ \t]*(Under\s+the\s+impression\b)', '    $1')
-        $piFixed = [regex]::Replace($piFixed, '(?i)([^\r\n])\r?\n([ \t]*Under\s+the\s+impression\b)', "`$1`r`n`r`n`$2")
+        # 前一個字到這句之間的空白與換行整段換掉，不管原本是接在句尾、只換一行還是已經空好行，結果都一樣
+        $piFixed = [regex]::Replace($piBody, '(?i)(\S)\s+(Under\s+the\s+impression\b)', "`$1`r`n`r`n    `$2")
         $out = $out.Substring(0, $mPi.Groups[1].Index) + $piFixed + $out.Substring($mPi.Groups[1].Index + $mPi.Groups[1].Length)
     }
 

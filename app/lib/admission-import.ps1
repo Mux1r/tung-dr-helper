@@ -16,9 +16,18 @@ $AdmHeadings = @(
 function ConvertFrom-HtmlEntity([string]$T) {
     if ($T -match '&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);') { [System.Net.WebUtility]::HtmlDecode($T) } else { $T }
 }
+# 現病史各段首行有縮排，不能用 Trim()（會吃掉第一段的縮排），只去掉前面的空行和結尾空白。
+# 第一段沒縮排、後面的段落有（AI 把開頭空白吃掉，或內容接在標題同一行）時，照後面的段落補上
+function Format-AdmPi([string]$T) {
+    $T = ($T -replace '^(?:[ \t\u3000]*\r?\n)+', '').TrimEnd()
+    $m = [regex]::Match($T, '\n[ \t]*\r?\n([ \t\u3000]+)\S')
+    if ($m.Success -and $T -match '^\S') { $T = $m.Groups[1].Value + $T }
+    $T
+}
 function Import-AdmText([string]$Text) {
     $Text = ConvertFrom-HtmlEntity $Text
     $found = @{}; $cur = $null; $buf = New-Object System.Text.StringBuilder
+    $done = { if ($cur -eq 'PI') { Format-AdmPi $buf.ToString() } else { $buf.ToString().Trim() } }
     foreach ($line in ($Text -split "`r?`n")) {
         $hit = $null
         foreach ($h in $AdmHeadings) {
@@ -28,11 +37,11 @@ function Import-AdmText([string]$Text) {
             if ($m.Success -and ($m.Groups[1].Success -or $m.Groups[3].Success -or $line -match '[:：]' -or -not $m.Groups['rest'].Value.Trim())) { $hit = @{ Key = $h.Key; Rest = $m.Groups['rest'].Value }; break }
         }
         if ($hit) {
-            if ($cur) { $found[$cur] = $buf.ToString().Trim() }
+            if ($cur) { $found[$cur] = & $done }
             $cur = $hit.Key; $buf = New-Object System.Text.StringBuilder
             if ($hit.Rest.Trim()) { [void]$buf.AppendLine($hit.Rest.Trim()) }
         } elseif ($cur) { [void]$buf.AppendLine($line) }
     }
-    if ($cur) { $found[$cur] = $buf.ToString().Trim() }
+    if ($cur) { $found[$cur] = & $done }
     $found
 }
