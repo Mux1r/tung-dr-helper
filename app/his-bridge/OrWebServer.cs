@@ -1776,6 +1776,8 @@ namespace OrClientTool
                 var fromNames = ResolveEmployeeNames(fromIds);
                 foreach (var it in items)
                 {
+                    string existing = it.ContainsKey("fromDrName") ? Convert.ToString(it["fromDrName"], CultureInfo.InvariantCulture) : "";
+                    if (!string.IsNullOrEmpty(existing)) continue;
                     string nm;
                     fromNames.TryGetValue(Convert.ToString(it["fromDrCode"], CultureInfo.InvariantCulture), out nm);
                     it["fromDrName"] = nm ?? "";

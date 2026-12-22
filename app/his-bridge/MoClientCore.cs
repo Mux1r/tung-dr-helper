@@ -3573,16 +3573,40 @@ namespace OrClientTool
                 "SELECT FIRST 150 " +
                 "d.ord_no, d.vsn, d.map_no, d.div_no, d.ord_man, d.ord_dat, d.ord_hm, " +
                 "d.usg, d.sts, d.tsc, d.exe_man, d.exe_dat, d.exe_hm, " +
-                "i.adv, t.chart, t.sub, t.obj, t.ass, t.cmt, t.rpt_man, t.rpt_dat, t.rpt_hm, t.rpt " +
-                "FROM modsc d, outer moitm i, outer motxt t " +
+                "t.chart, t.sub, t.obj, t.ass, t.cmt, t.rpt_man, t.rpt_dat, t.rpt_hm, t.rpt " +
+                "FROM modsc d, outer motxt t " +
                 "WHERE d.map_no = " + mapNo.ToString(CultureInfo.InvariantCulture) +
                 " AND d.ord_dat >= \"" + fromStr + "\"" +
                 " AND d.sts = \"N\"" +
-                " AND i.ord_no = d.ord_no AND i.seq_no = 1" +
                 " AND t.ord_no = d.ord_no " +
                 "ORDER BY d.ord_dat DESC, d.ord_hm DESC";
 
             var tCon = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+
+            // 2b. 批次補齊 moitm.adv（急診/住院會診 seq_no 可能為 1 或 600 等，取首筆非空 adv）
+            var advMap = new Dictionary<string, string>();
+            var ordNoSet = new HashSet<string>();
+            foreach (var r in tCon.Rows)
+            {
+                string ono = Get(r, "ord_no");
+                if (!string.IsNullOrEmpty(ono) && ono != "0") ordNoSet.Add(ono);
+            }
+            if (ordNoSet.Count > 0)
+            {
+                try
+                {
+                    var tAdv = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "SELECT ord_no, seq_no, adv FROM moitm WHERE ord_no IN (" + string.Join(",", ordNoSet) + ") ORDER BY seq_no", 7);
+                    foreach (var r in tAdv.Rows)
+                    {
+                        string ono = Get(r, "ord_no");
+                        string av = Get(r, "adv");
+                        if (!string.IsNullOrEmpty(ono) && !string.IsNullOrEmpty(av) && !advMap.ContainsKey(ono))
+                            advMap[ono] = av;
+                    }
+                }
+                catch { }
+            }
 
             // 3. 批次補齊病人基本資料 (mrpbd1) 與最新在床床號 (bmptbd)
             var chartSet = new HashSet<string>();
@@ -3626,7 +3650,7 @@ namespace OrClientTool
                 try
                 {
                     var tPt = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
-                        "SELECT chart, nam, sex, born_yy FROM mrpbd1 WHERE chart IN (" + inCharts + ")", 7);
+                        "SELECT chart, nam, sex, born_yy, born_mmdd FROM mrpbd1 WHERE chart IN (" + inCharts + ")", 7);
                     foreach (var r in tPt.Rows)
                     {
                         string c = Get(r, "chart");
@@ -3687,7 +3711,21 @@ namespace OrClientTool
                     sex = sx == "1" ? "M" : (sx == "2" ? "F" : sx);
                     int by = 0;
                     if (int.TryParse(Get(pr, "born_yy"), out by) && by > 0 && by <= curRocYear)
-                        age = (curRocYear - by).ToString(CultureInfo.InvariantCulture);
+                    {
+                        int calcAge = curRocYear - by;
+                        string mmdd = Get(pr, "born_mmdd").Trim().PadLeft(4, '0');
+                        int bm = 0, bd = 0;
+                        if (mmdd.Length == 4 &&
+                            int.TryParse(mmdd.Substring(0, 2), out bm) &&
+                            int.TryParse(mmdd.Substring(2, 2), out bd) &&
+                            bm >= 1 && bm <= 12 && bd >= 1 && bd <= 31)
+                        {
+                            if (DateTime.Today.Month < bm || (DateTime.Today.Month == bm && DateTime.Today.Day < bd))
+                                calcAge--;
+                        }
+                        if (calcAge < 0) calcAge = 0;
+                        age = calcAge.ToString(CultureInfo.InvariantCulture);
+                    }
                 }
 
                 string bed = (!string.IsNullOrEmpty(chart) && bedMap.ContainsKey(chart)) ? bedMap[chart] : "";
@@ -3699,9 +3737,25 @@ namespace OrClientTool
                 string usg = Get(r, "usg");
                 string toVsName = docMap.ContainsKey(toVs) ? docMap[toVs] : "";
 
+                string ordNo = Get(r, "ord_no");
+                string adv = (!string.IsNullOrEmpty(ordNo) && advMap.ContainsKey(ordNo)) ? advMap[ordNo] : "";
+                string advFromDrName = "";
+                if (!string.IsNullOrEmpty(adv))
+                {
+                    var mDr = System.Text.RegularExpressions.Regex.Match(adv, @"開立醫師[：:]\s*([^\s　：:，,。！!]+)");
+                    if (mDr.Success) advFromDrName = mDr.Groups[1].Value.Trim();
+                }
+                // 部分急診會診回覆後 modsc.ord_man 會變成受會診 VS，此時改以 moitm.adv 內的「開立醫師」為準
+                string resolvedFromDrName = "";
+                if (!string.IsNullOrEmpty(advFromDrName) && (fromDr == 0 || fromDr == toVs))
+                {
+                    resolvedFromDrName = advFromDrName;
+                    fromDr = 0;
+                }
+
                 items.Add(new Dictionary<string, object>
                 {
-                    { "ordNo", Get(r, "ord_no") },
+                    { "ordNo", ordNo },
                     { "vsn", Get(r, "vsn") },
                     { "chart", chart },
                     { "patientName", ptName },
@@ -3711,6 +3765,7 @@ namespace OrClientTool
                     { "isEr", isEr },
                     { "fromDiv", fromDiv },
                     { "fromDrCode", fromDr },
+                    { "fromDrName", resolvedFromDrName },
                     { "toVsCode", toVs },
                     { "toVsName", toVsName },
                     { "isOnCallVs", (onCallCode > 0 && toVs == onCallCode) },
@@ -3723,7 +3778,7 @@ namespace OrClientTool
                     { "tsc", tsc },
                     { "execDate", exeDate },
                     { "execTime", exeTime },
-                    { "adv", Get(r, "adv") },
+                    { "adv", adv },
                     { "sub", Get(r, "sub") },
                     { "obj", Get(r, "obj") },
                     { "ass", Get(r, "ass") },
