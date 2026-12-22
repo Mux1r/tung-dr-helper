@@ -30,6 +30,10 @@ if (Test-Path $webIdxSrc) {
     Copy-Item $webIdxSrc (Join-Path $PSScriptRoot 'web\index.html') -Force
 }
 
+# 版號一起帶過來，內建版才會顯示正確版本
+$verSrc = Join-Path $SourceDir 'VERSION'
+if (Test-Path $verSrc) { Copy-Item $verSrc (Join-Path $PSScriptRoot 'VERSION') -Force }
+
 # 自動套用 OrWebServer.cs 的 loopbackOnly 支援（若上游尚未內建，兼容 CRLF/LF）
 $wsPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
 $code = [IO.File]::ReadAllText($wsPath, [Text.Encoding]::UTF8)

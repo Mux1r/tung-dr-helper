@@ -9,7 +9,9 @@
 
 - `童童醫師助手.cmd`：使用者入口批次檔（須維持 CRLF 換行，見 `.gitattributes`）。
 - `app/web/`：本機網頁介面與 PowerShell 伺服器（`server.ps1`、`index.html`）。
-- `app/his-bridge/`：內建純本機 HIS Bridge（`127.0.0.1:8080`，由 `server.ps1` 自動啟停）。
+- `app/his-bridge/`：**HIS Bridge 內建版**（純本機 `127.0.0.1:8080`，由 `server.ps1` 自動啟停）。
+  - 對照的 **HIS Bridge 節點版**是獨立 repo `his-bridge`，供手機、DS 與其他電腦連線。核心檔一律在節點版修改，再用 `Sync-FromHisBridge.ps1` 同步過來。
+  - 同一台電腦以節點版優先：節點版在跑時內建版不啟動，執行中偵測到節點版也會自動讓位。
 - `app/extension/`：職涯作業系統（CDP）Chrome 擴充功能。
 - `DESIGN.md`：視覺與互動設計規範。
 - `README.md`：功能與使用說明。

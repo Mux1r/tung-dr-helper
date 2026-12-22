@@ -894,6 +894,15 @@ namespace OrClientTool
             return raw;
         }
 
+        /// <summary>民國出生年月日轉足歲字串；未滿 1 歲為 "0"，出生年不明為空字串。</summary>
+        public static string FormatAgeFromRoc(string bornYyStr, string bornMmddStr)
+        {
+            int by;
+            if (!int.TryParse((bornYyStr ?? "").Trim(), out by) || by <= 0) return "";
+            if ((by < 1900 ? by + 1911 : by) > DateTime.Today.Year) return "";
+            return CalcAgeFromRoc(bornYyStr, bornMmddStr).ToString(CultureInfo.InvariantCulture);
+        }
+
         private static int CalcAgeFromRoc(string bornYyStr, string bornMmddStr)
         {
             int rocYr;
@@ -3675,7 +3684,6 @@ namespace OrClientTool
                 catch { }
             }
 
-            int curRocYear = DateTime.Today.Year - 1911;
             int pendingTotal = 0;
             var items = new List<Dictionary<string, object>>();
 
@@ -3709,23 +3717,7 @@ namespace OrClientTool
                     ptName = Get(pr, "nam");
                     string sx = Get(pr, "sex");
                     sex = sx == "1" ? "M" : (sx == "2" ? "F" : sx);
-                    int by = 0;
-                    if (int.TryParse(Get(pr, "born_yy"), out by) && by > 0 && by <= curRocYear)
-                    {
-                        int calcAge = curRocYear - by;
-                        string mmdd = Get(pr, "born_mmdd").Trim().PadLeft(4, '0');
-                        int bm = 0, bd = 0;
-                        if (mmdd.Length == 4 &&
-                            int.TryParse(mmdd.Substring(0, 2), out bm) &&
-                            int.TryParse(mmdd.Substring(2, 2), out bd) &&
-                            bm >= 1 && bm <= 12 && bd >= 1 && bd <= 31)
-                        {
-                            if (DateTime.Today.Month < bm || (DateTime.Today.Month == bm && DateTime.Today.Day < bd))
-                                calcAge--;
-                        }
-                        if (calcAge < 0) calcAge = 0;
-                        age = calcAge.ToString(CultureInfo.InvariantCulture);
-                    }
+                    age = FormatAgeFromRoc(Get(pr, "born_yy"), Get(pr, "born_mmdd"));
                 }
 
                 string bed = (!string.IsNullOrEmpty(chart) && bedMap.ContainsKey(chart)) ? bedMap[chart] : "";

@@ -56,6 +56,7 @@ namespace OrClientTool
         private HashSet<string> _resignedDoctors;
         private DateTime _resignedCachedAt = DateTime.MinValue;
         private readonly Dictionary<string, string> _empNameCache = new Dictionary<string, string>();
+        private readonly Dictionary<int, string[]> _birthCache = new Dictionary<int, string[]>(); // chart -> [born_yy, born_mmdd]
         private readonly Dictionary<int, string> _divDocCache = new Dictionary<int, string>();
         private readonly Dictionary<short, HashSet<string>> _divDocCodesCache = new Dictionary<short, HashSet<string>>();
         private Dictionary<string, string> _doctorNameMap;
@@ -1899,6 +1900,7 @@ namespace OrClientTool
                             staffIdsToResolve.Add(kv.Value[idx]);
                 }
                 var empNames = ResolveEmployeeNames(staffIdsToResolve);
+                var ages = ResolvePatientAges(tbl.Rows);
 
                 var rows = new List<object>();
                 foreach (var r in tbl.Rows)
@@ -1993,6 +1995,10 @@ namespace OrClientTool
                         porNurse    = joinRole("r", false)
                     };
 
+                    int chartNum;
+                    string age = null;
+                    if (int.TryParse(GetField(r, "chart").Trim(), out chartNum)) ages.TryGetValue(chartNum, out age);
+
                     rows.Add(new
                     {
                         opr_dat   = GetField(r, "opr_dat"),
@@ -2014,6 +2020,7 @@ namespace OrClientTool
                         chart     = GetField(r, "chart"),
                         nam       = GetField(r, "nam"),
                         sex       = sex,
+                        age       = age ?? "",
                         ward      = ward,
                         opr_dr    = oprDr,
                         emp_nam   = GetField(r, "emp_nam"),
@@ -2314,6 +2321,63 @@ namespace OrClientTool
             return map;
         }
 
+        /// <summary>批次查病人足歲（mrpbd1，生日依病歷號快取）；查詢失敗時略過，不影響手術清單。</summary>
+        private Dictionary<int, string> ResolvePatientAges(List<Dictionary<string, string>> rows)
+        {
+            var result = new Dictionary<int, string>();
+            var charts = new HashSet<int>();
+            foreach (var r in rows)
+            {
+                int c;
+                if (int.TryParse(GetField(r, "chart").Trim(), out c) && c > 0) charts.Add(c);
+            }
+
+            var missing = new List<int>();
+            lock (_metaLock)
+            {
+                foreach (var c in charts)
+                    if (!_birthCache.ContainsKey(c)) missing.Add(c);
+            }
+            if (missing.Count > 0)
+            {
+                try
+                {
+                    string osSrv = MoClient.FindWorkingOsServer("");
+                    const int batchSize = 100;
+                    for (int i = 0; !string.IsNullOrEmpty(osSrv) && i < missing.Count; i += batchSize)
+                    {
+                        int take = Math.Min(batchSize, missing.Count - i);
+                        var tbl = MoClient.GetTableWithSql(
+                            osSrv,
+                            MoClient.OSQRY_CLSID,
+                            "dspSelect",
+                            "select chart, born_yy, born_mmdd from mrpbd1 where chart in (" + string.Join(",", missing.GetRange(i, take)) + ")",
+                            7);
+                        lock (_metaLock)
+                        {
+                            foreach (var c in missing.GetRange(i, take)) _birthCache[c] = new string[] { "", "" };
+                            foreach (var r in tbl.Rows)
+                            {
+                                int c;
+                                if (int.TryParse(GetField(r, "chart").Trim(), out c))
+                                    _birthCache[c] = new string[] { GetField(r, "born_yy"), GetField(r, "born_mmdd") };
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            lock (_metaLock)
+            {
+                foreach (var c in charts)
+                {
+                    string[] b;
+                    if (_birthCache.TryGetValue(c, out b)) result[c] = MoClient.FormatAgeFromRoc(b[0], b[1]);
+                }
+            }
+            return result;
+        }
+
         private Dictionary<string, string> ResolveEmployeeNames(HashSet<string> empNos)
         {
             var result = new Dictionary<string, string>();
@@ -2610,7 +2674,7 @@ namespace OrClientTool
             { '\uEF9F', '\u9834' }, // 頴
             { '\uEFA4', '\u4FE5' }, // 俥
             { '\uEFB0', '\u8462' }, // 葢
-            { '\uEFB2', '\u52F2' }, // 勲 (1148289 李彥勲)
+            { '\uEFB2', '\u52F2' }, // 勲
             { '\uEFB3', '\u4FE4' }, // 俤
             { '\uEFC6', '\u5B9D' }, // 宝
             { '\uEFCB', '\u7FA3' }, // 羣
