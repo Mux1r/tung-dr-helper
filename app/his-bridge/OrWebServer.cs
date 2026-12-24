@@ -16,6 +16,7 @@ namespace OrClientTool
         private readonly int _port;
         private readonly string _webRoot;
         private readonly string _pin;
+        private readonly bool _loopbackOnly;
         private readonly object _funnelPinLock = new object();
         private string _cachedFunnelPin = "";
         private DateTime _cachedFunnelPinMtime = DateTime.MinValue;
@@ -71,12 +72,21 @@ namespace OrClientTool
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin)
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
         {
             _port = port;
             _webRoot = webRoot;
             _pin = (pin ?? "").Trim();
-            _orServer = MidasClient.FindWorkingServer(preferredOrServer);
+            _loopbackOnly = loopbackOnly;
+            if (loopbackOnly)
+            {
+                _orServer = "";
+                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
+            }
+            else
+            {
+                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
+            }
             _moServer = "";
             ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
         }
@@ -86,7 +96,7 @@ namespace OrClientTool
 
         public void Start()
         {
-            _listener = new TcpListener(IPAddress.Any, _port);
+            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
             _listener.Start();
             _running = true;
 
@@ -919,7 +929,7 @@ namespace OrClientTool
                 var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
                 string prompt = (reqData != null && reqData.ContainsKey("prompt") && reqData["prompt"] != null) ? reqData["prompt"].ToString() : "";
                 string context = (reqData != null && reqData.ContainsKey("context") && reqData["context"] != null) ? reqData["context"].ToString().Trim() : "";
-                string userId = (reqData != null && reqData.ContainsKey("userId") && reqData["userId"] != null) ? reqData["userId"].ToString().Trim() : "15300";
+                string userId = "";
                 string specialty = (reqData != null && reqData.ContainsKey("specialty") && reqData["specialty"] != null) ? reqData["specialty"].ToString().Trim() : "ENT";
 
                 if (string.IsNullOrWhiteSpace(prompt))
@@ -954,7 +964,7 @@ namespace OrClientTool
                 string divStr = (reqData != null && reqData.ContainsKey("division") && reqData["division"] != null) ? reqData["division"].ToString().Trim() : "330";
                 string promptText = (reqData != null && reqData.ContainsKey("promptText") && reqData["promptText"] != null) ? reqData["promptText"].ToString() : "";
                 string extraNotes = (reqData != null && reqData.ContainsKey("extraNotes") && reqData["extraNotes"] != null) ? reqData["extraNotes"].ToString().Trim() : "";
-                string userId = (reqData != null && reqData.ContainsKey("userId") && reqData["userId"] != null) ? reqData["userId"].ToString().Trim() : "15300";
+                string userId = "";
 
                 int chart = 0;
                 int.TryParse(chartStr, out chart);
@@ -1530,7 +1540,7 @@ namespace OrClientTool
                 string division = (body.ContainsKey("division") && body["division"] != null) ? body["division"].ToString().Trim() : "330";
                 string promptText = (body.ContainsKey("promptText") && body["promptText"] != null) ? body["promptText"].ToString() : "";
                 string extraNotes = (body.ContainsKey("extraNotes") && body["extraNotes"] != null) ? body["extraNotes"].ToString().Trim() : "";
-                string userId = (body.ContainsKey("userId") && body["userId"] != null && !string.IsNullOrWhiteSpace(body["userId"].ToString())) ? body["userId"].ToString().Trim() : "15300";
+                string userId = "";
                 string specialty = (body.ContainsKey("specialty") && body["specialty"] != null && !string.IsNullOrWhiteSpace(body["specialty"].ToString())) ? body["specialty"].ToString().Trim() : "ENT";
 
                 if (chart <= 0) { SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin); return; }

@@ -139,7 +139,7 @@ namespace OrClientTool
 
         public static string GenerateBriefingWithDocs(string userId, string specialty, List<Dictionary<string, string>> referenceDocs, string promptText)
         {
-            string uid = string.IsNullOrWhiteSpace(userId) ? "15300" : userId.Trim();
+            string uid = "";
             string spec = string.IsNullOrWhiteSpace(specialty) ? "ENT" : specialty.Trim();
             string preset = "Progress Note";
 

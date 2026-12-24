@@ -223,7 +223,7 @@ function cdpFill(mode) {
     });
   }
   function genlabRun(promptText, input, specialty) {
-    var uid = '15300', spec = (specialty || '').trim() || 'ENT', preset = 'Progress Note', id = '';
+    var uid = '', spec = (specialty || '').trim() || 'ENT', preset = 'Progress Note', id = '';
     var docs = [{ title: 'User Input', text: input }];
     return gl('/upload_his_data', {
       user_id: uid, medical_specialty: spec, generation_preset: preset, output: '', reference_documents: docs

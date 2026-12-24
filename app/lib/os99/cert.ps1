@@ -196,7 +196,7 @@ function Test-CertOutput {
 
 # 從手術備註整理所有自費項目（材料、技術費、檢查都算），給診斷書選擇是否帶入。備註是術前寫的，不代表實際有用
 function Get-CertMaterials {
-    param([array]$Rows, [string]$UserId = '15300', [array]$Catalog = @())
+    param([array]$Rows, [string]$UserId = '', [array]$Catalog = @())
     $remark = @($Rows | ForEach-Object {
         $t = [string]$_.cmt
         # 不把姓名、病歷號、電話送給 GMR
@@ -261,7 +261,7 @@ function Get-CertMaterials {
 }
 
 function New-CertDraft {
-    param([string]$UserId = '15300', [string]$DoctorCode = '', [array]$Catalog = @(), [IntPtr]$MainHwnd = [IntPtr]::Zero)
+    param([string]$UserId = '', [string]$DoctorCode = '', [array]$Catalog = @(), [IntPtr]$MainHwnd = [IntPtr]::Zero)
     $win = Get-CertWindow -MainHwnd $MainHwnd
     if ([string]::IsNullOrWhiteSpace($win.Orders)) { throw '診斷書醫囑欄是空的，請先點選住院診療與手術紀錄。' }
     if ($win.Orders -match '以下空白') { throw '醫囑欄已是產生後的內容，請先清除並重新點選住院診療與手術紀錄。' }

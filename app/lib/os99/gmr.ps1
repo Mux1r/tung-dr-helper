@@ -81,7 +81,7 @@ public static class Os99GmrClient
 
     public static string Generate(string userId, string specialty, string dataText, string promptText)
     {
-        string uid = string.IsNullOrWhiteSpace(userId) ? "15300" : userId.Trim();
+        string uid = "";
         string spec = string.IsNullOrWhiteSpace(specialty) ? "ENT" : specialty.Trim();
         string preset = "Progress Note";
 
@@ -167,7 +167,7 @@ function Invoke-Os99GmrAnalyze {
         [string]$Remark,
         [array]$UnmatchedSegments,
         [array]$Catalog,
-        [string]$UserId = '15300',
+        [string]$UserId = '',
         [string]$Specialty = 'ENT'
     )
 

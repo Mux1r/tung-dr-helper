@@ -188,8 +188,8 @@ function Invoke-GenLabSummary([string]$Id, [string]$UserInput, [string]$PromptNa
 }
 
 # 直接透過 /upload_his_data 建立全新的 his_data_id 並執行 GenLab AI 摘要（完全免開 MOCLIENT「模擬出題」與 Chrome）
-function Invoke-GenLabDirect([string]$UserInput, [string]$PromptName = 'AI_ADM', [string]$PromptText = '', [string]$UserId = '15300', [string]$Specialty = '耳鼻') {
-    $uid = if ($UserId) { $UserId.Trim() } else { '15300' }
+function Invoke-GenLabDirect([string]$UserInput, [string]$PromptName = 'AI_ADM', [string]$PromptText = '', [string]$UserId = '', [string]$Specialty = '耳鼻') {
+    $uid = if ($UserId) { $UserId.Trim() } else { '' }
     $spec = if ($Specialty) { $Specialty.Trim() } else { '耳鼻' }
     $presetsToTry = @('模擬出題', 'Progress Note', 'Admission Note')
     $matchedPreset = '模擬出題'

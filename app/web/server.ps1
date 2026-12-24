@@ -1022,7 +1022,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/surgery/sync' { Start-Ns51Sync; return @{ ok = $true } }
         'POST /api/surgery/read' {
             Assert-NoTask
-            return (Invoke-Os99 { param($g, $u) Read-SxCase $g $u } @([bool](Read-Body $Ctx).useGmr, [string]$Settings.EmpNo))
+            return (Invoke-Os99 { param($g, $u) Read-SxCase $g $u } @([bool](Read-Body $Ctx).useGmr, ''))
         }
         'POST /api/surgery/step' {
             $v = [string](Read-Body $Ctx).value
@@ -1034,7 +1034,7 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/cert/generate' {
             Assert-NoTask
             Wait-EmbeddedHisBridgeReady
-            return (Invoke-Os99 { param($u, $d) New-CertDraft -UserId $u -DoctorCode $d -Catalog (Get-SxCatalog).items } @([string]$Settings.EmpNo, ([string](Read-Body $Ctx).doctorCode).Trim()))
+            return (Invoke-Os99 { param($u, $d) New-CertDraft -UserId $u -DoctorCode $d -Catalog (Get-SxCatalog).items } @('', ([string](Read-Body $Ctx).doctorCode).Trim()))
         }
         'POST /api/cert/fill' {
             Assert-NoTask
