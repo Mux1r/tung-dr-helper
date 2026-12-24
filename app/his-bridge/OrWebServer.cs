@@ -28,8 +28,9 @@ namespace OrClientTool
             public string ExpectedHex;
         }
         private List<FunnelHashEntry> _cachedFunnelHashes = new List<FunnelHashEntry>();
-        private DateTime _cachedFunnelHashMtime = DateTime.MinValue;
-        private string _cachedFunnelHashPath = "";
+        private string _cachedFunnelHashKey = null;
+        // 在叢集控制台改的 PIN 存在節點本機（不進 git，才不會擋住自動更新），同角色時優先於 funnel-pin.sha256
+        private const string LocalPinFile = "funnel-pin.local.sha256";
 
         private class PinFailState
         {
@@ -447,6 +448,12 @@ namespace OrClientTool
                         if (path.Equals("/api/admin/update", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleAdminUpdate(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/admin/pin", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleAdminPin(ns, requestBody, clientIp, corsOrigin);
                             return;
                         }
 
@@ -1767,6 +1774,62 @@ namespace OrClientTool
             }
         }
 
+        // Tailscale 裝置免 PIN 就是管理員，所以改 PIN 一律要再驗證目前的管理員 PIN
+        private void HandleAdminPin(NetworkStream ns, string requestBody, string clientIp, string corsOrigin)
+        {
+            try
+            {
+                var body = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                Func<string, string> field = k => (body != null && body.ContainsKey(k) && body[k] != null) ? body[k].ToString().Trim() : "";
+                string role = field("role"), current = field("currentPin"), pin = field("pin");
+
+                if (role != "admin" && role != "ent" && role != "general") { SendJson(ns, 400, new { error = "角色不正確" }, corsOrigin); return; }
+                if (!System.Text.RegularExpressions.Regex.IsMatch(pin, "^[0-9]{8,32}$")) { SendJson(ns, 400, new { error = "新 PIN 需為 8 碼以上數字" }, corsOrigin); return; }
+
+                int remainMin;
+                if (IsPinLocked(clientIp, out remainMin)) { SendJson(ns, 429, new { error = "密碼錯誤次數過多，請 " + remainMin + " 分鐘後再試" }, corsOrigin); return; }
+
+                lock (_funnelPinLock)
+                {
+                    var hashes = GetEffectiveFunnelHashes();
+                    if (!string.IsNullOrEmpty(_pin) || !string.IsNullOrEmpty(GetEffectiveFunnelPlainPin()) || !hashes.Exists(h => h.Role == "admin"))
+                    {
+                        SendJson(ns, 409, new { error = "此節點不支援在這裡改 PIN" }, corsOrigin);
+                        return;
+                    }
+                    string owner = MatchFunnelHash(hashes, pin);
+                    // 有節點離線時會重送一次，已經換好的節點認得新的管理員 PIN，視為成功
+                    if (MatchFunnelHash(hashes, current) != "admin" && !(role == "admin" && owner == "admin"))
+                    {
+                        RecordPinFailure(clientIp, out remainMin);
+                        SendJson(ns, 403, new { error = "目前的管理員 PIN 不正確" }, corsOrigin);
+                        return;
+                    }
+                    ClearPinFailure(clientIp);
+                    if (owner != "" && owner != role) { SendJson(ns, 409, new { error = "新 PIN 不能和其他身分相同" }, corsOrigin); return; }
+
+                    byte[] saltBytes = new byte[16];
+                    using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(saltBytes);
+                    string salt = BitConverter.ToString(saltBytes).Replace("-", "").ToLowerInvariant();
+
+                    string file = FunnelPinPath(LocalPinFile);
+                    var local = ReadFunnelHashes(file);
+                    local.RemoveAll(h => h.Role == role);
+                    local.Add(new FunnelHashEntry { Role = role, Salt = salt, ExpectedHex = ComputeSha256Hex(salt + ":" + pin) });
+
+                    string tmp = file + ".tmp";
+                    File.WriteAllLines(tmp, local.ConvertAll(h => h.Role + "=" + h.Salt + ":" + h.ExpectedHex).ToArray());
+                    if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+                    _cachedFunnelHashKey = null;
+                }
+                SendJson(ns, 200, new { ok = true, host = Environment.MachineName }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
         private void HandleHisCodes(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
         {
             try
@@ -2789,66 +2852,51 @@ namespace OrClientTool
             }
         }
 
+        private string FunnelPinPath(string name)
+        {
+            string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
+            string p1 = Path.Combine(parentDir, name);
+            string p2 = Path.Combine(_webRoot, name);
+            return !File.Exists(p1) && File.Exists(p2) ? p2 : p1;
+        }
+
+        private static List<FunnelHashEntry> ReadFunnelHashes(string path)
+        {
+            var list = new List<FunnelHashEntry>();
+            if (!File.Exists(path)) return list;
+            foreach (string rawLine in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                string line = rawLine.Trim().TrimStart('\uFEFF').Trim();
+                if (line == "" || line.StartsWith("#")) continue;
+                int eq = line.IndexOf('=');
+                string spec = line.Substring(eq + 1).Trim();
+                int colon = spec.IndexOf(':');
+                list.Add(new FunnelHashEntry
+                {
+                    Role = eq > 0 ? line.Substring(0, eq).Trim().ToLowerInvariant() : "ent",
+                    Salt = colon > 0 ? spec.Substring(0, colon) : "",
+                    ExpectedHex = spec.Substring(colon > 0 ? colon + 1 : 0).Trim().ToLowerInvariant()
+                });
+            }
+            return list;
+        }
+
         private List<FunnelHashEntry> GetEffectiveFunnelHashes()
         {
             try
             {
-                string parentDir = Directory.GetParent(_webRoot) != null ? Directory.GetParent(_webRoot).FullName : _webRoot;
-                string p1 = Path.Combine(parentDir, "funnel-pin.sha256");
-                string p2 = Path.Combine(_webRoot, "funnel-pin.sha256");
-                string hashPath = File.Exists(p1) ? p1 : (File.Exists(p2) ? p2 : "");
+                string shared = FunnelPinPath("funnel-pin.sha256"), localFile = FunnelPinPath(LocalPinFile);
                 lock (_funnelPinLock)
                 {
-                    if (string.IsNullOrEmpty(hashPath))
+                    string key = shared + File.GetLastWriteTimeUtc(shared).Ticks + "|" + localFile + File.GetLastWriteTimeUtc(localFile).Ticks;
+                    if (key != _cachedFunnelHashKey)
                     {
-                        _cachedFunnelHashes = new List<FunnelHashEntry>();
-                        _cachedFunnelHashPath = "";
-                        _cachedFunnelHashMtime = DateTime.MinValue;
-                        return _cachedFunnelHashes;
+                        var list = ReadFunnelHashes(localFile);
+                        var localRoles = new HashSet<string>(list.ConvertAll(h => h.Role));
+                        list.AddRange(ReadFunnelHashes(shared).FindAll(h => !localRoles.Contains(h.Role)));
+                        _cachedFunnelHashes = list;
+                        _cachedFunnelHashKey = key;
                     }
-                    DateTime mtime = File.GetLastWriteTimeUtc(hashPath);
-                    if (hashPath == _cachedFunnelHashPath && mtime == _cachedFunnelHashMtime)
-                    {
-                        return _cachedFunnelHashes;
-                    }
-                    string raw = File.ReadAllText(hashPath, Encoding.UTF8);
-                    var list = new List<FunnelHashEntry>();
-                    string[] lines = (raw ?? "").Replace("\r", "").Split('\n');
-                    foreach (string rawLine in lines)
-                    {
-                        string line = rawLine.Trim().TrimStart('\uFEFF').Trim();
-                        if (string.IsNullOrEmpty(line) || line.StartsWith("#")) continue;
-                        string role = "ent";
-                        string spec = line;
-                        int eq = line.IndexOf('=');
-                        if (eq > 0)
-                        {
-                            role = line.Substring(0, eq).Trim().ToLowerInvariant();
-                            spec = line.Substring(eq + 1).Trim();
-                        }
-                        int colon = spec.IndexOf(':');
-                        if (colon > 0)
-                        {
-                            list.Add(new FunnelHashEntry
-                            {
-                                Role = role,
-                                Salt = spec.Substring(0, colon),
-                                ExpectedHex = spec.Substring(colon + 1).Trim().ToLowerInvariant()
-                            });
-                        }
-                        else if (!string.IsNullOrEmpty(spec))
-                        {
-                            list.Add(new FunnelHashEntry
-                            {
-                                Role = role,
-                                Salt = "",
-                                ExpectedHex = spec.ToLowerInvariant()
-                            });
-                        }
-                    }
-                    _cachedFunnelHashes = list;
-                    _cachedFunnelHashPath = hashPath;
-                    _cachedFunnelHashMtime = mtime;
                     return _cachedFunnelHashes;
                 }
             }
@@ -2893,7 +2941,11 @@ namespace OrClientTool
                 return "ent";
             }
 
-            var hashes = GetEffectiveFunnelHashes();
+            return MatchFunnelHash(GetEffectiveFunnelHashes(), reqPin);
+        }
+
+        private static string MatchFunnelHash(List<FunnelHashEntry> hashes, string reqPin)
+        {
             for (int i = 0; i < hashes.Count; i++)
             {
                 var h = hashes[i];

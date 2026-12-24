@@ -1953,7 +1953,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   }
   .pin-card h2 { margin: 0 0 12px; font-size: var(--fs-xl); }
   /* 不可用 HospitalEUDC：Safari 以 U+F79A 畫密碼圓點，會被造字字型的空白字蓋掉 */
-  #pinInput { font-family: -apple-system, system-ui, sans-serif; }
+  input[type="password"] { font-family: -apple-system, system-ui, sans-serif; }
 
   @media (max-width: 640px) {
     .topbar { padding: 8px 10px 0; }
@@ -2030,7 +2030,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   }
   @media (min-width: 768px) { .install-banner { left: auto; right: 16px; width: 360px; } }
   .install-banner-ico { width: 36px; height: 36px; border-radius: 11px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
-  .install-banner-ico svg, .syn-modal-ico svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .install-banner-ico svg, .syn-modal-ico svg, .syn-modal .icon-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .install-banner-text { flex: 1; min-width: 0; }
   .install-banner-title { font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; }
   .install-banner-sub { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
@@ -2066,6 +2066,10 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .syn-step-num { width: 24px; height: 24px; border-radius: 999px; background: var(--glass-in); font-size: var(--fs-sm); font-weight: 700; display: grid; place-items: center; flex-shrink: 0; }
   .syn-modal-foot { padding: 12px 20px 18px; border-top: 1px solid var(--glass-line); }
   .syn-btn-full { width: 100%; height: 40px; border: none; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
+  .pin-change { display: flex; flex-direction: column; gap: 12px; }
+  .pin-change label { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-md); color: var(--text-2); }
+  .pin-change .input-box { padding: 0 12px; }
+  #pinChangeResult { font-size: var(--fs-md); white-space: pre-line; }
   .cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
   .cl-ver { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
   .cl-ver strong { font-size: var(--fs-lg); color: var(--primary); }
@@ -2572,7 +2576,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
       <button id="btnChangelog" class="set-row" type="button">更新紀錄<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></button>
       <button class="set-row" data-nav="cluster" type="button">叢集控制台<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></button>
     </div>
-    <div class="about"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg><span>Synap<b class="his">his</b> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.19.5</button></div>
+    <div class="about"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg><span>Synap<b class="his">his</b> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.21.0</button></div>
   </div>
 </div>
 
@@ -2599,6 +2603,28 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     <div class="syn-modal-body"><ol id="installGuideSteps" class="syn-steps"></ol></div>
     <div class="syn-modal-foot"><button class="syn-btn-full" type="button" data-close-modal="installGuideModal">知道了</button></div>
   </div>
+</div>
+
+<div id="pinChangeModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="pinChangeTitle" hidden>
+  <div class="syn-modal-scrim" data-close-modal="pinChangeModal"></div>
+  <form id="pinChangeForm" class="syn-modal" autocomplete="off">
+    <div class="syn-modal-head">
+      <h3 id="pinChangeTitle">修改 PIN</h3>
+      <button class="icon-btn" type="button" data-close-modal="pinChangeModal" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="syn-modal-body pin-change">
+      <div class="seg-tabs" role="group" aria-label="要改哪一組">
+        <button class="seg-btn active" type="button" data-pin-role="admin" aria-pressed="true">管理員</button>
+        <button class="seg-btn" type="button" data-pin-role="ent" aria-pressed="false">ENT</button>
+        <button class="seg-btn" type="button" data-pin-role="general" aria-pressed="false">一般</button>
+      </div>
+      <label>目前的管理員 PIN<input class="input-box" name="current" type="password" inputmode="numeric" autocomplete="off" required></label>
+      <label>新 PIN（8 碼以上數字）<input class="input-box" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,32}" autocomplete="new-password" required></label>
+      <label>再輸入一次<input class="input-box" name="again" type="password" inputmode="numeric" autocomplete="new-password" required></label>
+      <div id="pinChangeResult" role="status"></div>
+    </div>
+    <div class="syn-modal-foot"><button class="syn-btn-full" type="submit">套用到所有節點</button></div>
+  </form>
 </div>
 
 <div id="changelogModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="changelogTitle" hidden>
@@ -2854,6 +2880,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
         <section class="tl-topbar" style="flex-wrap:wrap;gap:8px;justify-content:space-between;">
           <span id="clusterSummary" style="font-size: var(--fs-md);color:var(--text-muted);font-weight:600;">偵測中…</span>
           <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btnClusterPin" class="chip" type="button" style="height:30px;padding:0 10px;font-size: var(--fs-sm);">修改 PIN</button>
             <button id="btnClusterRefresh" class="chip" type="button" style="height:30px;padding:0 10px;font-size: var(--fs-sm);">重測</button>
             <button id="btnClusterUpdateAll" class="tl-query-btn" type="button" style="height:30px;padding:0 12px;font-size: var(--fs-sm);">全部更新</button>
           </div>
@@ -4567,6 +4594,11 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.21.0',
+      date: '2026-12-24',
+      items: ['管理員可以在叢集控制台修改三組 PIN。'],
+    },
+    {
       version: '1.19.5',
       date: '2026-12-24',
       items: [
@@ -5443,6 +5475,65 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
       });
     });
   }
+
+  let pinRole = 'admin';
+  const pinForm = $('pinChangeForm');
+  const pinRoleBtns = document.querySelectorAll('[data-pin-role]');
+  const setPinRole = role => {
+    pinRole = role;
+    pinRoleBtns.forEach(b => {
+      b.classList.toggle('active', b.dataset.pinRole === role);
+      b.setAttribute('aria-pressed', b.dataset.pinRole === role);
+    });
+  };
+  pinRoleBtns.forEach(b => b.addEventListener('click', () => setPinRole(b.dataset.pinRole)));
+  document.querySelectorAll('[data-close-modal="pinChangeModal"]').forEach(el => el.addEventListener('click', () => pinForm.reset()));
+  $('btnClusterPin').addEventListener('click', () => {
+    pinForm.reset();
+    setPinRole('admin');
+    $('pinChangeResult').textContent = '';
+    $('pinChangeModal').hidden = false;
+    pinForm.current.focus();
+  });
+
+  async function setNodePin(node, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.pin) headers['X-OR-PIN'] = state.pin;
+    try {
+      const res = await fetch(node.url + '/api/admin/pin', {
+        method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(6000)
+      });
+      if (res.ok) return '';
+      const d = await res.json().catch(() => ({}));
+      return res.status === 404 ? '請先更新節點' : (d.error || 'HTTP ' + res.status);
+    } catch (_) {
+      return '離線';
+    }
+  }
+
+  pinForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const out = $('pinChangeResult'), btn = pinForm.querySelector('[type="submit"]');
+    const body = { role: pinRole, currentPin: pinForm.current.value.trim(), pin: pinForm.pin.value.trim() };
+    if (body.pin !== pinForm.again.value.trim()) { out.textContent = '兩次輸入的新 PIN 不同'; return; }
+    btn.disabled = true;
+    out.textContent = '套用中…';
+    const errs = await Promise.all(CLUSTER_NODES.map(n => setNodePin(n, body)));
+    btn.disabled = false;
+    // 這台裝置若是用管理員 PIN 登入，改用新的繼續連線
+    if (body.role === 'admin' && state.pin === body.currentPin && errs.includes('')) {
+      state.pin = body.pin;
+      sessionStorage.setItem('or_pin', body.pin);
+    }
+    if (errs.every(x => !x)) {
+      pinForm.reset();
+      $('pinChangeModal').hidden = true;
+      showToast('所有節點都已更換 PIN');
+      return;
+    }
+    out.textContent = CLUSTER_NODES.map((n, i) => `${n.name}：${errs[i] || '已更換'}`).join('\n') +
+      (errs.includes('') ? '\n沒換到的節點仍是舊 PIN，恢復後請再套用一次。' : '');
+  });
 
   if ($('btnClusterRefresh')) {
     $('btnClusterRefresh').addEventListener('click', () => refreshClusterConsole());
