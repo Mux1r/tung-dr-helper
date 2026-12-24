@@ -13,6 +13,41 @@ namespace OrClientTool
         private static JavaScriptSerializer NewJson() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
         private static readonly object KeyLock = new object();
         private static string _cachedApiKey;
+        private static readonly object PromptIdLock = new object();
+        private static readonly Dictionary<string, string> PromptIdCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        private static string GetCachedPromptId(string uid, string spec, string preset)
+        {
+            string key = uid + "|" + spec + "|" + preset;
+            lock (PromptIdLock)
+            {
+                string cached;
+                if (PromptIdCache.TryGetValue(key, out cached) && !string.IsNullOrEmpty(cached))
+                    return cached;
+            }
+            var prRes = PostJson("/get_available_prompts", new
+            {
+                user_id = uid,
+                medical_specialty = spec,
+                generation_preset = preset
+            }, 15000);
+
+            string promptId = "";
+            var prList = prRes["value"] as System.Collections.ArrayList;
+            if (prList != null && prList.Count > 0)
+            {
+                var first = prList[0] as Dictionary<string, object>;
+                if (first != null && first.ContainsKey("_id") && first["_id"] != null)
+                    promptId = first["_id"].ToString();
+            }
+            if (string.IsNullOrEmpty(promptId))
+                throw new Exception("GenLab 查無可用的 prompt_id");
+            lock (PromptIdLock)
+            {
+                PromptIdCache[key] = promptId;
+            }
+            return promptId;
+        }
 
         private static string GetApiKey()
         {
@@ -137,33 +172,32 @@ namespace OrClientTool
             if (string.IsNullOrEmpty(hisDataId))
                 throw new Exception("GenLab upload_his_data 未回傳 his_data_id");
 
-            // 2. Get any valid prompt_id for this preset
-            var prRes = PostJson("/get_available_prompts", new
-            {
-                user_id = uid,
-                medical_specialty = spec,
-                generation_preset = preset
-            }, 15000);
-
-            string promptId = "";
-            var prList = prRes["value"] as System.Collections.ArrayList;
-            if (prList != null && prList.Count > 0)
-            {
-                var first = prList[0] as Dictionary<string, object>;
-                if (first != null && first.ContainsKey("_id") && first["_id"] != null)
-                    promptId = first["_id"].ToString();
-            }
-            if (string.IsNullOrEmpty(promptId))
-                throw new Exception("GenLab 查無可用的 prompt_id");
+            // 2. Get cached valid prompt_id for this preset & attach custom prompt_text
+            string promptId = GetCachedPromptId(uid, spec, preset);
 
             // 3. Attach custom prompt_text + categorized clinical reference documents
-            PostJson("/update_his_data", new
+            try
             {
-                his_data_id = hisDataId,
-                reference_documents = docs,
-                prompt_text = promptText ?? "",
-                prompt_id = promptId
-            }, 20000);
+                PostJson("/update_his_data", new
+                {
+                    his_data_id = hisDataId,
+                    reference_documents = docs,
+                    prompt_text = promptText ?? "",
+                    prompt_id = promptId
+                }, 20000);
+            }
+            catch
+            {
+                lock (PromptIdLock) { PromptIdCache.Remove(uid + "|" + spec + "|" + preset); }
+                promptId = GetCachedPromptId(uid, spec, preset);
+                PostJson("/update_his_data", new
+                {
+                    his_data_id = hisDataId,
+                    reference_documents = docs,
+                    prompt_text = promptText ?? "",
+                    prompt_id = promptId
+                }, 20000);
+            }
 
             // 4. Run hospital AI generation
             var genRes = PostJson("/get_generative_result", new

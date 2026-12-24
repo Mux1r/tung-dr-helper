@@ -16,7 +16,6 @@ namespace OrClientTool
         private readonly int _port;
         private readonly string _webRoot;
         private readonly string _pin;
-        private readonly bool _loopbackOnly;
         private readonly object _funnelPinLock = new object();
         private string _cachedFunnelPin = "";
         private DateTime _cachedFunnelPinMtime = DateTime.MinValue;
@@ -72,21 +71,12 @@ namespace OrClientTool
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin)
         {
             _port = port;
             _webRoot = webRoot;
             _pin = (pin ?? "").Trim();
-            _loopbackOnly = loopbackOnly;
-            if (loopbackOnly)
-            {
-                _orServer = "";
-                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
-            }
-            else
-            {
-                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
-            }
+            _orServer = MidasClient.FindWorkingServer(preferredOrServer);
             _moServer = "";
             ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
         }
@@ -96,7 +86,7 @@ namespace OrClientTool
 
         public void Start()
         {
-            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
+            _listener = new TcpListener(IPAddress.Any, _port);
             _listener.Start();
             _running = true;
 
@@ -435,6 +425,12 @@ namespace OrClientTool
                         if (path.Equals("/api/gmr/briefing", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleGmrBriefing(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/gmr/chat", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleGmrChat(ns, requestBody, corsOrigin);
                             return;
                         }
 
@@ -913,6 +909,39 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleGmrChat(NetworkStream ns, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                string prompt = (reqData != null && reqData.ContainsKey("prompt") && reqData["prompt"] != null) ? reqData["prompt"].ToString() : "";
+                string context = (reqData != null && reqData.ContainsKey("context") && reqData["context"] != null) ? reqData["context"].ToString().Trim() : "";
+                string userId = (reqData != null && reqData.ContainsKey("userId") && reqData["userId"] != null) ? reqData["userId"].ToString().Trim() : "15300";
+                string specialty = (reqData != null && reqData.ContainsKey("specialty") && reqData["specialty"] != null) ? reqData["specialty"].ToString().Trim() : "ENT";
+
+                if (string.IsNullOrWhiteSpace(prompt))
+                {
+                    SendJson(ns, 400, new { error = "請提供 prompt" }, corsOrigin);
+                    return;
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                string output = GmrClient.GenerateBriefing(userId, specialty, string.IsNullOrEmpty(context) ? " " : context, prompt);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    output = output,
+                    elapsedMs = sw.ElapsedMilliseconds
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = "GMR 執行失敗: " + ex.Message }, corsOrigin);
             }
         }
 
