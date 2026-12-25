@@ -1,8 +1,7 @@
-﻿#Requires -Version 5.1
-# 手術部位（左右側）判斷的自我檢查：powershell -NoProfile -ExecutionPolicy Bypass -File app\lib\os99\test-site.ps1
-# 例子都是自編的，不放真實病人資料。改 Detect-SiteLocal 前後都要跑；遇到判錯的寫法，先加進來再改程式。
+﻿# 手術部位（左右側）判斷。例子都是自編的；改 Detect-SiteLocal 前後都要跑，遇到判錯的寫法先加進來再改程式。
 # 原則：可以留空讓使用者自己選，但不可以把雙側判成單側、把右側判成左側。
-. (Join-Path $PSScriptRoot 'gmr.ps1')
+. (Join-Path $PSScriptRoot '_common.ps1')
+. (Join-Path $App 'lib\os99\gmr.ps1')
 
 $cases = @(
     # 一般寫法
@@ -36,10 +35,8 @@ $cases = @(
     # 不是左右側的 R、L
     @('Lt neck mass, R/O lymphoma', '', '左側'), @('R/O NPC', 'biopsy', ''), @('Lt neck mass, r/o TB', '', '左側')
 )
-$bad = 0
 foreach ($c in $cases) {
     $got = [string](Detect-SiteLocal -Diagnosis $c[0] -Procedure $c[1])
-    if ($got -cne $c[2]) { $bad++; "✗ $($c[0]) / $($c[1])：得到「$got」，應為「$($c[2])」" }
+    Check "$($c[0]) / $($c[1])（應為「$($c[2])」）" ($got -ceq $c[2]) "得到「$got」"
 }
-if ($bad) { "$bad / $($cases.Count) 個不對"; exit 1 }
-"ok（$($cases.Count) 個）"
+Complete-Test

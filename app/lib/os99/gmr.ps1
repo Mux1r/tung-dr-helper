@@ -178,7 +178,7 @@ function Get-RtMeaning([string]$Before, [string]$After, [bool]$Cancer) {
 }
 
 # 從診斷與術式判斷左右側。看不出來，或可能還有另一側時回傳空字串，由使用者自己選：寧可留空，不可以把雙側說成單側
-# 例子與規則的檢查在 test-site.ps1，改這裡之前先看
+# 例子與規則的檢查在 app\tests\site.ps1，改這裡之前先看
 function Detect-SiteLocal {
     param([string]$Diagnosis, [string]$Procedure)
     $txt = ("$Diagnosis ; $Procedure").ToLowerInvariant() -replace '[’‘`]', "'"

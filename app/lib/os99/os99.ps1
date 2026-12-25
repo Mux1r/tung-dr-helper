@@ -344,6 +344,23 @@ function Find-Ns51Window {
     return [IntPtr]::Zero
 }
 
+# 確認 NS51 現在是同一位病人；任何一邊讀不到病歷號就無法確認，跟其他表單一樣停下來
+function Assert-Ns51SamePatient {
+    param([IntPtr]$Window, [string]$Chart, [int]$WaitMs = 4000)
+    $Chart = $Chart.Trim()
+    if (-not $Chart) { throw '手術通知上讀不到病歷號，無法確認 NS51 是不是同一位病人，沒有勾選。請核對病人後在 NS51 自行勾選自費項目。' }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        $combo = [Os99Win32]::EnumChildren($Window, $true) | Where-Object { $_.ClassName -eq 'TComboBox' -and $_.Text -match '^\d{6,8}$' } | Select-Object -First 1
+        if ($combo -or $sw.ElapsedMilliseconds -ge $WaitMs) { break }
+        Start-Sleep -Milliseconds 300   # 視窗剛開，病歷號可能晚一點才出現
+    }
+    if (-not $combo) { throw "NS51 讀不到病歷號，無法確認是不是 $Chart，沒有勾選。請核對病人後在 NS51 自行勾選自費項目，或重新開啟 NS51 再試。" }
+    if ($combo.Text.TrimStart('0') -ne $Chart.TrimStart('0')) {
+        throw "病歷號不符！手術通知為 $Chart，但 NS51 目前為 $($combo.Text)，已停止填入以避免填錯病人。"
+    }
+}
+
 function Fill-Ns51SelfPay {
     param(
         [array]$Items,
@@ -357,16 +374,8 @@ function Fill-Ns51SelfPay {
     [Os99Win32]::BringToFront($nsWin)
     Start-Sleep -Milliseconds 300
 
+    Assert-Ns51SamePatient $nsWin $ExpectedChart
     $ctrls = [Os99Win32]::EnumChildren($nsWin, $true)
-
-    # Verify patient chart number if available
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedChart)) {
-        $chartCombo = $ctrls | Where-Object { $_.ClassName -eq 'TComboBox' -and $_.Text -match '^\d{6,8}$' } | Select-Object -First 1
-        if (-not $chartCombo) { Write-FormWarning "NS51 讀不到病歷號，請核對畫面上是不是 $ExpectedChart。" }
-        if ($chartCombo -and $chartCombo.Text.Trim() -ne $ExpectedChart.Trim()) {
-            throw "病歷號不符！OS99 為 $ExpectedChart，但 NS51 目前為 $($chartCombo.Text.Trim())，已停止填入以避免填錯病人。"
-        }
-    }
 
     # Find TGroupBox '關鍵字' -> top TEdit is 品項代碼
     $kwBox = $ctrls | Where-Object { $_.ClassName -eq 'TGroupBox' -and $_.Text -like '*關鍵字*' } | Select-Object -First 1

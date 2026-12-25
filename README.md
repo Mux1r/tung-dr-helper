@@ -110,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File .\app\make-shortcut.ps1 -Desktop
 - **檢查更新**：列出 GitHub 上比本機新的每一筆改動；打開程式時也會在背景查一次，有新版會在「關於與更新」旁亮紅點。
 - **立即更新**：下載最新版，只覆蓋程式檔；新版只要有一支腳本語法錯誤就整批不裝。更新前會先備份，裝完自動重開程式。
 - **還原上一版**：退回更新前的版本，且這一版不會再被自動裝回來。
-- **每天自動更新**：開關打開會建立排程 `tung-helper-AutoUpdate`（改名前就有的名稱，沿用），登入時和每 30 分鐘檢查並安裝；有工作在執行會等它做完，視窗開著時最多延後 24 小時。更新後開著的視窗會自己連回來。
+- **每天自動更新**：開關打開會建立排程 `tung-helper-AutoUpdate`（改名前就有的名稱，沿用），登入時和每 30 分鐘檢查並安裝；有工作在執行會等它做完，視窗開著時最多延後 24 小時。更新後開著的視窗會自己連回來。小幫手被意外關掉時（例如登出 Windows 又取消），同一個排程會在背景把它叫回來；自己按「結束」的不會。
 
 版本號寫在 `app\童童醫師助手.ps1` 的 `AppVersion`，每次合併到 main 依改動大小調整：修錯字或小 bug 改第三碼（2.1.0 → 2.1.1）、加功能改第二碼（2.1.x → 2.2.0）、大改版（換介面、搬資料夾）改第一碼。畫面上顯示「v版本號（commit 編號）」，自動更新比對的是 commit 編號。
 
@@ -165,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File .\app\update.ps1 -Install    # 每天�
 | `app\lib\migrate-layout.ps1` | 舊版搬家：版本紀錄、捷徑、排程接到新結構，刪掉外層舊檔 |
 | `app\extension\` | 作業填寫的 Chrome 擴充功能（可單獨打包給別人）；`fill.js` 是填表引擎，`install.html` 是安裝說明 |
 | `app\cdp\test.js` | 填表引擎的自我檢查（`node app\cdp\test.js`） |
-| `app\lib\os99\test-site.ps1` | 手術部位（左右側）判斷的自我檢查；改判斷規則前後都要跑 |
+| `app\tests\run.ps1` | 全部測試（`powershell -NoProfile -ExecutionPolicy Bypass -File app\tests\run.ps1`，約 1 分鐘）。用自編的假資料和假視窗，不會碰院內系統；只跑其中幾個就在後面加名稱，例如 `run.ps1 site ns51` |
 | `app\defaults\` | 入院記錄的預設內容（原廠版；自己改過的在 `app\data\defaults\`） |
 | `app\modules\`、`app\ui\` | 隱藏的桌面版：各頁面、Fluent 外觀元件 |
 | `app\app.ico` | 程式圖示（Lucide clipboard-plus，紫藍底） |

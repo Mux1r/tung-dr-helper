@@ -24,6 +24,12 @@
 - 升版原則：大改升 `X.0.0`、新功能升 `x.Y.0`、修 bug／微調／同步內部橋接檔升 `x.y.Z`。
 - 本 repo 附有 `.githooks/pre-push` 版本防呆檢查（啟用指令：`git config core.hooksPath .githooks`）。
 
+## 測試
+
+- 改程式後、推送前執行 `app/tests/run.ps1`，全部通過才推。只用自編的假資料，不可放真實病人資料。
+- 修 bug 時先在 `app/tests/` 加一個會失敗的例子，再改程式。
+- 失敗但可以繼續的地方不要只寫 `catch {}`，用 `Write-ServerLog`（`app/lib/app-log.ps1`）留紀錄，內容不可含病人資料。
+
 ## 院內造字字型（`HospitalEUDC`）統一規範
 
 本專案（含 `app/web/index.html`、`app/extension/fill.js`、`app/his-bridge/web/index.html`）與 `his-bridge`、`ENT-list`、`DS` 共用同一套院內造字字型規範，修改樣式或新增介面時必須遵守：

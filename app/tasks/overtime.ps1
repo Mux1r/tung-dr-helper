@@ -45,7 +45,7 @@ if ($SettingsB64) {
     try {
         $j = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($SettingsB64)) | ConvertFrom-Json
         foreach ($k in @($Settings.Keys)) { if ($null -ne $j.$k -and "$($j.$k)" -ne '') { $Settings[$k] = $j.$k } }
-    } catch {}
+    } catch { Log "讀不到加班設定，改用預設值：$($_.Exception.Message)" }
 }
 function Hm([string]$T) { $T.Substring(0, 2) + ':' + $T.Substring(2, 2) }
 
@@ -106,7 +106,8 @@ try {
                                 $j2 = Get-BridgeSchedule $base $empNo $nd.Year $nd.Month
                                 $r2 = if ($j2) { @($j2.rows) | Where-Object { $_.date -eq (Format-IsoDate $nd) } | Select-Object -First 1 }
                                 if ($r2 -and $r2.code) { $s.Rows += [pscustomobject]@{ Date = $nd; Code = [string]$r2.code } }
-                            } catch {}
+                                else { Log "還查不到 $(Format-IsoDate $nd) 的班別（下個月班表可能還沒排），月底值班會列為需手動申請" }
+                            } catch { Log "查 $(Format-IsoDate $nd) 的班別失敗，月底值班會列為需手動申請：$($_.Exception.Message)" }
                         }
                         Log "✓ HIS Bridge DCOM 直查成功（$($j.elapsedMs) ms）"
                         break

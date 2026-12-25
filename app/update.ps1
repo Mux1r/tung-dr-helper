@@ -185,6 +185,36 @@ function Restart-TraySilent {
     Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$trayVbs`" -TrayOnly" -WindowStyle Hidden
 }
 
+# ── 小幫手被意外關掉就叫回來 ─────────────────────────────────
+# 登出 Windows 又取消時，小幫手可能已經被系統關掉。自己按「結束」會刪掉 active.json；檔案還在、小幫手卻沒在執行，就是意外關掉的
+function Test-HelperRunning {
+    $m = $null
+    $on = [Threading.Mutex]::TryOpenExisting('Local\TungDrHelper_Tray_v1', [ref]$m)
+    if ($m) { $m.Dispose() }
+    $on
+}
+function Get-LogonTime {   # 這次登入 Windows 的時間，問不到回傳 $null
+    Add-Type -Namespace TdhUpdate -Name Wts -MemberDefinition @'
+[DllImport("wtsapi32.dll")] public static extern bool WTSQuerySessionInformationW(IntPtr server, int session, int infoClass, out IntPtr buffer, out int length);
+[DllImport("wtsapi32.dll")] public static extern void WTSFreeMemory(IntPtr p);
+'@
+    $buf = [IntPtr]::Zero; $len = 0
+    if (-not [TdhUpdate.Wts]::WTSQuerySessionInformationW([IntPtr]::Zero, -1, 24, [ref]$buf, [ref]$len)) { return $null }   # -1：目前的工作階段；24：WTSSessionInfo
+    try { if ($len -ge 208) { [DateTime]::FromFileTime([Runtime.InteropServices.Marshal]::ReadInt64($buf, 200)) } } finally { [TdhUpdate.Wts]::WTSFreeMemory($buf) }   # 200：WTSINFOW.LogonTime
+}
+function Start-HelperTray { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$(Join-Path $Dir 'tray-launch.vbs')`" -TrayOnly" -WindowStyle Hidden }
+function Restore-Helper {
+    $af = Join-Path $env:TEMP '童童醫師助手-active.json'
+    if (-not (Test-Path $af) -or (Test-HelperRunning)) { return }
+    $logon = Get-LogonTime
+    if (-not $logon) { Log '查不到這次登入的時間，不確定小幫手是不是意外關掉，先不重開'; return }
+    if ((Get-Item $af).LastWriteTime -lt $logon) { return }   # 上次登入留下的；要不要開由「開機自動啟動」決定
+    Log '小幫手意外關掉了（例如登出 Windows 又取消），在背景重新開啟'
+    Start-HelperTray
+    for ($i = 0; $i -lt 40 -and -not (Test-HelperRunning); $i++) { Start-Sleep -Milliseconds 500 }   # 等它起來再檢查更新；起不來也照樣更新，壞掉的版本才修得好
+}
+if (-not $Apply -and -not $Rollback) { try { Restore-Helper } catch { Log "重新開啟小幫手失敗：$($_.Exception.Message)" } }
+
 # 若為 git 儲存庫（開發機／git clone 電腦）：直接走 git pull --ff-only 保持 git 狀態同步
 $gitDir = Join-Path $Root '.git'
 $gitExe = Get-Command git -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
@@ -261,7 +291,7 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
             }
         }
         Pop-Location
-    } catch { try { Pop-Location } catch {} }
+    } catch { Log "git 更新失敗，改用下載壓縮檔：$($_.Exception.Message)"; try { Pop-Location } catch {} }
     finally { $ErrorActionPreference = $prevEap }
 }
 

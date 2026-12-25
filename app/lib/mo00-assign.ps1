@@ -42,7 +42,7 @@ function Get-Mo00DefaultConfig([string]$AppDir) {
                     delayMs       = 320
                 }
             }
-        } catch {}
+        } catch { Write-ServerLog "讀不到 $rosterPath，改用程式內建的名單：$($_.Exception.Message)" }
     }
     return [ordered]@{
         rosterVersion = '2026.12'
@@ -75,7 +75,8 @@ function Load-Mo00Config([string]$AppDir) {
                 $script:Mo00Cfg = $obj
                 return $script:Mo00Cfg
             }
-        } catch {}
+            Write-ServerLog "$cfgPath 內容不完整，MO00 分配改用預設名單"
+        } catch { Write-ServerLog "讀不到 $cfgPath，MO00 分配改用預設名單：$($_.Exception.Message)" }
     }
     $script:Mo00Cfg = Get-Mo00DefaultConfig $AppDir
     return $script:Mo00Cfg
@@ -422,7 +423,7 @@ function Invoke-Mo00Fill([string]$AppDir) {
     $retries = 0
     $filled = [Mo00ResidentTool.Win32Helper]::FillCellsVerified($mainHwnd, $formHwnd, $gridHwnd, $xs, $ys, $cellW, $cellH, $vals, $delay, [ref]$aborted, [ref]$verified, [ref]$retries)
     # 填完再掃一次，核對每一列還是原來的病人、姓名也是試算的那位（只看格子有沒有字，填錯列也會算通過）
-    $wrong = @()
+    $wrong = @(); $unread = @()
     if (-not $aborted) {
         $allRs = @($cfg.residents | Where-Object { $_.name } | ForEach-Object { $_.name })
         $end = [Mo00ResidentTool.Win32Helper]::FindMo00Grid()
@@ -431,11 +432,15 @@ function Invoke-Mo00Fill([string]$AppDir) {
             $a = if ($t.RowNum -le $after.Count) { $after[$t.RowNum - 1] } else { $null }
             if (-not $a -or $a.RowSig -cne $t.Sig) { $wrong += $t.RowNum; continue }
             $got = ([string]$a.ExactResident).Trim()
-            if ($got -and $got -ne [string]$rCodeMap[$t.AssignedR] -and (Match-Mo00Name $got $allRs) -ne $t.AssignedR) { $wrong += $t.RowNum }
+            if (-not $got) { $unread += $t.RowNum }   # 空白，或有字但讀不出來：沒有核對到，不能算通過
+            elseif ($got -ne [string]$rCodeMap[$t.AssignedR] -and (Match-Mo00Name $got $allRs) -ne $t.AssignedR) { $wrong += $t.RowNum }
         }
     }
-    $msg = if ($wrong.Count) {
-        "已填入 $verified / $($targets.Count) 筆，但第 $($wrong -join '、') 列的病人或姓名跟試算不同，請在 MO00 逐列核對後再按「完成」存檔。"
+    $check = @()
+    if ($wrong.Count) { $check += "第 $($wrong -join '、') 列的病人或姓名跟試算不同" }
+    if ($unread.Count) { $check += "第 $($unread -join '、') 列空白或讀不出姓名" }
+    $msg = if ($check.Count) {
+        "已填入 $verified / $($targets.Count) 筆，但$($check -join '，')，請在 MO00 逐列核對後再按「完成」存檔。"
     } elseif ($aborted) {
         "已按 ESC 中止（已完成 $filled / $($targets.Count) 筆）"
     } elseif ($verified -lt $targets.Count) {
@@ -446,5 +451,5 @@ function Invoke-Mo00Fill([string]$AppDir) {
     } else {
         "已完成自動填寫 $($targets.Count) 筆（全數驗收通過）！請回 MO00 畫面確認後再按「完成」存檔。"
     }
-    return [ordered]@{ ok = $true; filled = $verified; total = $targets.Count; retried = $retries; aborted = $aborted; warn = [bool]($wrong.Count -or $verified -lt $targets.Count); message = $msg }
+    return [ordered]@{ ok = $true; filled = $verified; total = $targets.Count; retried = $retries; aborted = $aborted; warn = [bool]($check.Count -or $verified -lt $targets.Count); message = $msg }
 }

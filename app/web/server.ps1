@@ -413,6 +413,7 @@ public class PmenuBtnForm : System.Windows.Forms.Form {
   }
 }
 '@
+. (Join-Path $Dir 'lib\app-log.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
 . (Join-Path $Dir 'lib\default-files.ps1')
@@ -443,7 +444,7 @@ function Set-BootAutoStart([bool]$Enable, [switch]$AutoInit) {
             try {
                 New-Item -ItemType Directory -Force (Split-Path $flag) | Out-Null
                 Set-Content $flag (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding UTF8
-            } catch {}
+            } catch { Write-ServerLog "記不住「關閉開機自動啟動」，下次開啟可能又會打開：$($_.Exception.Message)" }
         }
     }
     return (Get-BootAutoStart)
@@ -621,12 +622,12 @@ if (-not (Test-Path $AutoUpdDisabledFile)) {
         if (-not $ut -or ($ut.Actions.Arguments -notlike '*\app\update-launch.vbs*')) {
             Invoke-Update '-Install' 15
         } else { $AutoUpdOn = $true }
-    } catch {}
+    } catch { Write-ServerLog "開啟背景自動更新失敗：$($_.Exception.Message)" }
 }
 # 預設自動開啟「開機自動啟動並常駐狀態欄」（除非使用者手動關閉過，會在 app\update\boot-disabled.txt 留記號）
 $BootDisabledFile = Join-Path $UpdDir 'boot-disabled.txt'
 if (-not $NoBrowser -and -not (Test-Path $BootDisabledFile)) {
-    try { [void](Set-BootAutoStart $true -AutoInit) } catch {}
+    try { [void](Set-BootAutoStart $true -AutoInit) } catch { Write-ServerLog "設定開機自動啟動失敗：$($_.Exception.Message)" }
 }
 $CheckUpdate = {   # 也丟到背景工作跑（開啟時檢查），所以參數都從外面傳進來
     param($Repo, $Branch, $local)
@@ -757,6 +758,7 @@ function Open-Thing([string]$What) {
 
 
 $script:RosterById = $null
+# 失敗就丟出原因（在背景工作裡執行，由 Get-CurrentUser 寫進紀錄檔）
 function Sync-EipRoster([string]$OutPath) {
     try {
         $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -785,13 +787,13 @@ function Sync-EipRoster([string]$OutPath) {
         $rp = Invoke-WebRequest -Uri $mainUrl -Method Post -Body $body -UserAgent $ua -WebSession $sess -UseBasicParsing -TimeoutSec 15
         $html = $rp.Content
         $idx = $html.IndexOf('手機全碼')
-        if ($idx -lt 0) { return $false }
+        if ($idx -lt 0) { throw '院內通訊錄頁面上沒有名單（可能改版，或需要登入）' }
         $tStart = $html.LastIndexOf('<table', $idx, [StringComparison]::OrdinalIgnoreCase)
         $tEnd = $html.IndexOf('</table>', $idx, [StringComparison]::OrdinalIgnoreCase)
-        if ($tStart -lt 0 -or $tEnd -lt 0) { return $false }
+        if ($tStart -lt 0 -or $tEnd -lt 0) { throw '院內通訊錄的表格不完整' }
         $tbl = $html.Substring($tStart, $tEnd - $tStart + 8)
         $trs = [regex]::Matches($tbl, '<tr\b[\s\S]*?</tr>', 'IgnoreCase')
-        if ($trs.Count -lt 51) { return $false }
+        if ($trs.Count -lt 51) { throw "院內通訊錄只有 $($trs.Count) 列，看起來不完整" }
         $strip = { param($s) [System.Net.WebUtility]::HtmlDecode(($s -replace '<[^>]+>', '')) -replace '\s+', ' ' }
         $head = @([regex]::Matches($trs[0].Value, '<t[hd]\b[\s\S]*?</t[hd]>', 'IgnoreCase') | ForEach-Object { (& $strip $_.Value).Trim() })
         $col = [ordered]@{ name='員工姓名'; id='員工代號'; ext='手機簡碼'; mobile='手機全碼'; deptId='部門代號'; dept='部門名稱'; title='職稱' }
@@ -803,13 +805,12 @@ function Sync-EipRoster([string]$OutPath) {
             foreach ($k in $col.Keys) { $ci = $cIdx[$k]; $o[$k] = if ($ci -ge 0 -and $ci -lt $cells.Count) { $cells[$ci] } else { '' } }
             if ($o.name) { [void]$rows.Add($o) }
         }
-        if ($rows.Count -lt 50) { return $false }
+        if ($rows.Count -lt 50) { throw "院內通訊錄只讀到 $($rows.Count) 人，看起來不完整" }
         $outDir = Split-Path -Parent $OutPath
         if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force $outDir | Out-Null }
         $payload = [ordered]@{ updated = (Get-Date -Format 'yyyy-MM-dd HH:mm'); rows = $rows }
         [IO.File]::WriteAllText($OutPath, (ConvertTo-Json -InputObject $payload -Depth 4 -Compress), (New-Object Text.UTF8Encoding $false))
-        return $true
-    } catch { return $false }
+    } catch { throw "$($_.Exception.Message)" }
 }
 # 登入 PMENU 的員工編號（查不到回傳空字串）
 function Get-PmenuEmpNo {
@@ -828,10 +829,11 @@ function Get-CurrentUser {
     if (-not $script:RosterTried) {
         $script:RosterTried = $true
         if (-not (Test-Path $rp) -or ((Get-Date) - (Get-Item $rp).LastWriteTime).TotalDays -ge 7) {
-            try { $script:RosterJob = Start-Job -ArgumentList $rp, ${function:Sync-EipRoster}.ToString() -ScriptBlock { param($Out, $Src); [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $null = & ([scriptblock]::Create($Src)) $Out } } catch {}
+            try { $script:RosterJob = Start-Job -ArgumentList $rp, ${function:Sync-EipRoster}.ToString() -ScriptBlock { param($Out, $Src); [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $null = & ([scriptblock]::Create($Src)) $Out } } catch { Write-ServerLog "更新員工名單失敗：$($_.Exception.Message)" }
         }
     }
     if ($script:RosterJob -and $script:RosterJob.State -notin 'Running', 'NotStarted') {
+        if ($script:RosterJob.State -ne 'Completed') { Write-ServerLog "更新員工名單失敗，下次開啟再試：$($script:RosterJob.ChildJobs[0].JobStateInfo.Reason.Message)" }
         Remove-Job $script:RosterJob -Force -ErrorAction SilentlyContinue; $script:RosterJob = $null; $script:RosterById = $null
     }
     if ($null -eq $script:RosterById) {
@@ -845,7 +847,7 @@ function Get-CurrentUser {
                         $script:RosterById[$id] = $row
                     }
                 }
-            } catch {}
+            } catch { Write-ServerLog "讀取員工名單失敗：$($_.Exception.Message)" }
         }
     }
     $empNo = Get-PmenuEmpNo
@@ -942,7 +944,7 @@ function Set-OcrCopyTargets([string]$Targets) {
 }
 # 若先前已啟用 OCR 複製，隨童童醫師助手自動背景啟動
 if ((Get-OcrCopyEnabledPref) -and (Test-Path $OcrExe) -and ((Get-OcrCopyRunning).Count -eq 0)) {
-    try { Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden } catch {}
+    try { Start-Process -FilePath $OcrExe -WorkingDirectory $OcrDir -WindowStyle Hidden } catch { Write-ServerLog "啟動 OCR 複製工具失敗：$($_.Exception.Message)" }
 }
 
 # ── PMENU 重開（更換使用者）與底部按鈕貼附管理 ──
@@ -1003,10 +1005,11 @@ function Invoke-RestartPmenu([switch]$Interactive) {
         $psi.WorkingDirectory = Split-Path -Parent $PmenuUcloginExe
         $psi.UseShellExecute = $true
         [void][System.Diagnostics.Process]::Start($psi)
-        try { Write-ServerLog '已重新啟動 PMENU（uclogin.exe）' } catch {}
+        Write-ServerLog '已重新啟動 PMENU（uclogin.exe）'
         return $true
     } catch {
         $err = "啟動 uclogin.exe 失敗：$($_.Exception.Message)"
+        Write-ServerLog $err
         if ($Interactive) {
             [void][System.Windows.Forms.MessageBox]::Show($err, '重開 PMENU', 'OK', 'Error')
             return $false
@@ -1474,19 +1477,27 @@ function Invoke-Api($Ctx, [string]$Route) {
 # ── 啟動 ──
 # 固定 port：Chrome 的通知權限、懸浮視窗、主題和版面設定都是跟著網址（含 port）記的，port 每次不同就每次都要重設。
 # 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
-$Token = [guid]::NewGuid().ToString('N')
-# 重新啟動時沿用原本的通關碼，還開著的視窗才能自己連回來（只認兩分鐘內、上一個小幫手或 update.ps1 留的）
+# 重新啟動時沿用原本的通關碼，還開著的視窗才能自己連回來（只認兩分鐘內、上一個小幫手留的）
 $RestartFile = Join-Path $env:TEMP '童童醫師助手-restart.json'
-if (Test-Path $RestartFile) {
+function Get-StartToken {
+    $new = [guid]::NewGuid().ToString('N')
+    if (-not (Test-Path $RestartFile)) { return $new }
     try {
         $rs = [IO.File]::ReadAllText($RestartFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
-        if (((Get-Date) - (Get-Item $RestartFile).LastWriteTime).TotalSeconds -lt 120 -and $rs.token -match '^[0-9a-f]{32}$') { $Token = $rs.token }
-    } catch {}
-    Remove-Item $RestartFile -Force -ErrorAction SilentlyContinue
+        if (((Get-Date) - (Get-Item $RestartFile).LastWriteTime).TotalSeconds -lt 120 -and $rs.token -match '^[0-9a-f]{32}$') { return $rs.token }
+        Write-ServerLog '上次留下的通關碼過期或格式不對，改用新的；重新啟動前就開著的視窗要關掉再開'
+    } catch { Write-ServerLog "讀不到上次留下的通關碼，改用新的；重新啟動前就開著的視窗要關掉再開（$($_.Exception.Message)）" }
+    finally { Remove-Item $RestartFile -Force -ErrorAction SilentlyContinue }
+    $new
 }
+function Save-RestartToken {
+    try { [IO.File]::WriteAllText($RestartFile, (ConvertTo-Json -Compress @{ token = $Token }), $Utf8) }
+    catch { Write-ServerLog "通關碼沒有存成功，開著的視窗重新啟動後連不回來，要關掉再開（$($_.Exception.Message)）" }
+}
+$Token = Get-StartToken
 $ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
 [void][AppFront]::SetProcessDPIAware()
-[EscWatch]::LogFile = Join-Path $env:TEMP '童童醫師助手.log'; [EscWatch]::Start()
+[EscWatch]::LogFile = $ServerLog; [EscWatch]::Start()
 $Port = 47616
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
@@ -1499,8 +1510,12 @@ try { $listener.Start() } catch {
 $HostOk = "127.0.0.1:$Port"
 $Url = "http://127.0.0.1:$Port/?t=$Token"
 $IndexFile = Join-Path $PSScriptRoot 'index.html'
-try { [IO.File]::WriteAllText($ActiveFile, (ConvertTo-Json -Compress @{ pid = $PID; port = $Port; token = $Token }), $Utf8) } catch {}
+try { [IO.File]::WriteAllText($ActiveFile, (ConvertTo-Json -Compress @{ pid = $PID; port = $Port; token = $Token }), $Utf8) } catch { Write-ServerLog "寫不進 $ActiveFile，背景更新會不知道小幫手正在使用：$($_.Exception.Message)" }
 
+# 自己結束或重新啟動才刪。意外關掉（例如登出 Windows 又取消）要留著，背景更新（update.ps1）看到才會把小幫手叫回來
+function Clear-ActiveFile {
+    if ($script:QuitRequested -or $script:RestartRequested -or $NoBrowser) { Remove-Item $ActiveFile -Force -ErrorAction SilentlyContinue }
+}
 function Open-AppWindow([string]$Page = '') {
     $targetUrl = if ($Page) { "$Url#$Page" } else { $Url }
     if (-not $Page -and [AppFront]::Front('童童醫師助手')) {
@@ -1604,9 +1619,6 @@ if (-not $NoBrowser) {
 if ($NoBrowser) { Write-Host $Url }
 elseif (-not $TrayOnly) { Open-AppWindow }
 
-# 紀錄檔：只記啟動、結束原因和錯誤（不記病人資料），在暫存資料夾外面，關掉後還查得到上一次為什麼結束
-$ServerLog = Join-Path $env:TEMP '童童醫師助手.log'
-function Write-ServerLog([string]$Msg) { try { [IO.File]::AppendAllText($ServerLog, ('{0:yyyy-MM-dd HH:mm:ss}  {1}{2}' -f (Get-Date), $Msg, [Environment]::NewLine), $Utf8) } catch {} }
 Write-ServerLog "啟動（PID $PID，port $Port，TrayOnly=$TrayOnly）"
 
 # ── 內建 HIS Bridge（純本機 127.0.0.1:8080，免 Tailscale；若本機已有獨立版則直接共用） ──
@@ -1660,15 +1672,15 @@ try {
                 if ($null -ne $script:TrayState.OpenPage) {
                     $pg = [string]$script:TrayState.OpenPage
                     $script:TrayState.OpenPage = $null
-                    try { Open-AppWindow $pg } catch {}
+                    try { Open-AppWindow $pg } catch { Write-ServerLog "從狀態欄開啟視窗失敗：$($_.Exception.Message)" }
                 }
                 if ($script:TrayState.ToggleBoot) {
                     $script:TrayState.ToggleBoot = $false
-                    try { $script:TrayState.BootChecked = Set-BootAutoStart ([bool]$script:TrayState.BootChecked) } catch {}
+                    try { $script:TrayState.BootChecked = Set-BootAutoStart ([bool]$script:TrayState.BootChecked) } catch { Write-ServerLog "切換開機自動啟動失敗：$($_.Exception.Message)" }
                 }
                 if ($script:TrayState.RestartPmenu) {
                     $script:TrayState.RestartPmenu = $false
-                    try { $null = Invoke-RestartPmenu -Interactive } catch {}
+                    try { $null = Invoke-RestartPmenu -Interactive } catch { Write-ServerLog "重開 PMENU 失敗：$($_.Exception.Message)" }
                 }
                 if ($script:TrayState.Restart) { $script:RestartRequested = $true }
                 if ($script:TrayState.Quit) { $script:QuitRequested = $true }
@@ -1752,12 +1764,12 @@ try {
         [IO.File]::WriteAllText($ControlFile, 'stop')
         if (-not $Task.Proc.WaitForExit(5000)) { try { $Task.Proc.Kill() } catch {} }
     }
-    Remove-Item $ActiveFile -Force -ErrorAction SilentlyContinue
+    Clear-ActiveFile
     Remove-Item $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
     try { $TrayMutex.ReleaseMutex(); $TrayMutex.Dispose() } catch {}
     if ($script:RestartRequested) {
         $vbs = Join-Path $Dir 'tray-launch.vbs'
-        try { [IO.File]::WriteAllText($RestartFile, (ConvertTo-Json -Compress @{ token = $Token }), $Utf8) } catch {}
+        Save-RestartToken
         $silent = if ($script:RestartSilent) { ' -TrayOnly' } else { '' }   # 背景更新：不另外開視窗
         if (Test-Path $vbs) { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbs`"$silent" -WindowStyle Hidden }
     }

@@ -158,7 +158,7 @@ function Sync-Ns51CatalogToCache {
                 unit  = $unit
             })
         }
-    } catch {}
+    } catch { Write-ServerLog "NS51 自費處置沒有同步到，比對自費時只有材料：$($_.Exception.Message)" }
 
     $payload = [PSCustomObject]@{
         syncedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
