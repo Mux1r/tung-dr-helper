@@ -56,7 +56,7 @@ function Find-Desc($El, [string]$Cls, [string]$Name = $null) {
 function Get-ActiveMdi { [MoW32]::SendMessage($MdiH, 0x229, [IntPtr]::Zero, [IntPtr]::Zero) }   # WM_MDIGETACTIVE
 function Send-MoShortcut([string]$K1, [string]$K2 = '') {
     Set-MoFront
-    if (-not $MoFrontOk) { throw '住院醫囑系統叫不到最前面，請先點一下住院醫囑系統視窗再試一次。' }
+    if (-not $MoFrontOk) { throw 'MO00 叫不到最前面，請先點一下 MO00 視窗再試一次。' }
     Send-MoKeys $K1; Start-Sleep -Milliseconds 400
     if ($K2) { Send-MoKeys $K2 }
 }
@@ -132,7 +132,7 @@ try {
             if ($GenLab) {
                 throw $(if ($lastBridgeErr) { "HIS Bridge 擷取失敗：$lastBridgeErr" } else { '找不到運行中的 HIS Bridge（本機 127.0.0.1:8080 或 wpb005），請先啟動 HIS Bridge 後再試。' })
             }
-            Log '所有 HIS Bridge 節點皆無法連線，自動改用住院醫囑系統畫面擷取…'
+            Log '所有 HIS Bridge 節點皆無法連線，自動改用 MO00 畫面擷取…'
         }
     }
 
@@ -177,15 +177,15 @@ try {
 
     # 住院醫囑系統主視窗（一個病人一個）
     $frame = $MoAE::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMosysfrm')))
-    if (-not $frame) { throw '找不到住院醫囑系統，請先開啟病人。' }
+    if (-not $frame) { throw '找不到 MO00，請先開啟病人。' }
     $script:MoTop = $frame; $script:MoTopH = [IntPtr]$frame.Current.NativeWindowHandle
     $script:MoPidCond = New-Object System.Windows.Automation.PropertyCondition($MoAE::ProcessIdProperty, [int]$frame.Current.ProcessId)
     $script:MdiH = [IntPtr]$frame.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'MDIClient'))).Current.NativeWindowHandle
     $pt = Get-MoPatient $frame
-    if (-not $pt.Chart) { throw '住院醫囑系統讀不到病人，請先開啟病人。' }
+    if (-not $pt.Chart) { throw 'MO00 讀不到病人，請先開啟病人。' }
     if ($GenLab) {   # 匯入GMR 要從入院記錄的工具列進去，先確認有開，免得收集完才失敗
         $admForm = $frame.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')))
-        if (-not $admForm) { throw '住院醫囑系統沒有開「入院記錄」，請先開啟後再試一次。' }
+        if (-not $admForm) { throw 'MO00 沒有開「入院記錄」，請先開啟後再試一次。' }
     }
     Log "病人病歷號 $($pt.Chart)，開始收集（執行中請勿操作滑鼠與鍵盤）"
     $out = New-Object System.Text.StringBuilder

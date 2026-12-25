@@ -135,6 +135,10 @@ main{overflow:auto;display:flex;flex-direction:column;min-width:0;padding:28px 3
 .head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 2px 4px}
 .head h1{font-size:var(--fs-3xl);margin:0;font-weight:700;letter-spacing:.3px;line-height:1.3}
 .head .sub{font-size:var(--fs-md);color:var(--ink2)}
+/* 前置條件：這個功能要先開哪個院內畫面（用系統代號） */
+.need{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:var(--fs-sm);color:var(--ink2)}
+.need b{padding:2px 10px;border-radius:var(--r-full);font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--mark,var(--accent)) 14%,transparent)}
+.need small{font-size:inherit}
 .actbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 4px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:var(--r-lg);background:var(--track)}
 .tabs button{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--r-md);color:var(--ink2);border:0;background:none;text-align:left}
@@ -667,7 +671,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
           </button>
           <button type="button" class="home-link" data-go="work" style="--fc:var(--c-work)">
             <span class="hic"><svg class="i"><use href="#brief"/></svg></span>
-            <span><b>值班加班申請</b><small>讀取 OF00 排班表並自動填寫加班單</small></span>
+            <span><b>值班加班申請</b><small>讀取班表，在 OF00 自動填寫加班單</small></span>
           </button>
           <button type="button" class="home-link" data-go="cdp" style="--fc:var(--c-cdp)">
             <span class="hic"><svg class="i"><use href="#file"/></svg></span>
@@ -687,7 +691,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 值班加班申請（標題與操作區分離，寬鬆可呼吸） ── -->
     <section class="page" data-page="work" aria-labelledby="h-work">
-      <div class="head"><h1 id="h-work">值班加班申請</h1><span class="sub">開啟出勤系統（OF00）並最大化，執行期間請勿操作滑鼠與鍵盤</span></div>
+      <div class="head"><h1 id="h-work">值班加班申請</h1><span class="sub">讀班表、核對後自動填寫加班單；執行期間請勿操作滑鼠與鍵盤</span><div class="need"><span>先開啟</span><b>OF00 出勤系統</b><small>執行申請前開啟並最大化，會自動切到「加班申請」；讀班表通常不用開</small></div></div>
       <ol class="stepper" id="stepsOt" aria-label="步驟" hidden></ol>
       <div class="glass card">
         <div class="kpis">
@@ -760,11 +764,11 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 入院記錄（標題獨立、操作置於工作區內） ── -->
     <section class="page" data-page="adm" aria-labelledby="h-adm">
-      <div class="head"><h1 id="h-adm">入院記錄</h1><span class="sub">透過 HIS Bridge 擷取近 60 天檢驗／影像病理／手術／OS21／護理評估，直連院內 GMR 生成</span></div>
+      <div class="head"><h1 id="h-adm">入院記錄</h1><span class="sub">自動帶入近 60 天的檢驗、影像、手術與護理評估，由院內 AI 產生；貼上後不自動存檔</span><div class="need"><span>先開啟</span><b>MO00 入院記錄</b><small>切到要處理的病人</small></div></div>
       <ol class="stepper" id="stepsAdm" aria-label="步驟" hidden></ol>
       <div class="glass card">
         <div class="pt"><div class="av" id="ptAv">?</div>
-          <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:var(--fs-sm);color:var(--ink2)" id="ptState">開啟住院醫囑系統即可讀取病人；貼上後不自動存檔</div></div>
+          <div style="flex:1;min-width:200px"><b id="ptLabel" class="ptnone">未選擇病人</b><div style="font-size:var(--fs-sm);color:var(--ink2)" id="ptState">開啟 MO00 即可讀取病人；貼上後不自動存檔</div></div>
           <button class="linkbtn" id="ptRefresh"><svg class="i"><use href="#refresh"/></svg>重讀</button>
           <button class="linkbtn" id="admNext"><svg class="i"><use href="#refresh"/></svg>下一位</button>
         </div>
@@ -800,10 +804,9 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 手術表單與自費（OS99 → 同意書表單 1～4、6 → NS51） ── -->
     <section class="page" data-page="surgery" aria-labelledby="h-surgery">
-      <div class="head"><h1 id="h-surgery">手術表單與自費</h1><span class="sub">讀取 OS99 手術通知，依序填好同意書表單與 NS51 自費；每張由您核對後存檔，手術同意書存檔後會自動代主治醫師簽名</span></div>
-      <ol class="stepper" id="stepsSx" aria-label="步驟"></ol>
+      <div class="head"><h1 id="h-surgery">手術表單與自費</h1><span class="sub">依序填好同意書表單與 NS51 自費；每張由您核對後存檔，手術同意書存檔後會自動代主治醫師簽名</span><div class="need"><span>先開啟</span><b>OS99 手術通知</b><small>切到要處理的病人；輪到自費時再從 OS99 左下角開 NS51</small></div></div>
       <div class="glass card">
-        <div class="pt"><div style="flex:1;min-width:200px"><b id="sxPt" class="ptnone">未讀取病人</b><div style="font-size:var(--fs-sm);color:var(--ink2)" id="sxPtSub">在 OSCLIENT 開啟該病人的「手術通知」後讀取</div></div>
+        <div class="pt"><div style="flex:1;min-width:200px"><b id="sxPt" class="ptnone">未讀取病人</b><div style="font-size:var(--fs-sm);color:var(--ink2)" id="sxPtSub">在 OS99 開啟該病人的「手術通知」後讀取</div></div>
           <button class="linkbtn" id="sxReset"><svg class="i"><use href="#refresh"/></svg>下一位</button></div>
         <div class="actbar" style="margin-top:16px">
           <button class="btn" id="sxRead"><svg class="i"><use href="#search"/></svg>讀取手術通知</button>
@@ -844,7 +847,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 診斷書 ── -->
     <section class="page" data-page="cert" aria-labelledby="h-cert">
-      <div class="head"><h1 id="h-cert">診斷書</h1><span class="sub">先在診斷書系統點選住院診療與手術紀錄，再讀取。核對內容後按「填入診斷書」；填入後不會存檔，請自行存檔</span></div>
+      <div class="head"><h1 id="h-cert">診斷書</h1><span class="sub">核對內容後按「填入診斷書」；填入後不會存檔，請自行存檔</span><div class="need"><span>先開啟</span><b>診斷書系統 一般診斷證明書</b><small>先點選住院診療與手術紀錄</small></div></div>
       <div class="glass card">
         <div class="pt"><div style="flex:1;min-width:200px"><b id="ctPt" class="ptnone">未讀取病人</b></div></div>
         <div class="actbar" style="margin-top:16px">
@@ -867,13 +870,13 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 住院醫師掛名 (MO00)：標題獨立、操作條置於右側結果上方（比照原 MO00 動線） ── -->
     <section class="page" data-page="mo00" aria-labelledby="h-mo00">
-      <div class="head"><h1 id="h-mo00">住院醫師掛名（MO00）</h1><span class="sub">開啟「住院醫師照顧記錄」查出本科病患後讀取試算；執行中按 ESC 可中止，填完不自動存檔</span></div>
+      <div class="head"><h1 id="h-mo00">住院醫師掛名</h1><span class="sub">讀取後先試算，核對再填寫；執行中按 ESC 可中止，填完不自動存檔</span><div class="need"><span>先開啟</span><b>MO00 住院醫師照顧記錄</b><small>先查出本科病患</small></div></div>
       <div class="glass card">
         <div class="mo00-split">
           <div>
             <div class="label">主治醫師對應<button class="linkbtn" id="mo00Rotate" style="margin-left:auto" title="依序輪替負責 R（1→2→3→4→1）"><svg class="i"><use href="#refresh"/></svg>輪替</button></div>
             <div id="mo00VsGroups" style="margin-bottom:22px"></div>
-            <div class="label">住院醫師（滿 7 人原則：R1→R2→R3，超過 30 人再排 R4）<button class="linkbtn" id="mo00Reset" style="margin-left:auto" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button></div>
+            <div class="label">住院醫師（優先 R 平均分配，都滿上限再排候補 R）<button class="linkbtn" id="mo00Reset" style="margin-left:auto" title="還原預設名單與分組"><svg class="i"><use href="#undo"/></svg>還原預設</button></div>
             <div id="mo00ResList"></div>
           </div>
           <div style="border-left:1px solid var(--line);padding-left:26px;min-width:0">
@@ -892,7 +895,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 作業填寫 ── -->
     <section class="page" data-page="cdp" aria-labelledby="h-cdp">
-      <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後於職涯作業系統自動顯示填寫面板</span></div>
+      <div class="head"><h1 id="h-cdp">作業填寫</h1><span class="sub">Chrome 擴充功能，安裝一次後會自動顯示填寫面板</span><div class="need"><span>先開啟</span><b>職涯作業系統（CDP）表單</b><small>在 Chrome 開啟</small></div></div>
       <div class="glass card">
         <div class="cdp-cols">
           <div style="display:flex;flex-direction:column;gap:16px">
@@ -923,7 +926,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 院內代碼查詢 ── -->
     <section class="page" data-page="codes" aria-labelledby="h-codes">
-      <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">本機自動快取全院檢查碼、處置碼、衛材與自費金額，啟動自動更新；點選任一列即可複製代碼</span></div>
+      <div class="head"><h1 id="h-codes">院內代碼查詢</h1><span class="sub">本機自動快取全院檢查碼、處置碼、衛材與自費金額；點選任一列即可複製代碼</span><div class="need"><span>不用開院內畫面</span></div></div>
       <div class="glass card">
         <div class="actbar" style="gap:10px">
           <input type="text" id="codeQuery" placeholder="輸入代碼、品項或別名（如 65019、SMR、FESS、鼻中隔、耳鼻喉）" style="max-width:360px;height:36px" autocomplete="off">
@@ -1318,7 +1321,7 @@ var TDHMotion = (function () {
     var full = g.dataset.fullText || g.textContent || '';
     g.dataset.fullText = full;
     if (!full || reduced) { g.textContent = full; return; }
-    var chars = Array.from(full);
+    var chars = null, waitFrom = Date.now();
     g.textContent = '';
     g.classList.add('typing');
     var i = 0;
@@ -1326,6 +1329,10 @@ var TDHMotion = (function () {
     var commaPause = fast ? 36 : 115;
     function step() {
       if (page !== 'home') { clearType(true); return; }
+      if (!chars) {   // 等讀到登入者再打字，招呼語才有姓氏；最多等 3 秒
+        if (!S && Date.now() - waitFrom < 3000) { typeTimers.push(setTimeout(step, 60)); return; }
+        chars = Array.from(g.dataset.fullText);
+      }
       i++;
       g.textContent = chars.slice(0, i).join('');
       if (i < chars.length) {
@@ -1334,6 +1341,7 @@ var TDHMotion = (function () {
         typeTimers.push(setTimeout(step, d));
       } else {
         typeTimers.push(setTimeout(function () {
+          g.textContent = g.dataset.fullText;   // 打字途中才讀到姓名：補上
           g.classList.remove('typing');
           g.classList.add('typed-fade');
           typeTimers.push(setTimeout(function () { g.classList.remove('typed-fade'); }, 460));
@@ -1657,13 +1665,12 @@ function updateSteps() {
   var hot = null, tab = (main.querySelector('[data-tab][aria-selected=true]') || {}).dataset;
   // 加班申請
   var ot = running && taskName === '值班加班申請' ? (lastOt === 'Apply' ? 1 : 0) : otState === 'done' || otState === 'stopped' ? (lastOt === 'Apply' ? 2 : 1) : 0;
-  stepper($('#stepsOt'), [['讀取班表', '開啟出勤系統（OF00）並最大化視窗後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
+  stepper($('#stepsOt'), [['讀取班表', '開啟 OF00 並最大化後讀取，核對列出的值班日；此步驟不會送出'], ['執行', '確認無誤後執行；執行期間請勿操作滑鼠與鍵盤'], ['核對', '完成後將開啟「已申請資料」，如有錯誤請按「取消申請」']], ot);
   // 入院記錄
   var ad = running && isCollectTask(taskName) ? 0 : running && taskName === '入院記錄' ? 1 : admDone ? 2 : admTouched() ? 1 : 0;
-  stepper($('#stepsAdm'), [['填寫內容', '逐欄填寫，或複製提示詞給 AI，再將 AI 整理的內容「從剪貼簿匯入」'], ['貼上', '確認自動帶入項目後按「貼到入院記錄」；貼上前會重新讀取病人'], ['檢查並換下一位', '於住院醫囑系統檢查後自行按暫存或完成；換人請按「下一位病人」']], ad);
+  stepper($('#stepsAdm'), [['填寫內容', '逐欄填寫，或複製提示詞給 AI，再將 AI 整理的內容「從剪貼簿匯入」'], ['貼上', '確認自動帶入項目後按「貼到入院記錄」；貼上前會重新讀取病人'], ['檢查並換下一位', '於 MO00 檢查後自行按暫存或完成；換人請按「下一位病人」']], ad);
   // 手術表單與自費
   var sx = sxNat();
-  stepper($('#stepsSx'), [['讀取', '在 OSCLIENT 開啟該病人的手術通知，再按「讀取手術通知」'], ['核對', '核對中文診斷、術式、部位與自費項目，再按「開始填寫」'], ['填寫', '每張填好後請核對並存檔，會自動接下一張']], sx);
   // 作業填寫
   var bm = false; try { bm = localStorage.getItem('bmOpened') === '1'; } catch (e) {}
   main.querySelectorAll('[data-step]').forEach(function (c) { c.classList.toggle('cur', !bm); });
@@ -1713,7 +1720,7 @@ function isCollectTask(n) { return n === '收集病人資料' || n === '院內 A
 function admNat() { return !running && admDone ? 1 : 0; }
 function admView(step) {
   var names = S.adm.fields;
-  var who = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>', msg = errMsg($('#admMsg'));
+  var who = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>（先開啟 MO00 入院記錄）', msg = errMsg($('#admMsg'));
   var pt = who + '<br>';
   if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>背景執行中 · 可正常使用滑鼠鍵盤', secondary: [B('admctl:stop', '停止', 'square')] };
   if (running && taskName === '入院記錄') {
@@ -1762,7 +1769,7 @@ function otView(step) {
       return { title: '未找到值班日', primary: B('click:#otPreview', '重新讀取', 'refresh'), links: [L('click:#schExport', '匯出 CSV')],
                data: '<b>' + esc(month) + '</b>' };
     return { title: '讀取班表', msg: msg, primary: B('click:#otPreview', '讀取班表', 'refresh'),
-             data: month ? '上次：' + esc(month) : '' };
+             data: (month ? '上次：' + esc(month) + '<br>' : '') + '執行申請前先開啟 OF00' };
   }
   if (step === 1 && running) {
     var done = otRows.filter(finished).length, cur = otRows.filter(function (r) { return r.st === 'running'; })[0];
@@ -2013,8 +2020,8 @@ function onTaskEnd(name) {
       else if (r.st === 'wait') { r.st = 'skip'; r.note = '未執行'; left++; }
     });
     setOtState('error'); renderOtRows();
-    otLog(lastOt === 'Apply' ? '✗ 程式意外結束' + (left ? '，還有 ' + left + ' 筆沒有送出或待核對' : '') + '。請到出勤系統「已申請資料」核對後，再重新讀取班表。' : '✗ 讀取班表的程式意外結束，沒有結果。請再按一次「讀取班表」。');
-    notify('加班申請：意外結束', '請到出勤系統核對已送出的部分。');
+    otLog(lastOt === 'Apply' ? '✗ 程式意外結束' + (left ? '，還有 ' + left + ' 筆沒有送出或待核對' : '') + '。請到 OF00「已申請資料」核對後，再重新讀取班表。' : '✗ 讀取班表的程式意外結束，沒有結果。請再按一次「讀取班表」。');
+    notify('加班申請：意外結束', '請到 OF00 核對已送出的部分。');
   }
   if (name === '入院記錄' && (admTask === 'running' || admTask === 'paused')) {
     var cut = admSteps.filter(function (s) { return s.st === 'running' || s.st === 'wait'; });
@@ -2170,7 +2177,7 @@ function refreshPatient() {
     patient = list[0] || null;
     $('#ptLabel').textContent = patient ? (patient.label || '（讀不到病歷號）') : '未選擇病人'; $('#ptLabel').classList.toggle('ptnone', !patient);
     $('#ptAv').textContent = patient && patient.name ? patient.name.charAt(0) : '?';
-    $('#ptState').innerHTML = patient ? '<i class="dot" style="color:var(--ok-fg)"></i>住院醫囑系統已開啟入院記錄' : '請於住院醫囑系統開啟病人的「入院記錄」；貼上前會自動重新讀取';
+    $('#ptState').innerHTML = patient ? '<i class="dot" style="color:var(--ok-fg)"></i>MO00 已開啟入院記錄' : '請於 MO00 開啟病人的「入院記錄」；貼上前會自動重新讀取';
     updateSteps(); return patient;
   }).catch(function (e) { $('#ptLabel').textContent = '未選擇病人（' + e.message + '）'; $('#ptLabel').classList.add('ptnone'); return null; }).then(function (p) { $('#ptRefresh').disabled = false; updateSteps(); return p; });
 }
@@ -2256,7 +2263,7 @@ $('#admCollect').onclick = function () {
 };
 // 開始收集或產生之前：欄位裡還有另一位病人的內容就先問要不要清掉。回傳病人；不繼續時回傳 null
 function admStartFor(pt, anchor) {
-  if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return null; }
+  if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於 MO00 開啟病人', 'bad'); return null; }
   if (!admTouched() || !admOwner || samePt(admOwner, pt)) return pt;
   return ask(anchor.isConnected ? anchor : null, '欄位裡還有 ' + ownerLabel() + ' 的內容。\n清掉後改做 ' + pt.label + '？', '清掉並繼續', true).then(function (ok) {
     if (!ok) return null;
@@ -2281,7 +2288,7 @@ function onCollectLine(type, p) {
   else if (type === 'META') {
     try { admMeta = JSON.parse(p); } catch (e) {}
     var mrt = npMaritalBadge();
-    if (mrt && patient) $('#ptState').innerHTML = '<i class="dot" style="color:var(--ok-fg)"></i>住院醫囑系統已開啟入院記錄 · <b style="color:var(--accent)">' + esc(mrt) + '</b>';
+    if (mrt && patient) $('#ptState').innerHTML = '<i class="dot" style="color:var(--ok-fg)"></i>MO00 已開啟入院記錄 · <b style="color:var(--accent)">' + esc(mrt) + '</b>';
     var mb = $('#admMetaBox');
     if (mb) {
       if (mrt) {
@@ -2328,7 +2335,7 @@ renderPromptChecks();
 $('#admNext').onclick = function () {
   if (pip) { pip.close(); bringFront(); }
   admReset(); admOwner = null; admTask = ''; admSteps = []; admDone = false; admSkip = false; admCollected = false; admMeta = null; $('#admStepsCard').hidden = true; if ($('#admMetaBox')) $('#admMetaBox').hidden = true; selectAdm('CC');
-  setMsg($('#admMsg'), '已清空。請於住院醫囑系統開啟下一位病人的入院記錄，產生並確認內容後按「貼到入院記錄」。');
+  setMsg($('#admMsg'), '已清空。請於 MO00 開啟下一位病人的入院記錄，產生並確認內容後按「貼到入院記錄」。');
   refreshPatient();
 };
 $('#admRun').onclick = function () {
@@ -2336,7 +2343,7 @@ $('#admRun').onclick = function () {
   var anchor = guideBtn || $('#admRun'), anchorDoc = anchor.ownerDocument;
   askNotify();   // 要在按下的當下問（瀏覽器只允許使用者操作後馬上問通知權限）
   refreshPatient().then(function (pt) {   // 每次貼之前重讀，確定是現在畫面上的病人
-    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
+    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於 MO00 開啟病人的「入院記錄」，再按「貼到入院記錄」', 'bad'); return; }
     var opts = {}; main.querySelectorAll('[data-o]').forEach(function (c) { opts[c.dataset.o] = c.checked; });
     var filled = Object.keys(S.adm.fields).filter(function (k) { return adm[k].trim(); });
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有可貼上的內容', 'warn'); return; }
@@ -2344,7 +2351,7 @@ $('#admRun').onclick = function () {
     // 內容是哪一位病人的，要跟現在開著的同一位才貼
     var own = admTouched() ? admOwner : null, warn = '', other = own && own.chart && pt.chart && own.chart !== pt.chart;
     if (other && own.gen) {
-      setMsg($('#admMsg'), '沒有貼：這些內容是 ' + ownerLabel() + ' 的，但住院醫囑系統現在開的是 ' + pt.label + '。請切回原病人再貼，或按「下一位病人」清空後重新產生。', 'bad');
+      setMsg($('#admMsg'), '沒有貼：這些內容是 ' + ownerLabel() + ' 的，但 MO00 現在開的是 ' + pt.label + '。請切回原病人再貼，或按「下一位病人」清空後重新產生。', 'bad');
       notify('入院記錄：病人不同，沒有貼', '內容是 ' + ownerLabel() + ' 的，現在開的是 ' + pt.label); return;
     }
     if (other) warn = '注意：這些內容是開著 ' + ownerLabel() + ' 時填的，跟現在的病人不同。\n';

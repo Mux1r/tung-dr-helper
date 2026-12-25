@@ -100,7 +100,7 @@ function Invoke-MoGmrImport($AdmForm, [scriptblock]$Log = {}) {
     $dlg = [IntPtr]::Zero
     for ($try = 0; $try -lt 2 -and $dlg -eq [IntPtr]::Zero; $try++) {
         if (-not (& $menu)) {
-            Set-MoFront; if (-not $MoFrontOk) { throw '住院醫囑系統叫不到最前面，請先點一下住院醫囑系統視窗再試一次。' }
+            Set-MoFront; if (-not $MoFrontOk) { throw 'MO00 叫不到最前面，請先點一下 MO00 視窗再試一次。' }
             Invoke-MoClick $btn.X $btn.Y
             for ($i = 0; $i -lt 25 -and -not (& $menu); $i++) { Start-Sleep -Milliseconds 200 }
             if (-not (& $menu)) { continue }

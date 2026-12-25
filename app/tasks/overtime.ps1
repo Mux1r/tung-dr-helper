@@ -118,7 +118,7 @@ try {
             }
         }
         if (-not $s) {
-            Log '改由出勤系統畫面讀取排班表…'
+            Log '改由 OF00 畫面讀取排班表…'
             Connect-Ofcmb; $ofcConnected = $true
             $s = Read-OfcSchedule { (Get-Control) -eq 'stop' }
             if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
@@ -126,7 +126,7 @@ try {
     }
     # 選的月份跟讀到的不同就不往下做，免得申請到別的月份
     if ($wantYm -and ($s.Year * 100 + $s.Month) -ne $wantYm) {
-        throw ("要處理的是 {0}/{1:D2}，但讀到的班表是 {2}/{3:D2}，沒有繼續。請重新讀取班表；若是從出勤系統讀取，請先在「排班申請」切到該月份。" -f ($Year - 1911), $Month, $s.RocYear, $s.Month)
+        throw ("要處理的是 {0}/{1:D2}，但讀到的班表是 {2}/{3:D2}，沒有繼續。請重新讀取班表；若是從 OF00 讀取，請先在「排班申請」切到該月份。" -f ($Year - 1911), $Month, $s.RocYear, $s.Month)
     }
     $codes = @{}; foreach ($r in $s.Rows) { $codes[(Format-IsoDate $r.Date)] = $r.Code }
     $blank = @($s.Rows | Where-Object { -not $_.Code })
@@ -204,7 +204,7 @@ try {
         if ($ctl -eq 'stop') {
             Log '已停止'; for ($k = $n; $k -lt $items.Count; $k++) { Emit 'ITEM' "$k`tskip`t未執行" }
             Update-LateResult
-            if (($ok + $check) -gt 0 -and (Show-OtCurrentPeriod $c)) { Log '已在出勤系統查詢「當期」，請人工核對已送出的部分。' }
+            if (($ok + $check) -gt 0 -and (Show-OtCurrentPeriod $c)) { Log '已在 OF00 查詢「當期」，請人工核對已送出的部分。' }
             Emit 'STATE' 'stopped'; return
         }
 
@@ -247,8 +247,8 @@ try {
     # 結果和核對方式放在同一則訊息：畫面只留最後一則
     $sum = "完成：送出 $ok 筆，待核對 $check 筆，失敗 $fail 筆。"
     if (($ok + $check) -gt 0) {
-        $sum += if (Show-OtCurrentPeriod $c) { '已在出勤系統查詢「當期」，請在「已申請資料」逐筆核對（有誤可按「取消申請」）。' }
-                else { '請在出勤系統按「查詢」→「當期」→「確定」，到「已申請資料」逐筆核對。' }
+        $sum += if (Show-OtCurrentPeriod $c) { '已在 OF00 查詢「當期」，請在「已申請資料」逐筆核對（有誤可按「取消申請」）。' }
+                else { '請在 OF00 按「查詢」→「當期」→「確定」，到「已申請資料」逐筆核對。' }
     }
     Log "$sum$manualNote"
     Emit 'STATE' 'done'

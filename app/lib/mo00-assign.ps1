@@ -115,7 +115,7 @@ function Invoke-Mo00Scan([string]$AppDir) {
     $cfg = Load-Mo00Config $AppDir
     $gridInfo = [Mo00ResidentTool.Win32Helper]::FindMo00Grid()
     if ($null -eq $gridInfo) {
-        throw '找不到開啟中的「住院醫囑系統 - [住院醫師照顧記錄]」視窗，請先在 MO00 點開該畫面。'
+        throw '找不到開啟中的 MO00「住院醫師照顧記錄」，請先開啟該畫面。'
     }
     $rp = 0; $cp = 0; $sc = 3
     $rawRows = [Mo00ResidentTool.Win32Helper]::DetectGridAndPrepareOcrSheet($gridInfo, '', [ref]$rp, [ref]$cp, [ref]$sc)
@@ -212,13 +212,27 @@ function Build-Mo00Allocation([string]$AppDir) {
     foreach ($row in $pool) { [void]$rem.Add($row) }
 
     if ($rem.Count -ge $totalMinNeed) {
-        # 病人足夠讓所有優先 R 都滿 7 人：
-        # Phase 1: 優先 R（R1→R2→R3）先拿自己 VS，但先以 minCount（7 人）為上限，避免單人先搶到 10 人害別人未滿 7 人
+        # 病人足夠讓所有優先 R 都滿下限：人數平均分配（差距最多 1 位），不讓某一位因為自己 VS 病人多就拿到 10 位、別人只有 7 位
+        # 先算每人的目標：滿下限後，剩下的一位一位給目前最少的人；同人數時先給自己 VS 還有剩的，再照 R1→R2→R3
+        $target = @{}; $own = @{}; $left = $rem.Count
         foreach ($r in $priorityRs) {
-            $targetMin = [Math]::Min([int]$r.minCount, [int]$r.maxCount)
+            $n = $r.name
+            $target[$n] = [Math]::Max($counts[$n], [Math]::Min([int]$r.minCount, [int]$r.maxCount))
+            $left -= $target[$n] - $counts[$n]
+            $own[$n] = $counts[$n] + @($rem | Where-Object { $vsToR[$_.VS] -eq $n }).Count   # 自己 VS 的病人全拿會有幾位
+        }
+        while ($left -gt 0) {
+            $next = $priorityRs | Where-Object { $target[$_.name] -lt [int]$_.maxCount } |
+                Sort-Object { $target[$_.name] }, { [int]($own[$_.name] -le $target[$_.name]) }, { $rankOrder[$_.name] } | Select-Object -First 1
+            if (-not $next) { break }   # 優先 R 都滿上限，剩下的給候補
+            $target[$next.name]++; $left--
+        }
+
+        # Phase 1: 每人先拿自己 VS 的病人，拿到目標為止
+        foreach ($r in $priorityRs) {
             $nextRem = New-Object System.Collections.ArrayList
             foreach ($row in $rem) {
-                if ($counts[$r.name] -lt $targetMin -and $vsToR[$row.VS] -eq $r.name) {
+                if ($counts[$r.name] -lt $target[$r.name] -and $vsToR[$row.VS] -eq $r.name) {
                     $row.AssignedR = $r.name; $row.Status = '對應VS'; $counts[$r.name]++
                 } else {
                     [void]$nextRem.Add($row)
@@ -227,10 +241,9 @@ function Build-Mo00Allocation([string]$AppDir) {
             $rem = $nextRem
         }
 
-        # Phase 2: 優先 R 依序（R1→R2→R3）補滿 minCount（7 人），優先借用非優先 R 的 VS，保留自家 VS
+        # Phase 2: 還不到目標的，從剩下的病人補（優先借用非優先 R 的 VS）
         foreach ($r in $priorityRs) {
-            $targetMin = [Math]::Min([int]$r.minCount, [int]$r.maxCount)
-            while ($counts[$r.name] -lt $targetMin -and $rem.Count -gt 0) {
+            while ($counts[$r.name] -lt $target[$r.name] -and $rem.Count -gt 0) {
                 $bestIdx = 0; $bestW = [int]::MaxValue
                 for ($i = 0; $i -lt $rem.Count; $i++) {
                     $w = Get-Mo00BorrowWeight $rem[$i] $r.name
@@ -238,7 +251,7 @@ function Build-Mo00Allocation([string]$AppDir) {
                 }
                 $pickRow = $rem[$bestIdx]
                 $rem.RemoveAt($bestIdx)
-                $pickRow.AssignedR = $r.name; $pickRow.Status = '補滿下限'; $counts[$r.name]++
+                $pickRow.AssignedR = $r.name; $pickRow.Status = '平均分配'; $counts[$r.name]++
             }
         }
     } else {
@@ -270,30 +283,9 @@ function Build-Mo00Allocation([string]$AppDir) {
         }
     }
 
-    # Phase 3: 所有優先 R 皆已達 7 人（或總數 > 21）後，先拿回各自 VS 的溢出病人（上限 maxCount=10，依 R1→R2→R3）
-    foreach ($r in $priorityRs) {
-        $nextRem = New-Object System.Collections.ArrayList
-        foreach ($row in $rem) {
-            if ($counts[$r.name] -lt [int]$r.maxCount -and $vsToR[$row.VS] -eq $r.name) {
-                $row.AssignedR = $r.name; $row.Status = '對應VS'; $counts[$r.name]++
-            } else {
-                [void]$nextRem.Add($row)
-            }
-        }
-        $rem = $nextRem
-    }
+    $remAfterPri = $rem   # 優先 R 都滿上限後才會有剩
 
-    # Phase 4: 優先 R 全部補滿上限 maxCount（預設 R1+R2+R3 = 30 人）前絕不輪到 R4；人數少優先，同人數時 R1→R2→R3
-    $remAfterPri = New-Object System.Collections.ArrayList
-    foreach ($row in $rem) {
-        $availPri = @($priorityRs | Where-Object { $counts[$_.name] -lt [int]$_.maxCount } | Sort-Object @{Expression={ $counts[$_.name] }}, @{Expression={ $rankOrder[$_.name] }})
-        if ($availPri.Count -gt 0) {
-            $pick = $availPri[0]
-            $row.AssignedR = $pick.name; $row.Status = '優先補滿'; $counts[$pick.name]++
-        } else { [void]$remAfterPri.Add($row) }
-    }
-
-    # Phase 5: 超過 30 人（所有優先 R 皆滿上限）後才輪到候補 R（依 R4→R5 順序，先拿對應 VS 再補滿至上限）
+    # Phase 3: 超過 30 人（所有優先 R 皆滿上限）後才輪到候補 R（依 R4→R5 順序，先拿對應 VS 再補滿至上限）
     foreach ($r in $nonPriorityRs) {
         $nextRem = New-Object System.Collections.ArrayList
         foreach ($row in $remAfterPri) {

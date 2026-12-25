@@ -54,6 +54,11 @@ $BackupDir   = Join-Path $UpdDir 'backup'             # 只留更新前那一版
 $BackupVer   = Join-Path $UpdDir 'backup-version.txt'
 function Log([string]$Msg) { try { Add-Content $LogFile "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Msg" -Encoding UTF8 } catch {}; Write-Host $Msg }
 
+# git 輸出是 UTF-8，主控台預設是 Big5，直接讀中文會變亂碼
+function Get-GitSubject {
+    $enc = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8; (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim() } finally { [Console]::OutputEncoding = $enc }
+}
 function Get-LocalSha { if (Test-Path $VersionFile) { "$(Get-Content $VersionFile -TotalCount 1)".Trim() } else { '' } }
 
 # 程式檔清單（路徑相對於外層）：除了 app\update\、.git\、捷徑、紀錄以外的檔案。
@@ -240,10 +245,11 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
             $remSha  = (& $gitExe rev-parse "origin/$Branch" 2>$null | Out-String).Trim()
             if ($remSha -and $headSha -eq $remSha) {
                 $curVerSha = Get-LocalSha
-                if ($curVerSha -ne $headSha) {
-                    $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
+                $msg = Get-GitSubject
+                $note = "$(@(Get-Content $VersionFile -Encoding UTF8 -ErrorAction SilentlyContinue)[1])"
+                if ($curVerSha -ne $headSha -or ($msg -and -not $note.EndsWith($msg))) {   # 說明對不上：舊版留下的亂碼，補正
                     $now = Get-Date
-                    $rocDate = '{0}-{1:D2}-{2:D2}' -f ($now.Year - 1911), $now.Month, $now.Day
+                    $rocDate = if ($curVerSha -eq $headSha -and $note -match '^\d+-\d+-\d+') { $Matches[0] } else { '{0}-{1:D2}-{2:D2}' -f ($now.Year - 1911), $now.Month, $now.Day }
                     [IO.File]::WriteAllText($VersionFile, "$headSha`r`n$rocDate $msg", (New-Object Text.UTF8Encoding $false))
                 }
                 if ($Apply) { Log '目前已是最新版本' }
@@ -280,7 +286,7 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
             if ($merged) {
                 Remove-Item $DeferFile -ErrorAction SilentlyContinue
                 $newSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
-                $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
+                $msg = Get-GitSubject
                 $now = Get-Date
                 $rocDate = '{0}-{1:D2}-{2:D2}' -f ($now.Year - 1911), $now.Month, $now.Day
                 [IO.File]::WriteAllText($VersionFile, "$newSha`r`n$rocDate $msg", (New-Object Text.UTF8Encoding $false))

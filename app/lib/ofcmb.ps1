@@ -35,12 +35,12 @@ $script:AE = [System.Windows.Automation.AutomationElement]
 # ---------- 連線與基本動作 ----------
 function Connect-Ofcmb {
     $p = Get-Process -Name OFCMB -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $p) { throw '找不到「出勤系統」(OFCMB.EXE)，請先開啟並登入。' }
+    if (-not $p) { throw '找不到 OF00，請先開啟並登入。' }
     $script:OfcPid = $p.Id
     $script:OfcPidCond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $p.Id)
     $script:OfcTop = $null
     foreach ($w in $AE::RootElement.FindAll('Children', $OfcPidCond)) { if ($w.Current.ClassName -eq 'Tfm_OFCMB') { $script:OfcTop = $w } }
-    if (-not $OfcTop) { throw '找不到出勤系統主視窗。' }
+    if (-not $OfcTop) { throw '找不到 OF00 主視窗。' }
     $script:OfcTopH = [IntPtr]$OfcTop.Current.NativeWindowHandle
     if ([OfcW32]::IsIconic($OfcTopH)) { [OfcW32]::ShowWindow($OfcTopH, 3) | Out-Null; Start-Sleep -Milliseconds 500 }   # 縮小了就還原成最大化
 }

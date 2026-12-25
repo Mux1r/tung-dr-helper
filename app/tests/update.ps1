@@ -77,10 +77,15 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     function Git { $ErrorActionPreference = 'Continue'; $null = & git.exe -c user.name=test -c user.email=test@example.invalid -c core.autocrlf=false -c init.defaultBranch=main @args 2>&1; if ($LASTEXITCODE) { throw "git $args" } }
     Git -C $g init; Git -C $g checkout -B main; Git -C $g add -A; Git -C $g commit -m 'v1'
     $p = "$Z\git"; Git clone $g $p; New-Item -ItemType Directory -Force "$p\app\update" | Out-Null
-    New-Tree $g 'v2' 'factory2'; Git -C $g add -A; Git -C $g commit -m 'v2'
+    New-Tree $g 'v2' 'factory2'; Git -C $g add -A; [IO.File]::WriteAllText("$Z\msg.txt", '修正掛名分配 (v2)', $Utf8); Git -C $g commit -F "$Z\msg.txt"
     [IO.File]::WriteAllText("$p\app\defaults\個人歷史.txt", 'MINE'); [IO.File]::WriteAllText("$p\app\tools\ocr-copy\config.ini", 'x=MINE')
+    $enc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(950)   # 排程執行時主控台是 Big5，不是 UTF-8
     $o = Invoke-Upd $p -Apply
     Check 'git 更新' ((Read-Text "$p\app\a.txt") -eq 'v2' -and $o -match '已透過 git 更新') $o
+    $ver = "$p\app\update\version.txt"
+    Check 'git：中文版本說明不是亂碼' ([IO.File]::ReadAllText($ver, $Utf8) -match '修正掛名分配 \(v2\)') ([IO.File]::ReadAllText($ver, $Utf8))
+    [IO.File]::WriteAllText($ver, (([IO.File]::ReadAllLines($ver, $Utf8)[0]) + "`r`n115-01-02 ??亂掉??"), $Utf8); $null = Invoke-Upd $p; [Console]::OutputEncoding = $enc
+    Check 'git：舊版留下的亂碼會補正，日期不變' ([IO.File]::ReadAllText($ver, $Utf8) -match '115-01-02 修正掛名分配 \(v2\)') ([IO.File]::ReadAllText($ver, $Utf8))
     Check 'git：改過的個人歷史有保留' ((Read-Text "$p\app\data\defaults\個人歷史.txt") -eq 'MINE' -and (Read-Text "$p\app\defaults\個人歷史.txt") -eq 'factory2') $o
     Check 'git：OCR 設定有保留' ((Read-Text "$p\app\tools\ocr-copy\config.ini") -eq 'x=MINE') $o
 }

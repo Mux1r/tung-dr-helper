@@ -127,7 +127,7 @@ try {
                 Close-ConsentMenu
                 Start-Sleep -Milliseconds 300
                 if ((Find-Ns51Window) -eq [IntPtr]::Zero) {
-                    $res = Wait-Until -MinWaitMs 500 -Hint '請按 OSCLIENT 左下角「自費材料系統 (NS51)」，視窗開啟後會自動填入代碼；填入的幾秒請勿操作滑鼠與鍵盤。' -Condition { (Find-Ns51Window) -ne [IntPtr]::Zero }
+                    $res = Wait-Until -MinWaitMs 500 -Hint '請按 OS99 左下角「自費材料系統 (NS51)」，視窗開啟後會自動填入代碼；填入的幾秒請勿操作滑鼠與鍵盤。' -Condition { (Find-Ns51Window) -ne [IntPtr]::Zero }
                     if ($res -eq 'skip') { break }
                     Start-Sleep -Milliseconds 800
                 }

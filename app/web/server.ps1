@@ -1322,8 +1322,8 @@ function Invoke-Api($Ctx, [string]$Route) {
                 'admission' {
                     # 送出前再讀一次病人，而且要跟網頁確認框顯示的是同一位，避免貼錯人
                     $pt = @(Get-AdmPatients)[0]
-                    if (-not $pt) { throw '住院醫囑系統沒有開在病人的「入院記錄」' }
-                    if ([string]$pt.Chart -ne [string]$b.chart) { throw "住院醫囑系統現在是另一位病人（$($pt.Label)），沒有貼。請重新確認。" }
+                    if (-not $pt) { throw 'MO00 沒有開在病人的「入院記錄」' }
+                    if ([string]$pt.Chart -ne [string]$b.chart) { throw "MO00 現在是另一位病人（$($pt.Label)），沒有貼。請重新確認。" }
                     $data = [ordered]@{ TargetHwnd = $pt.H; Chart = $pt.Chart }
                     foreach ($k in $AdmFieldNames.Keys) { $data[$k] = ([string]$b.fields.$k) -replace "`r?`n", "`r`n" }
                     foreach ($k in 'DrugImport', 'NurseVitals', 'Nutrition', 'LabImport', 'ReportImport', 'DifficultIntubation') { $data[$k] = [bool]$b.options.$k }

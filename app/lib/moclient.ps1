@@ -111,7 +111,7 @@ function Get-MoAdmissionWindows {
 # 連到入院記錄視窗。有指定 $Hwnd 就用那個，並確認病歷號沒變（避免貼錯病人）
 function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
     $procs = @(Get-Process -Name moclient -ErrorAction SilentlyContinue)
-    if (-not $procs) { throw '找不到「住院醫囑系統」(MOCLIENT.EXE)。' }
+    if (-not $procs) { throw '找不到 MO00，請先開啟並登入。' }
     $script:MoTop = $null
     foreach ($p in $procs) {
         $cond = New-Object System.Windows.Automation.PropertyCondition($MoAE::ProcessIdProperty, $p.Id)
@@ -121,7 +121,7 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
             if (-not $MoTop) { $script:MoTop = $w; $script:MoPidCond = $cond }
         }
     }
-    if (-not $MoTop) { throw $(if ($Hwnd) { '選的病人入院記錄視窗已經關掉或換畫面了，請重新整理病人清單。' } else { '住院醫囑系統沒有開在「入院記錄」畫面。' }) }
+    if (-not $MoTop) { throw $(if ($Hwnd) { '選的病人入院記錄視窗已經關掉或換畫面了，請重新整理病人清單。' } else { 'MO00 沒有開在「入院記錄」畫面。' }) }
     if ($Chart) {
         $now = (Get-MoPatient $MoTop).Chart
         if ($now -and $now -ne $Chart) { throw "這個視窗現在的病人（病歷號 $now）跟選的不一樣，已停止，避免貼錯病人。" }
@@ -130,7 +130,7 @@ function Connect-MoAdmission([int64]$Hwnd = 0, [string]$Chart = '') {
     # 主視窗是多文件介面，裡面同時開著好幾張表單（出院病摘也有「主訴」），只在入院記錄表單（TfmMoadmnot）裡找
     $cn = New-Object System.Windows.Automation.PropertyCondition($MoAE::ClassNameProperty, 'TfmMoadmnot')
     $script:MoForm = $MoTop.FindFirst('Descendants', $cn)
-    if (-not $MoForm) { throw '住院醫囑系統裡找不到「入院記錄」表單。' }
+    if (-not $MoForm) { throw 'MO00 裡找不到「入院記錄」表單。' }
     # 找每一段的 GroupBox 和裡面的 RichEdit
     $script:AdmSec = [ordered]@{}
     $all = Get-MoDescendants $MoForm
@@ -242,15 +242,15 @@ function Enter-AdmTop {
     # 點之前先確認那一點最上面真的是住院醫囑系統，不然會點到蓋在上面的視窗（例如童童醫師助手的懸浮視窗）
     $hit = [MoW32]::RootAt($x, $y)
     if ($hit -eq $MoTopH -and [MoW32]::At($x, $y) -ne $AdmSec.CC.Edit) {
-        throw '無法點進主訴欄位：主訴欄位被住院醫囑系統內的其他表單蓋住。請切換至「入院記錄」表單後再試一次。'
+        throw '無法點進主訴欄位：主訴欄位被 MO00 內的其他表單蓋住。請切換至「入院記錄」表單後再試一次。'
     }
     if ($hit -ne $MoTopH) {
         $who = if ($hit -ne [IntPtr]::Zero) { try { $MoAE::FromHandle($hit).Current.Name } catch { '' } } else { '' }
-        $why = if (-not $front) { '住院醫囑系統叫不到最前面' } else { '主訴欄位被別的視窗蓋住' }
+        $why = if (-not $front) { 'MO00 叫不到最前面' } else { '主訴欄位被別的視窗蓋住' }
         throw "無法點進主訴欄位：$why$(if ($who) { "（最上面是「$who」）" })。請把蓋住的視窗移開或縮小，讓入院記錄的主訴欄位露出來再試一次。"
     }
     Invoke-MoClick $x $y; Start-Sleep -Milliseconds 300
-    if ([MoW32]::Focus($MoTopH) -ne $AdmSec.CC.Edit) { throw '無法點進主訴欄位：點了之後游標沒有停在主訴（可能跳出了別的視窗），請檢查住院醫囑系統畫面後再試一次。' }
+    if ([MoW32]::Focus($MoTopH) -ne $AdmSec.CC.Edit) { throw '無法點進主訴欄位：點了之後游標沒有停在主訴（可能跳出了別的視窗），請檢查 MO00 畫面後再試一次。' }
     $true
 }
 # 讓某一段的 RichEdit 取得焦點（從目前位置按 Tab 往下走，捲動框會自己捲到那一段）

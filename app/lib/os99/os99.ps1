@@ -61,12 +61,12 @@ function Find-FirstWindowByClass {
 function Read-Os99Context {
     $main = Find-FirstWindowByClass -ClassName 'TfmOssysfrm' -VisibleOnly $false
     if ($main -eq [IntPtr]::Zero) {
-        throw '找不到門診醫囑系統 (OSCLIENT.EXE)，請先開啟 OSCLIENT 並進入手術通知頁面。'
+        throw '找不到 OS99，請先開啟該病人的「手術通知」。'
     }
     $children = [Os99Win32]::EnumChildren($main, $true)
     $oprForm = $children | Where-Object { $_.ClassName -eq 'TfmOsoprsht' } | Select-Object -First 1
     if (-not $oprForm) {
-        throw 'OSCLIENT 目前未開啟「手術通知」(OS99) 頁面，請先開啟該病患的手術通知畫面。'
+        throw 'OS99 沒有開在「手術通知」，請先開啟該病人的手術通知。'
     }
 
     $oprCtrls = [Os99Win32]::EnumChildren($oprForm.Hwnd, $true)
@@ -118,7 +118,7 @@ function Assert-Os99SamePatient {
             else { $now.diagnosis -eq $Diagnosis -and $now.procedure -eq $Procedure }
     if (-not $same) {
         $who = if ($now.chart) { "病歷號 $($now.chart)" } else { '另一份手術通知' }
-        throw "OSCLIENT 現在開的是$who，跟讀取時的病人（$(if ($Chart) { $Chart } else { '讀不到病歷號' })）不同，沒有填寫。請切回原病人，或重新讀取手術通知。"
+        throw "OS99 現在開的是$who，跟讀取時的病人（$(if ($Chart) { $Chart } else { '讀不到病歷號' })）不同，沒有填寫。請切回原病人，或重新讀取手術通知。"
     }
 }
 
@@ -131,7 +131,7 @@ function Open-ConsentMenu {
     }
 
     $main = Find-FirstWindowByClass -ClassName 'TfmOssysfrm' -VisibleOnly $false
-    if ($main -eq [IntPtr]::Zero) { throw '找不到 OSCLIENT 主視窗。' }
+    if ($main -eq [IntPtr]::Zero) { throw '找不到 OS99 主視窗。' }
     [Os99Win32]::BringToFront($main)
     Start-Sleep -Milliseconds 250
 

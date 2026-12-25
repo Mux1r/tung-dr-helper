@@ -81,6 +81,14 @@ async function openHelper({ pg, ev, until }, ck) {
   await ctl({ stateDelay: 2500, patients: [A], task: null, lastTask: null }); await pg.send('Page.navigate', { url: BASE + '/?t=mock' }); await until("document.readyState!=='loading'&&typeof showPage==='function'"); await sleep(300);
   ck('伺服器還沒回應也先顯示首頁', await ev(`return !!document.querySelector('.page.on')&&document.querySelector('.page.on').offsetHeight>50&&!S`));
   await until('!!S&&!document.querySelector(".page.busy")'); ck('狀態讀到後更新首頁', await ev(`return !!S&&!document.querySelector('.page.busy')&&/王醫師/.test(document.querySelector('#homeSub').parentElement.textContent+document.querySelector('#h-home').dataset.fullText)`), await txt('#homeSub'));
+  // 狀態在招呼語打字打到一半才到（平常就是這樣）：看畫面上真正的字，結束後要有姓氏
+  await ctl({ stateDelay: 350 }); await pg.send('Page.navigate', { url: BASE + '/?t=mock#home' }); await pg.send('Page.reload'); await sleep(400); await until("typeof S!=='undefined'&&!!S");
+  for (let i = 0; i < 40 && await ev(`return document.querySelector('#h-home').classList.contains('typing')`); i++) await sleep(200);
+  ck('招呼語看得到醫師姓氏', /^王醫師，/.test(await txt('#h-home')), await txt('#h-home'));
+  const need = await ev(`const r={};document.querySelectorAll('.page[data-page]').forEach(p=>{const n=p.querySelector('.need');r[p.dataset.page]=n?n.textContent.replace(/\\s+/g,' ').trim():''});return r`);
+  const want = { work: /OF00/, adm: /MO00 入院記錄/, surgery: /OS99 手術通知/, cert: /一般診斷證明書/, mo00: /MO00 住院醫師照顧記錄/, cdp: /CDP/, codes: /不用開/ };
+  for (const k in want) ck('前置畫面提示：' + k, want[k].test(need[k] || ''), need[k]);
+  ck('畫面上不出現 OSCLIENT', await ev(`const b=document.body.cloneNode(true);b.querySelectorAll('script').forEach(s=>s.remove());return !/OSCLIENT/.test(b.textContent)`));
   await ctl({ stateDelay: 0 });
   return { ctl, txt, pop, no, yes, close: () => { srv.close(); srv.closeAllConnections(); } };
 }
