@@ -148,25 +148,58 @@ public static class Os99GmrClient
     Add-Type -TypeDefinition $gmrCs -ReferencedAssemblies 'System.Web.Extensions'
 }
 
+# 一個「rt」是右側（right）、放射治療（radio）還是分不出來（unsure），看它前後的字決定。$Cancer：診斷裡有腫瘤
+function Get-RtMeaning([string]$Before, [string]$After, [bool]$Cancer) {
+    $chemo = '(c\s*/?\s*t|chemo\w*)'
+    # CT/RT、chemo-RT、RT/CT
+    if ($Before -match "(?<![a-z])$chemo\s*[/-]\s*$" -or $After -match "^\s*[/-]\s*$chemo(?![a-z])") { return 'radio' }
+    $history = $Before -match "(?<![a-z])(s\s*/\s*p|status\s+post|post|after|under|during|prior|previous|h/o|hx\s+of|history\s+of|received?|receiving|completed?|adjuvant|palliative|definitive)[\s-]*(($chemo|op|surgery)\s*(and|with|[/+&,-])?\s*)?$"
+    # Rt and Lt、Rt & Lt、Rt/Lt 是兩側；前面有 s/p 這類字就分不出來
+    if ($After -match "^\.?\s*(and|or|&|\+|/)\s*(lt|l't|left)(?![a-z])") { return $(if ($history) { 'unsure' } else { 'right' }) }
+    # 「rt. 」後面接著字：是縮寫的句點還是句尾，看後面的字；拿掉句點再往下比
+    $dot = $After -match '^\.\s*[^\s;,.:)\]/&+]'
+    if ($dot) { $After = ' ' + $After.Substring(1).TrimStart() }
+    # RT 2019、RT 112/05、RT 70Gy、RT 35 fx、RT x35、RT-induced、RT completed
+    if ($After -match '^\s*\(?\s*((19|20)\d{2}(?!\d)|\d{2,3}/\d{1,2}(?!\d)|\d+(\.\d+)?\s*(c?gy|fx|fr|fractions?|cycles?|times)(?![a-z])|x\s*\d)') { return 'radio' }
+    if ($After -match '^[\s-]*(induced|related|associated|completed?|finished|course|field|dose|therapy|treatment|planning|simulation|failure)(?![a-z])') { return 'radio' }
+
+    # 後面沒有接名詞：腫瘤病人的 s/p RT 是放療；(Rt)、OME, Rt 是右側；有腫瘤或「with／for／and RT」就分不出來
+    if ($After -match '^\.?\s*($|[;,.:)\]/&+]|(and|or|for|on|in|at|to|since|with|then|by|due|s/p|x|c)(?![a-z]))') {
+        if ($history) { return $(if ($Cancer) { 'radio' } else { 'unsure' }) }
+        if ($Cancer -or $Before -match '((?<![a-z])(with|for|and|by)|[+&])\s*$') { return 'unsure' }
+        return 'right'
+    }
+    # 後面接部位或術式：右側
+    if ($After -match '^\.?[\s-]*(sided?|ear|eye|nose|nasal|neck|vocal|v\.?c|tonsil\w*|tongue|thyroid|parotid|submandib\w*|face|facial|cheek|buccal|gum|lip|palat\w*|pharyn\w*|laryn\w*|pyriform|maxill\w*|mandib\w*|sinus\w*|mastoid\w*|tympan\w*|myring\w*|grommet|turbinate|hearing|com|csom|ome|aom|\w+(ectomy|otomy|ostomy|plasty|scopy))(?![a-z])') { return 'right' }
+    # 「s/p RT. Lt OME」：句點是句尾；「s/p RT trismus」「NPC RT …」：後面的字可能是放療後的狀況
+    if ($dot -and $history) { return 'unsure' }
+    if ($Cancer -and ($history -or $Before -match '(npc|cancer|carcinoma|scc|lymphoma|(?<![a-z])ca)\s*$')) { return 'unsure' }
+    'right'
+}
+
+# 從診斷與術式判斷左右側。看不出來，或可能還有另一側時回傳空字串，由使用者自己選：寧可留空，不可以把雙側說成單側
+# 例子與規則的檢查在 test-site.ps1，改這裡之前先看
 function Detect-SiteLocal {
     param([string]$Diagnosis, [string]$Procedure)
     $txt = ("$Diagnosis ; $Procedure").ToLowerInvariant() -replace '[’‘`]', "'"
-    # RT 也是放射治療的縮寫：先拿掉 s/p RT、post RT、CCRT、CT/RT、RT 2019、RT 70Gy 這類寫法，剩下的 rt 才可能是右側
-    $txt = $txt -replace '\b(s\s*/\s*p|status\s+post|post|after|under|during|prior|previous|h/o|hx\s+of|history\s+of|received?|receiving|completed?|adjuvant|palliative|definitive|with|for|and|\+)[\s-]*(c\s*/?\s*t|chemo\w*|op|surgery)?\s*[/+&,-]?\s*\brt\b(?!\s*\.?\s*(side|ear|eye|nose|nasal|neck|vocal|v\.?c|tonsil|thyroid|parotid|com|csom|ome|aom|ac|me|sinus|maxill))', ' '
-    $txt = $txt -replace '\bcc?rt\b|\b(c\s*/?\s*t|chemo\w*)\s*[/+&-]\s*rt\b|\brt\s*[/+&-]\s*(c\s*/?\s*t|chemo\w*)\b|\brt\s*\(?\s*(\d|x\s*\d|completed|finished|course|field|dose|induced|related|for\b|on\b|since\b)', ' '
-    if ($txt -match '\bbil\b|\bbilat\b|\bbilateral|\bb/l\b|雙側|兩側|雙耳|兩耳|雙眼') { return '雙側' }
+    if ($txt -match '(?<![a-z])(bil|bilat|bilateral(ly)?|b/l)(?![a-z])|雙側|兩側|雙耳|兩耳|雙眼') { return '雙側' }
+    # 前後不能是英文字母，但可以直接接中文（Lt中耳炎）
     $part = '(ear|eye|nose|nasal|neck|side|vocal|tonsil|thyroid|parotid|submandib\w*|face|facial|cheek|maxill\w*|sinus|hearing|com|csom|ome|aom)\b'
-    $hasL = $txt -match "\bleft\b|\bl't\b|\blt\b|\(\s*(l|lt|left)\s*\)|\bl\.?\s*$part|左(?!右)"
-    $hasR = $txt -match "\bright\b|\br't\b|\(\s*(r|rt|right)\s*\)|\br\.?\s*$part|(?<!左)右"
-    if ($txt -match '\brt\b') {
-        # 有腫瘤診斷時，後面沒接部位的 rt 分不出是右側還是放療，不猜
-        if ($txt -match "\brt\b\.?\s*$part" -or $txt -notmatch '\bnpc\b|cancer|carcinoma|\bca\b|\bscc\b|tumou?r|lymphoma|malignan|癌|腫瘤') { $hasR = $true }
-        elseif (-not $hasR) { return '' }
+    $hasL = $txt -match "(?<![a-z])(left|l't|lt)(?![a-z])|\(\s*l\s*\)|(?<![a-z])l\.?\s*$part|左(?!右)"
+    $hasR = $txt -match "(?<![a-z])(right|r't)(?![a-z])|\(\s*r\s*\)|(?<![a-z])r\.?\s*$part|(?<!左)右"
+    $maybeR = $false
+    $cancer = $txt -match '(?<![a-z])(npc|ca|scc)(?![a-z])|cancer|carcinoma|tumou?r|lymphoma|malignan|癌|腫瘤'
+    foreach ($m in [regex]::Matches($txt, '(?<![a-z])rt(?![a-z])')) {
+        switch (Get-RtMeaning $txt.Substring(0, $m.Index) $txt.Substring($m.Index + 2) $cancer) { 'right' { $hasR = $true } 'unsure' { $maybeR = $true } }
     }
+    # 單獨的 L、R（不含 R/O、L-tube 這類）後面不是認得的部位，可能是左右側
+    $lone = { param($c) $txt -match "(?<![a-z0-9/'-])$c(?![a-z0-9/'-])" }
+    $maybeL = & $lone 'l'; $maybeR = $maybeR -or (& $lone 'r')
+
     if ($hasL -and $hasR) { return '雙側' }
-    if ($hasL) { return '左側' }
-    if ($hasR) { return '右側' }
-    return ''   # 看不出來就留空，由使用者自己選
+    if ($hasL -and -not $maybeR) { return '左側' }
+    if ($hasR -and -not $maybeL) { return '右側' }
+    ''
 }
 
 function Invoke-Os99GmrAnalyze {

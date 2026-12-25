@@ -165,6 +165,7 @@ powershell -ExecutionPolicy Bypass -File .\app\update.ps1 -Install    # 每天�
 | `app\lib\migrate-layout.ps1` | 舊版搬家：版本紀錄、捷徑、排程接到新結構，刪掉外層舊檔 |
 | `app\extension\` | 作業填寫的 Chrome 擴充功能（可單獨打包給別人）；`fill.js` 是填表引擎，`install.html` 是安裝說明 |
 | `app\cdp\test.js` | 填表引擎的自我檢查（`node app\cdp\test.js`） |
+| `app\lib\os99\test-site.ps1` | 手術部位（左右側）判斷的自我檢查；改判斷規則前後都要跑 |
 | `app\defaults\` | 入院記錄的預設內容（原廠版；自己改過的在 `app\data\defaults\`） |
 | `app\modules\`、`app\ui\` | 隱藏的桌面版：各頁面、Fluent 外觀元件 |
 | `app\app.ico` | 程式圖示（Lucide clipboard-plus，紫藍底） |
