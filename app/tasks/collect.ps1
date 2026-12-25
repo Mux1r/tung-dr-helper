@@ -11,7 +11,7 @@
                 最上面一筆是今天的急診就用它；不是的話勾「本科」篩選，取本科最新一筆。讀右側全文（去掉病歷號、姓名）
   -GenLab：收集完不複製，改走院內 AI（需要住院醫囑系統開在「入院記錄」）：
                 入院記錄 → AI輔助 → 模擬出題 → 六個月內 → 匯入GMR，再呼叫 GenLab 後台，
-                以收集到的資料為 User Input、用 -PromptName 提示詞執行 AI 摘要，結果放進剪貼簿（見 lib\genlab.ps1）
+                以收集到的資料為 User Input、用 -PromptName 提示詞執行 AI 摘要，結果寫進 <WorkDir>\adm-result.txt 給網頁匯入（見 lib\genlab.ps1）
   進度寫到 <WorkDir>\run.log（LOG / STATE / PLAN / ITEM），格式同 admission.ps1。
 #>
 param(
@@ -37,6 +37,8 @@ function Emit([string]$Type, [string]$Payload) {
 }
 function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now, $Msg) }
 $Steps = if ($GenLab) { @('基本資料', '手術紀錄', '門急診紀錄', '匯入GMR', 'AI 摘要') } else { @('基本資料', '手術紀錄', '門急診紀錄', '複製到剪貼簿') }
+# 院內 AI 的結果寫進暫存檔給網頁讀，不動剪貼簿：背景執行時使用者可能正在複製別的東西
+function Save-AiResult([string]$Text) { [IO.File]::WriteAllText((Join-Path $WorkDir 'adm-result.txt'), ($Text -replace "`r?`n", "`r`n"), $Utf8) }
 function Step([int]$I, [string]$State, [string]$Msg = '') { Emit 'ITEM' "$I`t$State`t$Msg" }
 
 if (-not ('CollectW32' -as [type])) {
@@ -74,7 +76,7 @@ function Get-AgeText([string]$Birth) {
 try {
     $prompt = if ($PromptFile -and (Test-Path $PromptFile)) { [IO.File]::ReadAllText($PromptFile, $Utf8) } else { '' }
     if ($GenLab -and -not $prompt.Trim()) {
-        $builtinAdm = Join-Path $Root 'defaults\ai-adm-prompt.txt'
+        $builtinAdm = Get-DefaultFile $Root 'ai-adm-prompt.txt'
         if (Test-Path $builtinAdm) { $prompt = [IO.File]::ReadAllText($builtinAdm, $Utf8) }
     }
 
@@ -154,9 +156,9 @@ try {
             $res = Invoke-GenLabDirect ([string]$bundle.clinicalText) $PromptName $prompt
             if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
             $res = Merge-PshIntoAdmissionNote $res $bundle $Root
-            [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
+            Save-AiResult $res
             Step 1 ok "$($res.Length) 字"
-            Log "完成，院內 AI 已透過 HIS Bridge + GMR 產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
+            Log "完成，院內 AI 已透過 HIS Bridge + GMR 產生入院病歷（$($res.Length) 字）。"
             Emit 'STATE' 'done'
             return
         } else {
@@ -287,9 +289,9 @@ try {
         Log "院內 AI 以「$PromptName」提示詞產生中，約需 20 秒…"
         $res = Invoke-GenLabSummary $id $out.ToString().TrimEnd() $PromptName
         if (-not $res.Trim()) { throw '院內 AI 沒有產生內容。' }
-        [System.Windows.Forms.Clipboard]::SetText(($res -replace "`r?`n", "`r`n"))
+        Save-AiResult $res
         Step 4 ok "$($res.Length) 字"
-        Log "完成，院內 AI 已產生入院病歷（$($res.Length) 字），已複製到剪貼簿。"
+        Log "完成，院內 AI 已產生入院病歷（$($res.Length) 字）。"
         Emit 'STATE' 'done'
         return
     }

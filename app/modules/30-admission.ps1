@@ -15,7 +15,7 @@ $script:AdmFields = [ordered]@{
 # 預設內容：defaults\<欄位名稱>.txt（例如 個人歷史.txt），每位新病人都從這裡開始；欄位清成空白就不貼
 $script:AdmDefaults = @{}
 foreach ($k in $AdmFields.Keys) {
-    $f = Join-Path $Dir ("defaults\{0}.txt" -f $AdmFields[$k].Name)
+    $f = Get-DefaultFile $Dir "$($AdmFields[$k].Name).txt"
     $AdmDefaults[$k] = if (Test-Path $f) { ([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) -replace "`r?`n", "`r`n").TrimEnd("`r", "`n") } else { '' }
 }
 function Reset-AdmData { foreach ($k in $AdmFields.Keys) { $AdmData[$k] = $AdmDefaults[$k] } }

@@ -3,16 +3,17 @@
 function Map-AnesthesiaKey {
     param([string]$RawLabel)
     $t = ($RawLabel + '').Trim().ToUpperInvariant()
-    if ($t -match 'G\.?A')   { return 'GA' }
-    if ($t -match 'L\.?A')   { return 'LA' }
-    if ($t -match 'MASK')    { return 'MASK' }
-    if ($t -match 'IVGA')    { return 'IVGA' }
-    if ($t -match 'S\.?A')   { return 'SA' }
-    if ($t -match 'E\.?A')   { return 'EA' }
-    if ($t -match 'N\.?B')   { return 'NB' }
-    if ($t -match 'H\.?S')   { return 'HS' }
-    if ($t -match 'S\.?B')   { return 'SB' }
-    return 'NONE'
+    # 先比 IVGA、MASK（都含 GA），其他縮寫前後不能再接字母
+    if ($t -match 'I\.?V\.?\s*G\.?A|INTRAVENOUS')              { return 'IVGA' }
+    if ($t -match 'MASK')                                      { return 'MASK' }
+    if ($t -match '(?<![A-Z])G\.?A(?![A-Z])|GENERAL')           { return 'GA' }
+    if ($t -match '(?<![A-Z])L\.?A(?![A-Z])|LOCAL')             { return 'LA' }
+    if ($t -match '(?<![A-Z])S\.?A(?![A-Z])|SPINAL')            { return 'SA' }
+    if ($t -match '(?<![A-Z])E\.?A(?![A-Z])|EPIDURAL')          { return 'EA' }
+    if ($t -match '(?<![A-Z])N\.?B(?![A-Z])|NERVE')             { return 'NB' }
+    if ($t -match '(?<![A-Z])H\.?S(?![A-Z])')                   { return 'HS' }
+    if ($t -match '(?<![A-Z])S\.?B(?![A-Z])|STAND\s*-?\s*BY')   { return 'SB' }
+    return ''   # 讀不到或認不得：不猜，由使用者自己選
 }
 
 function Get-AnesthesiaCheckboxLabel {
@@ -27,7 +28,7 @@ function Get-AnesthesiaCheckboxLabel {
         'EA'   { return 'Epidural Anesthesia' }
         'NB'   { if ($FormNum -eq 4) { return 'Nerver Block' } else { return 'Nerve Block' } }
         'SB'   { return 'Standby' }
-        default { return 'General Anesthesia' }
+        default { return '' }
     }
 }
 
@@ -78,7 +79,7 @@ function Read-Os99Context {
 
     # Anesthesia radio (TGroupButton with Checked == 1)
     $anesBtn = $oprCtrls | Where-Object { $_.ClassName -eq 'TGroupButton' -and $_.Checked -eq 1 } | Select-Object -First 1
-    $anesRaw = if ($anesBtn) { $anesBtn.Text.Trim() } else { '1: G.A' }
+    $anesRaw = if ($anesBtn) { $anesBtn.Text.Trim() } else { '' }
     $anesKey = Map-AnesthesiaKey $anesRaw
 
     # Surgery type radio (常規手術 / 急診手術)
@@ -105,6 +106,19 @@ function Read-Os99Context {
         surgeryType    = $surgType
         oprHwnd        = $oprForm.Hwnd.ToInt64()
         mainHwnd       = $main.ToInt64()
+    }
+}
+
+# 填每一張表單前重讀手術通知，跟讀取時比對是不是同一位病人；不同或讀不到就丟出原因，不往下填
+#   有病歷號就比病歷號；讀不到病歷號時改比手術通知的診斷與術式原文
+function Assert-Os99SamePatient {
+    param([string]$Chart, [string]$Diagnosis, [string]$Procedure)
+    try { $now = Read-Os99Context } catch { throw "讀不到手術通知，無法確認是不是同一位病人，沒有填寫。請開啟該病人的手術通知，重新讀取後再填。（$($_.Exception.Message)）" }
+    $same = if ($Chart -and $now.chart) { $Chart.TrimStart('0') -eq $now.chart.TrimStart('0') }
+            else { $now.diagnosis -eq $Diagnosis -and $now.procedure -eq $Procedure }
+    if (-not $same) {
+        $who = if ($now.chart) { "病歷號 $($now.chart)" } else { '另一份手術通知' }
+        throw "OSCLIENT 現在開的是$who，跟讀取時的病人（$(if ($Chart) { $Chart } else { '讀不到病歷號' })）不同，沒有填寫。請切回原病人，或重新讀取手術通知。"
     }
 }
 
@@ -226,7 +240,7 @@ function Fill-Form2Consent {
 }
 
 function Fill-Form3PreOpEval {
-    param([string]$AnesthesiaKey = 'GA')
+    param([string]$AnesthesiaKey = '')
     $found = Wait-ForMocptForm -FrameClass 'TfrmMoinsto2' -TimeoutSec 35
     [Os99Win32]::BringToFront($found.TopHwnd)
     Start-Sleep -Milliseconds 300
@@ -236,8 +250,8 @@ function Fill-Form3PreOpEval {
 
     # 1. Anesthesia checkbox matching OS99
     $anesLabel = Get-AnesthesiaCheckboxLabel -Key $AnesthesiaKey -FormNum 3
-    $anesCb = $cbs | Where-Object { $_.Text -like "$anesLabel*" } | Select-Object -First 1
-    if ($anesCb) { Set-FormChecked $anesCb }
+    $anesCb = if ($anesLabel) { $cbs | Where-Object { $_.Text -like "$anesLabel*" } | Select-Object -First 1 }
+    if ($anesCb) { Set-FormChecked $anesCb } else { Write-FormWarning "麻醉方式「$AnesthesiaKey」找不到對應的選項，沒有勾選，請自行勾選。" }
 
     # 2. Fixed default checkboxes (matching user's standard filled template):
     # - 傷口照護, Non-contributory, Supine (unique labels)
@@ -266,8 +280,8 @@ function Fill-Form3PreOpEval {
 
 function Fill-Form4SafetyCheck {
     param(
-        [string]$AnesthesiaKey = 'GA',
-        [string]$Site = '右側'
+        [string]$AnesthesiaKey = '',
+        [string]$Site = ''
     )
     $found = Wait-ForMocptForm -FrameClass 'TfrmMoinsto3' -TimeoutSec 35
     [Os99Win32]::BringToFront($found.TopHwnd)
@@ -278,12 +292,12 @@ function Fill-Form4SafetyCheck {
 
     # 1. Anesthesia checkbox
     $anesLabel = Get-AnesthesiaCheckboxLabel -Key $AnesthesiaKey -FormNum 4
-    $anesCb = $cbs | Where-Object { $_.Text -like "$anesLabel*" } | Select-Object -First 1
-    if ($anesCb) { Set-FormChecked $anesCb }
+    $anesCb = if ($anesLabel) { $cbs | Where-Object { $_.Text -like "$anesLabel*" } | Select-Object -First 1 }
+    if ($anesCb) { Set-FormChecked $anesCb } else { Write-FormWarning "麻醉方式「$AnesthesiaKey」找不到對應的選項，沒有勾選，請自行勾選。" }
 
     # 2. Surgical site checkbox
-    $siteCb = $cbs | Where-Object { $_.Text.Trim() -eq $Site } | Select-Object -First 1
-    if ($siteCb) { Set-FormChecked $siteCb }
+    $siteCb = if ($Site) { $cbs | Where-Object { $_.Text.Trim() -eq $Site } | Select-Object -First 1 }
+    if ($siteCb) { Set-FormChecked $siteCb } else { Write-FormWarning "手術部位「$Site」找不到對應的選項，沒有勾選，請自行勾選。" }
 
     # 3. Click '繪圖' button so the doctor can draw directly
     $drawBtn = $ctrls | Where-Object { $_.ClassName -eq 'TButton' -and $_.Text.Trim() -eq '繪圖' } | Select-Object -First 1
@@ -348,6 +362,7 @@ function Fill-Ns51SelfPay {
     # Verify patient chart number if available
     if (-not [string]::IsNullOrWhiteSpace($ExpectedChart)) {
         $chartCombo = $ctrls | Where-Object { $_.ClassName -eq 'TComboBox' -and $_.Text -match '^\d{6,8}$' } | Select-Object -First 1
+        if (-not $chartCombo) { Write-FormWarning "NS51 讀不到病歷號，請核對畫面上是不是 $ExpectedChart。" }
         if ($chartCombo -and $chartCombo.Text.Trim() -ne $ExpectedChart.Trim()) {
             throw "病歷號不符！OS99 為 $ExpectedChart，但 NS51 目前為 $($chartCombo.Text.Trim())，已停止填入以避免填錯病人。"
         }
@@ -397,6 +412,9 @@ function Fill-Ns51SelfPay {
         Start-Sleep -Milliseconds 450
     }
 
+    # NS51 這裡只能勾品項，數量要在材料匯入後的清單裡改
+    $multi = @($Items | Where-Object { [int]$_.qty -gt 1 } | ForEach-Object { "$($_.code) × $($_.qty)" })
+    if ($multi.Count) { Write-FormWarning "數量無法代填，請在 NS51 自行改成：$($multi -join '、')" }
     if ($importBtn) {
         if ($OnLog) { & $OnLog '所有自費代碼已勾選，點擊「材料匯入」（不按最終存檔，請核對後存檔）' }
         [Os99Win32]::ClickButton($importBtn.Hwnd)

@@ -36,6 +36,7 @@ $script:AE = [System.Windows.Automation.AutomationElement]
 function Connect-Ofcmb {
     $p = Get-Process -Name OFCMB -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $p) { throw '找不到「出勤系統」(OFCMB.EXE)，請先開啟並登入。' }
+    $script:OfcPid = $p.Id
     $script:OfcPidCond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $p.Id)
     $script:OfcTop = $null
     foreach ($w in $AE::RootElement.FindAll('Children', $OfcPidCond)) { if ($w.Current.ClassName -eq 'Tfm_OFCMB') { $script:OfcTop = $w } }
@@ -95,6 +96,26 @@ function Get-OfcDialogs {
             [pscustomobject]@{ H = [IntPtr]$w.Current.NativeWindowHandle; Text = $txt }
         }
     }
+}
+# 存檔後的訊息算哪一種：ok 已送出 / fail 沒送出 / check 沒有訊息，不能當成功，要人工核對
+# 「不成功」「未完成」「尚未…」也含有「成功」「完成」兩個字，所以先排除
+function Get-OtSaveResult([string]$Msg) {
+    if (-not $Msg.Trim()) { return 'check' }
+    if ($Msg -match '(不|未|沒有?|無法)\s*(儲存|存檔|申請|送出)?\s*(成功|完成)|尚未|失敗|無法|不可|不能|不得|不符|錯誤|異常|重[覆複新]|已存在|已申請過|已經申請|超過|逾|請先') { return 'fail' }
+    if ($Msg -match '成功|完成') { return 'ok' }
+    'fail'
+}
+# 按存檔後等系統處理完：跳出訊息就關掉並回傳文字；最多等 $MaxSec 秒，一直沒有訊息回傳空字串
+function Wait-OfcSaveMessage([int]$MaxSec = 15, [int]$QuietSec = 5) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt $MaxSec) {
+        Start-Sleep -Milliseconds 300
+        if (@(Get-OfcDialogs).Count) { return (Close-OfcDialogs) }
+        # 系統還在處理（沒有回應）就繼續等；有回應而且等夠久都沒有訊息，才當作沒有訊息
+        $p = Get-Process -Id $OfcPid -ErrorAction SilentlyContinue
+        if ($sw.Elapsed.TotalSeconds -ge $QuietSec -and $p -and $p.Responding) { break }
+    }
+    ''
 }
 function Close-OfcDialogs {
     $msgs = @()

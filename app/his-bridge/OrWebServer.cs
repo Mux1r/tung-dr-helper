@@ -190,6 +190,13 @@ namespace OrClientTool
                         string origin = headers.ContainsKey("Origin") ? headers["Origin"] : "";
                         string corsOrigin = ResolveCorsOrigin(origin);
 
+                        // 擋 DNS rebinding：外部網頁可以把自己的網域改指到 127.0.0.1，但瀏覽器送來的 Host 仍是那個網域
+                        if (!IsAllowedHost(headers.ContainsKey("Host") ? headers["Host"] : ""))
+                        {
+                            SendJson(ns, 403, new { error = "不接受這個網址名稱。請改用 127.0.0.1、這台電腦的名稱或 IP、或 Tailscale 網址連線。" }, "");
+                            return;
+                        }
+
                         if (method == "OPTIONS")
                         {
                             SendResponse(ns, 204, "No Content", "text/plain", new byte[0], corsOrigin);
@@ -2690,6 +2697,42 @@ namespace OrClientTool
                 }
             }
             return dict;
+        }
+
+        // 這台電腦自己的名稱：WPB000，以及加上院內網域的全名
+        private static readonly HashSet<string> OwnHostNames = BuildOwnHostNames();
+        private static HashSet<string> BuildOwnHostNames()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "localhost" };
+            try { names.Add(Environment.MachineName); } catch { }
+            try
+            {
+                string host = Dns.GetHostName();
+                names.Add(host);
+                string domain = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().DomainName;
+                if (!string.IsNullOrEmpty(domain)) names.Add(host + "." + domain);
+            }
+            catch { }
+            return names;
+        }
+
+        // Host 只接受：IP（冒用網域時 Host 一定是名稱，不會是 IP）、localhost、這台電腦的名稱、自己的 Tailscale 網域。
+        // 沒有 Host 的不是瀏覽器（瀏覽器一定會送），照舊放行。
+        private static bool IsAllowedHost(string hostHeader)
+        {
+            string h = (hostHeader ?? "").Trim();
+            if (h.Length == 0) return true;
+            if (h[0] == '[')
+            {
+                int end = h.IndexOf(']');
+                IPAddress v6;
+                return end > 1 && IPAddress.TryParse(h.Substring(1, end - 1), out v6);
+            }
+            int colon = h.IndexOf(':');
+            if (colon >= 0) h = h.Substring(0, colon);
+            h = h.TrimEnd('.');
+            if (System.Text.RegularExpressions.Regex.IsMatch(h, @"^\d{1,3}(\.\d{1,3}){3}$")) return true;
+            return OwnHostNames.Contains(h) || h.EndsWith(".tail54a813.ts.net", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string ResolveCorsOrigin(string origin)

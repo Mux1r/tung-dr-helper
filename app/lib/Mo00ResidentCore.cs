@@ -40,6 +40,7 @@ namespace Mo00ResidentTool
         public string ExactName;
         public string ExactVs;
         public string ExactResident;
+        public string RowSig;   // 床號、病歷號、姓名三欄的影像特徵：填寫前重掃比對，確定還是同一位病人
     }
 
     public static class Win32Helper
@@ -604,6 +605,23 @@ namespace Mo00ResidentTool
             return bmp;
         }
 
+        // 把一列的床號～姓名欄轉成「有字／沒字」的點再算特徵值；以格子底色為準，反白的列也算得出一樣的結果
+        private static string RowSignature(Bitmap src, int x0, int y0, int x1, int y1)
+        {
+            ulong h = 14695981039346656037UL;
+            Color bg = src.GetPixel(x0, y0);
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    Color c = src.GetPixel(x, y);
+                    int d = Math.Abs(c.R - bg.R) + Math.Abs(c.G - bg.G) + Math.Abs(c.B - bg.B);
+                    h = unchecked((h ^ (d > 200 ? 1UL : 2UL)) * 1099511628211UL);
+                }
+            }
+            return h.ToString("x16");
+        }
+
         public static List<GridRowRaw> DetectGridAndPrepareOcrSheet(
             GridInfo info,
             string outOcrPngPath,
@@ -739,8 +757,12 @@ namespace Mo00ResidentTool
                         int rTextRight = ((rColX1 - rColX0) > 52) ? (rColX1 - 18) : rColX1;
                         int clickX = info.FormLeft + (rColX0 + rTextRight) / 2;
                         int clickY = info.FormTop + (y0 + y1) / 2;
+                        var sig = new StringBuilder();
+                        foreach (int idCol in new int[] { info.BedColIdx, info.MrnColIdx, info.NameColIdx })
+                            sig.Append(RowSignature(src, colXs[idCol] + 2, y0, colXs[idCol + 1] - 1, y1)).Append('-');
                         rows.Add(new GridRowRaw
                         {
+                            RowSig = sig.ToString(),
                             RowIndex = rows.Count,
                             ClickX = clickX,
                             ClickY = clickY,

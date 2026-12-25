@@ -4,7 +4,7 @@ const src = fs.readFileSync(__dirname + '/../extension/fill.js', 'utf8');
 global.window = { __CDP_FILL_TEST__: true };
 new Function(src)();
 window.__cdpFill();
-const { pickOption, parseJson, stripGmrTags, extractPatientFacts, reconcileWithSource, forms, today, valueFor } = window.__CDP_FILL_TEST__;
+const { pickOption, parseJson, stripGmrTags, extractPatientFacts, reconcileWithSource, patientDoubt, forms, today, valueFor } = window.__CDP_FILL_TEST__;
 
 const kind = ['教學門診(請填寫: 病例個案數___人/教學地點:____診間)', '住診教學(請填寫: 病床號____/手術室:____)', '專科教學(請填寫: ______會議室)'];
 assert.strictEqual(pickOption(kind, '住診教學'), 1);
@@ -52,6 +52,19 @@ assert.deepStrictEqual(facts1, { 病歷號: '123456', 病床號: '9A05-2', 年�
 const facts2 = extractPatientFacts('1151220 1701-1 62歲女 7654321 手機 0912345678');
 assert.deepStrictEqual(facts2, { 病歷號: '7654321', 病床號: '1701-1', 年齡: '62', 性別: '女' });
 
+// 關鍵字要完整比對：stage 3 不是 3 歲、bedridden 不是床號、年月不是床號
+const facts3 = extractPatientFacts('58歲男性，CKD stage 3，bed rest 2 days，2026-12 入院');
+assert.strictEqual(facts3['年齡'], '58'); assert.strictEqual(facts3['病床號'], undefined);
+assert.strictEqual(extractPatientFacts('78歲女性，中風後 bedridden，1701-1')['病床號'], '1701-1');
+assert.strictEqual(extractPatientFacts('Age: 45, Bed 1802-2')['病床號'], '1802-2');
+// 換了病人：不能把別人的內容改成現在的病歷號
+const ptA = '病歷號：1234567 58M 右耳聽力下降', ptB = '病歷號：7654321 62F 鼻塞';
+assert.strictEqual(patientDoubt({ '病歷號': '1234567' }, ptA, ptA), '');
+assert.strictEqual(patientDoubt({ '病歷號': '1234567' }, ptA + '\n補充：糖尿病', ptA), '');
+assert.ok(patientDoubt({ '病歷號': '1234567' }, ptB, ptA));
+assert.ok(patientDoubt({}, ptB, ptA));                                   // JSON 沒寫病歷號，靠來源判斷
+assert.ok(patientDoubt({}, '62歲女 鼻塞', '58歲男 右耳聽力下降'));         // 都沒有病歷號：無法確認
+assert.strictEqual(patientDoubt({ '病歷號': '1234567' }, '', ptA), '');
 const rec1 = reconcileWithSource(
   { 病歷號: '123459', 病床號: '9A05-2', 年齡: '58', 性別: '女', 主訴: '喉痛' },
   '病歷號: 123456 9A05-2 58M'

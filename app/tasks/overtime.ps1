@@ -39,7 +39,7 @@ function Log([string]$Msg) { Emit 'LOG' ('{0:HH:mm:ss}  {1}' -f [DateTime]::Now,
 function Get-Control { try { ([IO.File]::ReadAllText($Control)).Trim() } catch { 'run' } }
 
 # ---------- 設定 ----------
-$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = '15300'
+$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = ''   # 空白＝不知道是誰，改讀出勤系統畫面上（登入者自己）的班表
                         DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
 if ($SettingsB64) {
     try {
@@ -50,9 +50,22 @@ if ($SettingsB64) {
 function Hm([string]$T) { $T.Substring(0, 2) + ':' + $T.Substring(2, 2) }
 
 try {
-    [IO.File]::WriteAllText($Control, 'run')
+    # 控制檔由童童醫師助手在啟動前重設；這裡再寫一次會蓋掉啟動途中按的「停止」。單獨執行（沒有設定參數）才自己重設
+    if (-not $SettingsB64) { [IO.File]::WriteAllText($Control, 'run') }
     Emit 'STATE' 'running'
     $ofcConnected = $false
+    $wantYm = if ($Year -ge 2000 -and $Year -le 2100 -and $Month -ge 1 -and $Month -le 12) { $Year * 100 + $Month } else { 0 }
+    if ((Get-Control) -eq 'stop') { Log '已停止'; Emit 'STATE' 'stopped'; return }
+
+    # 向 HIS Bridge 查某個月的班表，查不到回傳 $null
+    function Get-BridgeSchedule([string]$Base, [string]$Emp, [int]$Y, [int]$M) {
+        $req = [Net.HttpWebRequest]::Create("$Base/api/ofc/schedule?emp=$Emp&year=$Y&month=$M")
+        $req.Proxy = $null; $req.Timeout = 15000; $req.ReadWriteTimeout = 15000
+        $resp = $req.GetResponse()
+        $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+        try { $j = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
+        if ($j -and $j.ok -and $j.rows -and @($j.rows).Count -gt 0) { $j } else { $null }
+    }
 
     # ---------- 1. 讀班表（優先走 HIS Bridge DCOM 直查，免開出勤系統、免搶滑鼠） ----------
     if ($ScheduleFile -and (Test-Path $ScheduleFile)) {
@@ -76,21 +89,26 @@ try {
                     $pr = $ping.GetResponse(); $pr.Close()
                 } catch { continue }
                 try {
-                    $url = "$base/api/ofc/schedule?emp=$empNo&year=$qYear&month=$qMonth"
                     Log "透過 HIS Bridge DCOM 直查班表（員編 $empNo，$($qYear - 1911)/$($qMonth.ToString('00'))）…"
-                    $req = [Net.HttpWebRequest]::Create($url)
-                    $req.Proxy = $null; $req.Timeout = 15000; $req.ReadWriteTimeout = 15000
-                    $resp = $req.GetResponse()
-                    $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
-                    try { $j = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
-                    if ($j -and $j.ok -and $j.rows -and @($j.rows).Count -gt 0) {
+                    $j = Get-BridgeSchedule $base $empNo $qYear $qMonth
+                    if ($j) {
                         $s = @{
                             Year    = [int]$j.year
                             Month   = [int]$j.month
                             RocYear = [int]$j.rocYear
                             Rows    = @($j.rows | ForEach-Object { [pscustomobject]@{ Date = [DateTime]::ParseExact($_.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture); Code = [string]$_.code } } | Sort-Object Date)
                         }
-                        Log "✓ HIS Bridge DCOM 直查成功（$($j.elapsedMs) ms，共 $($s.Rows.Count) 天）"
+                        # 月底那天有沒有值班要看下個月 1 日的班別，一起查；下個月班表還沒排就查不到
+                        $last = $s.Rows[-1]
+                        if ($last.Code -eq '9076' -and $last.Date.AddDays(1).Day -eq 1) {
+                            $nd = $last.Date.AddDays(1)
+                            try {
+                                $j2 = Get-BridgeSchedule $base $empNo $nd.Year $nd.Month
+                                $r2 = if ($j2) { @($j2.rows) | Where-Object { $_.date -eq (Format-IsoDate $nd) } | Select-Object -First 1 }
+                                if ($r2 -and $r2.code) { $s.Rows += [pscustomobject]@{ Date = $nd; Code = [string]$r2.code } }
+                            } catch {}
+                        }
+                        Log "✓ HIS Bridge DCOM 直查成功（$($j.elapsedMs) ms）"
                         break
                     }
                 } catch {
@@ -105,28 +123,39 @@ try {
             if (-not $s) { Log '已停止'; Emit 'STATE' 'stopped'; return }
         }
     }
+    # 選的月份跟讀到的不同就不往下做，免得申請到別的月份
+    if ($wantYm -and ($s.Year * 100 + $s.Month) -ne $wantYm) {
+        throw ("要處理的是 {0}/{1:D2}，但讀到的班表是 {2}/{3:D2}，沒有繼續。請重新讀取班表；若是從出勤系統讀取，請先在「排班申請」切到該月份。" -f ($Year - 1911), $Month, $s.RocYear, $s.Month)
+    }
     $codes = @{}; foreach ($r in $s.Rows) { $codes[(Format-IsoDate $r.Date)] = $r.Code }
     $blank = @($s.Rows | Where-Object { -not $_.Code })
     if ($blank.Count) { Log ('⚠ 讀不到班別：' + (($blank | ForEach-Object { Format-Roc $_.Date }) -join '、')) }
-    Log ("讀到 {0}/{1:D2} 共 {2} 天" -f $s.RocYear, $s.Month, $s.Rows.Count)
+    $monthRows = @($s.Rows | Where-Object { $_.Date.Year -eq $s.Year -and $_.Date.Month -eq $s.Month })   # Rows 可能多一天（下個月 1 日，判斷月底值班用）
+    Log ("讀到 {0}/{1:D2} 共 {2} 天" -f $s.RocYear, $s.Month, $monthRows.Count)
     $schedJson = ConvertTo-Json -Compress -InputObject @{ Year = $s.Year; Month = $s.Month
         Rows = @($s.Rows | ForEach-Object { @{ D = (Format-IsoDate $_.Date); C = $_.Code } }) }
     Emit 'SCHEDULE' $schedJson
     if ($Action -eq 'Schedule') { Emit 'STATE' 'done'; return }
 
     # ---------- 2. 找值班日 ----------
-    $duty = @()
-    for ($i = 0; $i -lt $s.Rows.Count; $i++) {
-        $r = $s.Rows[$i]
-        if ($i -eq $s.Rows.Count - 1) { if ($r.Code -eq '9076') { Log "⚠ $(Format-Roc $r.Date) 是月底，無法判斷隔天班別，請手動確認" }; continue }
+    $duty = @(); $manual = @()
+    foreach ($r in $monthRows) {
+        # 隔天的班別讀不到（通常是月底、下個月還沒排）：不能判斷，列出來請使用者自己申請
+        if ($r.Code -eq '9076' -and -not $codes[(Format-IsoDate $r.Date.AddDays(1))]) { $manual += $r.Date; continue }
         if (Test-OncallNight $r.Date $codes) { $duty += $r.Date }
     }
     $items = @()
     foreach ($d in $duty) { $items += [pscustomobject]@{ Date = $d; Start = $Settings.DayStart; End = $Settings.DayEnd; Round = 1 } }
     foreach ($d in $duty) { $items += [pscustomobject]@{ Date = $d.AddDays(1); Start = $Settings.NextStart; End = $Settings.NextEnd; Round = 2 } }
     $plan = @($items | ForEach-Object { @{ Date = (Format-Roc $_.Date); Time = ('{0}~{1}' -f (Hm $_.Start), (Hm $_.End)); Round = $_.Round } })
+    foreach ($d in $manual) {   # 接在最後面，前面的序號才會跟 $items 一致
+        $plan += @{ Date = (Format-Roc $d); Time = ('{0}~{1}' -f (Hm $Settings.DayStart), (Hm $Settings.DayEnd)); Round = 1; Manual = $true }
+        $plan += @{ Date = (Format-Roc $d.AddDays(1)); Time = ('{0}~{1}' -f (Hm $Settings.NextStart), (Hm $Settings.NextEnd)); Round = 2; Manual = $true }
+    }
     Emit 'PLAN' (ConvertTo-Json -InputObject $plan -Compress)
-    Log "值班 $($duty.Count) 天，要申請 $($items.Count) 筆"
+    for ($k = $items.Count; $k -lt $plan.Count; $k++) { Emit 'ITEM' "$k`tmanual`t讀不到隔天的班別，確認有值班後請自行申請" }
+    $manualNote = if ($manual.Count) { "⚠ $(($manual | ForEach-Object { Format-Roc $_ }) -join '、') 讀不到隔天班別，沒有列入，有值班請自行申請。" } else { '' }
+    Log "值班 $($duty.Count) 天，要申請 $($items.Count) 筆。$manualNote"
     if ($Action -eq 'Preview' -or $items.Count -eq 0) { Emit 'STATE' 'done'; return }
     if (-not $ofcConnected) { Connect-Ofcmb; $ofcConnected = $true }
 
@@ -147,7 +176,19 @@ try {
     if ((Get-Control) -eq 'stop') { Log '已停止'; Emit 'STATE' 'stopped'; return }
     Log '開啟加班申請…'
     Initialize-Form
-    $curRound = 0; $ok = 0; $fail = 0
+    $curRound = 0; $ok = 0; $fail = 0; $check = 0; $lastCheck = -1
+    # 晚到的訊息：上一筆存檔時沒等到，後來才跳出來，要算在上一筆
+    function Update-LateResult {
+        if ($script:lastCheck -lt 0) { return }
+        if (@(Get-OfcDialogs).Count) {
+            $late = Close-OfcDialogs; $r = Get-OtSaveResult $late
+            if ($r -ne 'check') {
+                $script:check--; if ($r -eq 'ok') { $script:ok++ } else { $script:fail++ }
+                Emit 'ITEM' "$($script:lastCheck)`t$r`t$late"; Log "$(if ($r -eq 'ok') { '✓' } else { '✗' }) 上一筆：$late"
+            }
+        }
+        $script:lastCheck = -1
+    }
     for ($n = 0; $n -lt $items.Count; $n++) {
         $it = $items[$n]
         $label = '{0} {1}~{2}' -f (Format-Roc $it.Date), (Hm $it.Start), (Hm $it.End)
@@ -161,10 +202,12 @@ try {
         }
         if ($ctl -eq 'stop') {
             Log '已停止'; for ($k = $n; $k -lt $items.Count; $k++) { Emit 'ITEM' "$k`tskip`t未執行" }
-            if ($ok -gt 0 -and (Show-OtCurrentPeriod $c)) { Log '已在出勤系統查詢「當期」，請人工核對已送出的部分。' }
+            Update-LateResult
+            if (($ok + $check) -gt 0 -and (Show-OtCurrentPeriod $c)) { Log '已在出勤系統查詢「當期」，請人工核對已送出的部分。' }
             Emit 'STATE' 'stopped'; return
         }
 
+        Update-LateResult
         Emit 'ITEM' "$n`trunning`t填寫中"
         Set-OfcFront
         if ($curRound -ne $it.Round) { Set-RoundTime $it }
@@ -180,9 +223,9 @@ try {
         }
         if ($NoSave) { Log "$label 已填好（測試模式，未存檔）"; Emit 'ITEM' "$n`ttest`t已填好，未存檔"; Emit 'STATE' 'done'; return }
 
-        Invoke-OtBar $c '存檔'; Start-Sleep -Milliseconds 1500
-        $msg = Close-OfcDialogs
-        if ($msg -and $msg -notmatch '成功|完成') {
+        Invoke-OtBar $c '存檔'
+        $msg = Wait-OfcSaveMessage; $result = Get-OtSaveResult $msg
+        if ($result -eq 'fail') {
             Log "✗ $label 未送出：$msg"; Emit 'ITEM' "$n`tfail`t$msg"; $fail++
             if ($msg -match '尚未核准') {
                 Log '班表尚未核准，停止。請等主管核班後再執行。'
@@ -191,14 +234,22 @@ try {
             }
             continue
         }
+        if ($result -eq 'check') {
+            $check++; $lastCheck = $n
+            Log "⚠ $label 已按存檔，系統沒有顯示結果，請核對"; Emit 'ITEM' "$n`tcheck`t已按存檔，系統沒有顯示結果，請到「已申請資料」核對"
+            continue
+        }
         $ok++
-        Log "✓ $label 已送出"; Emit 'ITEM' "$n`tok`t已送出$(if ($msg) { "（$msg）" })"
+        Log "✓ $label 已送出"; Emit 'ITEM' "$n`tok`t已送出（$msg）"
     }
-    Log "完成：送出 $ok 筆，失敗 $fail 筆。"
-    if ($ok -gt 0) {
-        if (Show-OtCurrentPeriod $c) { Log '已在出勤系統查詢「當期」，請在「已申請資料」人工核對（有誤可按「取消申請」）。' }
-        else { Log '請在出勤系統按「查詢」→「當期」→「確定」，到「已申請資料」人工核對。' }
+    Update-LateResult
+    # 結果和核對方式放在同一則訊息：畫面只留最後一則
+    $sum = "完成：送出 $ok 筆，待核對 $check 筆，失敗 $fail 筆。"
+    if (($ok + $check) -gt 0) {
+        $sum += if (Show-OtCurrentPeriod $c) { '已在出勤系統查詢「當期」，請在「已申請資料」逐筆核對（有誤可按「取消申請」）。' }
+                else { '請在出勤系統按「查詢」→「當期」→「確定」，到「已申請資料」逐筆核對。' }
     }
+    Log "$sum$manualNote"
     Emit 'STATE' 'done'
 } catch {
     Log "✗ 錯誤：$($_.Exception.Message)"

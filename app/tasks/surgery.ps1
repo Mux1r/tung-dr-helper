@@ -64,22 +64,27 @@ function Test-ConsentMenuInForeground {
 }
 function Test-FormClosed([IntPtr]$H) { $H -eq [IntPtr]::Zero -or -not [Os99Win32]::IsWindow($H) -or -not [Os99Win32]::IsWindowVisible($H) }
 
+# 等使用者核對的時候可能已經換了病人，所以每一張表單開之前都重新比對
+function Assert-SamePatient { Assert-Os99SamePatient -Chart ([string]$job.chart) -Diagnosis ([string]$job.srcDiagnosis) -Procedure ([string]$job.srcProcedure) }
+
 try {
     foreach ($n in 'win32', 'os99', 'selfiesign') { . (Join-Path $Root "lib\os99\$n.ps1") }
     $job = [IO.File]::ReadAllText($JobFile, $Utf8) | ConvertFrom-Json
     Remove-Item $JobFile -Force
     Emit 'STATE' 'running'
+    Assert-SamePatient
+    Close-ConsentMenu   # 可能是上一位病人留下來的「同意書表單」，關掉後從現在的手術通知重新開
 
     foreach ($step in @($job.steps)) {
         Test-Control
         switch ($step) {
             'form1' {
-                Emit 'STEP' "form1`t1 手術說明書"; Log '開啟「1 手術說明書」'
+                Emit 'STEP' "form1`t1 手術說明書"; Assert-SamePatient; Log '開啟「1 手術說明書」'
                 [void](Click-ConsentMenuButton -MatchText '1 手術說明書')
                 [void](Wait-Until -MinWaitMs 3000 -Hint '已在瀏覽器開啟「1 手術說明書」，可複製中文診斷與術式貼上。完成後切回「同意書表單」視窗，或按「下一張」。' -Condition { Test-ConsentMenuInForeground })
             }
             'form2' {
-                Emit 'STEP' "form2`t2 手術同意書"; Log '開啟「2 手術同意書」'
+                Emit 'STEP' "form2`t2 手術同意書"; Assert-SamePatient; Log '開啟「2 手術同意書」'
                 Initialize-SelfieSign
                 [void](Click-ConsentMenuButton -MatchText '2 手術同意書')
                 $hwnd = Fill-Form2Consent -ZhDiagnosis $job.zhDiagnosis -ZhProcedure $job.zhProcedure -Reason $job.reason
@@ -91,7 +96,7 @@ try {
                 })
             }
             'form3' {
-                Emit 'STEP' "form3`t3 手術前評估紀錄"; Log '開啟「3 手術前評估紀錄」'
+                Emit 'STEP' "form3`t3 手術前評估紀錄"; Assert-SamePatient; Log '開啟「3 手術前評估紀錄」'
                 [void](Click-ConsentMenuButton -MatchText '3 手術前評估紀錄')
                 $hwnd = Fill-Form3PreOpEval -AnesthesiaKey $job.anesthesiaKey
                 Log "已勾選麻醉（$($job.anesthesiaKey)）與預設評估選項"
@@ -99,7 +104,7 @@ try {
                 Start-Sleep -Milliseconds 500
             }
             'form4' {
-                Emit 'STEP' "form4`t4 安全辨識查核表"; Log '開啟「4 手術病患安全辨識查核表」'
+                Emit 'STEP' "form4`t4 安全辨識查核表"; Assert-SamePatient; Log '開啟「4 手術病患安全辨識查核表」'
                 [void](Click-ConsentMenuButton -MatchText '4 手術病患安全辨識查核表')
                 $hwnd = Fill-Form4SafetyCheck -AnesthesiaKey $job.anesthesiaKey -Site $job.site
                 Log "已勾選麻醉（$($job.anesthesiaKey)）與部位（$($job.site)），並開啟繪圖"
@@ -107,7 +112,7 @@ try {
                 Start-Sleep -Milliseconds 500
             }
             'form6' {
-                Emit 'STEP' "form6`t6 麻醉同意書"; Log '開啟「6 麻醉說明暨同意書」'
+                Emit 'STEP' "form6`t6 麻醉同意書"; Assert-SamePatient; Log '開啟「6 麻醉說明暨同意書」'
                 [void](Click-ConsentMenuButton -MatchText '6 麻醉說明暨同意書')
                 $hwnd = Fill-Form6Anesthesia -ZhProcedure $job.zhProcedure
                 Log '已勾選：局部麻醉、過去病史無、風險低'
@@ -118,6 +123,7 @@ try {
                 Emit 'STEP' "ns51`tNS51 自費"
                 $items = @($job.selfPayItems | Where-Object { $_ })
                 if (-not $items.Count) { Log '沒有自費項目，略過 NS51'; break }
+                Assert-SamePatient
                 Close-ConsentMenu
                 Start-Sleep -Milliseconds 300
                 if ((Find-Ns51Window) -eq [IntPtr]::Zero) {

@@ -150,7 +150,7 @@ public static class EscWatch {
     try {
       if (code >= 0 && (int)w == 0x100) {   // WM_KEYDOWN
         int vk = Marshal.ReadInt32(l), flags = Marshal.ReadInt32(l, 8);
-        string f = ControlFile;
+        string f = string.IsNullOrEmpty(ControlFile) ? null : ControlFile;   // PowerShell 指定 $null 會變成空字串
         if (vk == 0x1B && (flags & 0x10) == 0) Note(f == null ? "沒有工作在跑，不處理" : "暫停（控制檔原本是 " + System.IO.File.ReadAllText(f).Trim() + "）");
         if (vk == 0x1B && (flags & 0x10) == 0 && f != null) {   // VK_ESCAPE，不是 LLKHF_INJECTED
           if (System.IO.File.ReadAllText(f).Trim() == "run") System.IO.File.WriteAllText(f, "pause");
@@ -415,6 +415,7 @@ public class PmenuBtnForm : System.Windows.Forms.Form {
 '@
 . (Join-Path $Dir 'lib\shift-rules.ps1')
 . (Join-Path $Dir 'lib\admission-import.ps1')
+. (Join-Path $Dir 'lib\default-files.ps1')
 . (Join-Path $Dir 'lib\genlab.ps1')
 . (Join-Path $Dir 'lib\mo00-assign.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -457,25 +458,34 @@ Get-ChildItem $env:TEMP -Directory -ErrorAction SilentlyContinue | Where-Object 
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $RunLog = Join-Path $WorkDir 'run.log'
 $ControlFile = Join-Path $WorkDir 'control.txt'
-$Schedule = @{}; $ScheduleMonth = $null
-$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = '15300'; DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
+$Schedule = @{}; $ScheduleMonth = $null; $ScheduleEmp = ''
+$Settings = [ordered]@{ KindIndex = 0; KindPrefix = '1:'; Reason = '值班'; EmpNo = ''; DayStart = '1730'; DayEnd = '2400'; NextStart = '0000'; NextEnd = '0800' }
 $KindChoices = @('1:領錢', '2:積時數', '3:補時數', '4:積時數-特定On Call', '6:領錢(達文西)', '7:加班費-特定On Call', '8:加班費', 'A:特定積時數-夜間支援社保')
 $AdmFieldNames = [ordered]@{ CC = '主訴'; PI = '現病史'; PH = '過去病史'; PSH = '個人歷史'; ROS = 'ROS'; PE = 'PE'; LAB = '檢查／檢驗報告'; DX = '疾病診斷'; PLAN = '住院診療計畫' }
 $UpdDir = Join-Path $Dir 'update'
 $Repo = 'Mux1r/tung-dr-helper'; $Branch = 'main'
+$AdmResultFile = Join-Path $WorkDir 'adm-result.txt'   # 院內 AI 的結果（collect.ps1 -GenLab 寫，匯入後刪掉）
+$BackgroundTasks = '收集病人資料', '院內 AI 產生'         # 只讀資料、大多在等伺服器回應：不攔截 Esc，按停止就直接結束程式
 
 # ── 背景工作：一次一個，進度寫在 run.log，控制寫進 control.txt（同桌面版） ──
 $Task = $null
 function Start-Task([string]$Name, [string]$Script, [string]$ArgLine) {
     if ($Task -and -not $Task.Proc.HasExited) { throw "「$($Task.Name)」還在執行，請等它結束或先停止。" }
     [IO.File]::WriteAllText($RunLog, ''); [IO.File]::WriteAllText($ControlFile, 'run')
-    $b64 = [Convert]::ToBase64String($Utf8.GetBytes((ConvertTo-Json -Compress ([pscustomobject]$Settings))))
+    $opt = [ordered]@{}; foreach ($k in $Settings.Keys) { $opt[$k] = $Settings[$k] }
+    if ($Script -like '*overtime.ps1') { $opt.EmpNo = Get-OtEmpNo }   # 員編沒有另外設定就用登入 PMENU 的人
+    $b64 = [Convert]::ToBase64String($Utf8.GetBytes((ConvertTo-Json -Compress ([pscustomobject]$opt))))
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $psi.Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $Dir $Script)`" $ArgLine -WorkDir `"$WorkDir`" -SettingsB64 $b64"
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $script:Task = @{ Name = $Name; Proc = [System.Diagnostics.Process]::Start($psi) }
-    [EscWatch]::ControlFile = $ControlFile
+    [EscWatch]::ControlFile = if ($Name -in $BackgroundTasks) { $null } else { $ControlFile }
+}
+# 停止背景的收集／院內 AI：程式可能正卡在等回應，不會來看控制檔，所以直接結束它並補上狀態
+function Stop-BackgroundTask {
+    try { if (-not $Task.Proc.HasExited) { $Task.Proc.Kill(); $null = $Task.Proc.WaitForExit(3000) } } catch {}
+    [IO.File]::AppendAllText($RunLog, "`r`nSTATE`tstopped`r`n", $Utf8)
 }
 function Test-TaskRunning { $r = $Task -and -not $Task.Proc.HasExited; if (-not $r) { [EscWatch]::ControlFile = $null }; $r }
 # 從 run.log 第 Pos 個位元組起讀新的完整行；順便把班表存進記憶體（匯出用）
@@ -532,7 +542,7 @@ function Get-AdmPatients {
 function Get-AdmDefaults([string]$Suffix = '') {
     $d = [ordered]@{}
     foreach ($k in $AdmFieldNames.Keys) {
-        $f = Join-Path $Dir "defaults\$($AdmFieldNames[$k])$Suffix.txt"
+        $f = Get-DefaultFile $Dir "$($AdmFieldNames[$k])$Suffix.txt"
         $d[$k] = if (Test-Path $f) { ([IO.File]::ReadAllText($f, $Utf8) -replace "`r?`n", "`n").TrimEnd("`n") } else { '' }
     }
     $d
@@ -562,6 +572,12 @@ function Set-SettingsFrom($B) {
 }
 
 # ── 關於與更新（呼叫 update.ps1，同桌面版） ──
+# 查排程要 1～2 秒，查過就記著；開關自動更新後再重查
+$AutoUpdOn = $null
+function Get-AutoUpdOn {
+    if ($null -eq $script:AutoUpdOn) { $script:AutoUpdOn = [bool](Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue) }
+    $script:AutoUpdOn
+}
 function Get-VersionInfo {
     $curVer = try { ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value } catch { $AppVersion }
     if (-not $curVer) { $curVer = $AppVersion }
@@ -589,7 +605,7 @@ function Get-VersionInfo {
     [ordered]@{
         app = $curVer; sha = $sha; label = "v$curVer"
         canRollback = (Test-Path (Join-Path $UpdDir 'backup')) -and (Test-Path (Join-Path $UpdDir 'backup-version.txt'))
-        auto = [bool](Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue)
+        auto = (Get-AutoUpdOn)
         log = $(if (Test-Path $log) { (Get-Content $log -Encoding UTF8 -Tail 30) -join "`n" } else { '' })
     }
 }
@@ -604,7 +620,7 @@ if (-not (Test-Path $AutoUpdDisabledFile)) {
         $ut = Get-ScheduledTask -TaskName 'tung-helper-AutoUpdate' -ErrorAction SilentlyContinue
         if (-not $ut -or ($ut.Actions.Arguments -notlike '*\app\update-launch.vbs*')) {
             Invoke-Update '-Install' 15
-        }
+        } else { $AutoUpdOn = $true }
     } catch {}
 }
 # 預設自動開啟「開機自動啟動並常駐狀態欄」（除非使用者手動關閉過，會在 app\update\boot-disabled.txt 留記號）
@@ -795,12 +811,31 @@ function Sync-EipRoster([string]$OutPath) {
         return $true
     } catch { return $false }
 }
+# 登入 PMENU 的員工編號（查不到回傳空字串）
+function Get-PmenuEmpNo {
+    try {
+        $pm = Get-CimInstance Win32_Process -Filter "Name='pmenu.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($pm -and $pm.CommandLine -match '\bT(\d{3,6})\b') { return $Matches[1] }
+    } catch {}
+    ''
+}
+# 查班表用的員編：設定裡有填就用填的，沒有就用登入的人；都沒有就空白（改讀出勤系統畫面）
+function Get-OtEmpNo { $e = ([string]$Settings.EmpNo).Trim(); if ($e) { $e } else { Get-PmenuEmpNo } }
+$RosterJob = $null; $RosterTried = $false
 function Get-CurrentUser {
+    $rp = Join-Path $Dir 'data\roster.json'
+    # 名單滿 7 天在背景重抓（連院內網站可能很久），這段時間先用舊的；每次開啟只抓一次
+    if (-not $script:RosterTried) {
+        $script:RosterTried = $true
+        if (-not (Test-Path $rp) -or ((Get-Date) - (Get-Item $rp).LastWriteTime).TotalDays -ge 7) {
+            try { $script:RosterJob = Start-Job -ArgumentList $rp, ${function:Sync-EipRoster}.ToString() -ScriptBlock { param($Out, $Src); [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $null = & ([scriptblock]::Create($Src)) $Out } } catch {}
+        }
+    }
+    if ($script:RosterJob -and $script:RosterJob.State -notin 'Running', 'NotStarted') {
+        Remove-Job $script:RosterJob -Force -ErrorAction SilentlyContinue; $script:RosterJob = $null; $script:RosterById = $null
+    }
     if ($null -eq $script:RosterById) {
         $script:RosterById = @{}
-        $rp = Join-Path $Dir 'data\roster.json'
-        $needSync = (-not (Test-Path $rp)) -or ((Get-Date) - (Get-Item $rp).LastWriteTime).TotalDays -ge 7
-        if ($needSync) { $null = Sync-EipRoster $rp }
         if (Test-Path $rp) {
             try {
                 $rj = [IO.File]::ReadAllText($rp, [Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -813,15 +848,8 @@ function Get-CurrentUser {
             } catch {}
         }
     }
-    $empNo = ''
-    $src = 'default'
-    try {
-        $pm = Get-CimInstance Win32_Process -Filter "Name='pmenu.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($pm -and $pm.CommandLine -match '\bT(\d{3,6})\b') {
-            $empNo = $Matches[1]
-            $src = 'pmenu'
-        }
-    } catch {}
+    $empNo = Get-PmenuEmpNo
+    $src = if ($empNo) { 'pmenu' } else { 'default' }
     if (-not $empNo -and $Settings.EmpNo) { $empNo = ([string]$Settings.EmpNo).Trim() }
     $name = ''; $dept = ''; $title = ''; $surname = ''
     if ($empNo -and $script:RosterById.ContainsKey($empNo)) {
@@ -835,7 +863,7 @@ function Get-CurrentUser {
             $surname = $name.Substring(0, 1)
         }
     }
-    return [ordered]@{ empNo = $empNo; name = $name; surname = $surname; dept = $dept; title = $title; source = $src }
+    return [ordered]@{ empNo = $empNo; name = $name; surname = $surname; dept = $dept; title = $title; source = $src; syncing = [bool]$script:RosterJob }
 }
 
 # ── OCR 快速複製工具（OcrCopy.exe）管理 ──
@@ -1250,11 +1278,15 @@ function Invoke-Api($Ctx, [string]$Route) {
             return (Invoke-Mo00Fill $Dir)
         }
         'POST /api/ping' { return @{ ok = $true } }
+        'GET /api/user' { return (Get-CurrentUser) }
+        # 背景更新（update.ps1）用：先問能不能更新，更新完再請這裡自己重新啟動
+        'GET /api/busy' { return @{ busy = [bool](Test-TaskRunning); window = [bool]($WindowSeen -and ((Get-Date) - $WindowSeen).TotalSeconds -lt 30) } }
+        'POST /api/restart' { $script:RestartSilent = $true; $script:RestartRequested = $true; return @{ ok = $true } }
         'GET /api/task' {
             $script:CtlNow = try { ([IO.File]::ReadAllText($ControlFile)).Trim() } catch { '' }
             $pos = 0L; [void][long]::TryParse($Ctx.Request.QueryString['pos'], [ref]$pos)
             $r = Read-TaskLines $pos
-            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); running = [bool](Test-TaskRunning); ctl = $CtlNow; pos = $r.Pos; lines = @($r.Lines) }
+            return [ordered]@{ name = $(if ($Task) { $Task.Name } else { '' }); pt = $(if ($Task) { $Task.Pt } else { $null }); running = [bool](Test-TaskRunning); ctl = $CtlNow; pos = $r.Pos; lines = @($r.Lines) }
         }
         'POST /api/task' {
             $b = Read-Body $Ctx
@@ -1268,7 +1300,14 @@ function Invoke-Api($Ctx, [string]$Route) {
                     if ($qy -ge 2000 -and $qy -le 2100 -and $qm -ge 1 -and $qm -le 12) {
                         $extra += " -Year $qy -Month $qm"
                     }
-                    if ($a -eq 'Apply' -and $ScheduleMonth) {   # 已經讀過班表：直接用，不再重讀
+                    $emp = Get-OtEmpNo
+                    if ($a -eq 'Apply') {   # 只能申請剛才讀過、核對過的那一份班表
+                        if (-not $ScheduleMonth) { throw '還沒讀取班表，請先按「讀取班表」並核對。' }
+                        if ($qy -and ($ScheduleMonth.Year -ne $qy -or $ScheduleMonth.Month -ne $qm)) { throw ('選的是 {0}/{1:D2}，但讀取的班表是 {2}/{3:D2}，沒有執行。請重新按「讀取班表」。' -f $qy, $qm, $ScheduleMonth.Year, $ScheduleMonth.Month) }
+                        if ($emp -ne $ScheduleEmp) { throw "員工編號已改成 $(if ($emp) { $emp } else { '空白' })，跟讀取班表時不同，沒有執行。請重新按「讀取班表」。" }
+                    }
+                    else { $script:ScheduleEmp = $emp }
+                    if ($a -eq 'Apply') {   # 已經讀過班表：直接用，不再重讀
                         $sf = Join-Path $WorkDir 'schedule.json'
                         $json = ConvertTo-Json -Compress -InputObject @{ Year = $ScheduleMonth.Year; Month = $ScheduleMonth.Month
                             Rows = @($Schedule.GetEnumerator() | Sort-Object Key | ForEach-Object { @{ D = $_.Key; C = $_.Value } }) }
@@ -1276,7 +1315,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                     }
                     Start-Task '值班加班申請' 'tasks\overtime.ps1' "-Action $a$extra"
                 }
-                'schedule' { Start-Task '讀取班表' 'tasks\overtime.ps1' '-Action Schedule' }
+                'schedule' { $script:ScheduleEmp = Get-OtEmpNo; Start-Task '讀取班表' 'tasks\overtime.ps1' '-Action Schedule' }
                 'admission' {
                     # 送出前再讀一次病人，而且要跟網頁確認框顯示的是同一位，避免貼錯人
                     $pt = @(Get-AdmPatients)[0]
@@ -1297,6 +1336,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                     if ($cStr -and $cStr -notmatch '^[0-9A-Za-z_-]+$') { throw '病歷號格式不正確' }
                     $chartArg = if ($cStr) { " -Chart `"$cStr`"" } else { '' }
                     Start-Task '收集病人資料' 'tasks\collect.ps1' "-PromptFile `"$file`"$chartArg"
+                    $Task.Pt = [ordered]@{ chart = $cStr; label = [string]$b.label }   # 記下是替哪一位病人做的，匯入時網頁拿來比對
                 }
                 'genlab' {
                     # 院內 AI：優先透過 HIS Bridge 抓完整資料（Lab+Image/病理+OR+OS21+護理評估）並直連 GMR 生成；HIS Bridge 未開才退回舊版流程
@@ -1309,7 +1349,9 @@ function Invoke-Api($Ctx, [string]$Route) {
                         [IO.File]::WriteAllText($pf, [string]$b.prompt, $Utf8)
                         $promptArg = " -PromptFile `"$pf`""
                     }
+                    Assert-NoTask; Remove-Item $AdmResultFile -Force -ErrorAction SilentlyContinue
                     Start-Task '院內 AI 產生' 'tasks\collect.ps1' "-GenLab$chartArg$promptArg"
+                    $Task.Pt = [ordered]@{ chart = $cStr; label = [string]$b.label }
                 }
                 'surgery' {
                     Assert-NoTask
@@ -1317,6 +1359,8 @@ function Invoke-Api($Ctx, [string]$Route) {
                     if (-not $steps.Count) { throw '請至少勾選一個步驟' }
                     if (-not ([string]$b.job.zhDiagnosis).Trim() -or -not ([string]$b.job.zhProcedure).Trim()) { throw '中文診斷與術式不可空白' }
                     $b.job.steps = $steps
+                    if ('form4' -in $steps -and [string]$b.job.site -notin '左側', '右側', '雙側', '無左右側之分') { throw '請先選擇手術部位' }
+                    if (($steps | Where-Object { $_ -in 'form3', 'form4' }) -and -not [string]$b.job.anesthesiaKey) { throw '請先選擇麻醉方式' }
                     $file = Join-Path $WorkDir 'surgery-job.json'
                     Remove-Item (Join-Path $WorkDir 'surgery-cmd.txt') -Force -ErrorAction SilentlyContinue
                     [IO.File]::WriteAllText($file, (ConvertTo-Json $b.job -Depth 6), $Utf8)
@@ -1330,7 +1374,9 @@ function Invoke-Api($Ctx, [string]$Route) {
         'POST /api/task/control' {
             $v = [string](Read-Body $Ctx).value
             if ($v -notin 'run', 'pause', 'stop') { throw '不認得的控制' }
-            [IO.File]::WriteAllText($ControlFile, $v); return @{ ok = $true }
+            [IO.File]::WriteAllText($ControlFile, $v)
+            if ($v -eq 'stop' -and $Task -and $Task.Name -in $BackgroundTasks -and (Test-TaskRunning)) { Stop-BackgroundTask }
+            return @{ ok = $true }
         }
         'POST /api/schedule/export' {
             if (-not $ScheduleMonth) { throw '還沒讀取班表' }
@@ -1342,6 +1388,13 @@ function Invoke-Api($Ctx, [string]$Route) {
         }
         'GET /api/adm/patients' { return , @(Get-AdmPatients | ForEach-Object { [ordered]@{ chart = $_.Chart; name = $_.Name; label = $_.Label } }) }   # 逗號：空陣列也要回傳成 []
         'POST /api/adm/import' {
+            if ([string](Read-Body $Ctx).source -eq 'genlab') {   # 院內 AI 的結果在暫存檔，不經過剪貼簿
+                if (-not (Test-Path $AdmResultFile)) { throw '找不到院內 AI 的結果' }
+                $text = [IO.File]::ReadAllText($AdmResultFile, $Utf8)
+                $found = Import-AdmText $text
+                Remove-Item $AdmResultFile -Force -ErrorAction SilentlyContinue
+                return $(if ($found.Count) { @{ found = $found } } else { @{ found = $null; text = $text } })
+            }
             $text = ''; try { $text = [System.Windows.Forms.Clipboard]::GetText() } catch {}   # 伺服器是 -STA，可以直接讀剪貼簿
             if (-not $text.Trim()) { throw '剪貼簿沒有文字' }
             $found = Import-AdmText $text
@@ -1395,6 +1448,7 @@ function Invoke-Api($Ctx, [string]$Route) {
                 [IO.File]::WriteAllText($AutoUpdDisabledFile, 'disabled', $Utf8)
                 Invoke-Update '-Uninstall' 30
             }
+            $script:AutoUpdOn = $null
             return (Get-VersionInfo)
         }
         'POST /api/ocr/toggle' {
@@ -1421,6 +1475,15 @@ function Invoke-Api($Ctx, [string]$Route) {
 # 固定 port：Chrome 的通知權限、懸浮視窗、主題和版面設定都是跟著網址（含 port）記的，port 每次不同就每次都要重設。
 # 已被占用（例如開了兩個童童醫師助手）才改用隨機 port
 $Token = [guid]::NewGuid().ToString('N')
+# 重新啟動時沿用原本的通關碼，還開著的視窗才能自己連回來（只認兩分鐘內、上一個小幫手或 update.ps1 留的）
+$RestartFile = Join-Path $env:TEMP '童童醫師助手-restart.json'
+if (Test-Path $RestartFile) {
+    try {
+        $rs = [IO.File]::ReadAllText($RestartFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (((Get-Date) - (Get-Item $RestartFile).LastWriteTime).TotalSeconds -lt 120 -and $rs.token -match '^[0-9a-f]{32}$') { $Token = $rs.token }
+    } catch {}
+    Remove-Item $RestartFile -Force -ErrorAction SilentlyContinue
+}
 $ChromeProfile = Join-Path $Dir 'data\chrome'   # 童童醫師助手自己的 Chrome 設定檔（放程式資料夾的 data\：不進 GitHub、更新不會蓋掉）
 [void][AppFront]::SetProcessDPIAware()
 [EscWatch]::LogFile = Join-Path $env:TEMP '童童醫師助手.log'; [EscWatch]::Start()
@@ -1586,7 +1649,7 @@ function Start-EmbeddedHisBridge {
 Start-EmbeddedHisBridge
 
 # 常駐狀態欄模式：視窗關掉不會結束伺服器，點擊系統匣圖示隨時秒開；僅在點「結束童童醫師助手」或 -NoBrowser 逾時時結束
-$started = Get-Date; $lastSeen = $null; $byeAt = $null; $script:RestartRequested = $false
+$started = Get-Date; $lastSeen = $null; $byeAt = $null; $WindowSeen = $null; $script:RestartRequested = $false; $script:RestartSilent = $false
 try {
     while ($true) {
         if ($script:RestartRequested -and -not (Test-TaskRunning)) { Write-ServerLog '更新完成，準備自動重啟'; return }
@@ -1655,9 +1718,10 @@ try {
             }
             if ($path -notlike '/api/*') { Send $ctx 404 '' 'text/plain'; continue }
             # 視窗關掉時網頁用 sendBeacon 通知；它不能帶自訂標頭，所以這一個用網址上的通關碼
-            if ($path -eq '/api/bye' -and $req.HttpMethod -eq 'POST' -and $req.QueryString['t'] -eq $Token) { $byeAt = Get-Date; Send $ctx 200 @{ ok = $true }; continue }
+            if ($path -eq '/api/bye' -and $req.HttpMethod -eq 'POST' -and $req.QueryString['t'] -eq $Token) { $byeAt = Get-Date; $WindowSeen = $null; Send $ctx 200 @{ ok = $true }; continue }
             # 別的網頁不能呼叫：要帶自訂標頭（跨網站會被瀏覽器的預檢擋下，伺服器也不回 CORS）
             if ($req.Headers['X-Token'] -ne $Token) { Send $ctx 403 @{ error = '通關碼不對' }; continue }
+            if ($path -notin '/api/busy', '/api/restart') { $WindowSeen = Get-Date }   # 有視窗在用
             $lastSeen = Get-Date; $byeAt = $null   # 重新整理後的新請求：取消剛才的關閉通知
             $res = Invoke-Api $ctx "$($req.HttpMethod) $path"
             if ($null -eq $res) { Send $ctx 404 @{ error = '沒有這個功能' } } else { Send $ctx 200 $res }
@@ -1693,6 +1757,8 @@ try {
     try { $TrayMutex.ReleaseMutex(); $TrayMutex.Dispose() } catch {}
     if ($script:RestartRequested) {
         $vbs = Join-Path $Dir 'tray-launch.vbs'
-        if (Test-Path $vbs) { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbs`"" -WindowStyle Hidden }
+        try { [IO.File]::WriteAllText($RestartFile, (ConvertTo-Json -Compress @{ token = $Token }), $Utf8) } catch {}
+        $silent = if ($script:RestartSilent) { ' -TrayOnly' } else { '' }   # 背景更新：不另外開視窗
+        if (Test-Path $vbs) { Start-Process -FilePath 'wscript.exe' -ArgumentList "`"$vbs`"$silent" -WindowStyle Hidden }
     }
 }

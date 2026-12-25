@@ -5,16 +5,49 @@
   並合併 AI 從門急診病歷讀到的菸酒檳榔細節，確保 16 項表單排版 100% 不跑掉。
 #>
 
-function Extract-PshHabitDetail([string]$aiPsh, [string]$pattern) {
+. (Join-Path $PSScriptRoot 'default-files.ps1')
+$PshHabitRe = @{
+    Smoke = '(?i)(smok|pack-?year|ppd|cigarette|tobacco|菸|煙)'
+    Alc   = '(?i)(alcohol|drink|\bbeer|\bwine|whisk|酒)'
+    Betel = '(?i)(betel|areca|檳榔)'
+}
+# 護理備註常只寫用量，從單位看得出是哪一種
+$PshUnitRe = @{
+    Smoke = '(?i)(\d\s*ppd|包|支|根)'
+    Alc   = '(?i)(瓶|罐|杯|高粱|\d\s*(ml|cc)\b|\bcans?\b|\bbottles?\b|\bcups?\b)'
+    Betel = '(顆|粒)'
+}
+# 把一行依逗號、分號拆開，挑出屬於某一種習慣的部分。沒寫是哪一種的（例如「quit 5 years ago」）算在前面那一種
+function Select-PshHabitClause([string]$Text, [string]$Key, [switch]$ByUnit) {
+    $clauses = @($Text -split '\s*[,;，；。]\s*' | Where-Object { $_.Trim() })
+    $owners = foreach ($c in $clauses) {
+        $o = @('Smoke', 'Alc', 'Betel' | Where-Object { $c -match $PshHabitRe[$_] })
+        if (-not $o.Count -and $ByUnit) { $o = @('Smoke', 'Alc', 'Betel' | Where-Object { $c -match $PshUnitRe[$_] }) }
+        ($o -join ' ')
+    }
+    $owners = @($owners); $last = [string]($owners | Where-Object { $_ } | Select-Object -First 1); $out = @()
+    for ($i = 0; $i -lt $clauses.Count; $i++) {
+        if ($owners[$i]) { $last = $owners[$i] }
+        if ($Key -in ($last -split ' ')) { $out += $clauses[$i].Trim() }
+    }
+    $out -join ', '
+}
+# AI 寫的個人歷史裡，某一種習慣的用量細節；那一項整個就是否認（或沒寫）時回傳空字串
+function Extract-PshHabitDetail([string]$aiPsh, [string]$Key) {
     if (-not $aiPsh) { return '' }
     foreach ($line in ($aiPsh -split "`r?`n")) {
-        $t = $line.Trim()
-        if ($t -match $pattern) {
-            # 若原文僅為 denied / none / non-contributory 則不視為陽性細節
-            if ($t -match '(?i)\b(denied|deny|nil|none|no\s+smoking|no\s+alcohol|no\s+betel|non-?contributory)\b') { continue }
-            $val = ($t -replace '^[-•*]\s*', '' -replace '^\(\d+\)\s*', '' -replace '(?i)^(smoking|alcohol|betel\s*nut|betelnut)\s*[:：]?\s*', '').Trim()
-            if ($val) { return $val }
-        }
+        $t = ($line.Trim() -replace '^[-•*]\s*', '' -replace '^\(\d+\)\s*', '').Trim()
+        if ($t -notmatch $PshHabitRe[$Key]) { continue }
+        # 「Denied smoking, alcohol, or betel nut use」：開頭的否認管到整行，後面沒有用量就都算沒有
+        if ($t -match '(?i)^(denied|denies|deny|no|never|否認|無)' -and $t -notmatch '(?i)\d|\b(but|except|social|occasional|former|quit)|但|偶爾|戒') { continue }
+        $val = Select-PshHabitClause $t $Key
+        $val = ($val -replace '(?i)^(smoking|alcohol(\s+drinking)?|drinking|betel[\s-]*nut)\s*[:：]\s*', '' -replace '^(抽菸|吸菸|菸|喝酒|飲酒|酒|檳榔)\s*[:：]\s*', '').Trim()
+        if (-not $val) { continue }
+        # 有用量、年數或「曾經」的一定保留原文；沒有這些、又寫著否認的，才算沒有
+        $positive = $val -match '(?i)(\d|\bex-?\s*smoker|\bformer|\bquit|\bcurrent\s+(smoker|drinker)|\bsocial|\boccasional|戒|偶爾|應酬)'
+        $denied = $val -match '(?i)(\b(denied|denies|deny|nil|none|non-?contributory|non-?smoker|never)\b|^no\b|\bno\s+(smok|alcohol|drink|betel)|否認|^無)'
+        if ($denied -and -not $positive) { continue }
+        return $val
     }
     return ''
 }
@@ -29,7 +62,7 @@ function Build-PshFromNp($Bundle, [string]$AiPshText = '', [string]$AppRoot = ''
         if ($mAge.Success -and [int]$mAge.Groups[1].Value -lt 18) { $isPed = $true }
     }
 
-    $tplPath = Join-Path $AppRoot $(if ($isPed) { 'defaults\個人歷史-18歲以下.txt' } else { 'defaults\個人歷史.txt' })
+    $tplPath = Get-DefaultFile $AppRoot $(if ($isPed) { '個人歷史-18歲以下.txt' } else { '個人歷史.txt' })
     if (-not (Test-Path $tplPath)) { return $AiPshText }
     $tpl = [IO.File]::ReadAllText($tplPath, [Text.UTF8Encoding]::new($false))
 
@@ -100,15 +133,29 @@ function Build-PshFromNp($Bundle, [string]$AiPshText = '', [string]$AppRoot = ''
     # NPCLIENT npoth (itm_cls=1110) 可能有手打用量備註
     $npHabitNote = (@($habits | Where-Object { $_ -notin @('菸', '酒', '檳榔', '藥癮', '其他', '同住家人/照顧者有抽菸') }) -join '; ').Trim()
 
-    $aiSmoke = Extract-PshHabitDetail $AiPshText '(?i)(smoking|smoker|pack-?year|ppd|菸|抽菸)'
-    $aiAlc   = Extract-PshHabitDetail $AiPshText '(?i)(alcohol|drinking|beer|wine|whisky|酒)'
-    $aiBetel = Extract-PshHabitDetail $AiPshText '(?i)(betel\s*nut|betelnut|檳榔)'
+    $aiSmoke = Extract-PshHabitDetail $AiPshText 'Smoke'
+    $aiAlc   = Extract-PshHabitDetail $AiPshText 'Alc'
+    $aiBetel = Extract-PshHabitDetail $AiPshText 'Betel'
 
-    $smokeVal = if ($aiSmoke) { $aiSmoke } elseif ($hasSmoke) { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } elseif ($hasSecond) { 'denied (secondhand smoke at home)' } else { 'denied' }
-    $alcVal   = if ($aiAlc)   { $aiAlc }   elseif ($hasAlc)   { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } else { 'denied' }
-    $betelVal = if ($aiBetel) { $aiBetel } elseif ($hasBetel) { if ($npHabitNote) { "yes ($npHabitNote)" } else { 'yes (amount/duration not specified)' } } else { 'denied' }
+    # 用量備註分到對應的習慣；只勾一種就全部算那一種。分不出來的只列一次，標明是護理原文
+    $on = @(if ($hasSmoke) { 'Smoke' }; if ($hasAlc) { 'Alc' }; if ($hasBetel) { 'Betel' })
+    $noteOf = @{ Smoke = ''; Alc = ''; Betel = '' }
+    if ($npHabitNote) {
+        if ($on.Count -eq 1) { $noteOf[$on[0]] = $npHabitNote }
+        else {
+            foreach ($k in $on) { $noteOf[$k] = Select-PshHabitClause $npHabitNote $k -ByUnit }
+            if ($on.Count -and -not ($on | Where-Object { $noteOf[$_] })) { $noteOf[$on[0]] = "amount/duration not specified; 護理評估備註：$npHabitNote" }
+        }
+    }
+    $yes = { param($k) if ($noteOf[$k]) { "yes ($($noteOf[$k]))" } else { 'yes (amount/duration not specified)' } }
+
+    $smokeVal = if ($aiSmoke) { $aiSmoke } elseif ($hasSmoke) { & $yes 'Smoke' } elseif ($hasSecond) { 'denied (secondhand smoke at home)' } else { 'denied' }
+    $alcVal   = if ($aiAlc)   { $aiAlc }   elseif ($hasAlc)   { & $yes 'Alc' } else { 'denied' }
+    $betelVal = if ($aiBetel) { $aiBetel } elseif ($hasBetel) { & $yes 'Betel' } else { 'denied' }
     $drugVal  = if ($hasDrug) { 'yes' } else { 'denied' }
 
+    # 取代字串裡的 $ 有特殊意義，內容先轉義
+    $smokeVal = $smokeVal.Replace('$', '$$'); $alcVal = $alcVal.Replace('$', '$$'); $betelVal = $betelVal.Replace('$', '$$')
     $tpl = $tpl -replace '(?m)^(\(4\)[ \t]*Smoking:[ \t]*)[^\r\n]*', "`${1}$smokeVal"
     $tpl = $tpl -replace '(?m)^(\(5\)[ \t]*Alcohol:[ \t]*)[^\r\n]*', "`${1}$alcVal"
     $tpl = $tpl -replace '(?m)^(\(6\)[ \t]*Betelnut:[ \t]*)[^\r\n]*', "`${1}$betelVal"
@@ -157,23 +204,24 @@ function Build-VitalsHeaderFromNp($Bundle) {
     }
     if (-not $hasAny) { return '' }
 
+    # 護理沒有記的項目寫「未記錄」，不可以補數字：看起來會跟真的量到的一樣
+    $none = '未記錄'
     $bt = if ($v.bt -and "$($v.bt)".Trim()) {
         $num = 0.0
-        if ([double]::TryParse("$($v.bt)".Trim(), [ref]$num)) { $num.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) } else { "$($v.bt)".Trim() }
-    } else { '36.5' }
+        if ([double]::TryParse("$($v.bt)".Trim(), [ref]$num)) { $num.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) + ' ℃' } else { "$($v.bt)".Trim() + ' ℃' }
+    } else { $none }
     $hr = if ($v.hr -and "$($v.hr)".Trim()) {
         $num = 0.0
-        if ([double]::TryParse("$($v.hr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() } else { "$($v.hr)".Trim() }
-    } else { '78' }
+        if ([double]::TryParse("$($v.hr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() + ' /min' } else { "$($v.hr)".Trim() + ' /min' }
+    } else { $none }
     $rr = if ($v.rr -and "$($v.rr)".Trim()) {
         $num = 0.0
-        if ([double]::TryParse("$($v.rr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() } else { "$($v.rr)".Trim() }
-    } else { '16' }
-    $bp = if ($v.sbp -and $v.dbp -and "$($v.sbp)".Trim() -and "$($v.dbp)".Trim()) {
-        "$("$($v.sbp)".Trim())/$("$($v.dbp)".Trim())"
-    } else { '124/76' }
+        if ([double]::TryParse("$($v.rr)".Trim(), [ref]$num)) { [math]::Round($num).ToString() + ' /min' } else { "$($v.rr)".Trim() + ' /min' }
+    } else { $none }
+    $sbp = "$($v.sbp)".Trim(); $dbp = "$($v.dbp)".Trim()
+    $bp = if ($sbp -and $dbp) { "$sbp/$dbp mmHg" } elseif ($sbp) { "$sbp/$none mmHg" } elseif ($dbp) { "$none/$dbp mmHg" } else { $none }
 
-    return "Vital signs: Body Temperature: $bt ℃, Pulse Rate: $hr /min,`r`n             Respiratory Rate: $rr /min, Blood Pressure: $bp mmHg"
+    return "Vital signs: Body Temperature: $bt, Pulse Rate: $hr,`r`n             Respiratory Rate: $rr, Blood Pressure: $bp"
 }
 
 function Build-LabImageSectionFromBundle($Bundle) {
@@ -185,9 +233,18 @@ function Build-LabImageSectionFromBundle($Bundle) {
     if ($labs.Count -gt 0) {
         [void]$sb.AppendLine('--- 檢驗結果 (Lab) ---')
         $groups = [ordered]@{}
-        $limit = [Math]::Min($labs.Count, 120)
-        for ($i = 0; $i -lt $limit; $i++) {
-            $l = $labs[$i]
+        # 新的排前面（同一天照原本的順序）。超過 120 筆時異常值全部保留，其餘留最新的，並寫明省略幾筆
+        $idx = 0
+        $sorted = @($labs | ForEach-Object { [pscustomobject]@{ L = $_; D = ([string]$_.orderedDate -replace '\D', ''); I = $idx++ } } |
+                    Sort-Object @{ e = 'D'; Descending = $true }, @{ e = 'I'; Descending = $false })
+        $omitted = 0
+        if ($sorted.Count -gt 120) {
+            $room = [Math]::Max(0, 120 - @($sorted | Where-Object { $_.L.isAbnormal }).Count)
+            $keep = @(foreach ($s in $sorted) { if ($s.L.isAbnormal) { $s } elseif ($room -gt 0) { $room--; $s } })
+            $omitted = $sorted.Count - $keep.Count; $sorted = $keep
+        }
+        foreach ($s in $sorted) {
+            $l = $s.L
             $dt  = if ($l.orderedDate) { [string]$l.orderedDate } else { '未知日期' }
             $cat = if ($l.category)    { [string]$l.category }    else { 'Lab' }
             $key = "$dt ($cat)"
@@ -204,6 +261,7 @@ function Build-LabImageSectionFromBundle($Bundle) {
         foreach ($k in $groups.Keys) {
             [void]$sb.AppendLine("$k`: $($groups[$k] -join ', ')")
         }
+        if ($omitted) { [void]$sb.AppendLine("（另有 $omitted 筆較舊且未標示異常的檢驗未列出）") }
     }
 
     # 2. Imaging / Examinations / Pathology
@@ -258,6 +316,10 @@ function Merge-PshIntoAdmissionNote([string]$NoteText, $Bundle, [string]$AppRoot
 
     # 2. PE 開頭 Vital signs：若有 NP21 生命徵象，直接覆蓋精準兩行格式
     $vsHeader = Build-VitalsHeaderFromNp $Bundle
+    # 護理完全沒記時，AI 可能照舊版提示詞填了一組預設數字（36.5／78／16／124/76）：不是量到的，改成未記錄
+    if (-not $vsHeader -and $out -match '(?i)Vital signs:\s*Body Temperature:\s*36\.5\s*℃,\s*Pulse Rate:\s*78\s*/min,\s*Respiratory Rate:\s*16\s*/min,\s*Blood Pressure:\s*124/76') {
+        $vsHeader = "Vital signs: Body Temperature: 未記錄, Pulse Rate: 未記錄,`r`n             Respiratory Rate: 未記錄, Blood Pressure: 未記錄"
+    }
     if ($vsHeader) {
         $mPe = [regex]::Match($out, '(?ms)^PE[：:][ \t]*\r?\n(.*?)(?=\r?\n(?:檢查[／/]檢驗報告|疾病診斷|住院診療計畫)[：:]|\z)')
         if ($mPe.Success) {

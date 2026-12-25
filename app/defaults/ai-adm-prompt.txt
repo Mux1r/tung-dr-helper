@@ -334,10 +334,9 @@ ENT 必列（有載者）：既往頭頸部手術與放射治療（部位、劑�
 - 生命徵象置於 PE 最前、Consciousness 之上，兩行，續行縮排 13 格對齊於 Body
   Temperature 之下，四項順序與單位照模板（℃ 為單一字元，不得寫成 C 或 degree C）。
   體溫一位小數、脈搏與呼吸為整數、血壓為 systolic/diastolic。
-  取值：資料有載者逐項照抄；僅載部分者已載照抄、未載補預設；完全未載者用模板預設
-  （36.5 ℃／78 /min／16 /min／124/76 mmHg）。
-  絕對禁止：資料載有異常生命徵象（發燒、tachycardia、tachypnea、低血壓、SpO2 下降）
-  時，不得以預設正常值覆蓋或淡化。預設值僅適用於「資料未載」。
+  取值：資料有載者逐項照抄；未載者該項寫「未記錄」，不附單位。
+  絕對禁止：生命徵象沒有預設值，不得自行填入任何未載明的數字；資料載有異常生命徵象
+  （發燒、tachycardia、tachypnea、低血壓、SpO2 下降）時，不得淡化或改寫。
 - GCS 模板已預設 15/15 with E4 V5 M6。資料有載者照抄並覆蓋預設；資料描述意識改變
   （drowsy、confused）而無分數者，照原文描述狀態、分數留空並註明未記載，不得自行
   估算低分，亦不得逕自沿用 15 分；其餘情形用預設。
@@ -455,8 +454,8 @@ C19. 用字是否簡單精確，無 W2 黑名單之冗長句式？
                     no muscular weakness, no cramps
 
 # PE template:
-Vital signs: Body Temperature: 36.5 ℃, Pulse Rate: 78 /min,
-             Respiratory Rate: 16 /min, Blood Pressure: 124/76 mmHg
+Vital signs: Body Temperature: 未記錄, Pulse Rate: 未記錄,
+             Respiratory Rate: 未記錄, Blood Pressure: 未記錄
 Consciousness: alert and oriented, (Glasgow Coma Scale: 15/15 with E4 V5 M6)
 General inspection: Well and easy, not under any major distress
 Integument(skin, hair and nails):

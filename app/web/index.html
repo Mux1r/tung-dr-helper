@@ -7,7 +7,7 @@
 <title>童童醫師助手</title>
 <link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png?v=3323">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* 視覺規範：DESIGN.md；新增樣式一律引用 :root 的 token，不直接寫色碼／字級／圓角 */
 @font-face{font-family:"HospitalEUDC";src:url("http://127.0.0.1:8080/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb005.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb128.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpb265.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype"),url("https://wpi018.tail54a813.ts.net/fonts/hospital-eudc.ttf") format("truetype");unicode-range:U+E000-F8FF;font-display:swap}
@@ -436,6 +436,12 @@ body.pipdoc .guide{height:100vh;border:0;border-radius:0}
 @container (max-height:140px){.gin{flex-direction:row;align-items:center;padding:6px 10px;gap:8px}.gh,.gd,.gmsg{display:none}.gbody{flex-direction:row;align-items:center;gap:8px;min-width:0}
   .gtag{display:block}.gt{font-size:var(--fs-lg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.gbar{width:56px}.gact .btn,.gact .btn2{height:34px;padding:0 12px;font-size:var(--fs-md);flex:none}.gact .btn2{padding:0 9px}.gact .btn2 .bl{display:none}}
 @container (max-width:260px){.gfn button{font-size:var(--fs-sm)}.gact{flex-wrap:wrap}}
+.mbar .mtools{display:flex;align-items:center;gap:6px;margin-left:auto}
+.mbar .mtools button{position:relative;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink2);cursor:pointer}
+.mbar .mtools button:hover{color:var(--ink);background:var(--tile-hover)}
+.mbar .mtools .dot-new{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+html[data-theme=dark] .mbar [data-theme-set=dark],html[data-theme=light] .mbar [data-theme-set=light]{display:none}
+.page.busy{opacity:.6}
 .mbar{display:none;align-items:center;justify-content:space-between;gap:10px;padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .mbrand{display:inline-flex;align-items:center;gap:9px;padding:5px 8px;border:0;border-radius:var(--r-md);background:transparent;color:var(--ink);font-weight:700;font-size:var(--fs-lg);cursor:pointer}
 .mbrand:hover{background:var(--tile-hover)}
@@ -491,7 +497,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
   <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></symbol>
 </svg>
 
-<div id="offline" role="alert" hidden style="position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:10;padding:10px 18px;border-radius:var(--r-full);background:var(--bad);color:var(--accfg);font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.2)">小幫手的背景程式已關閉，按鈕將無法使用。請關閉此視窗，再從捷徑重新開啟。</div>
+<div id="offline" role="alert" hidden style="position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:10;padding:10px 18px;border-radius:var(--r-full);background:var(--bad);color:var(--accfg);font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.2)"></div>
 <div class="app" id="app">
   <aside class="side" id="sideNav">
     <div class="nav-ind" id="navInd" aria-hidden="true"></div>
@@ -518,7 +524,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
     <div class="grow"></div>
     <div class="navlabel" id="nl-sys">系統</div>
     <nav class="nav sys" aria-labelledby="nl-sys">
-      <button data-page="about" style="--fc:var(--c-sys)"><svg class="i"><use href="#gear"/></svg>設定<span class="dot-new" id="newDot" hidden></span></button>
+      <button data-page="about" style="--fc:var(--c-sys)"><svg class="i"><use href="#gear"/></svg>設定<span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button>
     </nav>
     <div class="seg" role="group" aria-label="外觀">
       <button class="sun" data-theme-set="light" aria-label="淺色"><svg class="i"><use href="#sun"/></svg></button>
@@ -528,7 +534,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
   </aside>
 
   <main id="main">
-    <div class="mbar" id="mbar"><button type="button" class="mbrand" id="brandHomeMob" title="回到首頁"><span class="logo"><img id="mobLogoImg" alt="童童醫師助手"></span><span>童童醫師助手</span></button><span class="mpage" id="mobPageLabel">首頁</span></div>
+    <div class="mbar" id="mbar"><button type="button" class="mbrand" id="brandHomeMob" title="回到首頁"><span class="logo"><img id="mobLogoImg" alt="童童醫師助手"></span><span>童童醫師助手</span></button><span class="mpage" id="mobPageLabel">首頁</span><span class="mtools"><button type="button" data-theme-set="light" title="切換為淺色" aria-label="切換為淺色"><svg class="i"><use href="#sun"/></svg></button><button type="button" data-theme-set="dark" title="切換為深色" aria-label="切換為深色"><svg class="i"><use href="#moon"/></svg></button><button type="button" data-go="about" title="設定" aria-label="設定"><svg class="i"><use href="#gear"/></svg><span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button></span></div>
     <!-- ── 首頁（Claude 風格問候與快速入口） ── -->
     <section class="page" data-page="home" aria-labelledby="h-home">
       <div class="home-wrap">
@@ -740,7 +746,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
         </div>
         <div class="modal-bd">
           <form class="form" id="setForm">
-            <label for="sEmpNo">員工編號</label><input type="text" id="sEmpNo" placeholder="例：15300（留空則改由畫面讀取）">
+            <label for="sEmpNo">員工編號</label><input type="text" id="sEmpNo" placeholder="留空＝用登入 PMENU 的員編">
             <label for="sKind">加班類別</label><select id="sKind"></select>
             <label for="sReason">加班理由</label><input type="text" id="sReason">
             <label>值班當天</label><div class="times"><input type="text" id="sDayS" aria-label="值班當天開始"> ~ <input type="text" id="sDayE" aria-label="值班當天結束"></div>
@@ -765,6 +771,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
         <div class="actbar" style="margin-top:16px">
           <button class="btn2" id="admAi" title="透過 HIS Bridge 抓近 60 天完整資料並直連院內 GMR 生成入院病歷"><svg class="i"><use href="#spark"/></svg>院內 AI 產生</button>
           <button class="btn" id="admRun"><svg class="i"><use href="#play"/></svg>貼到入院記錄</button>
+          <button class="btn2" id="admStop" hidden><svg class="i"><use href="#square"/></svg>停止</button>
           <button class="linkbtn" id="admImport" style="margin-left:auto"><svg class="i"><use href="#clipplus"/></svg>從剪貼簿匯入</button>
         </div>
         <div class="msg" id="admMsg" style="margin-top:8px"></div>
@@ -1029,8 +1036,21 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 var TOKEN = new URLSearchParams(location.search).get('t') || '';
 function api(method, path, body) {
   return fetch(path, { method: method, headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('伺服器回應 ' + r.status)); return j; }); },
-          function () { document.getElementById('offline').hidden = false; throw new Error('無法連線至小幫手（可能已關閉），請從捷徑重新開啟。'); });
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+      if (r.status === 403) { online('expired'); throw new Error(EXPIRED); }
+      online('ok');
+      if (!r.ok) throw new Error(j.error || ('伺服器回應 ' + r.status));
+      return j;
+    }); }, function () { online('lost'); throw new Error('與小幫手的連線中斷，正在重新連線…'); });
+}
+// 連線狀態：每 5 秒的心跳會一直試，連上就自動收起提示（背景更新會重新啟動小幫手，通關碼沿用，不必重開視窗）
+var EXPIRED = '小幫手已重新啟動，這個視窗無法繼續使用。請先複製還需要的內容，再從捷徑重新開啟。', lostAt = 0;
+function online(st) {
+  var el = document.getElementById('offline');
+  if (st === 'ok') { lostAt = 0; el.hidden = true; return; }
+  if (!lostAt) lostAt = Date.now();
+  el.textContent = st === 'expired' ? EXPIRED : Date.now() - lostAt < 45000 ? '與小幫手的連線中斷，正在重新連線…' : '小幫手的背景程式已關閉。請先複製還需要的內容，關閉此視窗，再從捷徑重新開啟。';
+  el.hidden = false;
 }
 var main = document.getElementById('main');
 function $(s) { return main.querySelector(s); }                       // 頁面內容都在 main 裡
@@ -1585,9 +1605,9 @@ function showPage(p) {
   } else if (activeSec && prevPage !== p) {
     TDHMotion.enterPage(activeSec);
   }
-  if (p === 'adm' && !patient) refreshPatient();
+  if (p === 'adm' && !patient && S) refreshPatient();
   if (p === 'surgery' && !sxCatLoaded) sxLoadCatalog();
-  if (p === 'about') loadState();
+  if (p === 'about' && S) loadState();
   if (p === 'codes') setTimeout(function () { if ($('#codeQuery')) $('#codeQuery').focus(); }, 60);
   updateSteps();
 }
@@ -1695,7 +1715,7 @@ function admView(step) {
   var names = S.adm.fields;
   var who = patient ? '<b>' + esc(patient.label || '（讀不到病歷號）') + '</b>' : '<span class="bad"><b>未選擇病人</b></span>', msg = errMsg($('#admMsg'));
   var pt = who + '<br>';
-  if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>背景執行中 · 可正常使用滑鼠鍵盤' };
+  if (running && isCollectTask(taskName)) return { title: taskName === '院內 AI 產生' ? '院內 AI 產生中' : '收集中', data: pt + esc(collectNow || '準備中…') + '<br>背景執行中 · 可正常使用滑鼠鍵盤', secondary: [B('admctl:stop', '停止', 'square')] };
   if (running && taskName === '入院記錄') {
     var done = admSteps.filter(finished).length, cur = admSteps.filter(function (s) { return s.st === 'running'; })[0];
     if (admPaused) return { title: '已暫停 ' + done + ' / ' + admSteps.length, bar: admSteps.length ? done / admSteps.length : 0, data: pt + '按「繼續」接著貼',
@@ -1751,12 +1771,15 @@ function otView(step) {
              secondary: [B('click:#otPause', $('#otPause span').textContent, 'pause'), B('click:#otStop', '停止', 'square')] };
   }
   if (step === 1) return { title: '執行', primary: B('click:#otRun', '執行', 'play'), links: [L('click:#schExport', '匯出 CSV'), L('fullot', '明細')],
-    data: '<b>' + esc(month) + '</b> · 值班 ' + days.length + ' 天，共 ' + otRows.length + ' 筆<br>' + esc(days.map(function (r) { return shortDate(r.date); }).join('、')) +
+    data: '<b>' + esc(month) + '</b> · 值班 ' + days.length + ' 天，共 ' + otRows.length + ' 筆' + (otRows.some(function (r) { return r.st === 'manual'; }) ? '（含需手動申請）' : '') + '<br>' + esc(days.map(function (r) { return shortDate(r.date); }).join('、')) +
           
           (lastOt === 'Apply' ? '<br><span class="warn">已申請過，再執行會重複</span>' : '') };
-  var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length, not = otRows.filter(function (r) { return r.st !== 'ok'; });
+  var by = function (f) { return otRows.filter(f); }, dates = function (l) { return esc(l.map(function (r) { return shortDate(r.date) + (r.type === '值班隔天' ? ' 隔天' : ''); }).join('、')); };
+  var ok = by(function (r) { return r.st === 'ok'; }).length, chk = by(function (r) { return r.st === 'check'; }), man = by(function (r) { return r.st === 'manual'; });
+  var not = by(function (r) { return ['ok', 'check', 'manual'].indexOf(r.st) < 0; });
   return { title: otState === 'stopped' ? '已停止，請核對' : '核對結果', links: [L('otReset', '重新開始'), L('fullot', '明細')],
-           data: '<span class="ok">已送出 ' + ok + ' 筆</span>' + (not.length ? '<br><span class="bad">未送出 ' + not.length + ' 筆：' + esc(not.map(function (r) { return shortDate(r.date) + (r.type === '值班隔天' ? ' 隔天' : ''); }).join('、')) + '</span>' : '') };
+           data: '<span class="ok">已送出 ' + ok + ' 筆</span>' + (not.length ? '<br><span class="bad">未送出 ' + not.length + ' 筆：' + dates(not) + '</span>' : '') +
+             (chk.length ? '<br><span class="warn">待核對 ' + chk.length + ' 筆：' + dates(chk) + '</span>' : '') + (man.length ? '<br><span class="warn">需手動申請：' + dates(man) + '</span>' : '') };
 }
 function bmInstalled() { try { return localStorage.getItem('bmOpened') === '1'; } catch (e) { return false; } }
 // 分享給同事：作業填寫擴充功能單獨的下載網址（GitHub Actions 打包到 Release「extension」）
@@ -1888,16 +1911,24 @@ function notify(title, body) {
 }
 
 // ── 背景工作進度：一次只跑一個，伺服器把 run.log 的新行給我們 ──
-var taskPos = 0, polling = false, taskName = '', taskCtl = '';   // taskCtl：控制檔（按 Esc 或暫停後是 pause，要等這一段貼完才真的停）
-function startPolling() { if (polling) return; polling = true; taskPos = 0; poll(); }
+var taskPos = 0, polling = false, taskName = '', taskCtl = '', pollFail = 0, taskPt = null;   // taskPt：這個工作是替哪一位病人做的
+   // taskCtl：控制檔（按 Esc 或暫停後是 pause，要等這一段貼完才真的停）
+function startPolling() { if (polling) return; polling = true; taskPos = 0; pollFail = 0; poll(); }
 function poll() {
   api('GET', '/api/task?pos=' + taskPos).then(function (r) {
-    taskPos = r.pos; taskName = r.name; taskCtl = r.ctl || '';
+    pollFail = 0;
+    if (!r.name && taskName) { polling = false; onTaskEnd(taskName); updateButtons(false); updateSteps(); return; }   // 小幫手重新啟動過，原本的工作已經不在了
+    taskPos = r.pos; taskName = r.name; taskCtl = r.ctl || ''; taskPt = r.pt || null;
     r.lines.forEach(function (l) { (r.name === '入院記錄' ? onAdmLine : isCollectTask(r.name) ? onCollectLine : r.name === SX_TASK ? onSxLine : onOtLine)(l[0], l[1]); });
     if (r.running) setTimeout(poll, 400);
     else { polling = false; onTaskEnd(r.name); }
     updateButtons(r.running); updateSteps();
-  }).catch(function (e) { polling = false; setMsg($(taskName === SX_TASK ? '#sxMsg' : '#admMsg'), e.message, 'bad'); updateButtons(false); });
+  }).catch(function (e) {   // 讀進度失敗不代表工作停了：一直重試，「暫停」「停止」照樣留著
+    var el = $(taskName === SX_TASK ? '#sxMsg' : taskName === '入院記錄' || isCollectTask(taskName) ? '#admMsg' : '#otMsg');
+    if (e.message === EXPIRED) { polling = false; setMsg(el, '讀不到進度，請直接看院內系統的畫面核對做到哪裡。', 'bad'); updateButtons(false); return; }
+    if (++pollFail === 5) setMsg(el, '暫時讀不到進度，工作可能還在進行，正在重試…', 'warn');
+    setTimeout(poll, pollFail < 5 ? 600 : 2000);
+  });
 }
 var running = false;
 function updateButtons(isRunning) {
@@ -1907,6 +1938,7 @@ function updateButtons(isRunning) {
   $('#otPause').disabled = !(mineOt && (otState === 'running' || otState === 'paused'));
   $('#otStop').disabled = !mineOt;
   $('#otPause span').textContent = otState === 'paused' ? '繼續' : '暫停';
+  $('#admStop').hidden = !(isRunning && (taskName === '入院記錄' || isCollectTask(taskName)));
   otShowButtons(); sxButtons();
   renderGuide();
 }
@@ -1926,7 +1958,7 @@ function startTask(body) {
 var otState = 'idle', otRows = [], otLastLog = '';
 var STATE_TEXT = { idle: '待命', running: '執行中', paused: '已暫停', done: '完成', stopped: '已停止', error: '發生錯誤' };
 var STATE_COLOR = { running: '--accent', paused: '--warn-fg', done: '--ok-fg', error: '--bad-fg' };
-var ITEM = { wait: ['等待', '--ink2'], running: ['填寫中', '--mark'], ok: ['已送出', '--ok-fg'], fail: ['未送出', '--bad-fg'], skip: ['未執行', '--ink2'], test: ['測試', '--accent'] };
+var ITEM = { wait: ['等待', '--ink2'], running: ['填寫中', '--mark'], ok: ['已送出', '--ok-fg'], fail: ['未送出', '--bad-fg'], skip: ['未執行', '--ink2'], test: ['測試', '--accent'], check: ['待核對', '--warn-fg'], manual: ['需手動申請', '--warn-fg'] };
 function setOtState(s) {
   otState = s;
   var c = STATE_COLOR[s] || '--ink2';
@@ -1937,7 +1969,9 @@ function setOtState(s) {
 }
 function otLog(text) {
   otLastLog = text || '';
-  var cls = /✓|完成/.test(text) ? 'ok' : /✗|錯誤|失敗/.test(text) ? 'bad' : /⚠|跳過/.test(text) ? 'warn' : '';
+  // 「失敗 0 筆」「待核對 0 筆」不算失敗；只要有一筆沒送成就不能是綠色
+  var t = String(text || '').replace(/(失敗|待核對) 0 筆/g, '');
+  var cls = /✗|錯誤|失敗|中斷/.test(t) ? 'bad' : /⚠|跳過|待核對|尚未/.test(t) ? 'warn' : /✓|完成：/.test(t) ? 'ok' : '';
   setMsg($('#otMsg'), text.replace(/^\d\d:\d\d:\d\d\s+/, ''), cls);
 }
 function renderOtRows() {
@@ -1952,9 +1986,9 @@ function renderOtRows() {
     var typeTag = '<span class="chip" style="--c:' + (isDay ? 'var(--accent)' : 'var(--c-work)') + '">' + esc(r.type) + '</span>';
     return '<tr><td class="num">' + esc(r.date) + '</td><td class="num m">' + esc(r.time) + '</td><td>' + typeTag + '</td><td><span class="chip" style="--c:var(' + it[1] + ')">' + it[0] + '</span></td><td class="m">' + esc(r.note) + '</td></tr>';
   }).join('');
-  var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length;
-  $('#tCount').textContent = otRows.length ? ok + ' / ' + otRows.length : '—';
-  $('#otSum').textContent = otRows.length ? ok + ' / ' + otRows.length + ' 已送出' : '';
+  var ok = otRows.filter(function (r) { return r.st === 'ok'; }).length, man = otRows.filter(function (r) { return r.st === 'manual'; }).length, all = otRows.length - man;
+  $('#tCount').textContent = otRows.length ? ok + ' / ' + all : '—';
+  $('#otSum').textContent = otRows.length ? ok + ' / ' + all + ' 已送出' + (man ? '，另有 ' + man + ' 筆需手動申請' : '') : '';
   otShowButtons();
 }
 function onOtLine(type, p) {
@@ -1963,17 +1997,42 @@ function onOtLine(type, p) {
   else if (type === 'STATE') setOtState(p);
   else if (type === 'SCHEDULE') loadState();
   else if (type === 'PLAN') {
-    otRows = JSON.parse(p).map(function (x) { return { date: x.Date, time: x.Time, type: x.Round === 1 ? '值班當天' : '值班隔天', st: 'wait', note: '' }; });
-    $('#tDays').textContent = Math.floor(otRows.length / 2) + ' 天'; renderOtRows();
+    otRows = JSON.parse(p).map(function (x) { return { date: x.Date, time: x.Time, type: x.Round === 1 ? '值班當天' : '值班隔天', st: x.Manual ? 'manual' : 'wait', note: '' }; });
+    $('#tDays').textContent = otRows.filter(function (r) { return r.type === '值班當天'; }).length + ' 天'; renderOtRows();
   } else if (type === 'ITEM') {
     var f = p.split('\t'), r = otRows[+f[0]];
     if (r) { r.st = f[1]; r.note = f[2] || ''; renderOtRows(); }
   }
 }
 function onTaskEnd(name) {
-  if (name === '值班加班申請' && otState === 'running') setOtState('done');
+  // 正常結束一定會先回報 done／stopped／error；還停在執行中就是中途斷掉或根本沒啟動
+  if (name === '值班加班申請' && (otState === 'running' || otState === 'paused')) {
+    var left = 0;
+    otRows.forEach(function (r) {
+      if (r.st === 'running') { r.st = 'check'; r.note = '填寫途中中斷，請到「已申請資料」核對'; left++; }
+      else if (r.st === 'wait') { r.st = 'skip'; r.note = '未執行'; left++; }
+    });
+    setOtState('error'); renderOtRows();
+    otLog(lastOt === 'Apply' ? '✗ 程式意外結束' + (left ? '，還有 ' + left + ' 筆沒有送出或待核對' : '') + '。請到出勤系統「已申請資料」核對後，再重新讀取班表。' : '✗ 讀取班表的程式意外結束，沒有結果。請再按一次「讀取班表」。');
+    notify('加班申請：意外結束', '請到出勤系統核對已送出的部分。');
+  }
+  if (name === '入院記錄' && (admTask === 'running' || admTask === 'paused')) {
+    var cut = admSteps.filter(function (s) { return s.st === 'running' || s.st === 'wait'; });
+    cut.forEach(function (s) { s.note = s.st === 'running' ? '途中中斷，請核對' : '沒有貼'; s.st = 'fail'; });
+    admTask = 'error'; admPaused = false; renderAdmSteps();
+    setMsg($('#admMsg'), '貼上的程式意外結束' + (cut.length ? '，這些段落沒有貼完：' + cut.map(function (s) { return s.name; }).join('、') : '') + '。請先在入院記錄核對，再按「貼到入院記錄」；已貼過的段落會自動略過。', 'bad');
+    notify('入院記錄：意外結束', '請在入院記錄核對貼到哪裡。');
+  }
+  if (isCollectTask(name) && admTask === 'running') { admTask = 'error'; setMsg($('#admMsg'), name + '意外結束，沒有結果，請再試一次。', 'bad'); notify(name + '：意外結束', '請再試一次。'); }
   if (name === '讀取班表') loadState();
   if (name === SX_TASK) onSxEnd();
+}
+// 改了月份：剛才讀的班表就不能用了，要重新讀取才能執行
+function otMonthChanged() {
+  renderOtMonth();
+  if (running || !lastOt) return;
+  lastOt = ''; otRows = []; otLastLog = ''; renderOtRows(); $('#tDays').textContent = '—'; setOtState('idle');
+  setMsg($('#otMsg'), '月份已改為 ' + otYear + ' / ' + String(otMonth).padStart(2, '0') + '，請重新按「讀取班表」。', 'warn'); updateSteps();
 }
 var otYear = new Date().getFullYear(), otMonth = new Date().getMonth() + 1, otPopYear = otYear;
 function renderOtMonth() {
@@ -1991,14 +2050,14 @@ function renderOtMonthPop() {
   $('#otPopGrid').querySelectorAll('[data-pm]').forEach(function (b) {
     b.onclick = function () {
       otYear = otPopYear; otMonth = +b.dataset.pm;
-      renderOtMonth();
+      otMonthChanged();
       $('#otMonthPop').hidden = true; $('#otMonthBtn').setAttribute('aria-expanded', 'false');
     };
   });
 }
 renderOtMonth();
-$('#otPrevM').onclick = function () { otMonth--; if (otMonth < 1) { otMonth = 12; otYear--; } otPopYear = otYear; renderOtMonth(); };
-$('#otNextM').onclick = function () { otMonth++; if (otMonth > 12) { otMonth = 1; otYear++; } otPopYear = otYear; renderOtMonth(); };
+$('#otPrevM').onclick = function () { otMonth--; if (otMonth < 1) { otMonth = 12; otYear--; } otPopYear = otYear; otMonthChanged(); };
+$('#otNextM').onclick = function () { otMonth++; if (otMonth > 12) { otMonth = 1; otYear++; } otPopYear = otYear; otMonthChanged(); };
 $('#otMonthBtn').onclick = function (e) {
   e.stopPropagation();
   var pop = $('#otMonthPop'), open = pop.hidden;
@@ -2051,6 +2110,8 @@ $('#schExport').onclick = function () { api('POST', '/api/schedule/export').then
 var ADM_HINT = { CC: '勾選 [v]patient，接續於最後（換行）', PI: '接續於最後', PH: '插入於最前並換行（保留範本）', PSH: '全選後覆蓋。已自動從 NPCLIENT 帶入職業、學歷、語言、居住狀況與菸酒檳榔；未滿 18 歲自動用兒科範本', ROS: '全選後覆蓋', PE: '已自動帶入 NP21 生命徵象，自空白的 Vital signs 行起覆蓋（不需再點旁邊的護理評估）', LAB: '接續於最後。已自動帶入 HIS Bridge 整理好的近 60 天 Lab 與影像／病理報告（不需再點旁邊的檢驗／檢查按鈕）', DX: '接續於最後', PLAN: '全選後覆蓋' };
 var ADM_OPTS = [['DrugImport', '用藥紀錄：匯入雲端藥歷', true], ['NurseVitals', 'PE：改點院內護理評估帶入 v/s', false], ['Nutrition', '營養風險：五項勾「否」', true], ['LabImport', '改點院內近期檢驗結果（兩個月內）', false], ['ReportImport', '改點院內近期檢查報告（一個月內）', false], ['DifficultIntubation', 'PE：困難插管評估「不符合」', true]];
 var STEP = { running: ['進行中', '--mark'], ok: ['完成', '--ok-fg'], fail: ['須手動處理', '--bad-fg'], skip: ['略過', '--ink2'], wait: ['等待', '--ink2'] };
+// admOwner：欄位裡的內容是哪一位病人的（gen：由 AI 或收集的資料產生，不是自己打的）。貼上前拿來跟現在開著的病人比對
+var admOwner = null, admTask = '';
 var adm = {}, admCur = 'CC', patient = null, admSteps = [], admDone = false, admCollected = false, collectNow = '', collectNotes = [], admMeta = null;
 function npMaritalBadge() {
   if (!admMeta) return '';
@@ -2059,6 +2120,16 @@ function npMaritalBadge() {
   if (admMeta.residence) parts.push('居住：' + admMeta.residence);
   if (admMeta.caregivers) parts.push('照顧者：' + admMeta.caregivers);
   return parts.join(' · ');
+}
+function ownerLabel() { return admOwner ? admOwner.label || admOwner.chart || '（讀不到病歷號）' : ''; }
+function samePt(a, b) { return !!(a && b && a.chart && a.chart === b.chart); }
+// 匯入的內容屬於 pt；欄位裡若還有別人的內容，先全部清掉，兩位病人的內容才不會混在一起。回傳要顯示的說明
+function admImported(found, pt, gen) {
+  var note = '';
+  if (admOwner && admTouched() && !samePt(admOwner, pt)) { note = '已先清掉 ' + ownerLabel() + ' 的內容'; admReset(); }
+  Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
+  admOwner = pt ? { chart: pt.chart, label: pt.label, gen: gen } : { chart: '', label: '', gen: gen };
+  return note;
 }
 function admReset() { Object.keys(S.adm.fields).forEach(function (k) { adm[k] = ''; }); }
 // 從現病史讀年齡（15-year-old、15 y/o、15 yo、15歲；幾個月／幾週／幾天大算 0 歲），讀不到回傳 null
@@ -2085,7 +2156,9 @@ function renderAdmNav() {
 }
 function selectAdm(k) { admCur = k; $('#admText').value = adm[k]; $('#admText').setAttribute('aria-label', S.adm.fields[k] || k); renderAdmNav(); }
 $('#admText').addEventListener('input', function () {
-  var had = !!adm[admCur].trim(); adm[admCur] = this.value; if (had !== !!this.value.trim()) renderAdmNav();
+  var had = !!adm[admCur].trim(); adm[admCur] = this.value;
+  if (!admTouched()) admOwner = null; else if (!admOwner) admOwner = patient ? { chart: patient.chart, label: patient.label, gen: false } : { chart: '', label: '', gen: false };
+  if (had !== !!this.value.trim()) renderAdmNav();
   if (admCur === 'PI') { var note = admAgeTemplate(); if (note) setMsg($('#admMsg'), note, 'ok'); }
   updateSteps();
 });
@@ -2103,12 +2176,14 @@ function refreshPatient() {
 }
 $('#ptRefresh').onclick = refreshPatient;
 $('#admImport').onclick = function () {
-  api('POST', '/api/adm/import').then(function (found) {
-    Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
-    var note = admAgeTemplate();
-    selectAdm(admCur); updateSteps();
-    setMsg($('#admMsg'), note || '', note ? 'ok' : '');   // 匯入了哪些欄位看貼上前的表格就知道，不另外說
-  }, function (e) { setMsg($('#admMsg'), e.message, 'warn'); });
+  // 收集過資料：回覆是照那位病人的資料寫的；沒收集過就當作現在開著的病人
+  (admCollected && admCollected.chart ? Promise.resolve(admCollected) : refreshPatient()).then(function (pt) {
+    return api('POST', '/api/adm/import').then(function (found) {
+      var note = [admImported(found, pt, true), admAgeTemplate()].filter(Boolean).join('；');
+      selectAdm(admCur); updateSteps();
+      setMsg($('#admMsg'), note, note ? 'ok' : '');   // 匯入了哪些欄位看貼上前的表格就知道，不另外說
+    });
+  }).catch(function (e) { setMsg($('#admMsg'), e.message, 'warn'); });
 };
 // 複製給 AI 的提示詞：格式規範（讓「從剪貼簿匯入」認得每一段）、內容規範（預設的入院病歷寫作規範）可以分開勾，
 // 用自己 prompt 的人只勾格式規範就好。勾選記在這台電腦
@@ -2171,21 +2246,33 @@ function copyAdmPrompt() {
 $('#admPrompt').onclick = copyAdmPrompt;
 // 收集病人資料：優先走 HIS Bridge 抓近 60 天完整資料（Lab+影像/病理+手術+OS21+NPCLIENT 護理評估）；HIS Bridge 未開則自動退回 UI 擷取
 $('#admCollect').onclick = function () {
-  refreshPatient().then(function (pt) {
-    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return; }
-    collectNow = ''; collectNotes = []; taskName = '收集病人資料';
+  var anchor = guideBtn || this;
+  refreshPatient().then(function (pt) { return admStartFor(pt, anchor); }).then(function (pt) {
+    if (!pt) return;
+    collectNow = ''; collectNotes = []; admCollected = false; admTask = 'running'; taskName = '收集病人資料';
     setMsg($('#admMsg'), '收集中…（優先透過 HIS Bridge 擷取完整資料）', '');
-    startTask({ kind: 'collect', chart: pt.chart, prompt: buildAdmPrompt().text }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    startTask({ kind: 'collect', chart: pt.chart, label: pt.label, prompt: buildAdmPrompt().text }).catch(function (e) { admTask = 'error'; setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
+// 開始收集或產生之前：欄位裡還有另一位病人的內容就先問要不要清掉。回傳病人；不繼續時回傳 null
+function admStartFor(pt, anchor) {
+  if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return null; }
+  if (!admTouched() || !admOwner || samePt(admOwner, pt)) return pt;
+  return ask(anchor.isConnected ? anchor : null, '欄位裡還有 ' + ownerLabel() + ' 的內容。\n清掉後改做 ' + pt.label + '？', '清掉並繼續', true).then(function (ok) {
+    if (!ok) return null;
+    admReset(); admOwner = null; admSteps = []; admDone = false; selectAdm('CC'); updateSteps(); return pt;
+  });
+}
+$('#admStop').onclick = function () { api('POST', '/api/task/control', { value: 'stop' }).then(function () { setMsg($('#admMsg'), '停止中…'); }, function (e) { setMsg($('#admMsg'), e.message, 'bad'); }); };
 // 院內 AI 產生：優先走 HIS Bridge 完整資料包 + 直連 GMR（/upload_his_data），免操作 MO00 與 Chrome；完成自動匯入
 $('#admAi').onclick = function () {
+  var anchor = guideBtn || this;
   autoPin(); askNotify();
-  refreshPatient().then(function (pt) {
-    if (!pt) { setMsg($('#admMsg'), '未選擇病人：請先於住院醫囑系統開啟病人', 'bad'); return; }
-    collectNow = ''; collectNotes = []; taskName = '院內 AI 產生';
+  refreshPatient().then(function (pt) { return admStartFor(pt, anchor); }).then(function (pt) {
+    if (!pt) return;
+    collectNow = ''; collectNotes = []; admTask = 'running'; taskName = '院內 AI 產生';
     setMsg($('#admMsg'), '院內 AI 產生中…（透過 HIS Bridge + GMR 直連生成）', '');
-    startTask({ kind: 'genlab', chart: pt.chart }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    startTask({ kind: 'genlab', chart: pt.chart, label: pt.label }).catch(function (e) { admTask = 'error'; setMsg($('#admMsg'), e.message, 'bad'); });
   });
 };
 var COLLECT_STEPS = [];
@@ -2212,25 +2299,35 @@ function onCollectLine(type, p) {
     else if (name !== '複製到剪貼簿' && name !== 'AI 摘要') collectNotes.push(name + '：' + (f[2] || (STEP[f[1]] || STEP.wait)[0]));
     renderGuide();
   } else if (type === 'LOG') { if (/✗|⚠/.test(p)) { setMsg($('#admMsg'), p, 'bad'); if (/✗/.test(p)) notify(taskName + '：失敗', p.replace(/^\S+\s+✗\s*/, '')); } }
-  else if (type === 'STATE' && p === 'done' && taskName === '院內 AI 產生') {
-    api('POST', '/api/adm/import').then(function (found) {
-      Object.keys(found).forEach(function (k) { adm[k] = found[k]; });
-      var note = admAgeTemplate();
+  else if (type === 'STATE' && p !== 'done') {
+    admTask = p;
+    if (p === 'stopped') setMsg($('#admMsg'), '已停止，沒有產生內容。', 'warn');
+  }
+  else if (type === 'STATE' && taskName === '院內 AI 產生') {
+    admTask = 'done';
+    var pt = taskPt;
+    api('POST', '/api/adm/import', { source: 'genlab' }).then(function (r) {
+      if (!r.found) {   // 有產生但認不出標題：原文不丟，由使用者決定要不要放進剪貼簿
+        setMsg($('#admMsg'), '院內 AI 已產生，但內容裡找不到「主訴」「現病史」這類標題，沒有匯入。', 'warn');
+        ask(null, '院內 AI 的內容沒辦法自動分欄。\n要把原文複製到剪貼簿嗎？', '複製').then(function (ok) { if (ok) copyText(r.text).then(function () { TDHMotion.toast('已複製原文', 'ok'); }, function (e) { note(null, '複製失敗：' + e.message); }); });
+        return;
+      }
+      var cleared = admImported(r.found, pt, true), note1 = admAgeTemplate();
       selectAdm(admCur); updateSteps();
-      var extra = [note].concat(collectNotes).filter(Boolean).join('；');   // 只留需要注意的（年齡範本、收集時的提醒）
+      var extra = [cleared, note1].concat(collectNotes).filter(Boolean).join('；');   // 只留需要注意的（年齡範本、收集時的提醒）
       setMsg($('#admMsg'), extra, extra ? 'ok' : '');
       notify('院內 AI：已產生並匯入', '請逐欄檢查後再貼到入院記錄。');
-    }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '（結果在剪貼簿）', 'warn'); notify('院內 AI：匯入失敗', e.message); });
+    }, function (e) { setMsg($('#admMsg'), '院內 AI 已產生，但匯入失敗：' + e.message + '。請再按一次「院內 AI 產生」。', 'warn'); notify('院內 AI：匯入失敗', e.message); });
   }
-  else if (type === 'STATE' && p === 'done') {
-    admCollected = true;
+  else if (type === 'STATE') {
+    admTask = 'done'; admCollected = taskPt || {};
     setMsg($('#admMsg'), '已複製提示詞與病人資料，請貼到 AI；複製 AI 的回覆後按「從剪貼簿匯入」。（' + collectNotes.join('；') + '）', 'ok');
   }
 }
 renderPromptChecks();
 $('#admNext').onclick = function () {
   if (pip) { pip.close(); bringFront(); }
-  admReset(); admSteps = []; admDone = false; admSkip = false; admCollected = false; admMeta = null; $('#admStepsCard').hidden = true; if ($('#admMetaBox')) $('#admMetaBox').hidden = true; selectAdm('CC');
+  admReset(); admOwner = null; admTask = ''; admSteps = []; admDone = false; admSkip = false; admCollected = false; admMeta = null; $('#admStepsCard').hidden = true; if ($('#admMetaBox')) $('#admMetaBox').hidden = true; selectAdm('CC');
   setMsg($('#admMsg'), '已清空。請於住院醫囑系統開啟下一位病人的入院記錄，產生並確認內容後按「貼到入院記錄」。');
   refreshPatient();
 };
@@ -2244,11 +2341,19 @@ $('#admRun').onclick = function () {
     var filled = Object.keys(S.adm.fields).filter(function (k) { return adm[k].trim(); });
     if (!filled.length && !Object.keys(opts).some(function (k) { return opts[k]; })) { setMsg($('#admMsg'), '沒有可貼上的內容', 'warn'); return; }
     if (!anchor.isConnected) anchor = anchorDoc.querySelector('[data-act="click:#admRun"]') || $('#admRun');   // 讀病人時畫面可能重畫過
-    ask(anchor, '貼到 ' + pt.label + '？\n執行中勿動滑鼠鍵盤', '貼上').then(function (ok) { if (!ok) return;
+    // 內容是哪一位病人的，要跟現在開著的同一位才貼
+    var own = admTouched() ? admOwner : null, warn = '', other = own && own.chart && pt.chart && own.chart !== pt.chart;
+    if (other && own.gen) {
+      setMsg($('#admMsg'), '沒有貼：這些內容是 ' + ownerLabel() + ' 的，但住院醫囑系統現在開的是 ' + pt.label + '。請切回原病人再貼，或按「下一位病人」清空後重新產生。', 'bad');
+      notify('入院記錄：病人不同，沒有貼', '內容是 ' + ownerLabel() + ' 的，現在開的是 ' + pt.label); return;
+    }
+    if (other) warn = '注意：這些內容是開著 ' + ownerLabel() + ' 時填的，跟現在的病人不同。\n';
+    else if (admTouched() && !samePt(own, pt)) warn = '注意：無法確認這些內容是不是這位病人的，請先核對。\n';
+    ask(anchor, warn + '貼到 ' + pt.label + '？\n執行中勿動滑鼠鍵盤', warn ? '已核對，貼上' : '貼上', !!warn).then(function (ok) { if (!ok) return;
     autoPin();   // 按「貼上」確定才開懸浮視窗（按確定就是使用者操作，瀏覽器允許開）
-    admSteps = []; admPaused = false; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
+    admSteps = []; admPaused = false; admTask = 'running'; $('#admSteps').innerHTML = ''; taskName = '入院記錄';
     setMsg($('#admMsg'), '執行中…請勿操作滑鼠與鍵盤', '');
-    startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { setMsg($('#admMsg'), e.message, 'bad'); });
+    startTask({ kind: 'admission', chart: pt.chart, fields: adm, options: opts }).catch(function (e) { admTask = 'error'; setMsg($('#admMsg'), e.message, 'bad'); });
     });
   });
 };
@@ -2267,7 +2372,7 @@ function onAdmLine(type, p) {
     if (s) { s.st = f[1]; s.note = f[2] || ''; renderAdmSteps(); if (f[1] === 'fail') notify('入院記錄：' + s.name + ' 須手動處理', s.note); }
   }
   else if (type === 'STATE') {
-    admPaused = p === 'paused'; if (p === 'paused') notify('入院記錄：已暫停', '按「繼續」接著貼');
+    admTask = p; admPaused = p === 'paused'; if (p === 'paused') notify('入院記錄：已暫停', '按「繼續」接著貼');
     if (p === 'stopped') setMsg($('#admMsg'), '已停止，後面的段落沒有貼。', 'warn');
     var bad = admSteps.filter(function (x) { return x.st === 'fail'; }).map(function (x) { return x.name; });
     if (p === 'error') { $('#admMsg').className = 'msg bad'; notify('入院記錄：執行失敗', $('#admMsg').textContent); }
@@ -2310,6 +2415,7 @@ function renderVersion(v) {
   $('#updLog').textContent = v.log || '尚無更新紀錄。';
 }
 function updBusy(b, text) { ['#updCheck', '#updApply', '#updRollback'].forEach(function (s) { $(s).disabled = b || (s === '#updApply'); }); setMsg($('#updMsg'), text || ''); }
+function showNewDot() { document.querySelectorAll('[data-newdot]').forEach(function (d) { d.hidden = false; }); }   // 側欄與窄版頂列各一個
 // 打開時在背景查一次：有新版就在「關於與更新」亮紅點，連不上也不吵
 function checkUpdateQuiet(n) {
   n = n || 0;
@@ -2318,7 +2424,7 @@ function checkUpdateQuiet(n) {
     if (!r || !r.ok || r.latest) return;
     $('#updList').innerHTML = r.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     setMsg($('#updMsg'), '有新版本，按「立即更新」安裝下列變更', 'warn'); $('#updApply').disabled = false;
-    document.getElementById('newDot').hidden = false; updateSteps();
+    showNewDot(); updateSteps();
   }, function () {});
 }
 $('#updCheck').onclick = function () {
@@ -2328,7 +2434,7 @@ $('#updCheck').onclick = function () {
     if (!r.ok) { setMsg($('#updMsg'), '無法連線至 GitHub：' + r.err, 'bad'); return; }
     $('#updList').innerHTML = r.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
     if (r.latest) setMsg($('#updMsg'), '已是最新版本', 'ok');
-    else { setMsg($('#updMsg'), '有新版本，按「立即更新」安裝下列變更', 'warn'); $('#updApply').disabled = false; document.getElementById('newDot').hidden = false; }
+    else { setMsg($('#updMsg'), '有新版本，按「立即更新」安裝下列變更', 'warn'); $('#updApply').disabled = false; showNewDot(); }
     updateSteps();
     renderVersion(S.version);
   }, function (e) { updBusy(false, e.message); });
@@ -2519,7 +2625,7 @@ $('#mo00Fill').onclick = function () {
     if (!ok) return;
     b.disabled = true; setMsg($('#mo00Msg'), '自動填寫中…請勿動滑鼠鍵盤（按 ESC 可中止）', '');
     api('POST', '/api/mo00/fill').then(function (r) {
-      setMsg($('#mo00Msg'), r.message, r.aborted ? 'warn' : 'ok');
+      setMsg($('#mo00Msg'), r.message, r.aborted || r.warn ? 'warn' : 'ok');
     }, function (e) { setMsg($('#mo00Msg'), '填寫失敗：' + e.message, 'bad'); }).then(function () { b.disabled = false; });
   });
 };
@@ -2629,7 +2735,8 @@ $('#homeRestartPmenu').onclick = function () { doRestartPmenu(this, null); };
 var SX_TASK = '手術表單';
 var SX_SHORT = { form1: '完成說明書後切回同意書表單', form2: '核對後存檔，會自動簽名', form3: '核對、存檔並關閉', form4: '畫圖、存檔並關閉', form6: '核對、存檔並關閉', ns51: '請開啟左下角 NS51' };
 var SX_CONF = { exact: '精確', alias: '簡稱', rule: '規則', fuzzy: '模糊', gmr: 'GMR', manual: '手動' };
-var sxCase = null, sxItems = [], sxCatalog = [], sxCatLoaded = false, sxPick = { reason: '治療', site: '右側', anes: 'GA' };
+var sxCase = null, sxItems = [], sxCatalog = [], sxCatLoaded = false, sxPick = { reason: '治療', site: '', anes: '' };   // 部位、麻醉沒有預設值：判斷不出來就要自己選
+
 var sxState = 'idle', sxStep = '', sxStepName = '', sxWaiting = '', sxLast = '', sxPlan = [], sxWarns = [], sxBusy = false;
 function sxMine() { return running && taskName === SX_TASK; }
 function sxNat() { return sxMine() || sxState === 'done' ? 2 : sxCase ? 1 : 0; }
@@ -2690,7 +2797,7 @@ function sxClear() {
   sxCase = null; sxItems = []; sxState = 'idle'; sxStep = sxStepName = sxWaiting = sxLast = '';
   $('#sxPt').textContent = '未讀取病人'; $('#sxPt').className = 'ptnone'; $('#sxRaw').hidden = true; $('#sxWait').hidden = true;
   $('#sxDiag').value = $('#sxProc').value = ''; $('#sxLog').textContent = ''; setMsg($('#sxMsg'), '');
-  sxSeg('reason', '治療'); sxSeg('site', '右側'); sxSeg('anes', 'GA'); sxRenderItems(); sxButtons(); updateSteps();
+  sxSeg('reason', '治療'); sxSeg('site', ''); sxSeg('anes', ''); sxRenderItems(); sxButtons(); updateSteps();
 }
 $('#sxReset').onclick = sxClear;
 $('#sxRead').onclick = function () {
@@ -2700,21 +2807,25 @@ $('#sxRead').onclick = function () {
     $('#sxPt').textContent = o.chart ? '病歷號 ' + o.chart : '已讀取（讀不到病歷號，請核對病人）'; $('#sxPt').className = '';
     $('#sxRawDiag').textContent = o.diagnosis || '—'; $('#sxRawProc').textContent = o.procedure || '—'; $('#sxRawRemark').textContent = o.remark || '—'; $('#sxRaw').hidden = false;
     $('#sxDiag').value = r.zhDiagnosis || ''; $('#sxProc').value = r.zhProcedure || '';
-    sxSeg('reason', r.reason || '治療'); sxSeg('site', r.site || '右側'); sxSeg('anes', o.anesthesiaKey || 'GA');
+    sxSeg('reason', r.reason || '治療'); sxSeg('site', r.site || ''); sxSeg('anes', o.anesthesiaKey || '');
+    var need = [sxPick.site ? '' : '手術部位', $('[data-seg="anes"] [aria-pressed="true"]') ? '' : '麻醉方式'].filter(Boolean).join('、');   // 讀不出來的
     sxItems = r.selfPayItems || []; sxRenderItems();
     if (r.gmrError) setMsg($('#sxMsg'), '院內 GMR 沒有回應，中文尚未翻譯、自費只用本機比對：' + r.gmrError, 'warn');
     else if (!r.gmrUsed && r.unmatchedRaw.length) setMsg($('#sxMsg'), '備註裡比對不到，請確認是否要手動加入：' + r.unmatchedRaw.join('、'), 'warn');
     else setMsg($('#sxMsg'), '請核對中文、部位與自費項目，再按「開始填寫」。');
+    if (need) setMsg($('#sxMsg'), '判斷不出' + need + '，請自行選擇。' + ($('#sxMsg').classList.contains('warn') ? $('#sxMsg').textContent : ''), 'warn');
   }).catch(function (e) { setMsg($('#sxMsg'), e.message, 'bad'); }).then(function () { sxBusy = false; sxButtons(); updateSteps(); });
 };
 $('#sxRun').onclick = function () {
   var steps = Array.prototype.map.call($('#sxSteps').querySelectorAll('input:checked'), function (c) { return c.value; });
   if (!steps.length) { note(this, '請至少勾選一張表單。'); return; }
+  if (steps.indexOf('form4') >= 0 && !sxPick.site) { note(this, '請先選擇手術部位（安全辨識查核表會用到）。'); return; }
+  if ((steps.indexOf('form3') >= 0 || steps.indexOf('form4') >= 0) && !sxPick.anes) { note(this, '請先選擇麻醉方式。'); return; }
   autoPin(); askNotify();
   sxPlan = steps; sxWarns = []; sxState = 'running'; sxStep = sxStepName = sxWaiting = sxLast = ''; $('#sxLog').textContent = ''; setMsg($('#sxMsg'), '啟動中…');
   taskName = SX_TASK; sxBusy = true; sxButtons();
   startTask({ kind: 'surgery', job: { chart: sxCase.os99.chart, zhDiagnosis: $('#sxDiag').value.trim(), zhProcedure: $('#sxProc').value.trim(),
-    reason: sxPick.reason, site: sxPick.site, anesthesiaKey: sxPick.anes, selfPayItems: sxItems, steps: steps } })
+    reason: sxPick.reason, site: sxPick.site, anesthesiaKey: sxPick.anes, srcDiagnosis: sxCase.os99.diagnosis, srcProcedure: sxCase.os99.procedure, selfPayItems: sxItems, steps: steps } })
     .catch(function (e) { sxState = 'error'; setMsg($('#sxMsg'), e.message, 'bad'); }).then(function () { sxBusy = false; sxButtons(); updateSteps(); });
 };
 function sxStepCmd(v) { return function () { var b = this; api('POST', '/api/surgery/step', { value: v }).catch(function (e) { note(b, e.message); }); }; }
@@ -2813,7 +2924,7 @@ $('#ctGen').onclick = function () {
   }).catch(function (e) { setMsg($('#ctMsg'), e.message, 'bad'); }).then(function () { ctSetBusy(false); });
 };
 $('#ctFill').onclick = function () { ctSetBusy(true); ctDoFill().catch(function (e) { setMsg($('#ctMsg'), e.message, 'bad'); }).then(function () { ctSetBusy(false); }); };
-sxSeg('reason', '治療'); sxSeg('site', '右側'); sxSeg('anes', 'GA'); sxRenderItems(); sxButtons();
+sxSeg('reason', '治療'); sxSeg('site', ''); sxSeg('anes', ''); sxRenderItems(); sxButtons();
 
 // ── 開始 ──
 function loadState() {
@@ -2822,8 +2933,14 @@ function loadState() {
     renderHome(); renderSchedule(); renderSettings(); renderVersion(s.version); renderOcr(s.ocr); renderPmenu(s.pmenu);
     $('#bootAuto').setAttribute('aria-checked', String(!!s.bootAuto));
     updateSteps();
-    if (first) { admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); }
-  }).catch(function (e) { document.getElementById('foot').textContent = e.message; });
+    if (first) { main.querySelectorAll('.page.busy').forEach(function (p) { p.classList.remove('busy'); p.inert = false; }); admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); if (page === 'adm' && !patient) refreshPatient(); }
+    if (s.user && s.user.syncing) setTimeout(refreshUser, 4000);
+  }).catch(function (e) { document.getElementById('foot').textContent = e.message; if (!S) return new Promise(function (r) { setTimeout(r, 2000); }).then(loadState); });
+}
+// 醫師名單在伺服器背景更新，好了再補上首頁的姓名
+function refreshUser(n) {
+  n = n || 0;
+  api('GET', '/api/user').then(function (u) { S.user = u; renderHome(); if (u.syncing && n < 15) setTimeout(function () { refreshUser(n + 1); }, 4000); }, function () {});
 }
 // ── 院內代碼快速查詢 ──
 var codeFilter = 'all', codeTimer = null, codeSeq = 0;
@@ -2906,10 +3023,12 @@ function applyHashPage(h) {
   return true;
 }
 var initHash = (location.hash || '').replace(/^#/, '');
-loadState().then(function () {
-  if (!applyHashPage(initHash)) showPage('home');
-  if (layout === 'compact' && guideFn === 'adm') refreshPatient();
-});   // 精簡版面打開就先讀病人，少按一下
+// 先畫出頁面，狀態讀到再補上；讀到之前，首頁以外的頁面先不能按
+main.querySelectorAll('.page:not([data-page="home"])').forEach(function (p) { p.classList.add('busy'); p.inert = true; });
+document.getElementById('foot').textContent = '讀取中…';
+renderHome();
+if (!applyHashPage(initHash)) showPage('home');
+loadState();
 addEventListener('hashchange', function () {
   applyHashPage((location.hash || '').replace(/^#/, ''));
 });

@@ -12,10 +12,11 @@ $ErrorActionPreference = 'Stop'
 $script:Dir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 try { . (Join-Path $Dir 'lib\migrate-layout.ps1'); Update-Layout $Dir } catch {}   # 整理失敗也照樣開程式
 if (-not $Desktop) { & (Join-Path $Dir 'web\server.ps1') -NoBrowser:$NoBrowser -TrayOnly:$TrayOnly; return }
-$script:AppVersion = '3.35.6'
+$script:AppVersion = '3.35.7'
 
 . (Join-Path $Dir 'ui\fluent.ps1')
 . (Join-Path $Dir 'lib\shift-rules.ps1')
+. (Join-Path $Dir 'lib\default-files.ps1')
 
 # ══════════════ 多人共用：程式資料夾不留任何個人資料 ══════════════
 # 班表、設定都只放記憶體；背景工作的進度檔放在暫存資料夾，關閉時刪掉。班表只有按「匯出」時才存到使用者的「下載」資料夾。

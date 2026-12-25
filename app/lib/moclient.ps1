@@ -192,6 +192,13 @@ function Test-AdmSame([string]$Key, [string]$Want) {
     (Get-AdmText $Key).TrimEnd("`r") -ceq ($Want -replace "`r`n", "`r" -replace "`n", "`r").TrimEnd("`r")
 }
 function ConvertTo-AdmText([string]$S) { ($S -replace "`r`n", "`n" -replace "`r", "`n").TrimEnd("`n") -replace "`n", "`r`n" }
+# 某段是不是已經有一模一樣的內容（一行一行比，忽略行首尾空白、空行和 Big5 打不出來的字）：重貼時用來略過
+function Test-AdmHas([string]$Key, [string]$New) {
+    $norm = { param($t) $b5 = [Text.Encoding]::GetEncoding(950); @($b5.GetString($b5.GetBytes([string]$t)) -split "[`r`n]+" | ForEach-Object { ($_ -replace '\s+', ' ').Trim() } | Where-Object { $_ }) }
+    $want = @(& $norm $New); $have = @(& $norm (Get-AdmRaw $Key))
+    if (-not $want.Count) { return $false }
+    ("`n" + ($have -join "`n") + "`n").Contains("`n" + ($want -join "`n") + "`n")
+}
 function Set-AdmAll([string]$Key, [string]$New, [switch]$Raw) {
     $h = $AdmSec[$Key].Edit
     [MoW32]::Select($h, 0, -1)

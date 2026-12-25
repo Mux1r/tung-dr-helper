@@ -64,14 +64,15 @@ function cdpFill(mode) {
       }
     }
     // 病床號：明確標籤或標準院內床號格式（如 1701-1、9A05-2）
-    m = s.match(/(?:病?床號?|Bed)\s*[：:=]?\s*([A-Za-z0-9]{2,6}(?:-[A-Za-z0-9]{1,3})?)/i);
+    //  Bed 要是完整的字（bedridden 不算），床號裡一定有數字（bed rest 不算）
+    m = s.match(/(?:病床號?|床號|\bBed\b(?:\s*No\.?)?)\s*[：:=#]?\s*((?=[A-Za-z0-9-]*\d)[A-Za-z0-9]{2,6}(?:-[A-Za-z0-9]{1,3})?)(?![A-Za-z0-9])/i);
     if (m) facts['病床號'] = m[1].toUpperCase();
     else {
-      m = s.match(/\b(\d{1,2}[A-Z]\d{2}-\d{1,2}|\d{4}-\d{1,2})\b/i);
+      m = s.match(/(?<![\d\-\/])\b(\d{1,2}[A-Z]\d{2}-\d{1,2}|(?!(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])\b)\d{4}-\d{1,2})\b(?!-\d)/i);   // 2026-12 這種年月不是床號
       if (m) facts['病床號'] = m[1].toUpperCase();
     }
     // 年齡與性別：支援明確標籤與常見臨床簡寫（如 58M、62F、58歲男）
-    m = s.match(/(?:年齡|Age)\s*[：:=]?\s*(\d{1,3})\b/i) || s.match(/\b(\d{1,3})\s*(?:歲|(?:y\/?o|yo)\b)/i) || s.match(/\b(\d{1,3})\s*([MF])\b/);
+    m = s.match(/(?:年齡|\bAge\b)\s*[：:=]?\s*(\d{1,3})\b/i) || s.match(/\b(\d{1,3})\s*(?:歲|(?:y\/?o|yo)\b)/i) || s.match(/\b(\d{1,3})\s*([MF])\b/);
     if (m) facts['年齡'] = m[1];
     var mSex = s.match(/(?:性別|Sex|Gender)\s*[：:=]?\s*(男性?|女性?|Male|Female|M|F)\b/i);
     if (mSex) {
@@ -93,6 +94,20 @@ function cdpFill(mode) {
     if (key === '年齡') return (v.match(/\d{1,3}/) || [''])[0];
     if (key === '性別') return /^(?:男|male|m)/i.test(v) ? '男' : (/^(?:女|female|f)/i.test(v) ? '女' : v);
     return v;
+  }
+
+  // 這份 JSON 是不是現在這位病人的。input＝現在的病人資訊，src＝產生這份 JSON 時用的病人資訊（不知道就空字串）
+  // 回傳空字串＝沒有疑問；否則回傳原因。病歷號不同時絕對不能自動改成一樣，那會把別人的內容掛到這位病人名下
+  function patientDoubt(data, input, src) {
+    input = String(input || '').trim(); src = String(src || '').trim();
+    if (!input) return '';
+    var now = normFact('病歷號', extractPatientFacts(input)['病歷號']), ai = normFact('病歷號', (data || {})['病歷號']);
+    if (now && ai && now !== ai) return '內容的病歷號是 ' + ai + '，病人資訊是 ' + now;
+    if (!src || src === input) return '';
+    var was = normFact('病歷號', extractPatientFacts(src)['病歷號']);
+    if (now && was) return now === was ? '' : '內容是用病歷號 ' + was + ' 的資料產生的，現在的病人資訊是 ' + now;
+    if (input.indexOf(src) === 0 || src.indexOf(input) === 0) return '';   // 只是在後面補字或刪字
+    return '產生內容之後病人資訊改過，無法確認是同一位病人';
   }
 
   // 以原文事實覆寫並比對 GMR JSON：缺的自動補、AI 抄錯的自動更正並回報差異清單
@@ -187,7 +202,7 @@ function cdpFill(mode) {
     return v === undefined && f.dflt === 'today' ? today() : v;
   }
 
-  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, stripGmrTags: stripGmrTags, extractPatientFacts: extractPatientFacts, reconcileWithSource: reconcileWithSource, forms: forms, today: today, valueFor: valueFor }; return; }
+  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, stripGmrTags: stripGmrTags, extractPatientFacts: extractPatientFacts, reconcileWithSource: reconcileWithSource, patientDoubt: patientDoubt, forms: forms, today: today, valueFor: valueFor }; return; }
 
   // ---------- 導師名單：存在擴充功能裡（bridge.js → background.js） ----------
   var EIP_URL = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001';
@@ -682,7 +697,7 @@ function cdpFill(mode) {
     'position:fixed!important;right:16px!important;bottom:16px!important;z-index:2147483647!important;width:432px!important;max-width:calc(100vw - 32px)!important;max-height:calc(100vh - 32px)!important;overflow-y:auto!important;overflow-x:hidden!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 12px 36px rgba(0,0,0,.14)!important;font:14px/1.6 "HospitalEUDC","Microsoft JhengHei UI","Microsoft JhengHei","Segoe UI",sans-serif!important;padding:18px 20px!important;margin:0!important;text-align:left!important}' +
     '#cdp-fill[data-theme=dark]{--bg:#232625;--card:#2B2E2D;--soft:#2E283B;--line:#3E4340;--ctl:#232625;--ctll:#454A47;--track:#363A38;--fg:#EEEDE8;--fg2:#A8A7A0;--mute:#7E827E;--acc:#8B6FCF;--accfg:#FFFFFF;--good:#3CAE9F;--warn:#E0954B;--crit:#DF6E88}' +
     '@media (prefers-color-scheme:dark){#cdp-fill:not([data-theme=light]){--bg:#232625;--card:#2B2E2D;--soft:#2E283B;--line:#3E4340;--ctl:#232625;--ctll:#454A47;--track:#363A38;--fg:#EEEDE8;--fg2:#A8A7A0;--mute:#7E827E;--acc:#8B6FCF;--accfg:#FFFFFF;--good:#3CAE9F;--warn:#E0954B;--crit:#DF6E88}}' +
-    '#cdp-fill.pip{position:static;width:auto;max-width:none;max-height:none;min-height:100vh;border:0;border-radius:0;box-shadow:none}' +
+    '#cdp-fill.pip{position:static!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;max-height:none!important;min-height:100vh!important;border:0!important;border-radius:0!important;box-shadow:none!important}' +
     '#cdp-fill *{box-sizing:border-box}' +
     '#cdp-fill .hd{display:flex;align-items:center;gap:8px;margin:0 0 14px}#cdp-fill .hd b{flex:1;font-size:16px;letter-spacing:.3px}' +
     '#cdp-fill .lg{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--acc);color:var(--accfg);font-size:13.5px;font-weight:700;flex:none}' +
@@ -1184,7 +1199,8 @@ function cdpFill(mode) {
 
   var $ = function (s) { return box.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(box.querySelectorAll(s)); };
-  var closed = false, cur = 1, edits = {}, res = [], filled = {};   // filled：這位病人已按過「填入」的表單 { rec: 時間, cex: 時間 }
+  var closed = false, cur = 1, edits = {}, res = [], filled = {}, src = '', asked = '', sameOk = '', seq = 0;   // src：現在這份 JSON 是用哪段病人資訊產生的；asked：上次複製提示詞時的病人資訊；sameOk：使用者確認過是同一位的病人資訊；seq：重置就加一，之前問的 AI 回覆不再收
+  // filled：這位病人已按過「填入」的表單 { rec: 時間, cex: 時間 }
   var formKey = kind === 'cex' ? 'cex' : 'rec', formName = kind === 'cex' ? 'mini-CEX' : '教學指導紀錄表';
   // 同一位病人每種表單只能填一份：這種表單已經填過，頁面又是空白的 → 紅色提醒；頁面已有內容（暫存過、還沒送出的那一份）→ 綠色說明
   function dupCheck(justFilled) {
@@ -1217,7 +1233,7 @@ function cdpFill(mode) {
   $$('[data-next]').forEach(function (b) { b.addEventListener('click', function () { go(cur + 1); }); });
   $$('[data-reset]').forEach(function (b) {
     b.addEventListener('click', function () {
-      $('[data-in]').value = ''; $('[data-j]').value = ''; edits = {}; res = []; filled = {}; clearSes(); dupCheck();
+      $('[data-in]').value = ''; $('[data-j]').value = ''; edits = {}; res = []; filled = {}; src = asked = sameOk = ''; seq++; clearSes(); dupCheck(); $('[data-ai]').disabled = false;
       [1, 2, 3].forEach(function (i) { done(i, false); msg('', false, i); });
       go(1);
     });
@@ -1263,16 +1279,30 @@ function cdpFill(mode) {
   }
   var ICON = { '✅': ['ok', '✓'], '☑': ['ok', '✓'], '⏭': ['lock', '–'], '❗': ['bad', '!'], '❌': ['bad', '!'], '⚠': ['bad', '!'] };
   function isBad(r) { return r[1] === '❗' || r[1] === '❌' || r[1] === '⚠'; }
+  function rowHtml(r, i, after) {
+    var ic = ICON[r[1]] || ['lock', '–'], canEdit = !after && r[4] && (r[1] === '✅' || isBad(r));
+    return '<td>' + esc(r[0]) + '</td><td>' + iconHtml(ic) + '</td><td>' + (canEdit ? editor(r, i) + noteHtml(r) : '<span class="has">' + esc(r[2]) + '</span>') + '</td>';
+  }
+  function iconHtml(ic) { return '<span class="ic ' + ic[0] + '" title="' + (ic[0] === 'ok' ? '有資料' : ic[0] === 'bad' ? '缺資料' : '鎖著') + '">' + ic[1] + '</span>'; }
+  function noteHtml(r) { return r[1] !== '✅' && r[2] !== '沒有資料' ? '<small>' + esc(r[2]) + '</small>' : ''; }
+  // 改完一格後只更新圖示和說明，不重建輸入框：不然剛點到的下一格會被換掉，游標消失、打的字不見
+  function refresh(list) {
+    var trs = $('[data-r]').querySelectorAll('tr');
+    if (trs.length !== list.length) { render(list, false); return list.filter(isBad).length; }
+    res = list;
+    list.forEach(function (r, i) {
+      var td = trs[i].children, ed = td[2].querySelector('[data-e]');
+      if (!ed) return;
+      td[1].innerHTML = iconHtml(ICON[r[1]] || ['lock', '–']);
+      var old = td[2].querySelector('small'); if (old) old.remove();
+      ed.insertAdjacentHTML('afterend', noteHtml(r));
+    });
+    return list.filter(isBad).length;
+  }
   function render(list, after) {
     res = list;
     $('[data-th]').textContent = after ? '填入結果' : '預覽與填入';
-    $('[data-r]').innerHTML = list.map(function (r, i) {
-      var ic = ICON[r[1]] || ['lock', '–'], body;
-      var canEdit = !after && r[4] && (r[1] === '✅' || isBad(r));
-      if (canEdit) body = editor(r, i) + (r[1] !== '✅' && r[2] !== '沒有資料' ? '<small>' + esc(r[2]) + '</small>' : '');
-      else body = '<span class="has">' + esc(r[1] === '✅' && after ? r[2] : r[2]) + '</span>';
-      return '<tr><td>' + esc(r[0]) + '</td><td><span class="ic ' + ic[0] + '" title="' + (ic[0] === 'ok' ? '有資料' : ic[0] === 'bad' ? '缺資料' : '鎖著') + '">' + ic[1] + '</span></td><td>' + body + '</td></tr>';
-    }).join('');
+    $('[data-r]').innerHTML = list.map(function (r, i) { return '<tr>' + rowHtml(r, i, after) + '</tr>'; }).join('');
     $$('[data-e]').forEach(function (el) {
       var r = res[+el.dataset.e], f = r[3];
       el.addEventListener('change', function () {
@@ -1281,18 +1311,30 @@ function cdpFill(mode) {
         else if (f.type === 'check') v = Array.prototype.filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return labels[+c.value]; });
         else v = el.value.trim();
         edits[r[0]] = v; saveSes();
-        preview();
+        preview(true);
       });
     });
     return list.filter(isBad).length;
   }
-  function preview() {
+  // 內容不是這位病人的（或無法確認）：不預覽、不能填，請使用者確認或重新產生
+  function stopIfOther(data) {
+    var input = $('[data-in]').value.trim(), why = sameOk && sameOk === input ? '' : patientDoubt(data, input, src);
+    if (!why) return false;
+    $('[data-f]').disabled = true; $('[data-r]').innerHTML = ''; $('[data-dup]').hidden = true;
+    msg('可能不是同一位病人，沒有填入：' + why + '。請到第 1 步重新產生。', true, 3);
+    var b = box.ownerDocument.createElement('button'); b.type = 'button'; b.textContent = '我確認是同一位，以病人資訊為準'; b.style.cssText = 'display:block;margin-top:8px';
+    b.addEventListener('click', function () { sameOk = input; saveSes(); preview(); });
+    $('[data-m]').appendChild(b); hot(); return true;
+  }
+  function preview(keep) {
     var t = $('[data-j]').value.trim();
     $('[data-f]').disabled = true;
     if (!t) { $('[data-r]').innerHTML = ''; msg('還沒有 JSON：到第 1 步問 AI，或第 2 步貼上。', false, 3); hot(); return; }
     try {
-      var rec = reconcileWithSource(parseJson(t), $('[data-in]').value);
-      var bad = render(fill(kind, rec.data, cfg, true, edits), false);
+      var data = parseJson(t);
+      if (stopIfOther(data)) return;
+      var rec = reconcileWithSource(data, $('[data-in]').value), list = fill(kind, rec.data, cfg, true, edits);
+      var bad = keep ? refresh(list) : render(list, false);
       $('[data-f]').disabled = false;
       var warn = rec.mismatches.length
         ? '⚠ 已依原文自動修正 AI 抄錯：' + rec.mismatches.map(function (m) { return m.field + '（AI:' + m.ai + ' → 原文:' + m.src + '）'; }).join('、') + '。'
@@ -1307,21 +1349,27 @@ function cdpFill(mode) {
   // 填完紀錄表打開 mini-CEX（或反過來），面板直接停在預覽
   var SES = 'cdpFill.session';
   function loadSes() { try { return JSON.parse(localStorage.getItem(SES)) || null; } catch (e) { return null; } }
-  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits, filled: filled })); } catch (e) { /* 存不了就算了 */ } }
+  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits, filled: filled, src: src, asked: asked, sameOk: sameOk })); } catch (e) { /* 存不了就算了 */ } }
   function clearSes() { try { localStorage.removeItem(SES); localStorage.removeItem('cdpFill.last'); } catch (e) { /* 舊版的也一起清 */ } }
+  // from：這份 JSON 是用哪段病人資訊產生的；換了病人，「已填過」的紀錄也要重新算
+  function setSrc(from) {
+    var a = extractPatientFacts(src)['病歷號'], b = extractPatientFacts(from)['病歷號'];
+    if (a && b && a !== b) filled = {};
+    src = from; sameOk = '';
+  }
   function jsonReady(how) { edits = {}; saveSes(); done(2, true, how); go(3); }
   $('[data-in]').addEventListener('input', saveSes);
   $('[data-j]').addEventListener('input', function () {
     edits = {}; saveSes();
     var ok = false; try { parseJson($('[data-j]').value); ok = true; } catch (e) { /* 還沒貼完 */ }
-    if (ok) jsonReady('已貼上'); else { done(2, false); msg($('[data-j]').value.trim() ? '還不是完整的 JSON。' : '', false, 2); hot(); }
+    if (ok) { setSrc(asked || $('[data-in]').value.trim()); jsonReady('已貼上'); } else { done(2, false); msg($('[data-j]').value.trim() ? '還不是完整的 JSON。' : '', false, 2); hot(); }
   });
   // ---------- 第 1 步：問 AI ----------
   // 複製提示詞：有貼病人資訊就一起複製，直接貼給 AI
   $('[data-p]').addEventListener('click', function () {
     var input = $('[data-in]').value.trim(), t = prompt(kind, cfg) + (input ? '\n' + input : ''), nav2 = box.ownerDocument.defaultView.navigator; // 在浮動視窗裡要用那個視窗的剪貼簿
     var ok = function () {
-      done(1, true, '已複製');
+      asked = input; saveSes(); done(1, true, '已複製');
       go(2);
       msg(input ? '已複製提示詞和病人資訊：貼到 AI，再把 AI 回的 JSON 貼到這裡。' : '已複製提示詞：貼到 AI、後面接上病人資訊，再把 AI 回的 JSON 貼到這裡。', false, 2);
     };
@@ -1332,23 +1380,29 @@ function cdpFill(mode) {
   $('[data-ai]').addEventListener('click', function () {
     var input = $('[data-in]').value.trim(), b = $('[data-ai]');
     if (!input) { msg('請先貼上病人資訊。', true, 1); return; }
+    var my = ++seq;
     b.disabled = true; msg('院內 AI 產生中，約 10–20 秒…', false, 1);
     genlabRun(prompt(kind, cfg), input, cfg.dept).then(function (text) {
+      if (my !== seq) return;   // 已經按過「重置」：這是上一位病人的回覆，丟掉
+      var a = extractPatientFacts(input)['病歷號'], now = extractPatientFacts($('[data-in]').value)['病歷號'];
+      if (a && now && a !== now) { msg('病人資訊已換成另一位（' + now + '），剛才 ' + a + ' 的 AI 回覆沒有採用。請再按一次「院內 AI 產生」。', true, 1); return; }
       var cleaned = stripGmrTags(text);
       var m = cleaned.match(/\{[\s\S]*\}/);   // AI 偶爾會包 ```json 或結尾 [PIL:xxx]，只取乾淨 JSON 本體
       if (m) {
         try { cleaned = JSON.stringify(parseJson(m[0])); } catch (e) { cleaned = m[0]; }
       }
-      $('[data-j]').value = cleaned;
+      $('[data-j]').value = cleaned; setSrc(input); asked = '';
       msg('', false, 1); done(1, true, '院內 AI');
       jsonReady('院內 AI 產生');
-    }, function (e) { msg('院內 AI 失敗：' + e.message, true, 1); }).then(function () { b.disabled = false; hot(); });
+    }, function (e) { if (my === seq) msg('院內 AI 失敗：' + e.message, true, 1); }).then(function () { if (my === seq) { b.disabled = false; hot(); } });
   });
 
   // ---------- 填入 ----------
   $('[data-f]').addEventListener('click', function () {
     try {
-      var text = $('[data-j]').value, rec = reconcileWithSource(parseJson(text), $('[data-in]').value);
+      var data = parseJson($('[data-j]').value);
+      if (stopIfOther(data)) return;
+      var rec = reconcileWithSource(data, $('[data-in]').value);
       var list = fill(kind, rec.data, cfg, false, edits), bad = render(list, true);
       var ok = list.filter(function (r) { return r[1] === '✅'; }).length;
       filled[formKey] = Date.now(); saveSes(); dupCheck(true);
@@ -1364,7 +1418,7 @@ function cdpFill(mode) {
   // 還原上次的內容（到按「重置」為止都留著）
   var ses = loadSes();
   if (ses) {
-    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {}; filled = ses.filled || {};
+    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {}; filled = ses.filled || {}; src = ses.src || ''; asked = ses.asked || ''; sameOk = ses.sameOk || '';
     var okJson = false; try { parseJson(ses.json); okJson = true; } catch (e) { /* 沒有或不完整 */ }
     if (okJson) { done(1, true, '已帶入'); done(2, true, '已帶入'); }
     go(okJson ? 3 : ses.json ? 2 : 1); dupCheck();

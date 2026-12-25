@@ -140,6 +140,7 @@ function Invoke-Mo00Scan([string]$AppDir) {
             ClickY    = $rr.ClickY
             VS        = $vs
             CurrentR  = $curR
+            Sig       = [string]$rr.RowSig
             AssignedR = ''
             Status    = ''
         })
@@ -363,6 +364,16 @@ function Build-Mo00Allocation([string]$AppDir) {
     }
 }
 
+# 比對兩次掃描是不是同一批病人、同樣的順序；一樣回傳空字串，不一樣回傳原因
+function Compare-Mo00Rows([object[]]$Old, [object[]]$New) {
+    if ($Old.Count -ne $New.Count) { return "試算時 $($Old.Count) 列，現在 $($New.Count) 列" }
+    for ($i = 0; $i -lt $Old.Count; $i++) {
+        if ([string]$Old[$i].Sig -cne [string]$New[$i].RowSig) { return "第 $($i + 1) 列的病人不同" }
+        if ([bool]$Old[$i].CurrentR -ne [bool]$New[$i].ResidentHasInk) { return "第 $($i + 1) 列的住院醫師欄已經變動" }
+    }
+    ''
+}
+
 function Invoke-Mo00Fill([string]$AppDir) {
     Initialize-Mo00Core $AppDir
     $cfg = Load-Mo00Config $AppDir
@@ -381,13 +392,16 @@ function Invoke-Mo00Fill([string]$AppDir) {
     if (-not $fresh) {
         throw '找不到開啟中的「住院醫師照顧記錄」視窗（可能已關閉或切換畫面），已中止以免誤填。'
     }
-    $dx = $fresh.FormLeft - $script:Mo00LastScan.GridInfo.FormLeft
-    $dy = $fresh.FormTop  - $script:Mo00LastScan.GridInfo.FormTop
+    # 填之前重掃一次：重新查詢、排序或捲動過的話，同一個位置已經是別的病人，用舊座標會填錯人
+    $rp = 0; $cp = 0; $sc = 3
+    $nowRows = @([Mo00ResidentTool.Win32Helper]::DetectGridAndPrepareOcrSheet($fresh, '', [ref]$rp, [ref]$cp, [ref]$sc))
+    $diff = Compare-Mo00Rows @($script:Mo00LastScan.Rows) $nowRows
+    if ($diff) { throw "MO00 的畫面跟試算時不一樣（$diff），沒有填寫。請重新按「讀取 MO00 並試算」，確認後再填。" }
     $mainHwnd = $fresh.MainHwnd
     $formHwnd = $fresh.FormHwnd
     $gridHwnd = $fresh.GridHwnd
 
-    $gInfo = $script:Mo00LastScan.GridInfo
+    $gInfo = $fresh
     $cellW = 76
     $cellH = 22
     if ($gInfo.ColXs -and $gInfo.ColXs.Length -gt ($gInfo.ResidentColIdx + 1)) {
@@ -397,8 +411,8 @@ function Invoke-Mo00Fill([string]$AppDir) {
         $cellH = [Math]::Max(14, [int]($gInfo.RowYs[2] - $gInfo.RowYs[1]))
     }
 
-    $xs = [int[]]@($targets | ForEach-Object { [int]($_.ClickX + $dx) })
-    $ys = [int[]]@($targets | ForEach-Object { [int]($_.ClickY + $dy) })
+    $xs = [int[]]@($targets | ForEach-Object { [int]$nowRows[$_.RowNum - 1].ClickX })   # 用剛剛重掃的位置
+    $ys = [int[]]@($targets | ForEach-Object { [int]$nowRows[$_.RowNum - 1].ClickY })
     $vals = [string[]]@($targets | ForEach-Object {
         if ($cfg.fillMode -eq 'code' -and $rCodeMap[$_.AssignedR]) { [string]$rCodeMap[$_.AssignedR] } else { [string]$_.AssignedR }
     })
@@ -407,7 +421,22 @@ function Invoke-Mo00Fill([string]$AppDir) {
     $verified = 0
     $retries = 0
     $filled = [Mo00ResidentTool.Win32Helper]::FillCellsVerified($mainHwnd, $formHwnd, $gridHwnd, $xs, $ys, $cellW, $cellH, $vals, $delay, [ref]$aborted, [ref]$verified, [ref]$retries)
-    $msg = if ($aborted) {
+    # 填完再掃一次，核對每一列還是原來的病人、姓名也是試算的那位（只看格子有沒有字，填錯列也會算通過）
+    $wrong = @()
+    if (-not $aborted) {
+        $allRs = @($cfg.residents | Where-Object { $_.name } | ForEach-Object { $_.name })
+        $end = [Mo00ResidentTool.Win32Helper]::FindMo00Grid()
+        $after = if ($end) { @([Mo00ResidentTool.Win32Helper]::DetectGridAndPrepareOcrSheet($end, '', [ref]$rp, [ref]$cp, [ref]$sc)) } else { @() }
+        foreach ($t in $targets) {
+            $a = if ($t.RowNum -le $after.Count) { $after[$t.RowNum - 1] } else { $null }
+            if (-not $a -or $a.RowSig -cne $t.Sig) { $wrong += $t.RowNum; continue }
+            $got = ([string]$a.ExactResident).Trim()
+            if ($got -and $got -ne [string]$rCodeMap[$t.AssignedR] -and (Match-Mo00Name $got $allRs) -ne $t.AssignedR) { $wrong += $t.RowNum }
+        }
+    }
+    $msg = if ($wrong.Count) {
+        "已填入 $verified / $($targets.Count) 筆，但第 $($wrong -join '、') 列的病人或姓名跟試算不同，請在 MO00 逐列核對後再按「完成」存檔。"
+    } elseif ($aborted) {
         "已按 ESC 中止（已完成 $filled / $($targets.Count) 筆）"
     } elseif ($verified -lt $targets.Count) {
         $miss = $targets.Count - $verified
@@ -417,5 +446,5 @@ function Invoke-Mo00Fill([string]$AppDir) {
     } else {
         "已完成自動填寫 $($targets.Count) 筆（全數驗收通過）！請回 MO00 畫面確認後再按「完成」存檔。"
     }
-    return [ordered]@{ ok = $true; filled = $verified; total = $targets.Count; retried = $retries; aborted = $aborted; message = $msg }
+    return [ordered]@{ ok = $true; filled = $verified; total = $targets.Count; retried = $retries; aborted = $aborted; warn = [bool]($wrong.Count -or $verified -lt $targets.Count); message = $msg }
 }

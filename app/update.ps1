@@ -72,17 +72,78 @@ function Copy-Program([string]$From, [string]$To) {
     }
 }
 
-# 值班加班申請、入院記錄貼上正在跑就別換檔：換到一半的腳本可能出錯
+# 向執行中的小幫手問話（通關碼在暫存資料夾的 active.json）。沒在執行回傳 $null；有在執行但沒回應（例如正在填 MO00）丟出錯誤
+function Invoke-Helper([string]$Method, [string]$Path) {
+    $af = Join-Path $env:TEMP '童童醫師助手-active.json'
+    if (-not (Test-Path $af)) { return $null }
+    $a = try { [IO.File]::ReadAllText($af, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $null }
+    if (-not $a -or -not (Get-Process -Id ([int]$a.pid) -ErrorAction SilentlyContinue)) { return $null }
+    $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$($a.port)$Path")
+    $req.Proxy = $null; $req.Method = $Method; $req.Timeout = 8000; $req.ContentLength = 0; $req.Headers['X-Token'] = $a.token
+    $resp = $req.GetResponse()
+    $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+    try { $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Close(); $resp.Close() }
+}
+# 視窗開著時先不更新，免得打斷使用者；同一版最多延後 24 小時，之後就更新（視窗會自己連回來）
+$DeferFile = Join-Path $UpdDir 'deferred.txt'
+function Test-WindowDefer([string]$Sha) {
+    if ($Apply -or $Rollback) { return $false }
+    $h = try { Invoke-Helper GET '/api/busy' } catch { $null }
+    if (-not $h -or -not $h.window) { return $false }
+    $d = @(Get-Content $DeferFile -ErrorAction SilentlyContinue)
+    if ($d.Count -ge 2 -and $d[0] -eq $Sha) { return ((Get-Date).ToFileTime() - [long]$d[1]) -lt [TimeSpan]::FromHours(24).Ticks }
+    Set-Content $DeferFile @($Sha, (Get-Date).ToFileTime())
+    Log '小幫手的視窗開著，這次先不更新（關掉視窗後或 24 小時後會再更新）'
+    $true
+}
+# 使用者可以改的檔：預設內容、OCR 工具的設定。改過的預設內容搬到 app\data\defaults\（程式會優先用），OCR 設定更新後放回去
+$OcrIni = 'app\tools\ocr-copy\config.ini'
+$OcrKeep = Join-Path $Dir 'data\ocr-config.ini'
+function Save-UserEdit([string]$Rel) {
+    $f = Join-Path $Root $Rel
+    $to = if ($Rel -eq $OcrIni) { $OcrKeep } else { Join-Path $Dir "data\defaults\$(Split-Path $Rel -Leaf)" }
+    if ($Rel -ne $OcrIni -and (Test-Path -LiteralPath $to) -and (Get-Item -LiteralPath $to).LastWriteTime -ge (Get-Item -LiteralPath $f).LastWriteTime) { return }
+    New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+    Copy-Item -LiteralPath $f $to -Force
+    Log "保留自己改過的 $Rel"
+}
+function Restore-UserEdits { if (Test-Path $OcrKeep) { Copy-Item $OcrKeep (Join-Path $Root $OcrIni) -Force; Remove-Item $OcrKeep -Force } }
+function Get-UserFiles {
+    @(Get-ChildItem (Join-Path $Dir 'defaults') -Filter *.txt -File -ErrorAction SilentlyContinue | ForEach-Object { "app\defaults\$($_.Name)" }) +
+    @($OcrIni | Where-Object { Test-Path (Join-Path $Root $_) })
+}
+
+# 有工作正在跑就別換檔：換到一半的腳本可能出錯
 function Test-TaskBusy {
+    if (-not $Apply -and -not $Rollback) {   # 這兩個是小幫手自己呼叫的，它正在等這支跑完，不能再回頭問它
+        try { $h = Invoke-Helper GET '/api/busy'; if ($h -and $h.busy) { return $true } }
+        catch { if ("$($_.Exception.Message)" -notmatch '\((400|403|404)\)') { return $true } }   # 沒回應：正在忙（舊版小幫手沒有這個功能會回 404）
+    }
     [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -match 'tasks\\(overtime|admission|surgery)\.ps1' })
+        Where-Object { $_.CommandLine -match 'tasks\\(overtime|admission|surgery|collect)\.ps1' })
 }
 function Wait-TaskIdle {
-    for ($i = 0; $i -lt 20 -and (Test-TaskBusy); $i++) { Start-Sleep -Seconds 30 }   # 最多等 10 分鐘
+    for ($i = 0; $i -lt 10 -and (Test-TaskBusy); $i++) { Start-Sleep -Seconds 30 }   # 最多等 5 分鐘（排程本身限 10 分鐘），不行就等下一次
     -not (Test-TaskBusy)
 }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+# zip 安裝：跟目前這一版的原廠檔案比，不一樣就是自己改過。抓不到原廠檔案時當作改過，寧可多留
+function Get-TextNorm([byte[]]$B) { ([Text.Encoding]::UTF8.GetString($B)).TrimStart([char]0xFEFF) -replace "`r`n", "`n" }
+function Test-EditedZip([string]$Rel, [string]$Sha) {
+    if (-not $Sha) { return $false }
+    $u = "https://raw.githubusercontent.com/$Repo/$Sha/" + ((($Rel -split '\\') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/')
+    $tmpF = Join-Path $env:TEMP "tung-dr-helper-orig-$PID.tmp"
+    try {
+        Invoke-GhDownload $u $tmpF
+        return (Get-TextNorm ([IO.File]::ReadAllBytes($tmpF))) -cne (Get-TextNorm ([IO.File]::ReadAllBytes((Join-Path $Root $Rel))))
+    } catch { return $true } finally { Remove-Item $tmpF -Force -ErrorAction SilentlyContinue }
+}
+function Invoke-GhDownload([string]$Uri, [string]$OutFile) {
+    try { Invoke-WebRequest $Uri -OutFile $OutFile -UseBasicParsing -TimeoutSec 90; return } catch {}
+    Invoke-WebRequest $Uri -OutFile $OutFile -Proxy $HospProxy -UseBasicParsing -TimeoutSec 120
+}
 
 # ── 退回上一版 ─────────────────────────────────────────────
 if ($Rollback) {
@@ -92,7 +153,9 @@ if ($Rollback) {
     if (-not (Wait-TaskIdle)) { Log '值班加班申請進行中，本次未還原'; return }
     $badSha = Get-LocalSha
     try {
+        Get-UserFiles | Where-Object { Test-EditedZip $_ $badSha } | ForEach-Object { Save-UserEdit $_ }
         Copy-Program $BackupDir $Root
+        Restore-UserEdits
         Copy-Item $BackupVer $VersionFile -Force
         Set-Content $SkipFile $badSha   # 自動更新別又把這版裝回來
         Remove-Item $BackupDir, $BackupVer -Recurse -Force   # 退過就沒有「上一版」了，避免連按兩次來回跳
@@ -106,13 +169,11 @@ function Invoke-GhRest([string]$Uri) {
     try { return (Invoke-RestMethod $Uri -TimeoutSec 20) } catch {}
     return (Invoke-RestMethod $Uri -Proxy $HospProxy -TimeoutSec 25)
 }
-function Invoke-GhDownload([string]$Uri, [string]$OutFile) {
-    try { Invoke-WebRequest $Uri -OutFile $OutFile -UseBasicParsing -TimeoutSec 90; return } catch {}
-    Invoke-WebRequest $Uri -OutFile $OutFile -Proxy $HospProxy -UseBasicParsing -TimeoutSec 120
-}
 function Restart-TraySilent {
     $trayVbs = Join-Path $Dir 'tray-launch.vbs'
     if (-not (Test-Path $trayVbs)) { return }
+    # 請小幫手自己重新啟動：它會等手上的工作做完，也會把通關碼交給新的小幫手，開著的視窗能自己連回來
+    try { $r = Invoke-Helper POST '/api/restart'; if ($r -and $r.ok) { return } } catch {}
     $allPs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         $_.ProcessId -ne $PID -and $_.Name -match 'powershell'
     })
@@ -158,12 +219,18 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
                 if ($Apply) { Log '目前已是最新版本' }
                 Pop-Location; $ErrorActionPreference = $prevEap; return
             }
-            $dirty = (& $gitExe status --porcelain -uno 2>$null | Out-String).Trim()
+            $dirty = (& $gitExe status --porcelain -uno -- . ':(exclude)app/defaults/*.txt' ':(exclude)app/tools/ocr-copy/config.ini' 2>$null | Out-String).Trim()
             if ($dirty) {
                 Log "偵測到遠端新版 ($($remSha.Substring(0,7)))，但本機 git 有未提交修改，略過自動更新。"
                 Pop-Location; $ErrorActionPreference = $prevEap; return
             }
+            if (Test-WindowDefer $remSha) { Pop-Location; $ErrorActionPreference = $prevEap; return }
             if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; Pop-Location; $ErrorActionPreference = $prevEap; return }
+            # 自己改過的預設內容和設定先保留，再換回原廠檔案，才不會擋住更新
+            foreach ($rel in (Get-UserFiles)) {
+                $null = & $gitExe diff --quiet HEAD -- $rel 2>&1
+                if ($LASTEXITCODE -eq 1) { Save-UserEdit $rel; $null = & $gitExe checkout HEAD -- $rel 2>&1 }
+            }
             $null = & $gitExe merge --ff-only "origin/$Branch" 2>&1
             $merged = ($LASTEXITCODE -eq 0)
             if (-not $merged) {
@@ -175,10 +242,13 @@ if ((Test-Path $gitDir) -and $gitExe -and -not $Rollback) {
                     if ($merged) { Log '遠端歷史已改寫，已銜接新歷史' }
                 } else {
                     Log '遠端歷史已改寫，但本機有自己的 commit，略過自動更新，請手動處理'
+                    Restore-UserEdits
                     Pop-Location; $ErrorActionPreference = $prevEap; return
                 }
             }
+            Restore-UserEdits
             if ($merged) {
+                Remove-Item $DeferFile -ErrorAction SilentlyContinue
                 $newSha = (& $gitExe rev-parse HEAD 2>$null | Out-String).Trim()
                 $msg = (& $gitExe log -1 --format=%s 2>$null | Out-String).Trim()
                 $now = Get-Date
@@ -204,7 +274,8 @@ try {
     $skipped = (Test-Path $SkipFile) -and ("$(Get-Content $SkipFile -TotalCount 1)".Trim() -eq $sha)
     if ($skipped -and -not $Apply) { return }   # 退回過的版本，手動按「立即更新」才裝
 
-    if (-not (Wait-TaskIdle)) { Log '值班加班申請進行中，這次不更新'; return }
+    if (Test-WindowDefer $sha) { return }
+    if (-not (Wait-TaskIdle)) { Log '背景任務進行中，這次不更新'; return }
 
     New-Item -ItemType Directory -Force $tmp | Out-Null
     Invoke-GhDownload "https://codeload.github.com/$Repo/zip/$sha" "$tmp\src.zip"
@@ -226,7 +297,10 @@ try {
         Copy-Program $Root $BackupDir
         Copy-Item $VersionFile $BackupVer -Force
     }
+    Get-UserFiles | Where-Object { Test-EditedZip $_ $local } | ForEach-Object { Save-UserEdit $_ }
     Copy-Program $src $Root
+    Restore-UserEdits
+    Remove-Item $DeferFile -ErrorAction SilentlyContinue
     $msg = ($commit.commit.message -split "`n")[0]
     Set-Content $VersionFile @($sha, "$(Get-Date -Format 'yyyy-MM-dd') $msg") -Encoding UTF8
     Remove-Item $SkipFile -ErrorAction SilentlyContinue

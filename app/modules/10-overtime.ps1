@@ -51,7 +51,7 @@ $script:rtbOt = New-Rtb $cardOtLog 18 46 658 84
 $script:OtState = 'idle'
 $script:OtTotal = 0
 $StateText = @{ idle = '待命'; running = '執行中'; paused = '已暫停'; done = '完成'; stopped = '已停止'; error = '發生錯誤' }
-$ItemText  = @{ wait = '等待'; running = '填寫中'; ok = '已送出'; fail = '未送出'; skip = '未執行'; test = '測試' }
+$ItemText  = @{ wait = '等待'; running = '填寫中'; ok = '已送出'; fail = '未送出'; skip = '未執行'; test = '測試'; check = '待核對'; manual = '需手動申請' }
 
 function Update-OtButtons {
     $busy = Test-TaskRunning
@@ -90,8 +90,8 @@ $script:OtOnLine = {
             $lvOt.BeginUpdate(); $lvOt.Items.Clear()
             foreach ($p in $plan) { $null = Add-ListRow $lvOt @($p.Date, $p.Time, $(if ($p.Round -eq 1) { '值班當天' } else { '值班隔天' }), $ItemText.wait, '') $C_MUTE 3 }
             $lvOt.EndUpdate()
-            $script:OtTotal = $plan.Count
-            Set-Tile $tileOtDays ("{0} 天" -f [int]($plan.Count / 2)) $C_INK
+            $script:OtTotal = @($plan | Where-Object { -not $_.Manual }).Count   # 需手動申請的不算在要送出的筆數
+            Set-Tile $tileOtDays ("{0} 天" -f [int]($OtTotal / 2)) $C_INK
             Update-OtCount
         }
         'ITEM' {
@@ -99,7 +99,7 @@ $script:OtOnLine = {
             if ($idx -lt $lvOt.Items.Count) {
                 $row = $lvOt.Items[$idx]
                 $row.SubItems[3].Text = $ItemText[$f[1]]
-                $row.SubItems[3].ForeColor = switch ($f[1]) { 'ok' { $C_GOOD } 'fail' { $C_CRIT } 'running' { $C_ACC } 'test' { $C_ACC } default { $C_MUTE } }
+                $row.SubItems[3].ForeColor = switch ($f[1]) { 'ok' { $C_GOOD } 'fail' { $C_CRIT } 'running' { $C_ACC } 'test' { $C_ACC } { $_ -in 'check', 'manual' } { $C_WARN } default { $C_MUTE } }
                 $row.SubItems[4].Text = $(if ($f.Count -gt 2) { $f[2] } else { '' })
                 $row.EnsureVisible(); $lvOt.Invalidate()
             }
@@ -112,7 +112,7 @@ function Start-Overtime([string]$Mode) {
     $rtbOt.Clear(); $lvOt.Items.Clear(); $script:OtTotal = 0
     Set-Tile $tileOtCount '—' $C_MUTE; Set-Tile $tileOtDays '—' $C_MUTE
     $script:OtState = 'running'
-    if (Start-Task '值班加班申請' 'tasks\overtime.ps1' $argLine $OtOnLine { if ($OtState -eq 'running') { Set-Tile $tileOtState '已結束' $C_MUTE; $script:OtState = 'done' }; Update-OtButtons }) {
+    if (Start-Task '值班加班申請' 'tasks\overtime.ps1' $argLine $OtOnLine { if ($OtState -in 'running', 'paused') { Set-Tile $tileOtState '意外結束' $C_CRIT; $script:OtState = 'error'; Add-OtLog '✗ 程式意外結束，請到出勤系統「已申請資料」核對哪幾筆已經送出。' }; Update-OtButtons }) {
         Set-Tile $tileOtState $StateText.running $C_ACC
     } else { $script:OtState = 'idle' }
     Update-OtButtons

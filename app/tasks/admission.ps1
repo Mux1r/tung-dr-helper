@@ -125,17 +125,21 @@ try {
 
     # 0 主訴
     Wait-AdmControl; Step 0 running
-    if ($Txt.CC) { [void](Set-AdmCheck CC 'patient' 1); Add-AdmEnd CC $Txt.CC -NewLine; Step 0 ok '勾 patient，接在最後' } else { Step 0 skip '沒有內容' }
+    # 接在原有文字上的段落（主訴、現病史、過去病史、檢驗報告、疾病診斷）先看是不是貼過了，重貼時才不會變成兩份
+    if ($Txt.CC -and (Test-AdmHas CC $Txt.CC)) { Step 0 skip '已貼過，略過' }
+    elseif ($Txt.CC) { [void](Set-AdmCheck CC 'patient' 1); Add-AdmEnd CC $Txt.CC -NewLine; Step 0 ok '勾 patient，接在最後' } else { Step 0 skip '沒有內容' }
 
     # 1 現病史
     Wait-AdmControl; Step 1 running
     [void](Enter-AdmSection PI)
-    if ($Txt.PI) { Add-AdmEnd PI $Txt.PI -NewLine; Step 1 ok '接在最後' } else { Step 1 skip '沒有內容' }
+    if ($Txt.PI -and (Test-AdmHas PI $Txt.PI)) { Step 1 skip '已貼過，略過' }
+    elseif ($Txt.PI) { Add-AdmEnd PI $Txt.PI -NewLine; Step 1 ok '接在最後' } else { Step 1 skip '沒有內容' }
 
     # 2 過去病史
     Wait-AdmControl; Step 2 running
     [void](Enter-AdmSection PH)
-    if ($Txt.PH) { Add-AdmStart PH $Txt.PH; Step 2 ok '插在最前面' } else { Step 2 skip '沒有內容' }
+    if ($Txt.PH -and (Test-AdmHas PH $Txt.PH)) { Step 2 skip '已貼過，略過' }
+    elseif ($Txt.PH) { Add-AdmStart PH $Txt.PH; Step 2 ok '插在最前面' } else { Step 2 skip '沒有內容' }
 
     # 3 用藥記錄：進入就會跳出「雲端藥歷匯入」
     Wait-AdmControl; Step 3 running
@@ -210,7 +214,10 @@ try {
             }
         } else { $msg += '找不到「困難插管評估」按鈕，請手動處理' }
     }
-    if ($Txt.PE) {
+    # 開頭兩行生命徵象可能被護理評估帶入的取代，所以比對時不算
+    $peBody = $Txt.PE -replace '(?i)^\s*Vital signs:[^\r\n]*(\r?\n[ \t]*Respiratory Rate:[^\r\n]*)?(\r?\n)?', ''
+    if ($Txt.PE -and $peBody.Trim() -and (Test-AdmHas PE $peBody)) { $msg += '內容已貼過，略過' }
+    elseif ($Txt.PE) {
         $raw = Wait-AdmStable PE   # 護理評估／困難插管的視窗關掉後系統可能還在改 PE，等文字不再變動才讀
         # 空白的「Vital signs: Body Temperature:   ℃」那一行（溫度沒填的是範本原本那行）起到最後，換成 UI 內容
         $m = [regex]::Match($raw, '(?m)^[ \t]*Vital signs:[ \t]*Body Temperature:[ \t]+℃')
@@ -244,7 +251,8 @@ try {
     Wait-AdmControl; Step 8 running
     [void](Enter-AdmSection LAB)
     $msg = @(); $fail = $false
-    if ($Txt.LAB) {
+    if ($Txt.LAB -and (Test-AdmHas LAB $Txt.LAB)) { $msg += '檢驗／影像報告已貼過，略過' }
+    elseif ($Txt.LAB) {
         Add-AdmEnd LAB $Txt.LAB -NewLine
         $msg += "已貼上整理後的檢驗／影像報告（$($Txt.LAB.Length) 字）"
     }
@@ -277,7 +285,8 @@ try {
     # 9 疾病診斷
     Wait-AdmControl; Step 9 running
     [void](Enter-AdmSection DX)
-    if ($Txt.DX) { Add-AdmEnd DX $Txt.DX -NewLine; Step 9 ok '接在最後' } else { Step 9 skip '沒有內容' }
+    if ($Txt.DX -and (Test-AdmHas DX $Txt.DX)) { Step 9 skip '已貼過，略過' }
+    elseif ($Txt.DX) { Add-AdmEnd DX $Txt.DX -NewLine; Step 9 ok '接在最後' } else { Step 9 skip '沒有內容' }
 
     # 10 住院診療計畫
     Wait-AdmControl; Step 10 running

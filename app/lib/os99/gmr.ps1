@@ -150,14 +150,23 @@ public static class Os99GmrClient
 
 function Detect-SiteLocal {
     param([string]$Diagnosis, [string]$Procedure)
-    $txt = ("$Diagnosis $Procedure").ToLowerInvariant()
-    if ($txt -match '\bbil\b|\bbilateral\b|\bb/l\b|雙側|兩側') { return '雙側' }
-    $hasL = ($txt -match '\bleft\b|\bl''t\b|\blt\b|左側')
-    $hasR = ($txt -match '\bright\b|\br''t\b|\brt\b|右側')
+    $txt = ("$Diagnosis ; $Procedure").ToLowerInvariant() -replace '[’‘`]', "'"
+    # RT 也是放射治療的縮寫：先拿掉 s/p RT、post RT、CCRT、CT/RT、RT 2019、RT 70Gy 這類寫法，剩下的 rt 才可能是右側
+    $txt = $txt -replace '\b(s\s*/\s*p|status\s+post|post|after|under|during|prior|previous|h/o|hx\s+of|history\s+of|received?|receiving|completed?|adjuvant|palliative|definitive|with|for|and|\+)[\s-]*(c\s*/?\s*t|chemo\w*|op|surgery)?\s*[/+&,-]?\s*\brt\b(?!\s*\.?\s*(side|ear|eye|nose|nasal|neck|vocal|v\.?c|tonsil|thyroid|parotid|com|csom|ome|aom|ac|me|sinus|maxill))', ' '
+    $txt = $txt -replace '\bcc?rt\b|\b(c\s*/?\s*t|chemo\w*)\s*[/+&-]\s*rt\b|\brt\s*[/+&-]\s*(c\s*/?\s*t|chemo\w*)\b|\brt\s*\(?\s*(\d|x\s*\d|completed|finished|course|field|dose|induced|related|for\b|on\b|since\b)', ' '
+    if ($txt -match '\bbil\b|\bbilat\b|\bbilateral|\bb/l\b|雙側|兩側|雙耳|兩耳|雙眼') { return '雙側' }
+    $part = '(ear|eye|nose|nasal|neck|side|vocal|tonsil|thyroid|parotid|submandib\w*|face|facial|cheek|maxill\w*|sinus|hearing|com|csom|ome|aom)\b'
+    $hasL = $txt -match "\bleft\b|\bl't\b|\blt\b|\(\s*(l|lt|left)\s*\)|\bl\.?\s*$part|左(?!右)"
+    $hasR = $txt -match "\bright\b|\br't\b|\(\s*(r|rt|right)\s*\)|\br\.?\s*$part|(?<!左)右"
+    if ($txt -match '\brt\b') {
+        # 有腫瘤診斷時，後面沒接部位的 rt 分不出是右側還是放療，不猜
+        if ($txt -match "\brt\b\.?\s*$part" -or $txt -notmatch '\bnpc\b|cancer|carcinoma|\bca\b|\bscc\b|tumou?r|lymphoma|malignan|癌|腫瘤') { $hasR = $true }
+        elseif (-not $hasR) { return '' }
+    }
     if ($hasL -and $hasR) { return '雙側' }
     if ($hasL) { return '左側' }
     if ($hasR) { return '右側' }
-    return '無左右側之分'
+    return ''   # 看不出來就留空，由使用者自己選
 }
 
 function Invoke-Os99GmrAnalyze {

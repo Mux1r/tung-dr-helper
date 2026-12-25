@@ -28,8 +28,12 @@ function Import-AdmText([string]$Text) {
     $Text = ConvertFrom-HtmlEntity $Text
     $found = @{}; $cur = $null; $buf = New-Object System.Text.StringBuilder
     $done = { if ($cur -eq 'PI') { Format-AdmPi $buf.ToString() } else { $buf.ToString().Trim() } }
+    $labIndent = 0
     foreach ($line in ($Text -split "`r?`n")) {
         $hit = $null
+        $indent = $line.Length - $line.TrimStart().Length
+        # 檢查／檢驗報告裡比標題縮得更進去的行是報告內文：「IMPRESSION:」「Diagnosis:」是報告的結論，不是病歷的疾病診斷
+        if ($cur -eq 'LAB' -and $indent -gt $labIndent) { [void]$buf.AppendLine($line); continue }
         foreach ($h in $AdmHeadings) {
             # (?![A-Za-z])：英文標題後面不能緊接字母，否則「Percussion:」會被當成 PE、「Pharynx:」被當成 PH
             $m = [regex]::Match($line, "^\s*(#+\s*|【|\[|\*\*)?\s*(" + $h.Re + ")(?![A-Za-z])\s*(】|\]|\*\*)?\s*[:：]?\s*(?<rest>.*)$", 'IgnoreCase')
@@ -38,7 +42,7 @@ function Import-AdmText([string]$Text) {
         }
         if ($hit) {
             if ($cur) { $found[$cur] = & $done }
-            $cur = $hit.Key; $buf = New-Object System.Text.StringBuilder
+            $cur = $hit.Key; if ($cur -eq 'LAB') { $labIndent = $indent }; $buf = New-Object System.Text.StringBuilder
             if ($hit.Rest.Trim()) { [void]$buf.AppendLine($hit.Rest.Trim()) }
         } elseif ($cur) { [void]$buf.AppendLine($line) }
     }
