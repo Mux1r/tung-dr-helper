@@ -3438,6 +3438,16 @@ namespace OrClientTool
             return FormatIsoDate(s);
         }
 
+        /// <summary>耳鼻喉科住院醫師。院內的 GetDivDoctor 會把他們和主治醫師混在一起回傳，主治名單要扣掉</summary>
+        public static readonly Dictionary<int, string> EntResidents = new Dictionary<int, string>
+        {
+            { 15300, "潘昌佑" },
+            { 15631, "黃梓宸" },
+            { 14412, "林挺申" },
+            { 14812, "林孟鈞" },
+            { 14427, "洪于婷" }
+        };
+
         private static readonly object _onCallRLock = new object();
         private static string _onCallRDate = "";
         private static DateTime _onCallRCacheAt = DateTime.MinValue;
@@ -3455,21 +3465,12 @@ namespace OrClientTool
                     return _onCallRCache;
             }
 
-            var entRs = new Dictionary<int, string>
-            {
-                { 15300, "潘昌佑" },
-                { 15631, "黃梓宸" },
-                { 14412, "林挺申" },
-                { 14812, "林孟鈞" },
-                { 14427, "洪于婷" }
-            };
-
             var res = new Dictionary<string, object> { { "code", 0 }, { "name", "" } };
             try
             {
                 string d1 = DateTime.Today.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
                 string d2 = DateTime.Today.AddDays(1).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
-                string ids = string.Join(",", entRs.Keys);
+                string ids = string.Join(",", EntResidents.Keys);
                 string sql = string.Format(CultureInfo.InvariantCulture,
                     "select emp_no, dat, sft from ofdofs where emp_no in ({0}) and dat >= \"{1}\" and dat <= \"{2}\"",
                     ids, d1, d2);
@@ -3498,7 +3499,7 @@ namespace OrClientTool
                     catch { }
                 }
 
-                foreach (var kv in entRs)
+                foreach (var kv in EntResidents)
                 {
                     string s1 = todaySft.ContainsKey(kv.Key) ? todaySft[kv.Key] : "";
                     string s2 = nextSft.ContainsKey(kv.Key) ? nextSft[kv.Key] : "";

@@ -534,6 +534,12 @@ namespace OrClientTool
             }
         }
 
+        private static bool IsResident(string code)
+        {
+            int emp;
+            return int.TryParse(code, out emp) && MoClient.EntResidents.ContainsKey(emp);
+        }
+
         private void HandleDivDoctors(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
         {
             try
@@ -558,7 +564,7 @@ namespace OrClientTool
                         foreach (var d in docsRaw)
                         {
                             _doctorNameMap[d[0]] = d[1];
-                            if (!resigned.Contains(d[0]))
+                            if (!resigned.Contains(d[0]) && !IsResident(d[0]))
                                 docs.Add(new { code = d[0], name = d[1] });
                         }
                         json = Json.Serialize(new { division = divCode, doctors = docs });
@@ -602,7 +608,7 @@ namespace OrClientTool
                             foreach (var d in MidasClient.GetDivDoctors(_orServer, divCode))
                             {
                                 _doctorNameMap[d[0]] = d[1];
-                                if (!string.IsNullOrEmpty(d[0])) divDrCodes.Add(d[0]);
+                                if (!string.IsNullOrEmpty(d[0]) && !IsResident(d[0])) divDrCodes.Add(d[0]);
                             }
                             if (divDrCodes.Count > 0) _divDocCodesCache[divCode] = divDrCodes;
                         }
