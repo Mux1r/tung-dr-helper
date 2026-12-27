@@ -2594,7 +2594,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.22.57</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.22.58</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -4751,6 +4751,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.22.58',
+      date: '2026-12-27',
+      items: ['修改 PIN 時離線的節點，恢復後不用 Tailscale 也能再套用一次。'],
+    },
+    {
       version: '1.22.57',
       date: '2026-12-27',
       items: ['解鎖後標誌飛到左上角不再閃爍，全程完整。'],
@@ -5621,14 +5626,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pinForm.current.focus();
   });
 
-  async function setNodePin(node, body) {
+  async function setNodePin(node, body, pin = state.pin) {
     const headers = { 'Content-Type': 'application/json' };
-    if (state.pin) headers['X-OR-PIN'] = state.pin;
+    if (pin) headers['X-OR-PIN'] = pin;
     try {
       const res = await fetch(node.url + '/api/admin/pin', {
         method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(6000)
       });
       if (res.ok) return '';
+      if (res.status === 401 && pin !== body.currentPin) return setNodePin(node, body, body.currentPin); // 上次離線的節點還是舊 PIN
       const d = await res.json().catch(() => ({}));
       return res.status === 404 ? '請先更新節點' : (d.error || 'HTTP ' + res.status);
     } catch (_) {
@@ -5656,7 +5662,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       return;
     }
     out.textContent = CLUSTER_NODES.map((n, i) => `${n.name}：${errs[i] || '已更換'}`).join('\n') +
-      (errs.includes('') ? '\n沒換到的節點仍是舊 PIN，恢復後請再套用一次。' : '');
+      (errs.includes('') ? '\n沒換到的節點仍是舊 PIN，恢復後請用舊 PIN 再套用一次。' : '');
   });
 
   if ($('btnClusterRefresh')) {
