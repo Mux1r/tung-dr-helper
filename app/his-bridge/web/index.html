@@ -181,7 +181,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   @media (prefers-reduced-motion: reduce) { #splash .sp-face::after { animation-duration: 6s; } }
 
   /* 鎖定時藏起主畫面 */
-  .topbar, #views { transition: opacity 0.25s 0.1s; }
+  .topbar, #views { transition: opacity 0.28s 0.16s; }
   body:has(.pin-overlay.show) :is(.topbar, #views) { opacity: 0; }
 
   [hidden] { display: none !important; }
@@ -2594,7 +2594,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.22.56</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 院內</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.22.57</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3493,11 +3493,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const fly = hero.cloneNode(true);
     fly.style.cssText = `position:fixed;z-index:201;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;transform-origin:0 0;pointer-events:none`;
     fly.classList.remove('play');
+    fly.innerHTML = fly.innerHTML.replace(/(id="|url\(#)/g, '$1fly-'); // 換成自己的編號，不然原本的藏起來，遮罩和漸層會跟著消失
     document.body.append(fly);
     hero.style.visibility = brand.style.visibility = 'hidden';
     await fly.animate(
       { transform: ['none', `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`] },
-      { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' },
+      { duration: 440, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' },
     ).finished.catch(() => {});
     hero.style.visibility = brand.style.visibility = '';
     fly.remove();
@@ -4749,6 +4750,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.22.57',
+      date: '2026-12-27',
+      items: ['解鎖後標誌飛到左上角不再閃爍，全程完整。'],
+    },
     {
       version: '1.22.56',
       date: '2026-12-26',
