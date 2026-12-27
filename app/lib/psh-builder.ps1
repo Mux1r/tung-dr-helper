@@ -224,6 +224,7 @@ function Build-VitalsHeaderFromNp($Bundle) {
     return "Vital signs: Body Temperature: $bt, Pulse Rate: $hr,`r`n             Respiratory Rate: $rr, Blood Pressure: $bp"
 }
 
+$LabCategoryOrder = 'CBC/DC', 'RFT', 'LFT', '電解質', '生化', '發炎', '凝血', '心肌', '感染', '尿液', '其他'
 function Build-LabImageSectionFromBundle($Bundle) {
     if (-not $Bundle) { return '' }
     $sb = New-Object System.Text.StringBuilder
@@ -233,10 +234,10 @@ function Build-LabImageSectionFromBundle($Bundle) {
     if ($labs.Count -gt 0) {
         [void]$sb.AppendLine('--- 檢驗結果 (Lab) ---')
         $groups = [ordered]@{}
-        # 新的排前面（同一天照原本的順序）。超過 120 筆時異常值全部保留，其餘留最新的，並寫明省略幾筆
+        # 新的排前面，同一天依分類排（沒見過的分類放最後），同一類照原本的順序。超過 120 筆時異常值全部保留，其餘留最新的，並寫明省略幾筆
         $idx = 0
-        $sorted = @($labs | ForEach-Object { [pscustomobject]@{ L = $_; D = ([string]$_.orderedDate -replace '\D', ''); I = $idx++ } } |
-                    Sort-Object @{ e = 'D'; Descending = $true }, @{ e = 'I'; Descending = $false })
+        $sorted = @($labs | ForEach-Object { [pscustomobject]@{ L = $_; D = ([string]$_.orderedDate -replace '\D', ''); C = [Array]::IndexOf($LabCategoryOrder, [string]$_.category); I = $idx++ } } |
+                    Sort-Object @{ e = 'D'; Descending = $true }, @{ e = { if ($_.C -lt 0) { 99 } else { $_.C } }; Descending = $false }, @{ e = 'I'; Descending = $false })
         $omitted = 0
         if ($sorted.Count -gt 120) {
             $room = [Math]::Max(0, 120 - @($sorted | Where-Object { $_.L.isAbnormal }).Count)

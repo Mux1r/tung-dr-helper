@@ -854,7 +854,7 @@ namespace OrClientTool
 
                 int chart = 0;
                 if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
-                if (chart <= 0)
+                if (chart == 0)
                 {
                     SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
                     return;
@@ -898,7 +898,7 @@ namespace OrClientTool
                 string startStr = q.ContainsKey("start") ? q["start"].Trim() : "";
                 string endStr = q.ContainsKey("end") ? q["end"].Trim() : "";
 
-                if (chart <= 0)
+                if (chart == 0)
                 {
                     SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
                     return;

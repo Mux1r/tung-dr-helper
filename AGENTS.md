@@ -29,6 +29,7 @@
 - 改程式後、推送前執行 `app/tests/run.ps1`，全部通過才推。只用自編的假資料，不可放真實病人資料。
 - 修 bug 時先在 `app/tests/` 加一個會失敗的例子，再改程式。
 - 失敗但可以繼續的地方不要只寫 `catch {}`，用 `Write-ServerLog`（`app/lib/app-log.ps1`）留紀錄，內容不可含病人資料。
+- 檢驗名稱與分類的規則寫在 `his-bridge` 的 `LAB_RULES.md`（測試是 `app/tests/lab.ps1`）；程式在節點版改，再同步過來。
 
 ## 院內造字字型（`HospitalEUDC`）統一規範
 

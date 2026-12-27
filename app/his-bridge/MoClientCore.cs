@@ -1777,7 +1777,7 @@ namespace OrClientTool
         public static Dictionary<string, object> QueryPatientBasicInfo(int chart)
         {
             var info = new Dictionary<string, object>();
-            if (chart <= 0) return info;
+            if (chart == 0) return info;   // 負數是院內的測試病人
             try
             {
                 string osSrv = FindWorkingOsServer();
@@ -1941,107 +1941,18 @@ namespace OrClientTool
             return res;
         }
 
+        // 就醫期間（前後各多一天）的檢驗；和 QueryAllLabTests 同一份資料，只是多了日期上限
         private static List<Dictionary<string, object>> QueryLabsInRange(string moServer, int chart, string idNo, DateTime startDate, DateTime endDate)
         {
-            var labs = new List<Dictionary<string, object>>();
-            if (string.IsNullOrEmpty(idNo)) return labs;
-
-            DateTime winStart = startDate.Date.AddDays(-1);
-            DateTime winEnd = endDate.Date.AddDays(1);
-            string winStartIso = winStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            string winEndIso = winEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            string since = winStart.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-
-            // CBC
-            try
+            string from = startDate.Date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string to = endDate.Date.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            int days = Math.Max(1, (DateTime.Today - startDate.Date).Days + 1);
+            var labs = QueryAllLabTests(FindWorkingRptServer(moServer), chart, idNo, days).FindAll(l =>
             {
-                object[] pCbc = new object[]
-                {
-                    new object[] { "id_no", idNo, 1, 1, 0, 0, 0 },
-                    new object[] { "chart", chart, 3, 1, 0, 0, 0 },
-                    new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
-                };
-                var tCbc = GetTable(moServer, MORPT_CLSID, "dspLbcbcrpt", pCbc, 7);
-                var cbcCols = new[] {
-                    new[] { "wbc", "WBC", "10^3/uL" },
-                    new[] { "hgb", "Hb", "g/dL" },
-                    new[] { "hct", "Hct", "%" },
-                    new[] { "plt", "PLT", "10^3/uL" },
-                    new[] { "mcv", "MCV", "fL" },
-                    new[] { "seg", "Seg", "%" },
-                    new[] { "lym", "Lymph", "%" }
-                };
-                foreach (var r in tCbc.Rows)
-                {
-                    string oDate = FormatIsoDate(Get(r, "reg_tim"));
-                    if (string.IsNullOrEmpty(oDate) || string.Compare(oDate, winStartIso, StringComparison.Ordinal) < 0 || string.Compare(oDate, winEndIso, StringComparison.Ordinal) > 0)
-                        continue;
-                    string rDate = FormatIsoDate(Get(r, "rpt_tim"));
-                    foreach (var col in cbcCols)
-                    {
-                        string val = Get(r, col[0]);
-                        if (string.IsNullOrEmpty(val)) continue;
-                        var lab = new Dictionary<string, object>();
-                        lab["name"] = col[1];
-                        lab["date"] = oDate;
-                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
-                        lab["value"] = val;
-                        lab["unit"] = col[2];
-                        lab["category"] = "CBC/DC";
-                        labs.Add(lab);
-                    }
-                }
-            }
-            catch { }
-
-            // Biochemistry & Serology
-            foreach (var pair in new[] { new[] { "dspLbbioval", "生化" }, new[] { "dspLbserval", "血清免疫" } })
-            {
-                try
-                {
-                    object[] pLab = new object[]
-                    {
-                        new object[] { "id_no", idNo, 1, 1, 0, 0, 0 },
-                        new object[] { "chart", chart, 3, 1, 0, 0, 0 },
-                        new object[] { "reg_tim", since, 1, 1, 0, 0, 0 }
-                    };
-                    var tLab = GetTable(moServer, MORPT_CLSID, pair[0], pLab, 7);
-                    foreach (var r in tLab.Rows)
-                    {
-                        string nam = Get(r, "nam");
-                        if (string.IsNullOrEmpty(nam)) continue;
-                        string oDate = FormatIsoDate(Get(r, "reg_tim"));
-                        if (string.IsNullOrEmpty(oDate) || string.Compare(oDate, winStartIso, StringComparison.Ordinal) < 0 || string.Compare(oDate, winEndIso, StringComparison.Ordinal) > 0)
-                            continue;
-                        string val = Get(r, "val");
-                        string rDate = FormatIsoDate(Get(r, "rpt_tim"));
-                        string lv = Get(r, "lv");
-                        string hv = Get(r, "hv");
-                        string refRange = (!string.IsNullOrEmpty(lv) && !string.IsNullOrEmpty(hv)) ? (lv + "-" + hv) : "";
-                        bool isAbn = false;
-                        string abnDir = null;
-                        double vNum, lNum, hNum;
-                        if (double.TryParse(val, out vNum))
-                        {
-                            if (double.TryParse(hv, out hNum) && hNum > 0 && vNum > hNum) { isAbn = true; abnDir = "H"; }
-                            else if (double.TryParse(lv, out lNum) && vNum < lNum) { isAbn = true; abnDir = "L"; }
-                        }
-                        var lab = new Dictionary<string, object>();
-                        lab["name"] = nam;
-                        lab["date"] = oDate;
-                        lab["resultDate"] = string.IsNullOrEmpty(rDate) ? oDate : rDate;
-                        lab["value"] = val;
-                        lab["unit"] = Get(r, "unit");
-                        if (!string.IsNullOrEmpty(refRange)) lab["referenceRange"] = refRange;
-                        if (isAbn) { lab["isAbnormal"] = true; lab["abnormalDir"] = abnDir; }
-                        lab["status"] = string.IsNullOrEmpty(val) ? "pending" : "resulted";
-                        lab["category"] = pair[1];
-                        labs.Add(lab);
-                    }
-                }
-                catch { }
-            }
-
+                string d = (l["orderedDate"] ?? "").ToString();
+                return string.CompareOrdinal(d, from) >= 0 && string.CompareOrdinal(d, to) <= 0;
+            });
+            foreach (var l in labs) l["date"] = l["orderedDate"];
             return labs;
         }
 
@@ -2438,11 +2349,65 @@ namespace OrClientTool
             }
         }
 
+        private static readonly string[] UrineChemistry = { "Na", "K", "Cl", "Ca", "Mg", "P", "Cr", "BUN", "UA", "Glu", "Alb", "Amylase", "Protein" };
+
+        private static bool LabRx(string s, string pattern)
+        {
+            return System.Text.RegularExpressions.Regex.IsMatch(s, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        // 去掉中文字、造字與常見方法括號，保留英文縮寫；清完是空的，或只剩分不出是哪種病毒的 IgG／IgM，就用原名
+        private static string CleanLabName(string s)
+        {
+            string cleaned = System.Text.RegularExpressions.Regex.Replace(s, @"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\ue000-\uf8ff]+", " ");
+            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\((?:EIA|LIA|CLIA|ECLIA|快速法|[^)]{0,12})\)", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim(' ', '-', '/', '(', ')', ',', '、');
+            return cleaned.Length == 0 || (s.Contains("病毒") && LabRx(cleaned, @"^Ig[GMA]$")) ? s : cleaned;
+        }
+
         public static string NormalizeLabName(string rawName)
         {
             if (string.IsNullOrWhiteSpace(rawName)) return "";
             string s = rawName.Trim();
             string up = s.ToUpperInvariant();
+
+            // 名稱像、其實不同的項目要先挑出來，不然會被當成血液數值。例子都是院內實際的品項名稱（tung-dr-helper 的 app/tests/lab.ps1）
+            // 整理過的名稱再丟進來要不變（ENT-list 會再整理一次）
+            if (LabRx(s, @"^(?:24h )?U-") || s.EndsWith(" (尿)")) return s;
+            if (s.Contains("K他命")) return "Ketamine";
+            if (LabRx(s, @"MIXING|MIXED|^STONE|電泳|ISOENZYME|比較值")) return CleanLabName(s);
+            if (LabRx(s, @"HIV.*負荷")) return "HIV viral load";
+            if (LabRx(s, @"GLU|血糖") && LabRx(s, @"餐後|飯後|(?<![A-Z])PC(?![A-Z])")) return "Glu PC";
+            bool insulin = up.StartsWith("INSULIN") && !up.Contains("GROWTH");
+            if (insulin || up.StartsWith("C-PEPTIDE") || LabRx(s, @"OGTT|G\.T\.T") || s.Contains("耐量") || s.Contains("口服"))
+            {
+                string test = insulin ? "Insulin" : (up.StartsWith("C-PEPTIDE") ? "C-peptide" : "OGTT");
+                if (up.Contains("GLUCAGON")) return test + " (glucagon)";
+                var at = System.Text.RegularExpressions.Regex.Match(s, @"([0-9]+)\s*(小時|hr|分|min)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (at.Success) return test + " " + at.Groups[1].Value + (at.Groups[2].Value == "分" || at.Groups[2].Value.ToLowerInvariant() == "min" ? "min" : "hr");
+                return test + (LabRx(s, @"空腹|(?<![A-Z])AC(?![A-Z])") ? " AC" : "");
+            }
+            var dial = System.Text.RegularExpressions.Regex.Match(s, @"^(?:([0-9]+)小時)?透析液\s*(.+)$");
+            if (dial.Success) return NormalizeLabName(dial.Groups[2].Value) + " (透析液" + (dial.Groups[1].Success ? " " + dial.Groups[1].Value + "hr" : "") + ")";
+            var fluid = System.Text.RegularExpressions.Regex.Match(s, @"^(.*?[^\s(（])\s*[(（][^()（）]*?(體液|胸水|腹水|透析液|腦脊髓液|CSF)(\s[0-9]+hr)?[^()（）]*[)）]");
+            if (fluid.Success) return NormalizeLabName(fluid.Groups[1].Value) + " (" + fluid.Groups[2].Value + fluid.Groups[3].Value + ")";
+            if (up.StartsWith("TP") && up.Contains("/CRE")) return "TP/CRE(u)";
+            if (s.StartsWith("尿液肌酸酐")) return "U-Cr";
+            if (s.StartsWith("尿蛋白(")) return "U-Protein";
+            if (LabRx(s, @"HCV[- ]RNA(?! GENO)")) return "HCV RNA";
+            if ((up.Contains("(U)") || up.Contains("URINE") || LabRx(s, @"[(（][^()（）]*尿(?![素酸毒])")) && !up.Contains("/CRE") && !up.Contains("MICROALB"))
+            {
+                string serum = NormalizeLabName(System.Text.RegularExpressions.Regex.Replace(s, @"\(\s*U\s*\)|[(（][^()（）]*(?:尿|URINE)[^()（）]*[)）]|URINE|RANDOM|24\s*H(?:RS?)?(?![A-Z])|[\u4e00-\u9fff、/]+", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim());
+                if (Array.IndexOf(UrineChemistry, serum) >= 0) return (LabRx(s, @"24\s*H|24小時") ? "24h " : "") + "U-" + serum;
+                if (LabRx(s, @"[(（][^()（）]*URINE")) return CleanLabName(System.Text.RegularExpressions.Regex.Replace(s, @"[(（][^()（）]*URINE.*$", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) + " (尿)";
+            }
+            var tumorCa = System.Text.RegularExpressions.Regex.Match(up, @"^CA[\s-]*(?:(125)|(15|19|72)[\s-]*([3-9]))(?![0-9])");
+            if (tumorCa.Success) return "CA " + (tumorCa.Groups[1].Success ? "125" : tumorCa.Groups[2].Value + "-" + tumorCa.Groups[3].Value);
+            if (up.StartsWith("TSH") && up.Contains("RECEPT")) return "TSH receptor Ab";
+            if (up.Contains("AFP") || up.Contains("FETOPROTEIN")) return "AFP";
+            if (LabRx(s, @"EGFR") && LabRx(s, @"突變|基因|MUTATION")) return "EGFR 基因檢測";
+            if (up.Contains("DIMER")) return "D-dimer";
+            if (up.StartsWith("BNP")) return "BNP";
 
             // 精確／高頻院內檢驗簡稱對照（合併不同機台與中英混雜寫法）
             if (up.Contains("HS-CRP") || up.Contains("HSCRP") || s.Contains("高敏感C反應")) return "hs-CRP";
@@ -2457,39 +2422,44 @@ namespace OrClientTool
             if (up.Contains("C.P.K") || up == "CPK" || up == "CK" || s.Contains("肌酸磷化")) return "CPK";
             if (up.Contains("TROPONIN I") || up.Contains("TROP I") || up == "TNI") return "Trop I";
             if (up.Contains("TROPONIN T") || up.Contains("TROP T") || up == "TNT") return "Trop T";
-            if (up.Contains("NT-PROBNP") || up.Contains("PROBNP")) return "NT-proBNP";
+            if (up.Contains("NT-PRO") || up.Contains("PROBNP")) return "NT-proBNP";
             if (up.Contains("AMMONIA") || s.Contains("血氨")) return "Ammonia";
-            if (up.Contains("FREE T4") || up == "FT4") return "free T4";
+            if ((up.Contains("FREE T4") && !up.Contains("INDEX")) || up == "FT4") return "free T4";
             if (up.Contains("FREE T3") || up == "FT3") return "free T3";
             if (up.StartsWith("TSH")) return "TSH";
             if (up.Contains("E.S.R") || up == "ESR") return "ESR";
             if (up.Contains("HBA1C") || s.Contains("醣化血紅素")) return "HbA1c";
-            if (up.StartsWith("PCT") || up.Contains("PROCALCITONIN")) return "PCT";
-            if (up.Contains("SGOT") || up == "AST" || up.StartsWith("AST ") || up.StartsWith("AST(") || up.StartsWith("GOT")) return "AST";
-            if (up.Contains("SGPT") || up == "ALT" || up.StartsWith("ALT ") || up.StartsWith("ALT(") || up.StartsWith("GPT")) return "ALT";
+            if (up.StartsWith("PCT") || up.Contains("(PCT)") || up.Contains("PROCALCITONIN")) return "PCT";
+            if (LabRx(s, @"(?<![A-Z])(?:S-?)?GOT(?![A-Z])|(?<![A-Z])AST(?![A-Z])")) return "AST";
+            if (LabRx(s, @"(?<![A-Z])(?:S-?)?GPT(?![A-Z])|(?<![A-Z])ALT(?![A-Z])")) return "ALT";
             if (up.Contains("B.U.N") || up == "BUN" || up.StartsWith("BUN ") || up.StartsWith("BUN(")) return "BUN";
+            if (up.StartsWith("C.C.R") || up == "CCR") return "CCr";
+            if (LabRx(s, @"^(?:TOTAL PROTEIN|T-PROTEIN|PROTEIN[-\s,]*TOTAL)") || up == "TP") return "TP";
+            if (up == "PROTEIN") return "Protein";
+            if (up.StartsWith("GLOBULIN")) return "Globulin";
+            if (up.StartsWith("FIBRINOGEN") || up.StartsWith("FIBR(")) return "Fibrinogen";
             if (up.Contains("EGFR")) return "eGFR";
-            if (up == "CREA" || up == "CR" || up.StartsWith("CREA ") || up.StartsWith("CREA(") || up.StartsWith("CREATININE")) return "Cr";
-            if (up.Contains("T-BIL") || up.Contains("TOTAL BILIRUBIN") || up.Contains("BIL-T") || up.Contains("TBIL")) return "T-Bil";
-            if (up.Contains("D-BIL") || up.Contains("DIRECT BILIRUBIN") || up.Contains("BIL-D") || up.Contains("DBIL")) return "D-Bil";
+            if (up == "CREA" || up == "CR" || up.StartsWith("CREA ") || up.StartsWith("CREA(") || up.StartsWith("CREATININ")) return "Cr";
+            if (up.Contains("T-BIL") || LabRx(s, @"TOTAL BILIRUBIN|BILIRUBIN[-\s,]*TOTAL") || up.Contains("BIL-T") || up.Contains("TBIL")) return "T-Bil";
+            if (up.Contains("D-BIL") || LabRx(s, @"DIRECT BILIRUBIN|BILIRUBIN[-\s,]*DIRECT") || up.Contains("BIL-D") || up.Contains("DBIL")) return "D-Bil";
             if (up.StartsWith("ALBUMIN") || up == "ALB" || up.StartsWith("ALB ")) return "Alb";
-            if (up.Contains("GLUCOSE") || up == "GLU" || up.StartsWith("GLU ") || s.Contains("血糖")) return "Glu";
+            if (up.Contains("GLUCOSE") || up == "GLU" || up.StartsWith("GLU ") || (s.Contains("血糖") && !s.Contains("刺激"))) return "Glu";
             if (up == "NA" || up.StartsWith("NA ") || up.StartsWith("NA(") || up.StartsWith("SODIUM")) return "Na";
             if (up == "K" || up.StartsWith("K ") || up.StartsWith("K(") || up.StartsWith("POTASSIUM")) return "K";
             if (up == "CL" || up.StartsWith("CL ") || up.StartsWith("CL(") || up.StartsWith("CHLORIDE")) return "Cl";
             if (up.Contains("FREE CA") || up.Contains("IONIZED CA") || up == "ICA") return "iCa";
             if (up == "CA" || up.StartsWith("CA ") || up.StartsWith("CA(") || up.StartsWith("CALCIUM")) return "Ca";
             if (up == "MG" || up.StartsWith("MG ") || up.StartsWith("MG(") || up.StartsWith("MAGNESIUM")) return "Mg";
-            if (up == "P" || up.StartsWith("P ") || up.StartsWith("P(") || up.StartsWith("PHOSPHORUS") || up.StartsWith("INORGANIC P")) return "P";
+            if (up == "P" || up.StartsWith("P ") || up.StartsWith("P(") || up.StartsWith("PHOSPHOR") || up.StartsWith("INORGANIC P")) return "P";
             if (up.Contains("HDL")) return "HDL";
             if (up.Contains("LDL")) return "LDL";
             if (up.Contains("TRIGLYCERIDE") || up == "TG") return "TG";
             if (up.Contains("CHOLESTEROL") || up == "T-CHOL" || up == "CHOL") return "T-Chol";
-            if (up.Contains("URIC ACID") || up == "UA") return "UA";
-            if (up.Contains("ALK-P") || up.Contains("ALP") || up.Contains("ALKALINE PHOS")) return "ALP";
+            if (LabRx(s, @"(?<![A-Z])URIC ACID") || up == "UA") return "UA";
+            if (up.Contains("ALK-P") || LabRx(s, @"(?<![A-Z-])ALP(?![A-Z])") || up.Contains("ALKALINE PHOS")) return "ALP";
             if (up.Contains("R-GT") || up.Contains("GGT") || up.Contains("GAMMA-GT")) return "GGT";
-            if (up.StartsWith("LDH")) return "LDH";
-            if (up.Contains("LACTATE") || up.Contains("LACTIC ACID")) return "Lactate";
+            if (LabRx(s, @"^L\.?D\.?H(?!\s*(?:[0-9]|ISO))")) return "LDH";
+            if (up.Contains("LACTATE") || up.Contains("LACTIC ACID") || LabRx(s, @"^乳酸(?!脫氫)")) return "Lactate";
             if (up.Contains("AMYLASE")) return "Amylase";
             if (up.Contains("LIPASE")) return "Lipase";
             if (up.Contains("HBS AG") || up.Contains("HBSAG")) return "HBsAg";
@@ -2499,8 +2469,7 @@ namespace OrClientTool
             if (up.Contains("HBEAG")) return "HBeAg";
             if (up.Contains("ANTI-HBE")) return "Anti-HBe";
             if (up.Contains("ANTI-HCV")) return "Anti-HCV";
-            if (s.Contains("B型肝炎DNA") || up.Contains("HBV DNA")) return "HBV DNA";
-            if (up.Contains("AFP") || up.Contains("FETOPROTEIN")) return "AFP";
+            if (s.Contains("B型肝炎DNA") || up.Contains("HBV DNA") || up.Contains("HBV-DNA")) return "HBV DNA";
             if (up.StartsWith("SCC")) return "SCC";
             if (up.StartsWith("CEA")) return "CEA";
             if (up.StartsWith("IGE")) return "IgE";
@@ -2517,25 +2486,36 @@ namespace OrClientTool
             if (up.Contains("CLOTTING TIME")) return "Clotting time";
             if (up.Contains("BLOOD TYPE")) return "Blood type";
 
-            // 通用清理：去掉中文字、造字與常見方法括號，保留英文縮寫；若清完為空則回原名
-            string cleaned = System.Text.RegularExpressions.Regex.Replace(s, @"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\ue000-\uf8ff]+", " ");
-            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\((?:EIA|LIA|CLIA|ECLIA|快速法|[^)]{0,12})\)", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim(' ', '-', '/', '(', ')', ',', '、');
-            return string.IsNullOrEmpty(cleaned) ? s : cleaned;
+            return CleanLabName(s);
         }
 
-        private static string ResolveLabCategory(string normName, string defaultCat)
+        // 臨床常用的分類。院內是依檢驗室的報告表分（生化、血清、血液…），BUN 和 AST 會混在一起，所以改看項目名稱。
+        // 沒列在這裡的都是少見項目，放「其他」。改分類時 ENT-list 的 hisService.ts（normalizeLabCategory）要一起改
+        private static readonly Dictionary<string, string> LabCategoryByName = BuildLabCategories();
+        private static Dictionary<string, string> BuildLabCategories()
         {
-            if (normName == "Na" || normName == "K" || normName == "Cl" || normName == "Ca" || normName == "iCa" || normName == "Mg" || normName == "P")
-                return "電解質";
-            if (normName == "PT" || normName == "APTT" || normName == "INR" || normName == "Bleeding time" || normName == "Clotting time" || normName == "D-dimer" || normName == "Fibrinogen")
-                return "凝血";
-            if (normName == "HbA1c") return "生化";
-            if (defaultCat == "血液凝血") return "其他";
-            if (defaultCat == "血清免疫") return "其他";
-            if (defaultCat == "尿液常規") return "尿液";
-            if (defaultCat == "糞便常規" || defaultCat == "糞便檢驗") return "其他";
-            return defaultCat;
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in new[] {
+                new[] { "RFT", "BUN", "Cr", "eGFR", "CCr" },
+                new[] { "LFT", "AST", "ALT", "ALP", "GGT", "T-Bil", "D-Bil", "Alb", "Globulin", "TP" },
+                new[] { "電解質", "Na", "K", "Cl", "Ca", "iCa", "Mg", "P" },
+                new[] { "生化", "Glu", "Glu PC", "HbA1c", "T-Chol", "TG", "HDL", "LDL", "UA", "LDH", "Lactate", "Ammonia", "Amylase", "Lipase" },
+                new[] { "發炎", "CRP", "hs-CRP", "PCT", "ESR" },
+                new[] { "凝血", "PT", "APTT", "INR", "Bleeding time", "Clotting time", "D-dimer", "Fibrinogen" },
+                new[] { "心肌", "Trop I", "Trop T", "CK-MB", "CPK", "BNP", "NT-proBNP" },
+                new[] { "感染", "HBsAg", "Anti-HBs", "Anti-HBc", "Anti-HBc IgM", "HBeAg", "Anti-HBe", "HBV DNA", "Anti-HCV", "HCV RNA", "HIV", "HIV viral load", "RPR", "TPPA" },
+                new[] { "尿液", "U/A", "ALB/CRE(u)", "TP/CRE(u)", "Microalb(u)" }
+            })
+                for (int i = 1; i < g.Length; i++) map[g[i]] = g[0];
+            return map;
+        }
+
+        private static string ResolveLabCategory(string normName, string source)
+        {
+            string cat;
+            if (LabCategoryByName.TryGetValue(normName, out cat)) return cat;
+            if (LabRx(normName, @"^(?:24h )?U-") || source == "尿液常規") return "尿液";
+            return source == "CBC/DC" ? source : "其他";
         }
 
         public static List<Dictionary<string, object>> QueryAllLabTests(string rptServer, int chart, string idNo, int days)
@@ -2745,7 +2725,7 @@ namespace OrClientTool
                         lab["value"] = string.Join(", ", parts);
                         lab["unit"] = "";
                         lab["status"] = "resulted";
-                        lab["category"] = "糞便常規";
+                        lab["category"] = "其他";
                         labs.Add(lab);
                     }
                 }
