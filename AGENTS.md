@@ -38,3 +38,4 @@
 1. **字型檔同步**：`app/his-bridge/fonts/hospital-eudc.ttf` 必須與 `his-bridge/fonts/hospital-eudc.ttf` 保持位元組一致，不得自行替換其他造字檔。
 2. **`@font-face` 統一宣告**：固定使用 `font-family: "HospitalEUDC"; unicode-range: U+E000-F8FF; font-display: swap;`，並列出本機 `127.0.0.1:8080` 與全部叢集節點（`wpb005`、`wpb128`、`wpb265`、`wpi018`）之 `/fonts/hospital-eudc.ttf` 備援。
 3. **`font-family` 一律排第一順位**：凡顯示病患／醫師姓名或院內文字的樣式（`body`、`.log`、`.editor`、代碼表、CDP 擴充面板與 `textarea` 等），`"HospitalEUDC"` 必須放在 `font-family` **第一位**，避免系統字型搶先以錯字或方框渲染 `U+E000–U+F8FF`。
+4. **造字與缺字**：造字一律由 HIS Bridge 轉成標準字，完整規則見 `his-bridge` 的 `HANDOVER.md` 8.3；`app/web/index.html` 另有一行 `text=` 補 Noto Sans TC 缺的字，要和其他專案一致。
