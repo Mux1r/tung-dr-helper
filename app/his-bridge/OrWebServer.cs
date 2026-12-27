@@ -352,7 +352,7 @@ namespace OrClientTool
                         if (path.Equals("/api/meta", StringComparison.OrdinalIgnoreCase))
                         {
                             string metaJson = GetOrBuildMetaJson();
-                            SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(metaJson), corsOrigin);
+                            SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(NormalizePua(metaJson)), corsOrigin);
                             return;
                         }
 
@@ -571,7 +571,7 @@ namespace OrClientTool
                         _divDocCache[divCode] = json;
                     }
                 }
-                SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json), corsOrigin);
+                SendResponse(ns, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(NormalizePua(json)), corsOrigin);
             }
             catch (Exception ex)
             {
