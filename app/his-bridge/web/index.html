@@ -5531,7 +5531,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           ? '<span style="color:var(--warn-fg);font-weight:600;">落後</span>'
           : '<span style="color:var(--ok-fg);">最新</span>';
         const verLabel = d.version ? `v${escapeHtml(d.version)} ` : '';
-        subText = `<code style="font-family:var(--mono);">${verLabel}${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms`;
+        const idleMin = Math.floor(d.idleSec / 60);
+        const idleTag = d.idleSec == null ? ''
+          : idleMin < 5 ? ' · <span style="color:var(--warn-fg);font-weight:600;">使用中</span>'
+          : ` · 閒置 ${idleMin < 60 ? idleMin + ' 分' : Math.floor(idleMin / 60) + ' 小時'}`;
+        subText = `<code style="font-family:var(--mono);">${verLabel}${escapeHtml(d.gitSha || '—')}</code> · ${verTag} · ${r.ms}ms${idleTag}`;
       } else if (r.state === 'legacy') {
         subText = `<span style="color:var(--warn-fg);">舊版</span> · ${r.ms}ms`;
       } else {

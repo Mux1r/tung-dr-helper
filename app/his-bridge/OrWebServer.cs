@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -1689,6 +1690,20 @@ namespace OrClientTool
             catch { return ""; }
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO lii);
+
+        // 距離上次鍵盤滑鼠操作的秒數；只涵蓋執行本伺服器的登入工作階段，RustDesk 遠端操作也算在內
+        private static object GetIdleSec()
+        {
+            var lii = new LASTINPUTINFO { cbSize = 8 };
+            if (!GetLastInputInfo(ref lii)) return null;
+            return unchecked((uint)Environment.TickCount - lii.dwTime) / 1000;
+        }
+
         private void HandleAdminStatus(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
         {
             try
@@ -1714,6 +1729,7 @@ namespace OrClientTool
                     { "version", appVersion },
                     { "startedAt", _startedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
                     { "uptimeSec", (long)(DateTime.Now - _startedAt).TotalSeconds },
+                    { "idleSec", GetIdleSec() },
                     { "orServer", OrServerName ?? "" },
                     { "moServer", MoServerName ?? "" },
                     { "gitSha", _gitSha },

@@ -11,6 +11,7 @@
 - `app/web/`：本機網頁介面與 PowerShell 伺服器（`server.ps1`、`index.html`）。
 - `app/his-bridge/`：**HIS Bridge 內建版**（純本機 `127.0.0.1:8080`，由 `server.ps1` 自動啟停）。
   - 對照的 **HIS Bridge 節點版**是獨立 repo `his-bridge`，供手機、DS 與其他電腦連線。核心檔一律在節點版修改，再用 `Sync-FromHisBridge.ps1` 同步過來。
+  - **綁定發佈**：使用者同意推送節點版，就同時包含本專案的同步、升修訂版、commit 與推送，不再另外詢問。測試沒過、同步衝突，或差異含敏感資料時才停下來問。
   - 同一台電腦以節點版優先：節點版在跑時內建版不啟動，執行中偵測到節點版也會自動讓位。
 - `app/extension/`：職涯作業系統（CDP）Chrome 擴充功能。
 - `DESIGN.md`：視覺與互動設計規範。
