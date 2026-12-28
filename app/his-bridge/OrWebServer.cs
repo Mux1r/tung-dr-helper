@@ -208,13 +208,33 @@ namespace OrClientTool
                             return;
                         }
 
-                        // Read exact Content-Length raw bytes and decode as UTF-8
+                        string path = rawUrl;
+                        string queryStr = "";
+                        int qIdx = rawUrl.IndexOf('?');
+                        if (qIdx >= 0)
+                        {
+                            path = rawUrl.Substring(0, qIdx);
+                            queryStr = rawUrl.Substring(qIdx + 1);
+                        }
+
+                        bool isBinaryUpload = path.Equals("/api/speech/transcribe", StringComparison.OrdinalIgnoreCase)
+                            || path.Equals("/api/speech/ocr", StringComparison.OrdinalIgnoreCase);
+
+                        // Read exact Content-Length raw bytes; preserve raw bytes for binary audio/image uploads
                         string requestBody = "";
+                        byte[] requestBodyBytes = null;
                         if (method == "POST" && headers.ContainsKey("Content-Length"))
                         {
                             int contentLen;
-                            if (int.TryParse(headers["Content-Length"], out contentLen) && contentLen > 0 && contentLen <= 4 * 1024 * 1024)
+                            int maxBytes = isBinaryUpload ? (32 * 1024 * 1024) : (4 * 1024 * 1024);
+                            if (int.TryParse(headers["Content-Length"], out contentLen) && contentLen > 0)
                             {
+                                if (contentLen > maxBytes)
+                                {
+                                    SendJson(ns, 413, new { error = "上傳檔案超過大小上限 (" + (maxBytes / (1024 * 1024)) + " MB)" }, corsOrigin);
+                                    return;
+                                }
+                                if (contentLen > 256 * 1024) client.ReceiveTimeout = 60000;
                                 byte[] bodyBytes = new byte[contentLen];
                                 int copied = Math.Min(leftover.Length, contentLen);
                                 if (copied > 0) Buffer.BlockCopy(leftover, 0, bodyBytes, 0, copied);
@@ -224,17 +244,16 @@ namespace OrClientTool
                                     if (n <= 0) break;
                                     copied += n;
                                 }
-                                requestBody = Encoding.UTF8.GetString(bodyBytes, 0, copied);
+                                if (copied == contentLen)
+                                    requestBodyBytes = bodyBytes;
+                                else
+                                {
+                                    requestBodyBytes = new byte[copied];
+                                    Buffer.BlockCopy(bodyBytes, 0, requestBodyBytes, 0, copied);
+                                }
+                                if (!isBinaryUpload || (headers.ContainsKey("Content-Type") && headers["Content-Type"].IndexOf("application/json", StringComparison.OrdinalIgnoreCase) >= 0))
+                                    requestBody = Encoding.UTF8.GetString(requestBodyBytes, 0, requestBodyBytes.Length);
                             }
-                        }
-
-                        string path = rawUrl;
-                        string queryStr = "";
-                        int qIdx = rawUrl.IndexOf('?');
-                        if (qIdx >= 0)
-                        {
-                            path = rawUrl.Substring(0, qIdx);
-                            queryStr = rawUrl.Substring(qIdx + 1);
                         }
 
                         var query = ParseQueryString(queryStr);
@@ -494,6 +513,48 @@ namespace OrClientTool
                         if (path.Equals("/api/gmr/chat", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleGmrChat(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/login", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleSpeechLogin(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/refresh", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleSpeechRefresh(ns, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/me", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleSpeechMe(ns, headers, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/formats", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleSpeechFormats(ns, headers, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/transcribe", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleSpeechTranscribe(ns, headers, query, requestBodyBytes, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/ocr", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleSpeechOcr(ns, headers, query, requestBodyBytes, requestBody, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/speech/note", StringComparison.OrdinalIgnoreCase) && method == "POST")
+                        {
+                            HandleSpeechNote(ns, headers, requestBody, corsOrigin);
                             return;
                         }
 
@@ -1153,6 +1214,180 @@ namespace OrClientTool
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
             }
+        }
+
+        private static string GetSpeechToken(Dictionary<string, string> headers)
+        {
+            if (headers != null && headers.ContainsKey("X-SpeechLab-Token") && !string.IsNullOrWhiteSpace(headers["X-SpeechLab-Token"]))
+                return headers["X-SpeechLab-Token"].Trim();
+            return "";
+        }
+
+        private static void SendSpeechError(NetworkStream ns, Exception ex, string corsOrigin)
+        {
+            var sex = ex as SpeechLabException;
+            if (sex != null)
+            {
+                SendJson(ns, sex.StatusCode, new
+                {
+                    error = sex.Message,
+                    speechAuthError = sex.IsAuthError,
+                    signedInElsewhere = sex.SignedInElsewhere
+                }, corsOrigin);
+                return;
+            }
+            SendJson(ns, 500, new { error = "SpeechLab 錯誤: " + ex.Message }, corsOrigin);
+        }
+
+        private void HandleSpeechLogin(NetworkStream ns, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                string username = (reqData != null && reqData.ContainsKey("username") && reqData["username"] != null) ? reqData["username"].ToString() : "";
+                string password = (reqData != null && reqData.ContainsKey("password") && reqData["password"] != null) ? reqData["password"].ToString() : "";
+                string deviceId = (reqData != null && reqData.ContainsKey("device_id") && reqData["device_id"] != null) ? reqData["device_id"].ToString() : "";
+                string deviceType = (reqData != null && reqData.ContainsKey("device_type") && reqData["device_type"] != null) ? reqData["device_type"].ToString() : "computer";
+
+                var res = SpeechLabClient.Login(username, password, deviceId, deviceType);
+                res["ok"] = true;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechRefresh(NetworkStream ns, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                string refreshToken = (reqData != null && reqData.ContainsKey("refresh_token") && reqData["refresh_token"] != null) ? reqData["refresh_token"].ToString() : "";
+                var res = SpeechLabClient.Refresh(refreshToken);
+                res["ok"] = true;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechMe(NetworkStream ns, Dictionary<string, string> headers, string corsOrigin)
+        {
+            try
+            {
+                string token = GetSpeechToken(headers);
+                var user = SpeechLabClient.Me(token);
+                SendJson(ns, 200, new { ok = true, user = user }, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechFormats(NetworkStream ns, Dictionary<string, string> headers, string corsOrigin)
+        {
+            try
+            {
+                string token = GetSpeechToken(headers);
+                object noteFormats = new object[0];
+                object imagePrompts = new object[0];
+                try { noteFormats = SpeechLabClient.GetNoteFormats(token); } catch (SpeechLabException) { throw; } catch { }
+                try { imagePrompts = SpeechLabClient.GetImagePrompts(token); } catch (SpeechLabException) { throw; } catch { }
+                SendJson(ns, 200, new { ok = true, noteFormats = noteFormats, imagePrompts = imagePrompts }, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechTranscribe(NetworkStream ns, Dictionary<string, string> headers, Dictionary<string, string> query, byte[] bodyBytes, string bodyJson, string corsOrigin)
+        {
+            try
+            {
+                string token = GetSpeechToken(headers);
+                byte[] audioBytes = bodyBytes;
+                string fileName = query.ContainsKey("filename") ? query["filename"] : "recording.webm";
+                string mime = headers.ContainsKey("Content-Type") ? headers["Content-Type"] : "audio/webm";
+                if (mime.IndexOf(';') >= 0) mime = mime.Substring(0, mime.IndexOf(';')).Trim();
+                string patientId = query.ContainsKey("patient_id") ? query["patient_id"] : "__personal_note__";
+                bool deleteAudio = !query.ContainsKey("delete_audio") || query["delete_audio"] != "0";
+
+                if (!string.IsNullOrEmpty(bodyJson) && mime.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+                {
+                    var reqData = Json.Deserialize<Dictionary<string, object>>(bodyJson);
+                    string b64 = (reqData != null && reqData.ContainsKey("audioBase64") && reqData["audioBase64"] != null) ? reqData["audioBase64"].ToString() : "";
+                    if (b64.IndexOf(',') >= 0) b64 = b64.Substring(b64.IndexOf(',') + 1);
+                    audioBytes = string.IsNullOrWhiteSpace(b64) ? new byte[0] : Convert.FromBase64String(b64);
+                    if (reqData != null && reqData.ContainsKey("filename") && reqData["filename"] != null) fileName = reqData["filename"].ToString();
+                    if (reqData != null && reqData.ContainsKey("mimeType") && reqData["mimeType"] != null) mime = reqData["mimeType"].ToString();
+                    if (reqData != null && reqData.ContainsKey("patient_id") && reqData["patient_id"] != null) patientId = reqData["patient_id"].ToString();
+                    if (reqData != null && reqData.ContainsKey("delete_audio") && reqData["delete_audio"] != null) deleteAudio = Convert.ToBoolean(reqData["delete_audio"]);
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = SpeechLabClient.TranscribeAudio(token, audioBytes, fileName, mime, patientId, deleteAudio, 180);
+                sw.Stop();
+                res["ok"] = true;
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechOcr(NetworkStream ns, Dictionary<string, string> headers, Dictionary<string, string> query, byte[] bodyBytes, string bodyJson, string corsOrigin)
+        {
+            try
+            {
+                string token = GetSpeechToken(headers);
+                byte[] imgBytes = bodyBytes;
+                string fileName = query.ContainsKey("filename") ? query["filename"] : "photo.jpg";
+                string mime = headers.ContainsKey("Content-Type") ? headers["Content-Type"] : "image/jpeg";
+                if (mime.IndexOf(';') >= 0) mime = mime.Substring(0, mime.IndexOf(';')).Trim();
+                string promptId = query.ContainsKey("prompt_id") ? query["prompt_id"] : "";
+                string patientId = query.ContainsKey("patient_id") ? query["patient_id"] : "__personal_note__";
+
+                if (!string.IsNullOrEmpty(bodyJson) && mime.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+                {
+                    var reqData = Json.Deserialize<Dictionary<string, object>>(bodyJson);
+                    string b64 = (reqData != null && reqData.ContainsKey("imageBase64") && reqData["imageBase64"] != null) ? reqData["imageBase64"].ToString() : "";
+                    if (b64.IndexOf(',') >= 0) b64 = b64.Substring(b64.IndexOf(',') + 1);
+                    imgBytes = string.IsNullOrWhiteSpace(b64) ? new byte[0] : Convert.FromBase64String(b64);
+                    if (reqData != null && reqData.ContainsKey("filename") && reqData["filename"] != null) fileName = reqData["filename"].ToString();
+                    if (reqData != null && reqData.ContainsKey("mimeType") && reqData["mimeType"] != null) mime = reqData["mimeType"].ToString();
+                    if (reqData != null && reqData.ContainsKey("prompt_id") && reqData["prompt_id"] != null) promptId = reqData["prompt_id"].ToString();
+                    if (reqData != null && reqData.ContainsKey("patient_id") && reqData["patient_id"] != null) patientId = reqData["patient_id"].ToString();
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = SpeechLabClient.OcrImage(token, imgBytes, fileName, mime, promptId, patientId, 120);
+                sw.Stop();
+                res["ok"] = true;
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
+        }
+
+        private void HandleSpeechNote(NetworkStream ns, Dictionary<string, string> headers, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                string token = GetSpeechToken(headers);
+                var reqData = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                string patientId = (reqData != null && reqData.ContainsKey("patient_id") && reqData["patient_id"] != null) ? reqData["patient_id"].ToString() : "__personal_note__";
+                string formatName = (reqData != null && reqData.ContainsKey("note_format_name") && reqData["note_format_name"] != null) ? reqData["note_format_name"].ToString() : "";
+                string timezone = (reqData != null && reqData.ContainsKey("timezone") && reqData["timezone"] != null) ? reqData["timezone"].ToString() : "Asia/Taipei";
+                var recordIds = new List<string>();
+                if (reqData != null && reqData.ContainsKey("record_ids") && reqData["record_ids"] is System.Collections.ArrayList)
+                {
+                    foreach (object o in (System.Collections.ArrayList)reqData["record_ids"])
+                    {
+                        if (o != null && !string.IsNullOrWhiteSpace(o.ToString()))
+                            recordIds.Add(o.ToString().Trim());
+                    }
+                }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = SpeechLabClient.GenerateNote(token, patientId, recordIds, formatName, timezone);
+                sw.Stop();
+                res["ok"] = true;
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex) { SendSpeechError(ns, ex, corsOrigin); }
         }
 
         private void HandleGmrChat(NetworkStream ns, string requestBody, string corsOrigin)
@@ -3861,7 +4096,10 @@ namespace OrClientTool
                 : (statusCode == 401 ? "Unauthorized"
                 : (statusCode == 403 ? "Forbidden"
                 : (statusCode == 404 ? "Not Found"
-                : (statusCode == 429 ? "Too Many Requests" : "Internal Server Error")))));
+                : (statusCode == 413 ? "Payload Too Large"
+                : (statusCode == 429 ? "Too Many Requests"
+                : (statusCode == 502 ? "Bad Gateway"
+                : (statusCode == 504 ? "Gateway Timeout" : "Internal Server Error"))))))));
             SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
         }
 
@@ -3875,7 +4113,7 @@ namespace OrClientTool
             {
                 sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", corsOrigin);
                 sb.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
-                sb.Append("Access-Control-Allow-Headers: Content-Type, X-OR-PIN\r\n");
+                sb.Append("Access-Control-Allow-Headers: Content-Type, X-OR-PIN, X-SpeechLab-Token\r\n");
                 sb.Append("Access-Control-Allow-Private-Network: true\r\n");
                 sb.Append("Vary: Origin\r\n");
             }

@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $SourceDir)) { throw "找不到來源資料夾：$SourceDir" }
 
-$files = @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'OrWebServer.cs')
+$files = @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs')
 foreach ($f in $files) {
     $src = Join-Path $SourceDir $f
     if (-not (Test-Path $src)) { throw "缺少來源檔：$src" }

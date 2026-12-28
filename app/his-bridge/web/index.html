@@ -2753,6 +2753,68 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2);
   }
   .tl-modal-list { overflow-y: auto; flex: 1; }
+
+  /* ── SpeechLab 語音筆記 ── */
+  .sp-card {
+    margin: 10px 0 14px; padding: 16px;
+    border-radius: 16px; border: 1px solid var(--border);
+    background: var(--surface); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  }
+  .sp-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .sp-account-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 32px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+  }
+  .sp-account-btn.authed { border-color: var(--primary-border); color: var(--primary); background: var(--primary-tint); }
+  .sp-rec-stage {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    padding: 18px 12px;
+  }
+  .sp-rec-btn {
+    width: 68px; height: 68px; border-radius: 999px; border: none;
+    background: var(--primary); color: #fff; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 22px rgba(46, 158, 143, 0.32);
+    transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .sp-rec-btn:hover:not(:disabled) { transform: scale(1.04); }
+  .sp-rec-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .sp-rec-btn.recording {
+    background: #e11d48;
+    box-shadow: 0 0 0 8px rgba(225, 29, 72, 0.18), 0 8px 24px rgba(225, 29, 72, 0.36);
+    animation: spPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes spPulse {
+    0%, 100% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0.16), 0 8px 22px rgba(225, 29, 72, 0.32); }
+    50% { box-shadow: 0 0 0 14px rgba(225, 29, 72, 0.08), 0 8px 28px rgba(225, 29, 72, 0.42); }
+  }
+  .sp-rec-timer { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: 0.04em; }
+  .sp-rec-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .sp-status { font-size: var(--fs-sm); color: var(--text-muted); min-height: 18px; text-align: center; }
+  .sp-status.err { color: var(--emg-fg); font-weight: 600; }
+  .sp-box-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .sp-box-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); }
+  .sp-textarea {
+    width: 100%; min-height: 140px; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-family: var(--font-sans); font-size: var(--fs-md); line-height: 1.6;
+    resize: vertical; outline: none;
+  }
+  .sp-textarea:focus { border-color: var(--primary-border); }
+  .sp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .sp-select {
+    flex: 1 1 180px; height: 34px; padding: 0 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-family: var(--font-sans); font-size: var(--fs-sm);
+  }
 </style>
 <script>
 // 先決定深淺色再開始畫，開啟時才不會先閃一下另一種底色
@@ -2803,6 +2865,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           <button class="nav-item" role="menuitem" data-nav="timeline" type="button" style="--fc:#4B89C8;"><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span>病歷查詢</span></button>
           <button class="nav-item" role="menuitem" data-nav="codes" type="button" style="--fc:#C6884B;"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>代碼查詢</span></button>
           <button class="nav-item" role="menuitem" data-nav="consults" type="button" style="--fc:#8E6CB8;"><svg viewBox="0 0 24 24"><path d="M12 21a2 2.5 0 0 1 4 0"/><path d="M14 13.258V18.5"/><path d="M20 21a8 8 0 0 0-16 0"/><path d="M8 14.08V19"/><circle cx="12" cy="8" r="5"/></svg><span>ENT 會診</span></button>
+          <button class="nav-item" role="menuitem" data-nav="speech" type="button" style="--fc:#D95F76;"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg><span>語音筆記</span></button>
         </div>
       </div>
     </div>
@@ -2856,7 +2919,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.28.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.29.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -2927,6 +2990,22 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <div class="syn-modal-body"><ol id="installGuideSteps" class="syn-steps"></ol></div>
     <div class="syn-modal-foot"><button class="syn-btn-full" type="button" data-close-modal="installGuideModal">知道了</button></div>
   </div>
+</div>
+
+<div id="speechLoginModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="speechLoginTitle" hidden>
+  <div class="syn-modal-scrim" data-close-modal="speechLoginModal"></div>
+  <form id="speechLoginForm" class="syn-modal" autocomplete="off">
+    <div class="syn-modal-head">
+      <h3 id="speechLoginTitle">SpeechLab 登入</h3>
+      <button class="icon-btn" type="button" data-close-modal="speechLoginModal" aria-label="關閉"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="syn-modal-body pin-change">
+      <label>帳號<input id="spLoginUser" class="input-box" type="text" autocomplete="username" required></label>
+      <label>密碼<input id="spLoginPass" class="input-box" type="password" autocomplete="current-password" required></label>
+      <div id="spLoginResult" role="status"></div>
+    </div>
+    <div class="syn-modal-foot"><button id="spLoginSubmit" class="syn-btn-full" type="submit">登入</button></div>
+  </form>
 </div>
 
 <div id="pinChangeModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="pinChangeTitle" hidden>
@@ -3198,6 +3277,81 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </div>
       </section>
       <div id="conList"><div class="empty-state">載入中…</div></div>
+    </main>
+
+    <main id="viewSpeech" class="container view-pane">
+      <div class="tl-shell" style="padding:10px 12px 20px;">
+        <div class="sp-topbar">
+          <div class="seg-tabs" id="spModeTabs" style="margin:0;">
+            <button class="seg-btn active" data-spmode="voice" type="button">語音轉文字</button>
+            <button class="seg-btn" data-spmode="ocr" type="button">圖片 OCR</button>
+          </div>
+          <button id="btnSpAccount" class="sp-account-btn" type="button">登入 SpeechLab</button>
+        </div>
+
+        <div id="spVoicePane">
+          <section class="sp-card">
+            <div class="sp-rec-stage">
+              <button id="btnSpRecord" class="sp-rec-btn" type="button" aria-label="開始錄音" title="開始 / 停止錄音">
+                <svg id="spRecIconMic" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                <svg id="spRecIconStop" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+              </button>
+              <div id="spRecTimer" class="sp-rec-timer">00:00</div>
+              <div class="sp-rec-actions">
+                <label class="chip" style="cursor:pointer;height:30px;padding:0 12px;display:inline-flex;align-items:center;gap:5px;">
+                  <input id="spAudioFile" type="file" accept="audio/*" hidden>
+                  上傳音檔
+                </label>
+                <label class="toggle-pill" style="font-size:var(--fs-xs);"><input id="spDeleteAudio" type="checkbox" checked> 轉完刪音檔</label>
+              </div>
+              <div id="spVoiceStatus" class="sp-status"></div>
+            </div>
+          </section>
+
+          <section class="sp-card">
+            <div class="sp-box-head">
+              <span class="sp-box-title">逐字稿</span>
+              <div style="display:flex;gap:6px;">
+                <button id="btnSpClear" class="chip" type="button" style="height:26px;padding:0 10px;font-size:var(--fs-xs);">清空</button>
+                <button id="btnSpCopy" class="chip" type="button" style="height:26px;padding:0 10px;font-size:var(--fs-xs);">複製</button>
+              </div>
+            </div>
+            <textarea id="spTranscript" class="sp-textarea" placeholder="逐字稿…"></textarea>
+            <div class="sp-row">
+              <select id="spFormatSelect" class="sp-select" aria-label="筆記格式"><option value="">SpeechLab 格式…</option></select>
+              <button id="btnSpGenNote" class="tl-query-btn" type="button" style="height:34px;padding:0 14px;font-size:var(--fs-sm);">生成筆記</button>
+            </div>
+          </section>
+
+          <section id="spNoteCard" class="sp-card" style="display:none;">
+            <div class="sp-box-head">
+              <span id="spNoteTitle" class="sp-box-title">AI 筆記</span>
+              <button id="btnSpCopyNote" class="chip" type="button" style="height:26px;padding:0 10px;font-size:var(--fs-xs);">複製</button>
+            </div>
+            <textarea id="spNoteOutput" class="sp-textarea" style="min-height:180px;"></textarea>
+          </section>
+        </div>
+
+        <div id="spOcrPane" style="display:none;">
+          <section class="sp-card">
+            <div class="sp-row" style="margin-top:0;">
+              <select id="spOcrPrompt" class="sp-select" aria-label="辨識提示詞"><option value="">預設辨識</option></select>
+              <label class="tl-query-btn" style="cursor:pointer;height:34px;padding:0 14px;font-size:var(--fs-sm);display:inline-flex;align-items:center;">
+                <input id="spImageFile" type="file" accept="image/*" hidden>
+                拍照 / 選圖
+              </label>
+            </div>
+            <div id="spOcrStatus" class="sp-status" style="margin-top:10px;"></div>
+          </section>
+          <section class="sp-card">
+            <div class="sp-box-head">
+              <span class="sp-box-title">辨識結果</span>
+              <button id="btnSpCopyOcr" class="chip" type="button" style="height:26px;padding:0 10px;font-size:var(--fs-xs);">複製</button>
+            </div>
+            <textarea id="spOcrOutput" class="sp-textarea" placeholder="圖片辨識文字…"></textarea>
+          </section>
+        </div>
+      </div>
     </main>
 
     <main id="viewCluster" class="container view-pane">
@@ -5375,7 +5529,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('btnBack').hidden = !isSub;
   }
 
-  const VIEWS = { or: 'viewOr', timeline: 'viewTimeline', codes: 'viewCodes', consults: 'viewConsults', cluster: 'viewCluster' };
+  const VIEWS = { or: 'viewOr', timeline: 'viewTimeline', codes: 'viewCodes', consults: 'viewConsults', speech: 'viewSpeech', cluster: 'viewCluster' };
   function showView(nav) {
     document.querySelectorAll('[data-nav]').forEach(b => {
       b.classList.toggle('active', b.dataset.nav === nav);
@@ -5399,6 +5553,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (!opts.skipFocus) setTimeout(() => $('codeInput').focus(), 60);
     } else if (nav === 'consults') {
       refreshConsults();
+    } else if (nav === 'speech') {
+      initSpeechView();
     } else if (nav === 'cluster') {
       refreshClusterConsole();
     }
@@ -7042,6 +7198,333 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (!isLocked() && $('viewConsults') && $('viewConsults').classList.contains('active')) refreshConsults(true);
   }, 60000);
 
+  // ── SpeechLab 語音筆記 ──
+  const SP_TOKEN_KEY = 'syn_speech_token';
+  const SP_REFRESH_KEY = 'syn_speech_refresh';
+  const SP_USER_KEY = 'syn_speech_user';
+  const SP_DEV_KEY = 'syn_speech_device_id';
+  let spRecorder = null, spStream = null, spChunks = [], spTimerId = null, spStartTs = 0;
+  let spIsRecording = false, spLastRecordIds = [], spFormatsLoaded = false;
+
+  function spDeviceId() {
+    let id = localStorage.getItem(SP_DEV_KEY);
+    if (!id) {
+      id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('syn-' + Math.random().toString(36).slice(2) + Date.now());
+      localStorage.setItem(SP_DEV_KEY, id);
+    }
+    return id;
+  }
+  function spDeviceType() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'mobile' : 'computer';
+  }
+  function spGetToken() { return localStorage.getItem(SP_TOKEN_KEY) || ''; }
+  function spGetRefresh() { return localStorage.getItem(SP_REFRESH_KEY) || ''; }
+  function spGetUser() { try { return JSON.parse(localStorage.getItem(SP_USER_KEY) || 'null'); } catch { return null; } }
+  function spSaveAuth(access, refresh, user) {
+    if (access) localStorage.setItem(SP_TOKEN_KEY, access);
+    if (refresh) localStorage.setItem(SP_REFRESH_KEY, refresh);
+    if (user !== undefined) localStorage.setItem(SP_USER_KEY, JSON.stringify(user));
+    spSyncAccountUi();
+  }
+  function spClearAuth() {
+    localStorage.removeItem(SP_TOKEN_KEY);
+    localStorage.removeItem(SP_REFRESH_KEY);
+    localStorage.removeItem(SP_USER_KEY);
+    spFormatsLoaded = false;
+    spSyncAccountUi();
+  }
+  function spSyncAccountUi() {
+    const btn = $('btnSpAccount');
+    if (!btn) return;
+    const tok = spGetToken(), u = spGetUser();
+    if (tok) {
+      btn.textContent = ((u && u.display_name) ? u.display_name : '已登入') + ' · 登出';
+      btn.classList.add('authed');
+    } else {
+      btn.textContent = '登入 SpeechLab';
+      btn.classList.remove('authed');
+    }
+  }
+  async function spRefreshToken() {
+    const rt = spGetRefresh();
+    if (!rt) return null;
+    const res = await fetch('/api/speech/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(state.pin ? { 'X-OR-PIN': state.pin } : {}) },
+      body: JSON.stringify({ refresh_token: rt })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) { spClearAuth(); return null; }
+    spSaveAuth(data.access_token, data.refresh_token || rt);
+    return data.access_token;
+  }
+  function spOpenLogin() {
+    $('spLoginResult').textContent = '';
+    $('speechLoginModal').hidden = false;
+    setTimeout(() => $('spLoginUser').focus(), 60);
+  }
+  function spCloseLogin() {
+    $('speechLoginModal').hidden = true;
+  }
+  async function spFetch(url, opts = {}) {
+    let tok = spGetToken();
+    if (!tok) {
+      spOpenLogin();
+      throw new Error('請先登入 SpeechLab');
+    }
+    const doReq = (t) => fetch(url, {
+      ...opts,
+      headers: {
+        ...(opts.headers || {}),
+        ...(state.pin ? { 'X-OR-PIN': state.pin } : {}),
+        'X-SpeechLab-Token': t
+      }
+    });
+    let res = await doReq(tok);
+    let data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.speechAuthError) {
+      if (!data.signedInElsewhere) {
+        const nextTok = await spRefreshToken();
+        if (nextTok) {
+          res = await doReq(nextTok);
+          data = await res.json().catch(() => ({}));
+        }
+      } else {
+        spClearAuth();
+      }
+      if (res.status === 401 && data.speechAuthError) {
+        spClearAuth();
+        spOpenLogin();
+        throw new Error(data.error || '登入逾時，請重新登入');
+      }
+    }
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+  async function spLoadFormats(force) {
+    if (!spGetToken() || (spFormatsLoaded && !force)) return;
+    try {
+      const data = await spFetch('/api/speech/formats');
+      const fmts = Array.isArray(data.noteFormats) ? data.noteFormats : [];
+      const prompts = Array.isArray(data.imagePrompts) ? data.imagePrompts : [];
+      const fSel = $('spFormatSelect');
+      if (fSel) {
+        fSel.innerHTML = fmts.length
+          ? fmts.map(f => {
+              const name = typeof f === 'string' ? f : (f.name || f.title || '');
+              return `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`;
+            }).join('')
+          : '<option value="">無可用格式</option>';
+      }
+      const pSel = $('spOcrPrompt');
+      if (pSel) {
+        pSel.innerHTML = prompts.length
+          ? prompts.map(p => `<option value="${escapeHtml(p.id || '')}">${escapeHtml(p.name || p.title || p.id || '')}</option>`).join('')
+          : '<option value="">預設辨識</option>';
+      }
+      spFormatsLoaded = true;
+    } catch { }
+  }
+  function initSpeechView() {
+    spSyncAccountUi();
+    if (spGetToken()) spLoadFormats(false);
+  }
+  function spSetStatus(elId, msg, isErr) {
+    const el = $(elId);
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('err', Boolean(isErr));
+  }
+  function spFmtTime(sec) {
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+  async function spUploadAudioBlob(blob, filename) {
+    spSetStatus('spVoiceStatus', '語音辨識中…', false);
+    $('btnSpRecord').disabled = true;
+    try {
+      const del = $('spDeleteAudio') && $('spDeleteAudio').checked ? '1' : '0';
+      const qs = new URLSearchParams({ filename: filename || 'recording.webm', delete_audio: del });
+      const data = await spFetch('/api/speech/transcribe?' + qs.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': blob.type || 'audio/webm' },
+        body: blob
+      });
+      const text = (data.transcript || '').trim();
+      const box = $('spTranscript');
+      if (text) box.value = box.value.trim() ? (box.value.trim() + '\n' + text) : text;
+      if (data.id) spLastRecordIds.push(data.id);
+      spSetStatus('spVoiceStatus', data.elapsedMs ? `完成 (${(data.elapsedMs / 1000).toFixed(1)}s)` : '完成', false);
+    } catch (err) {
+      spSetStatus('spVoiceStatus', err.message || '辨識失敗', true);
+    } finally {
+      $('btnSpRecord').disabled = false;
+    }
+  }
+  async function spToggleRecord() {
+    if (spIsRecording) {
+      try { spRecorder && spRecorder.stop(); } catch { }
+      return;
+    }
+    if (!spGetToken()) { spOpenLogin(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      spSetStatus('spVoiceStatus', '此瀏覽器不支援麥克風錄音（請用 HTTPS 或上傳音檔）', true);
+      return;
+    }
+    try {
+      spStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const mime = (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported)
+        ? (candidates.find(c => MediaRecorder.isTypeSupported(c)) || '')
+        : '';
+      spChunks = [];
+      spRecorder = mime ? new MediaRecorder(spStream, { mimeType: mime }) : new MediaRecorder(spStream);
+      spRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) spChunks.push(e.data); };
+      spRecorder.onstop = () => {
+        spIsRecording = false;
+        clearInterval(spTimerId); spTimerId = null;
+        $('btnSpRecord').classList.remove('recording');
+        $('spRecIconMic').style.display = '';
+        $('spRecIconStop').style.display = 'none';
+        try { spStream.getTracks().forEach(t => t.stop()); } catch { }
+        spStream = null;
+        const actualMime = (spRecorder && spRecorder.mimeType) || mime || 'audio/webm';
+        const ext = actualMime.includes('mp4') || actualMime.includes('aac') ? '.m4a' : (actualMime.includes('ogg') ? '.ogg' : '.webm');
+        const blob = new Blob(spChunks, { type: actualMime });
+        spChunks = [];
+        if (blob.size > 0) spUploadAudioBlob(blob, 'recording' + ext);
+      };
+      spRecorder.start(1000);
+      spIsRecording = true;
+      spStartTs = Date.now();
+      $('spRecTimer').textContent = '00:00';
+      spTimerId = setInterval(() => { $('spRecTimer').textContent = spFmtTime((Date.now() - spStartTs) / 1000); }, 500);
+      $('btnSpRecord').classList.add('recording');
+      $('spRecIconMic').style.display = 'none';
+      $('spRecIconStop').style.display = '';
+      spSetStatus('spVoiceStatus', '錄音中…', false);
+    } catch (err) {
+      spSetStatus('spVoiceStatus', '無法啟用麥克風：' + (err.message || err), true);
+    }
+  }
+  if ($('spModeTabs')) {
+    $('spModeTabs').querySelectorAll('[data-spmode]').forEach(b => {
+      b.addEventListener('click', () => {
+        const mode = b.dataset.spmode;
+        $('spModeTabs').querySelectorAll('[data-spmode]').forEach(x => x.classList.toggle('active', x === b));
+        $('spVoicePane').style.display = mode === 'voice' ? '' : 'none';
+        $('spOcrPane').style.display = mode === 'ocr' ? '' : 'none';
+      });
+    });
+  }
+  if ($('btnSpAccount')) {
+    $('btnSpAccount').addEventListener('click', () => {
+      if (spGetToken()) {
+        if (confirm('要登出 SpeechLab 嗎？')) spClearAuth();
+      } else {
+        spOpenLogin();
+      }
+    });
+  }
+  if ($('speechLoginForm')) {
+    $('speechLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const u = $('spLoginUser').value.trim(), p = $('spLoginPass').value;
+      const resEl = $('spLoginResult'), btn = $('spLoginSubmit');
+      resEl.textContent = '';
+      btn.disabled = true; btn.textContent = '登入中…';
+      try {
+        const res = await fetch('/api/speech/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(state.pin ? { 'X-OR-PIN': state.pin } : {}) },
+          body: JSON.stringify({ username: u, password: p, device_id: spDeviceId(), device_type: spDeviceType() })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.access_token) throw new Error(data.error || '登入失敗');
+        spSaveAuth(data.access_token, data.refresh_token || '', data.user || null);
+        $('spLoginPass').value = '';
+        spCloseLogin();
+        showToast('已登入 SpeechLab');
+        spLoadFormats(true);
+      } catch (err) {
+        resEl.textContent = err.message || '登入失敗';
+      } finally {
+        btn.disabled = false; btn.textContent = '登入';
+      }
+    });
+  }
+  if ($('btnSpRecord')) $('btnSpRecord').addEventListener('click', spToggleRecord);
+  if ($('spAudioFile')) {
+    $('spAudioFile').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (f) spUploadAudioBlob(f, f.name);
+    });
+  }
+  if ($('btnSpCopy')) $('btnSpCopy').addEventListener('click', () => {
+    const t = $('spTranscript').value;
+    if (t) { navigator.clipboard.writeText(t); showToast('已複製'); }
+  });
+  if ($('btnSpClear')) $('btnSpClear').addEventListener('click', () => {
+    $('spTranscript').value = '';
+    spLastRecordIds = [];
+    $('spNoteCard').style.display = 'none';
+    spSetStatus('spVoiceStatus', '', false);
+  });
+  if ($('btnSpGenNote')) {
+    $('btnSpGenNote').addEventListener('click', async () => {
+      const fmt = $('spFormatSelect').value;
+      if (!spLastRecordIds.length) { spSetStatus('spVoiceStatus', '請先錄音或上傳音檔', true); return; }
+      spSetStatus('spVoiceStatus', 'AI 筆記生成中…', false);
+      $('btnSpGenNote').disabled = true;
+      try {
+        const data = await spFetch('/api/speech/note', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ record_ids: spLastRecordIds, note_format_name: fmt })
+        });
+        $('spNoteTitle').textContent = data.title || fmt || 'AI 筆記';
+        $('spNoteOutput').value = data.content || '';
+        $('spNoteCard').style.display = '';
+        spSetStatus('spVoiceStatus', '筆記已生成', false);
+      } catch (err) {
+        spSetStatus('spVoiceStatus', err.message || '生成失敗', true);
+      } finally {
+        $('btnSpGenNote').disabled = false;
+      }
+    });
+  }
+  if ($('btnSpCopyNote')) $('btnSpCopyNote').addEventListener('click', () => {
+    const t = $('spNoteOutput').value;
+    if (t) { navigator.clipboard.writeText(t); showToast('已複製'); }
+  });
+  if ($('spImageFile')) {
+    $('spImageFile').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      spSetStatus('spOcrStatus', '圖片辨識中…', false);
+      try {
+        const qs = new URLSearchParams({ filename: f.name || 'photo.jpg', prompt_id: $('spOcrPrompt').value || '' });
+        const data = await spFetch('/api/speech/ocr?' + qs.toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': f.type || 'image/jpeg' },
+          body: f
+        });
+        const text = (data.transcript || '').trim();
+        const box = $('spOcrOutput');
+        if (text) box.value = box.value.trim() ? (box.value.trim() + '\n\n' + text) : text;
+        spSetStatus('spOcrStatus', data.elapsedMs ? `完成 (${(data.elapsedMs / 1000).toFixed(1)}s)` : '完成', false);
+      } catch (err) {
+        spSetStatus('spOcrStatus', err.message || '辨識失敗', true);
+      }
+    });
+  }
+  if ($('btnSpCopyOcr')) $('btnSpCopyOcr').addEventListener('click', () => {
+    const t = $('spOcrOutput').value;
+    if (t) { navigator.clipboard.writeText(t); showToast('已複製'); }
+  });
+
   // 開啟即更新：頁面本身不快取，打開就是最新；這裡處理切回來和整天開著的情況。
   // 規則和 Rix／Luna／Vitas 的 appUpdate.ts 相同：有新版、或離開滿 30 分鐘就重新載入，有打到一半的內容就先不動
   (() => {
@@ -7055,6 +7538,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     };
     const canReload = () => document.visibilityState === 'visible'
       && !$('feedbackText').value.trim() && $('pinChangeModal').hidden
+      && (!($('speechLoginModal')) || $('speechLoginModal').hidden)
+      && !spIsRecording && !($('spTranscript') && $('spTranscript').value.trim())
       && !(isLocked() && $('pinInput').value);
     async function check(away) {
       if (running) return;

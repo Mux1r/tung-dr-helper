@@ -71,10 +71,11 @@ try {
     $corePath   = Join-Path $PSScriptRoot 'OrClientCore.cs'
     $moCorePath = Join-Path $PSScriptRoot 'MoClientCore.cs'
     $gmrPath    = Join-Path $PSScriptRoot 'GmrClient.cs'
+    $speechPath = Join-Path $PSScriptRoot 'SpeechLabClient.cs'
     $webSrvPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
 
     if (-not ([System.Management.Automation.PSTypeName]'OrClientTool.OrWebServer').Type) {
-        Add-Type -Path @($corePath, $moCorePath, $gmrPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions')
+        Add-Type -Path @($corePath, $moCorePath, $gmrPath, $speechPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions')
     }
 
     $webRoot = Join-Path $PSScriptRoot 'web'
