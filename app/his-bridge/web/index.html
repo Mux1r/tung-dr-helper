@@ -1191,53 +1191,30 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .or-row.cancelled  { border-style: dashed; background: var(--sheet); --done: 0.5; }
   .or-row > * { opacity: var(--done, 1); } /* 結束的刀只淡字，卡片本身不變透明 */
 
-  .ward-muted {
-    font-family: var(--mono);
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    color: var(--text-muted);
-    white-space: nowrap;
-    flex-shrink: 0;
-    width: 56px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .pt-sep {
-    width: 1px;
-    height: 11px;
-    background: var(--border-strong);
-    opacity: 0.65;
-    flex-shrink: 0;
-  }
-  /* Fixed column widths on OR list rows for crisp vertical alignment (no pill boxes) */
-  .or-row .b-room {
-    width: 28px;
-    min-width: 28px;
-    text-align: left;
-  }
-  .or-row .b-status {
-    width: 102px;
-    min-width: 102px;
-    justify-content: flex-start;
-  }
-  .or-row .b-status.b-surg {
-    justify-content: center;
-  }
-  .or-row .meta-pill.dr {
-    width: 58px;
-    min-width: 58px;
-    background: transparent;
-    color: var(--text-2);
-    border: none;
-    border-radius: 0;
-    font-size: var(--fs-md);
-    font-weight: 400;
-    justify-content: flex-start;
-    text-align: left;
-    padding: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  /* 手術卡片與詳情頁的膠囊：底色淡、字用狀態色，只有手術中是實心 */
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 1px 8px; border-radius: var(--r-full); background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-sm); font-weight: 500; line-height: 1.4; white-space: nowrap; flex-shrink: 0; }
+  .pill.copyable { border-radius: var(--r-full); }
+  .pill.room { min-width: 34px; color: var(--text); font-size: var(--fs-md); font-weight: 700; }
+  .pill.dr { background: var(--primary-soft); color: var(--primary); }
+  .pill.b-emg, .pill.b-urg { background: var(--emg-bg); color: var(--emg-fg); font-weight: 700; }
+  .pill.op-status { font-weight: 700; }
+  .pill:is(.b-op, .b-ane, .b-anedone, .b-sew, .b-wait) { background: color-mix(in srgb, var(--c) 13%, transparent); color: color-mix(in srgb, var(--c) 75%, var(--text)); } /* 字混一點內文色，淺色模式對比才夠 */
+  .pill.b-op { --c: var(--primary); }
+  .pill.b-ane { --c: var(--st-ane); }
+  .pill.b-anedone { --c: var(--st-ready); }
+  .pill.b-sew { --c: var(--st-sew); }
+  .pill.b-wait { --c: var(--st-wait); }
+  .pill.b-surg { background: var(--st-surg); color: #fff; }
+  .pill .status-time, .op-row .ane-pill, .dm-pills .ane-pill { font-family: inherit; }
+  :is(.op-row, .dm-pills) .ane-pill { min-height: 22px; padding: 1px 8px; border-radius: var(--r-full); font-size: var(--fs-sm); }
+  .op-head, .op-pills { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .op-pills { flex-wrap: wrap; gap: 4px; }
+  .op-head .patient-name { margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .op-head .op-status { margin-left: auto; }
+  .op-age { color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; flex-shrink: 0; }
+  .op-pills .dr { min-width: 53px; }
+  .op-pills .ward { min-width: 56px; }
+  .op-sub { display: flex; gap: 6px; margin-left: auto; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; }
   .or-row .patient-line {
     flex-wrap: nowrap;
     gap: 6px;
@@ -1277,7 +1254,6 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     white-space: nowrap;
     flex-shrink: 0;
   }
-  .or-row .patient-line .ane-pill { margin-left: auto; }
   /* GA: muted slate-indigo */
   .ane-pill.ane-ga { background: rgba(99, 102, 165, 0.10); color: #545896; border-color: rgba(99, 102, 165, 0.24); }
   [data-theme="dark"] .ane-pill.ane-ga { background: rgba(139, 148, 214, 0.13); color: #a5aee3; border-color: rgba(139, 148, 214, 0.26); }
@@ -1297,13 +1273,6 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     justify-content: space-between;
     flex-wrap: nowrap;
     gap: 6px;
-    min-width: 0;
-  }
-  .card-head-left {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
     min-width: 0;
   }
   .card-time {
@@ -1401,14 +1370,6 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     color: var(--text-muted);
     letter-spacing: 0.04em;
   }
-  .dm-val {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--text);
-    word-break: break-word;
-    white-space: pre-wrap;
-  }
-  .dm-val.muted { font-weight: 500; color: var(--text-2); font-size: var(--fs-md); }
   .dm-timeline {
     display: flex;
     align-items: flex-start;
@@ -1505,53 +1466,17 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     background: var(--warn);
     animation: pulse 0.8s ease-in-out infinite;
   }
-  .dm-meta {
-    font-size: var(--fs-sm);
-    font-family: var(--mono);
-    color: var(--text-muted);
-  }
-  .dm-team-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .dm-team-pill {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    padding: 5px 8px;
-    border-radius: var(--r-md);
-    background: var(--glass-in);
-    border: 1px solid var(--border);
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--text);
-    min-width: 0;
-  }
-  .dm-team-pill .role {
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--text-muted);
-    flex-shrink: 0;
-  }
-  .dm-team-pill .val {
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: flex-end;
-    gap: 3px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-  .dm-team-pill .code {
-    font-family: var(--mono);
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-  .dm-team-pill .val.empty { color: var(--text-muted); font-weight: 500; }
+  /* 標籤一行、內容放膠囊；長內容可以換行，所以圓角固定，不用全圓 */
+  .dm-field { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .pill.text, .pill.text.copyable { flex-shrink: 1; min-width: 0; justify-content: flex-start; padding: 5px 12px; border-radius: var(--r-xl); font-size: var(--fs-md); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pill.text.main { background: var(--primary-soft); color: var(--text); font-size: var(--fs-lg); font-weight: 600; }
+  .pill.team { display: inline-block; color: var(--text); font-size: var(--fs-sm); }
+  .pill.team b { margin-right: 6px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; }
+  .pill.team small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 400; }
+  .dm-meta[hidden] { display: none; }
+  .dm-more { display: inline-flex; align-items: center; gap: 4px; height: 36px; margin-right: auto; padding: 0 8px; border: none; border-radius: var(--r-full); background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+  .dm-more::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
+  .dm-more[aria-expanded="true"]::after { rotate: 225deg; translate: 0 2px; }
   .dm-actions {
     display: flex;
     flex-wrap: wrap;
@@ -2118,8 +2043,8 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   }
   .tl-chart-wrap {
     position: relative;
-    flex: 1 1 0;
-    min-width: 108px;
+    flex: 1 0 calc(10ch + 46px); /* 剛好放得下 10 碼身分證；沒有病人資料時才撐滿 */
+    font: var(--fs-md) var(--mono);
     display: flex;
     align-items: center;
   }
@@ -2127,6 +2052,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     width: 100%;
     font-family: var(--mono);
   }
+  .tl-chart-wrap .input-box:placeholder-shown { padding-right: 4px; }
   .tl-query-btn {
     height: 32px;
     padding: 0 12px;
@@ -2145,22 +2071,23 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .tl-patient-inline {
     display: flex;
     flex-wrap: nowrap;
-    align-items: baseline;
+    align-items: center;
     gap: 6px;
-    flex-shrink: 0;
-    max-width: 46%;
+    flex: 9999 1 0;
     min-width: 0;
     padding: 0 10px;
-    white-space: nowrap;
-    overflow: hidden;
   }
-  .tl-patient-name {
+  .tl-patient-name { /* 長的外文姓名折成兩行，再長才省略 */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-width: 0;
     font-size: var(--fs-md);
     font-weight: 800;
+    line-height: 1.2;
     color: var(--text);
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .tl-patient-meta {
     font-size: var(--fs-xs);
@@ -2929,7 +2856,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.24.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.28.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -4747,9 +4674,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const hasAnyStep = lastDoneIdx >= 0;
     const formatStaffHtml = raw => String(raw || '').split('、').map(part => {
       const m = part.trim().match(/^(.+?)\s+(\d+)$/);
-      if (m) return `<span class="code">${escapeHtml(m[2])}</span><span>${escapeHtml(m[1])}</span>`;
+      if (m) return `<span>${escapeHtml(m[1])} <small>${escapeHtml(m[2])}</small></span>`;
       return `<span>${escapeHtml(part.trim())}</span>`;
-    }).join('<span>、</span>');
+    }).join('、');
 
     const tm = r.team || {};
     const teamRoles = [
@@ -4757,7 +4684,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       ['刀助', tm.tech || ''],
       ['刷手', tm.scrubNurse || ''],
       ['流動', tm.circNurse || '']
-    ];
+    ].filter(x => x[1]);
+    const papers = [['單號', r.ord_no], ['同意書', r.consent], ['開單', r.ord_dat]].filter(x => x[1]);
+    const papersOpen = preserveScroll && $('dmMoreBtn')?.ariaExpanded === 'true'; // 背景更新重畫時不收起來
 
     orDetailModal.innerHTML = `
       <div class="dm-head">
@@ -4772,21 +4701,20 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       </div>
 
       <div class="dm-pills">
-        <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
-        <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
+        <span class="pill room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
+        <span class="pill op-status ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
         ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
-        <span class="meta-pill" style="background:var(--surface-2);color:var(--text-2);">${escapeHtml(r.opr_dat || '')} ${shName}${r.api_hm ? ' ' + escapeHtml(r.api_hm) : ''}</span>
-        ${r.emp_nam ? `<span class="meta-pill dr copyable copy tap" data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀">${escapeHtml(r.emp_nam)}</span>` : ''}
-        ${r.ward ? `<span class="meta-pill ward copyable copy tap" data-copy="${escapeHtml(r.ward)}" data-label="床號">${escapeHtml(r.ward)}</span>` : ''}
-        ${r.pri_typ ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+        ${r.pri_typ ? `<span class="pill ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+        ${r.emp_nam ? `<span class="pill dr copyable copy tap" data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀">${escapeHtml(r.emp_nam)}</span>` : ''}
+        ${r.ward ? `<span class="pill ward copyable copy tap" data-copy="${escapeHtml(r.ward)}" data-label="床號">${escapeHtml(r.ward)}</span>` : ''}
+        <span class="pill">${escapeHtml(r.opr_dat || '')} ${shName}${r.api_hm ? ' ' + escapeHtml(r.api_hm) : ''}</span>
       </div>
 
-      <div class="dm-section">
-        <div class="dm-label">手術術式</div>
-        <div class="dm-val copyable copy tap" data-copy="${escapeHtml(r.obj)}" data-label="術式">${escapeHtml(r.obj || '—')}</div>
-        ${r.sub ? `<div class="dm-label" style="margin-top:4px;">術前診斷</div><div class="dm-val muted copyable copy tap" data-copy="${escapeHtml(r.sub)}" data-label="診斷">${escapeHtml(r.sub)}</div>` : ''}
-        ${r.cmt ? `<div class="dm-label" style="margin-top:4px;">備註</div><div class="dm-val muted copyable copy tap" data-copy="${escapeHtml(r.cmt)}" data-label="備註">${escapeHtml(r.cmt)}</div>` : ''}
-      </div>
+      ${[['術式', r.obj || '—', 'main'], ['診斷', r.sub], ['備註', r.cmt]].filter(x => x[1]).map(([label, text, cls]) => `
+      <div class="dm-field">
+        <div class="dm-label">${label === '術式' ? '手術術式' : label === '診斷' ? '術前診斷' : label}</div>
+        <span class="pill text ${cls || ''} copyable copy tap" data-copy="${escapeHtml(text)}" data-label="${label}">${escapeHtml(text)}</span>
+      </div>`).join('')}
 
       ${hasAnyStep ? `
       <div class="dm-section">
@@ -4803,19 +4731,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </div>
       </div>` : ''}
 
-      <div class="dm-section">
+      ${teamRoles.length ? `
+      <div class="dm-field">
         <div class="dm-label">手術團隊</div>
-        <div class="dm-team-grid">
-          ${teamRoles.map(([role, name]) => name
-            ? `<div class="dm-team-pill copyable copy tap" data-copy="${escapeHtml(name)}" data-label="${role}"><span class="role">${role}</span><span class="val">${formatStaffHtml(name)}</span></div>`
-            : `<div class="dm-team-pill"><span class="role">${role}</span><span class="val empty">-</span></div>`
-          ).join('')}
+        <div class="dm-pills">
+          ${teamRoles.map(([role, name]) => `<span class="pill text team copyable copy tap" data-copy="${escapeHtml(name)}" data-label="${role}"><b>${role}</b>${formatStaffHtml(name)}</span>`).join('')}
         </div>
-      </div>
+      </div>` : ''}
 
-      <div class="dm-meta">${[['單號', r.ord_no], ['同意書', r.consent], ['開單', r.ord_dat]].filter(x => x[1]).map(x => `${x[0]} ${escapeHtml(x[1])}`).join(' · ')}</div>
+      ${papers.length ? `<div class="dm-pills dm-meta" id="dmMeta"${papersOpen ? '' : ' hidden'}>${papers.map(([k, v]) => `<span class="pill text team"><b>${k}</b>${escapeHtml(v)}</span>`).join('')}</div>` : ''}
 
       <div class="dm-actions">
+        ${papers.length ? `<button class="dm-more" id="dmMoreBtn" type="button" aria-expanded="${papersOpen}" aria-controls="dmMeta">單據</button>` : ''}
         <button class="dm-btn" id="dmCopyBtn" type="button">複製整筆</button>
         ${r.chart ? `<button class="dm-btn primary" id="dmOpenTlBtn" type="button">病歷查詢</button>` : ''}
       </div>
@@ -4831,6 +4758,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
     const c1 = $('dmCloseBtn');
     if (c1) c1.addEventListener('click', closeOrDetailModal);
+    $('dmMoreBtn')?.addEventListener('click', e => {
+      const open = $('dmMeta').hidden;
+      $('dmMeta').hidden = !open;
+      e.currentTarget.ariaExpanded = String(open);
+      if (open) orDetailModal.scrollTop = orDetailModal.scrollHeight; // 按鈕列留在畫面裡
+    });
     const tlBtn = $('dmOpenTlBtn');
     if (tlBtn) tlBtn.addEventListener('click', () => {
       closeOrDetailModal();
@@ -4905,28 +4838,24 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const timeTxt = (multiDay ? ((r.opr_dat || '').slice(5) + ' ') : '') + (r.time || r.api_hm || '');
       const showPri = r.pri_code === '0';
       chunks.push(`
-      <div class="or-row tap ${cardToneClass(r.status, r)}" data-card-idx="${i}">
-        <div class="card-head">
-          <div class="card-head-left">
-            <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
-            <span class="badge b-status ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
-            <span class="meta-pill dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
-            ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
-          </div>
-          ${timeTxt.trim() ? `<span class="card-time">${escapeHtml(timeTxt.trim())}</span>` : ''}
-        </div>
-
-        <div class="patient-line">
-          <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam)}</span>
-          <span class="pt-age">${escapeHtml(ageSexText(r))}</span>
-          <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
-          <span class="pt-sep" aria-hidden="true"></span>
-          <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
-          ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
+      <div class="or-row op-row tap ${cardToneClass(r.status, r)}" data-card-idx="${i}">
+        <div class="op-head">
+          <span class="pill room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
+          <span class="patient-name copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam)}</span>
+          <span class="op-age">${escapeHtml(ageSexText(r))}</span>
+          <span class="pill op-status ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
         </div>
 
         <div class="card-proc-line" title="${escapeHtml(r.obj || '')}">${escapeHtml(r.obj || '—')}</div>
         ${r.sub ? `<div class="card-dx-line" title="${escapeHtml(r.sub)}">${escapeHtml(r.sub)}</div>` : ''}
+
+        <div class="op-pills">
+          <span class="pill dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
+          <span class="pill ward ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+          ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
+          ${showPri ? `<span class="pill ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+          <span class="op-sub"><span class="copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>${timeTxt.trim() ? `<span>${escapeHtml(timeTxt.trim())}</span>` : ''}</span>
+        </div>
       </div>
       `);
     });
@@ -5275,6 +5204,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.28.0',
+      date: '2026-12-28',
+      items: ['手術清單的卡片重新排版：房號、狀態、主刀、床號、麻醉改用膠囊，姓名移到第一列。', '手術詳情的術式、診斷、團隊改用膠囊；單號、同意書收進「單據」按鈕。', '病歷查詢列的姓名、年齡、性別垂直置中，姓名欄加寬，長的外文姓名會折成兩行。'],
+    },
     {
       version: '1.27.0',
       date: '2026-12-28',
