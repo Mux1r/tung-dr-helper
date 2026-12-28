@@ -1798,6 +1798,37 @@ namespace OrClientTool
             return info;
         }
 
+        public static Dictionary<string, object> QueryPatientByIdNo(string idNo)
+        {
+            var info = new Dictionary<string, object>();
+            if (string.IsNullOrWhiteSpace(idNo)) return info;
+            string clean = idNo.Trim().ToUpperInvariant();
+            if (clean.Length < 6 || clean.Length > 15) return info;
+            for (int i = 0; i < clean.Length; i++)
+            {
+                char ch = clean[i];
+                if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'))) return info;
+            }
+            try
+            {
+                string osSrv = FindWorkingOsServer();
+                var t = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "select first 1 chart, nam, id_no, sex, born_yy, born_mmdd from mrpbd1 where id_no = '" + clean + "'", 7);
+                if (t.Rows.Count > 0)
+                {
+                    var r = t.Rows[0];
+                    string sexRaw = Get(r, "sex");
+                    info["chartNumber"] = Get(r, "chart").Trim();
+                    info["name"] = Get(r, "nam");
+                    info["idNo"] = Get(r, "id_no");
+                    info["gender"] = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
+                    info["age"] = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
+                }
+            }
+            catch { }
+            return info;
+        }
+
         public static Dictionary<string, object> QueryPatientTimeline(
             string moServer,
             int chart,

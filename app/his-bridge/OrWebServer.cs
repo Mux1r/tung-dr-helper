@@ -71,6 +71,9 @@ namespace OrClientTool
             new Dictionary<int, KeyValuePair<DateTime, List<Dictionary<string, object>>>>();
         private readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>> _orRoomRegCache =
             new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>>();
+        private readonly object _pacsLock = new object();
+        private readonly Dictionary<string, string> _pacsWadoCache = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Queue<string> _pacsWadoOrder = new Queue<string>();
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
@@ -381,6 +384,24 @@ namespace OrClientTool
                             return;
                         }
 
+                        if (path.Equals("/api/patient/lookup", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandlePatientLookup(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/pacs/list", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandlePacsList(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/pacs/image", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandlePacsImage(ns, query, corsOrigin);
+                            return;
+                        }
+
                         if (path.Equals("/api/np/vitals", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleNpVitals(ns, query, corsOrigin);
@@ -438,6 +459,12 @@ namespace OrClientTool
                         if (path.Equals("/api/timeline/detail", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleTimelineDetail(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/timeline/history", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleTimelineHistory(ns, query, corsOrigin);
                             return;
                         }
 
@@ -658,13 +685,13 @@ namespace OrClientTool
                     _moServer = MoClient.FindWorkingMoServer("");
 
                 int chart = 0, vsn = 0;
-                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
                 if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
-                string idNo = q.ContainsKey("id_no") ? q["id_no"].Trim() : "";
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
 
-                if (chart <= 0)
+                if (chart == 0)
                 {
-                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart 或身分證字號 id_no" }, corsOrigin);
                     return;
                 }
 
@@ -854,10 +881,11 @@ namespace OrClientTool
                     _moServer = MoClient.FindWorkingMoServer("");
 
                 int chart = 0;
-                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
                 if (chart == 0)
                 {
-                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart 或身分證字號 id_no" }, corsOrigin);
                     return;
                 }
 
@@ -936,6 +964,88 @@ namespace OrClientTool
                 sw.Stop();
                 detail["elapsedMs"] = sw.ElapsedMilliseconds;
                 SendJson(ns, 200, detail, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleTimelineHistory(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_moServer))
+                    _moServer = MoClient.FindWorkingMoServer("");
+
+                int chart;
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
+                if (chart == 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart 或身分證字號 id_no" }, corsOrigin);
+                    return;
+                }
+
+                string kind = q.ContainsKey("kind") ? q["kind"].Trim().ToLowerInvariant() : "exams";
+                int days = 180;
+                if (q.ContainsKey("days")) int.TryParse(q["days"].Trim(), out days);
+                if (days < 30) days = 30;
+                if (days > 3650) days = 3650;
+
+                if (string.IsNullOrEmpty(idNo))
+                {
+                    try
+                    {
+                        var basic = MoClient.QueryPatientBasicInfo(chart);
+                        if (basic != null && basic.ContainsKey("idNo") && basic["idNo"] != null)
+                            idNo = basic["idNo"].ToString().Trim();
+                    }
+                    catch { }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                string rptSrv = MoClient.FindWorkingRptServer(_moServer);
+                if (kind == "labs")
+                {
+                    var labs = MoClient.QueryAllLabTests(rptSrv, chart, idNo, days);
+                    sw.Stop();
+                    SendJson(ns, 200, new
+                    {
+                        ok = true,
+                        kind = "labs",
+                        chart = chart.ToString(CultureInfo.InvariantCulture),
+                        days = days,
+                        count = labs.Count,
+                        items = labs,
+                        elapsedMs = sw.ElapsedMilliseconds
+                    }, corsOrigin);
+                    return;
+                }
+
+                var exams = MoClient.QueryExaminationsWindow(rptSrv, chart, days, 30);
+                foreach (var ex in exams)
+                {
+                    if (!ex.ContainsKey("date") && ex.ContainsKey("orderedDate"))
+                        ex["date"] = ex["orderedDate"];
+                    if (!ex.ContainsKey("ordNo") && ex.ContainsKey("id") && ex["id"] != null)
+                    {
+                        string idStr = ex["id"].ToString();
+                        if (idStr.StartsWith("his-exm-", StringComparison.OrdinalIgnoreCase))
+                            ex["ordNo"] = idStr.Substring("his-exm-".Length);
+                    }
+                }
+                sw.Stop();
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    kind = "exams",
+                    chart = chart.ToString(CultureInfo.InvariantCulture),
+                    days = days,
+                    count = exams.Count,
+                    items = exams,
+                    elapsedMs = sw.ElapsedMilliseconds
+                }, corsOrigin);
             }
             catch (Exception ex)
             {
@@ -1520,19 +1630,289 @@ namespace OrClientTool
             return bundle;
         }
 
+        private void ResolveChartFromQuery(Dictionary<string, string> q, out int chart, out string idNo)
+        {
+            chart = 0;
+            idNo = "";
+            if (q != null)
+            {
+                if (q.ContainsKey("chart") && !string.IsNullOrWhiteSpace(q["chart"]))
+                    int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("id_no") && !string.IsNullOrWhiteSpace(q["id_no"]))
+                    idNo = q["id_no"].Trim().ToUpperInvariant();
+                else if (q.ContainsKey("idNo") && !string.IsNullOrWhiteSpace(q["idNo"]))
+                    idNo = q["idNo"].Trim().ToUpperInvariant();
+            }
+            if (chart == 0 && !string.IsNullOrEmpty(idNo))
+            {
+                try
+                {
+                    var pt = MoClient.QueryPatientByIdNo(idNo);
+                    if (pt != null && pt.ContainsKey("chartNumber") && pt["chartNumber"] != null)
+                        int.TryParse(pt["chartNumber"].ToString().Trim(), out chart);
+                }
+                catch { }
+            }
+        }
+
+        private void HandlePatientLookup(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0;
+                string idNo = "";
+                if (q.ContainsKey("chart") && !string.IsNullOrWhiteSpace(q["chart"]))
+                    int.TryParse(q["chart"].Trim(), out chart);
+                if (q.ContainsKey("id_no") && !string.IsNullOrWhiteSpace(q["id_no"]))
+                    idNo = q["id_no"].Trim().ToUpperInvariant();
+                else if (q.ContainsKey("idNo") && !string.IsNullOrWhiteSpace(q["idNo"]))
+                    idNo = q["idNo"].Trim().ToUpperInvariant();
+
+                if (chart == 0 && string.IsNullOrEmpty(idNo))
+                {
+                    SendJson(ns, 400, new { error = "請提供身分證字號 id_no 或病歷號 chart" }, corsOrigin);
+                    return;
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                Dictionary<string, object> pt = !string.IsNullOrEmpty(idNo)
+                    ? MoClient.QueryPatientByIdNo(idNo)
+                    : MoClient.QueryPatientBasicInfo(chart);
+                sw.Stop();
+
+                bool found = pt != null && pt.Count > 0 && pt.ContainsKey("chartNumber");
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    found = found,
+                    patient = found ? pt : null,
+                    elapsedMs = sw.ElapsedMilliseconds
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandlePacsList(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart;
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
+                string an = "";
+                if (q.ContainsKey("an") && !string.IsNullOrWhiteSpace(q["an"])) an = q["an"].Trim();
+                else if (q.ContainsKey("order_no") && !string.IsNullOrWhiteSpace(q["order_no"])) an = q["order_no"].Trim();
+                else if (q.ContainsKey("ord_no") && !string.IsNullOrWhiteSpace(q["ord_no"])) an = q["ord_no"].Trim();
+                if (an.StartsWith("his-exm-", StringComparison.OrdinalIgnoreCase))
+                    an = an.Substring("his-exm-".Length);
+
+                if (chart == 0 || string.IsNullOrEmpty(an))
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart（或 id_no）與檢查單號 an" }, corsOrigin);
+                    return;
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var req = (HttpWebRequest)WebRequest.Create("http://eip.sltung.com.tw/EIP/service/INFI/getInfiPacsJpg.php");
+                req.Proxy = null;
+                req.Method = "POST";
+                req.Timeout = 10000;
+                req.ReadWriteTimeout = 10000;
+                req.ContentType = "application/x-www-form-urlencoded";
+                string postData = "PID=" + Uri.EscapeDataString(chart.ToString(CultureInfo.InvariantCulture))
+                    + "&AN=" + Uri.EscapeDataString(an);
+                byte[] postBytes = Encoding.ASCII.GetBytes(postData);
+                using (var s = req.GetRequestStream()) { s.Write(postBytes, 0, postBytes.Length); }
+
+                string raw = "";
+                using (var resp = req.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    raw = (sr.ReadToEnd() ?? "").Trim();
+
+                var images = new List<Dictionary<string, object>>();
+                var seriesMap = new Dictionary<string, List<Dictionary<string, object>>>(StringComparer.Ordinal);
+                var seriesOrder = new List<string>();
+                if (!string.IsNullOrEmpty(raw) && !raw.Equals("null", StringComparison.OrdinalIgnoreCase) && raw.StartsWith("{"))
+                {
+                    var dict = Json.Deserialize<Dictionary<string, object>>(raw);
+                    if (dict != null)
+                    {
+                        var sortedKeys = new List<string>(dict.Keys);
+                        sortedKeys.Sort((a, b) =>
+                        {
+                            int ia, ib;
+                            bool pa = int.TryParse(a, out ia), pb = int.TryParse(b, out ib);
+                            if (pa && pb) return ia.CompareTo(ib);
+                            return string.CompareOrdinal(a, b);
+                        });
+                        foreach (string k in sortedKeys)
+                        {
+                            var item = dict[k] as Dictionary<string, object>;
+                            if (item == null) continue;
+                            string uid = item.ContainsKey("SOP_INSTANCE_UID") && item["SOP_INSTANCE_UID"] != null ? item["SOP_INSTANCE_UID"].ToString().Trim() : "";
+                            string wadoUrl = item.ContainsKey("WADO_URL") && item["WADO_URL"] != null ? item["WADO_URL"].ToString().Trim() : "";
+                            if (string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(wadoUrl)) continue;
+                            if (!wadoUrl.StartsWith("http://10.", StringComparison.OrdinalIgnoreCase) && !wadoUrl.StartsWith("https://10.", StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            lock (_pacsLock)
+                            {
+                                if (!_pacsWadoCache.ContainsKey(uid))
+                                {
+                                    _pacsWadoOrder.Enqueue(uid);
+                                    while (_pacsWadoOrder.Count > 5000)
+                                    {
+                                        string oldUid = _pacsWadoOrder.Dequeue();
+                                        _pacsWadoCache.Remove(oldUid);
+                                    }
+                                }
+                                _pacsWadoCache[uid] = wadoUrl;
+                            }
+
+                            int lastDot = uid.LastIndexOf('.');
+                            string sKey = lastDot > 0 ? uid.Substring(0, lastDot) : "default";
+                            string tail = lastDot > 0 ? uid.Substring(lastDot + 1) : k;
+                            long seqNum = 0;
+                            if (!long.TryParse(tail, out seqNum))
+                            {
+                                int ki;
+                                seqNum = int.TryParse(k, out ki) ? ki : images.Count + 1;
+                            }
+
+                            int idx = 0;
+                            int.TryParse(k, out idx);
+                            var imgObj = new Dictionary<string, object>
+                            {
+                                { "index", idx > 0 ? idx : images.Count + 1 },
+                                { "seq", seqNum },
+                                { "seriesKey", sKey },
+                                { "sopInstanceUid", uid },
+                                { "imageUrl", "/api/pacs/image?uid=" + Uri.EscapeDataString(uid) }
+                            };
+                            if (!seriesMap.ContainsKey(sKey))
+                            {
+                                seriesMap[sKey] = new List<Dictionary<string, object>>();
+                                seriesOrder.Add(sKey);
+                            }
+                            seriesMap[sKey].Add(imgObj);
+                        }
+                    }
+                }
+
+                var seriesList = new List<Dictionary<string, object>>();
+                int sIdx = 0;
+                foreach (string sKey in seriesOrder)
+                {
+                    sIdx++;
+                    var grp = seriesMap[sKey];
+                    grp.Sort((a, b) =>
+                    {
+                        long sa = Convert.ToInt64(a["seq"]);
+                        long sb = Convert.ToInt64(b["seq"]);
+                        int cmp = sa.CompareTo(sb);
+                        if (cmp != 0) return cmp;
+                        return Convert.ToInt32(a["index"]).CompareTo(Convert.ToInt32(b["index"]));
+                    });
+                    var cleanGrp = new List<Dictionary<string, object>>(grp.Count);
+                    for (int i = 0; i < grp.Count; i++)
+                    {
+                        var item = new Dictionary<string, object>
+                        {
+                            { "index", i + 1 },
+                            { "sopInstanceUid", grp[i]["sopInstanceUid"] },
+                            { "imageUrl", grp[i]["imageUrl"] }
+                        };
+                        cleanGrp.Add(item);
+                        images.Add(item);
+                    }
+                    seriesList.Add(new Dictionary<string, object>
+                    {
+                        { "id", "S" + sIdx },
+                        { "label", "Series " + sIdx },
+                        { "count", cleanGrp.Count },
+                        { "images", cleanGrp }
+                    });
+                }
+
+                sw.Stop();
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    chart = chart.ToString(CultureInfo.InvariantCulture),
+                    an = an,
+                    count = images.Count,
+                    series = seriesList,
+                    images = images,
+                    elapsedMs = sw.ElapsedMilliseconds
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = "PACS 清單查詢失敗: " + ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandlePacsImage(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string uid = q.ContainsKey("uid") ? q["uid"].Trim() : "";
+                if (string.IsNullOrEmpty(uid))
+                {
+                    SendJson(ns, 400, new { error = "請提供 uid" }, corsOrigin);
+                    return;
+                }
+                string wadoUrl = null;
+                lock (_pacsLock) { _pacsWadoCache.TryGetValue(uid, out wadoUrl); }
+                if (string.IsNullOrEmpty(wadoUrl))
+                {
+                    SendJson(ns, 404, new { error = "找不到對應的 PACS 影像（請先呼叫 /api/pacs/list）" }, corsOrigin);
+                    return;
+                }
+
+                int rows = 0;
+                if (q.ContainsKey("rows")) int.TryParse(q["rows"].Trim(), out rows);
+                if (rows >= 128 && rows <= 2048)
+                {
+                    wadoUrl = System.Text.RegularExpressions.Regex.Replace(wadoUrl, @"([?&]rows=)\d+", "${1}" + rows.ToString(CultureInfo.InvariantCulture));
+                }
+
+                var req = (HttpWebRequest)WebRequest.Create(wadoUrl);
+                req.Proxy = null;
+                req.Timeout = 15000;
+                req.ReadWriteTimeout = 15000;
+                using (var resp = req.GetResponse())
+                using (var rs = resp.GetResponseStream())
+                using (var ms = new MemoryStream())
+                {
+                    rs.CopyTo(ms);
+                    byte[] imgBytes = ms.ToArray();
+                    string ct = !string.IsNullOrEmpty(resp.ContentType) ? resp.ContentType : "image/jpeg";
+                    SendResponse(ns, 200, "OK", ct, imgBytes, corsOrigin);
+                }
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = "PACS 影像抓取失敗: " + ex.Message }, corsOrigin);
+            }
+        }
+
         private void HandleAdmissionBundle(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
         {
             try
             {
                 int chart = 0, vsn = 0, days = 60;
-                if (q.ContainsKey("chart")) int.TryParse(q["chart"].Trim(), out chart);
                 if (q.ContainsKey("vsn")) int.TryParse(q["vsn"].Trim(), out vsn);
                 if (q.ContainsKey("days")) int.TryParse(q["days"].Trim(), out days);
-                string idNo = q.ContainsKey("id_no") ? q["id_no"].Trim() : "";
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
                 string div = q.ContainsKey("div") ? q["div"].Trim() : "330";
-                if (chart <= 0)
+                if (chart == 0)
                 {
-                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart" }, corsOrigin);
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart 或身分證字號 id_no" }, corsOrigin);
                     return;
                 }
                 var sw = System.Diagnostics.Stopwatch.StartNew();
