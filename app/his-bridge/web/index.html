@@ -3141,7 +3141,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <nav id="tlMainTabs" class="tl-main-tabs" style="display:none;" role="tablist" aria-label="病歷分頁"></nav>
 
         <div id="tlContent">
-          <div class="empty-state" style="border:none;">輸入病歷號或身分證字號查詢就醫紀錄、檢查影像、檢驗、手術與用藥</div>
+          <div class="empty-state" style="border:none;">輸入病歷號或身分證字號查詢</div>
         </div>
       </div>
     </main>
@@ -3286,7 +3286,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <button id="pacsRotL" class="pacs-mini-btn" type="button" title="左轉 90°"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>左轉</button>
         <button id="pacsRotR" class="pacs-mini-btn" type="button" title="右轉 90°"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>右轉</button>
         <button id="pacsFlipH" class="pacs-mini-btn" type="button" title="水平翻轉"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg>翻轉</button>
-        <button id="pacsInvert" class="pacs-mini-btn" type="button" title="反相（負片）"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>反相</button>
+        <button id="pacsInvert" class="pacs-mini-btn" type="button" title="反相"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>反相</button>
       </div>
       <div class="pacs-preset-row">
         <button class="pacs-mini-btn" type="button" data-pacs-preset="std">標準</button>
@@ -3299,7 +3299,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="pacsPrevFoot" class="pacs-sq-btn" type="button" title="上一張" disabled><svg class="pacs-ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
       <input id="pacsSlider" class="pacs-slider" type="range" min="0" max="0" value="0" disabled />
       <button id="pacsNextFoot" class="pacs-sq-btn" type="button" title="下一張" disabled><svg class="pacs-ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
-      <button id="pacsSettingsBtn" class="pacs-sq-btn" type="button" title="影像調整設定（大小／亮度／對比／旋轉／反相）" aria-expanded="false">
+      <button id="pacsSettingsBtn" class="pacs-sq-btn" type="button" title="影像調整" aria-expanded="false">
         <svg class="pacs-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -5620,7 +5620,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     tlContent.innerHTML = `
       <div class="tl-picker-wrap" id="tlInlinePicker">
         <div class="tl-picker-head">
-          <span>請選擇要檢視的就醫紀錄（或直接切換上方檢查／檢驗分頁）</span>
+          <span>就醫紀錄</span>
           <span>共 ${list.length} 筆</span>
         </div>
         <div class="tl-modal-filters">${renderVisitFilterHtml()}</div>
@@ -5711,7 +5711,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
             </div>`).join('')}</div>`;
     } else if (tab === 'meds') {
       bodyHtml = items.length === 0
-        ? `<div class="empty-state" style="border:none;">近期就醫查無用藥紀錄</div>`
+        ? `<div class="empty-state" style="border:none;">無用藥紀錄</div>`
         : items.map(g => {
           const typeCls = g.type === 'IPD' ? 'ipd' : (g.type === 'ER' ? 'er' : 'opd');
           const typeText = g.type === 'IPD' ? '住院' : (g.type === 'ER' ? '急診' : '門診');
@@ -5950,7 +5950,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
 
     if (tabs.length === 0) {
-      tabs.push({ key: 'empty', label: '紀錄', count: 0, html: `<div class="empty-state">此筆就醫無可顯示的實質臨床資料</div>` });
+      tabs.push({ key: 'empty', label: '紀錄', count: 0, html: `<div class="empty-state">無臨床資料</div>` });
     }
     if (!tlState.activeTab || !tabs.some(t => t.key === tlState.activeTab)) {
       tlState.activeTab = tabs[0].key;
@@ -6246,7 +6246,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pacsCounter.textContent = '—';
     pacsImg.style.display = 'none';
     pacsMsg.style.display = 'block';
-    pacsMsg.textContent = '正在查詢 PACS 影像…';
+    pacsMsg.textContent = '查詢中…';
     pacsSeriesBar.innerHTML = '';
     pacsSeriesBar.classList.remove('show');
     pacsThumbs.innerHTML = '';
@@ -6261,7 +6261,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       pacsState.allImages = data.images || [];
       pacsState.series = data.series || [];
       if (!pacsState.allImages.length) {
-        pacsMsg.textContent = '此筆檢查無 PACS 影像（可能尚未上傳或屬純文字／非影像類檢查）';
+        pacsMsg.textContent = '無 PACS 影像';
         return;
       }
       $('pacsOpenRaw').disabled = false;

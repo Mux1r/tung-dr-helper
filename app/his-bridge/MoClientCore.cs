@@ -1965,11 +1965,69 @@ namespace OrClientTool
 
             if (items.Count > limit) items = items.GetRange(0, limit);
 
+            // 補查非手術科別或未在 doctorNameMap 中的主治醫師姓名（由 psepbdat 批次查詢並快取）
+            ResolveMissingDoctorNames(osSrv, items);
+
             var res = new Dictionary<string, object>();
             res["patient"] = patient;
             res["count"] = items.Count;
             res["items"] = items;
             return res;
+        }
+
+        private static readonly object _empNameCacheLock = new object();
+        private static readonly Dictionary<string, string> _empNameCache = new Dictionary<string, string>();
+
+        private static void ResolveMissingDoctorNames(string osSrv, List<Dictionary<string, object>> items)
+        {
+            if (items == null || items.Count == 0 || string.IsNullOrEmpty(osSrv)) return;
+            var missing = new HashSet<string>();
+            lock (_empNameCacheLock)
+            {
+                foreach (var it in items)
+                {
+                    if (!it.ContainsKey("doctor") || it["doctor"] == null) continue;
+                    string dr = it["doctor"].ToString().Trim();
+                    if (!IsValidDrCode(dr)) continue;
+                    string cached;
+                    if (_empNameCache.TryGetValue(dr, out cached) && !string.IsNullOrEmpty(cached))
+                        it["doctor"] = cached;
+                    else
+                        missing.Add(dr);
+                }
+            }
+            if (missing.Count == 0) return;
+            try
+            {
+                var qList = new List<string>();
+                foreach (var dc in missing) qList.Add("'" + dc + "'");
+                var tEmp = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "select emp_no, emp_nam from psepbdat where emp_no in (" + string.Join(",", qList.ToArray()) + ")", 7);
+                var found = new Dictionary<string, string>();
+                foreach (var er in tEmp.Rows)
+                {
+                    string eno = Get(er, "emp_no").Trim();
+                    string enam = Get(er, "emp_nam").Trim();
+                    if (!string.IsNullOrEmpty(eno) && !string.IsNullOrEmpty(enam))
+                        found[eno] = enam;
+                }
+                if (found.Count > 0)
+                {
+                    lock (_empNameCacheLock)
+                    {
+                        foreach (var kv in found) _empNameCache[kv.Key] = kv.Value;
+                    }
+                    foreach (var it in items)
+                    {
+                        if (!it.ContainsKey("doctor") || it["doctor"] == null) continue;
+                        string dr = it["doctor"].ToString().Trim();
+                        string nm;
+                        if (found.TryGetValue(dr, out nm))
+                            it["doctor"] = nm;
+                    }
+                }
+            }
+            catch { }
         }
 
         // 就醫期間（前後各多一天）的檢驗；和 QueryAllLabTests 同一份資料，只是多了日期上限
