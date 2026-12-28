@@ -74,6 +74,7 @@ namespace OrClientTool
         private readonly object _pacsLock = new object();
         private readonly Dictionary<string, string> _pacsWadoCache = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Queue<string> _pacsWadoOrder = new Queue<string>();
+        private readonly Dictionary<string, string> _pacsSeriesLabelCache = new Dictionary<string, string>(StringComparer.Ordinal);
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
@@ -1005,6 +1006,88 @@ namespace OrClientTool
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
+                if (kind == "surgeries")
+                {
+                    var surgs = GetOrSurgeriesForChart(chart, "", "");
+                    sw.Stop();
+                    SendJson(ns, 200, new
+                    {
+                        ok = true,
+                        kind = "surgeries",
+                        chart = chart.ToString(CultureInfo.InvariantCulture),
+                        count = surgs.Count,
+                        items = surgs,
+                        elapsedMs = sw.ElapsedMilliseconds
+                    }, corsOrigin);
+                    return;
+                }
+
+                if (kind == "meds")
+                {
+                    if (_doctorNameMap == null || _divisionNameMap == null)
+                    {
+                        try { GetOrBuildMetaJson(); } catch { }
+                    }
+                    var tl = MoClient.QueryPatientTimeline(_moServer, chart, 10, _doctorNameMap, _divisionNameMap);
+                    var tlItems = tl.ContainsKey("items") ? tl["items"] as List<Dictionary<string, object>> : null;
+                    var groups = new List<Dictionary<string, object>>();
+                    if (tlItems != null && tlItems.Count > 0)
+                    {
+                        int maxVisits = Math.Min(tlItems.Count, 6);
+                        var resArr = new Dictionary<string, object>[maxVisits];
+                        var medTasks = new List<System.Threading.Tasks.Task>();
+                        for (int vi = 0; vi < maxVisits; vi++)
+                        {
+                            int ci = vi;
+                            var vItem = tlItems[ci];
+                            medTasks.Add(System.Threading.Tasks.Task.Factory.StartNew(() =>
+                            {
+                                try
+                                {
+                                    string vType = vItem.ContainsKey("type") ? (vItem["type"] ?? "OPD").ToString() : "OPD";
+                                    int vVsn = vItem.ContainsKey("vsn") ? Convert.ToInt32(vItem["vsn"]) : 0;
+                                    int vOrd = vItem.ContainsKey("orderNo") ? Convert.ToInt32(vItem["orderNo"]) : 0;
+                                    string vStart = vItem.ContainsKey("date") ? (vItem["date"] ?? "").ToString() : "";
+                                    string vEnd = vItem.ContainsKey("endDate") ? (vItem["endDate"] ?? "").ToString() : "";
+                                    var vd = MoClient.QueryTimelineVisitDetail(_moServer, chart, vType, vVsn, vOrd, idNo, vStart, vEnd);
+                                    var vMeds = vd.ContainsKey("medications") ? vd["medications"] as List<Dictionary<string, object>> : null;
+                                    if (vMeds != null && vMeds.Count > 0)
+                                    {
+                                        resArr[ci] = new Dictionary<string, object>
+                                        {
+                                            { "id", vItem.ContainsKey("id") ? vItem["id"] : ("v-" + ci) },
+                                            { "type", vType },
+                                            { "date", vStart },
+                                            { "endDate", vEnd },
+                                            { "isCurrent", vItem.ContainsKey("isCurrent") && Convert.ToBoolean(vItem["isCurrent"]) },
+                                            { "dept", vItem.ContainsKey("dept") ? vItem["dept"] : "" },
+                                            { "doctor", vItem.ContainsKey("doctor") ? vItem["doctor"] : "" },
+                                            { "medications", vMeds }
+                                        };
+                                    }
+                                }
+                                catch { }
+                            }));
+                        }
+                        try { System.Threading.Tasks.Task.WaitAll(medTasks.ToArray(), 8000); } catch { }
+                        for (int vi = 0; vi < maxVisits; vi++)
+                        {
+                            if (resArr[vi] != null) groups.Add(resArr[vi]);
+                        }
+                    }
+                    sw.Stop();
+                    SendJson(ns, 200, new
+                    {
+                        ok = true,
+                        kind = "meds",
+                        chart = chart.ToString(CultureInfo.InvariantCulture),
+                        count = groups.Count,
+                        items = groups,
+                        elapsedMs = sw.ElapsedMilliseconds
+                    }, corsOrigin);
+                    return;
+                }
+
                 string rptSrv = MoClient.FindWorkingRptServer(_moServer);
                 if (kind == "labs")
                 {
@@ -1802,10 +1885,61 @@ namespace OrClientTool
                     }
                 }
 
-                var seriesList = new List<Dictionary<string, object>>();
-                int sIdx = 0;
-                foreach (string sKey in seriesOrder)
+                // 平行讀取每個 Series 第 1 張的 DICOM Header（僅讀前 32KB），取得官方 Series Description / View / C+ 標籤
+                var seriesMetaArr = new string[seriesOrder.Count];
+                int maxMetaFetch = Math.Min(seriesOrder.Count, 24);
+                var tasks = new List<System.Threading.Tasks.Task>();
+                for (int si = 0; si < maxMetaFetch; si++)
                 {
+                    int capIdx = si;
+                    string capKey = seriesOrder[capIdx];
+                    string cachedLbl = null;
+                    lock (_pacsLock) { _pacsSeriesLabelCache.TryGetValue(capKey, out cachedLbl); }
+                    if (!string.IsNullOrEmpty(cachedLbl))
+                    {
+                        seriesMetaArr[capIdx] = cachedLbl;
+                        continue;
+                    }
+                    var firstGrp = seriesMap[capKey];
+                    string firstUid = firstGrp.Count > 0 ? (firstGrp[0]["sopInstanceUid"] ?? "").ToString() : "";
+                    string firstWado = null;
+                    lock (_pacsLock) { _pacsWadoCache.TryGetValue(firstUid, out firstWado); }
+                    if (string.IsNullOrEmpty(firstWado)) continue;
+
+                    tasks.Add(System.Threading.Tasks.Task.Factory.StartNew(() =>
+                    {
+                        string lbl = FetchDicomSeriesLabel(firstWado);
+                        if (!string.IsNullOrEmpty(lbl))
+                        {
+                            seriesMetaArr[capIdx] = lbl;
+                            lock (_pacsLock)
+                            {
+                                if (_pacsSeriesLabelCache.Count > 2000) _pacsSeriesLabelCache.Clear();
+                                _pacsSeriesLabelCache[capKey] = lbl;
+                            }
+                        }
+                    }));
+                }
+                if (tasks.Count > 0)
+                {
+                    try { System.Threading.Tasks.Task.WaitAll(tasks.ToArray(), 3500); } catch { }
+                }
+
+                var seriesList = new List<Dictionary<string, object>>();
+                var labelCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var rawLabels = new string[seriesOrder.Count];
+                for (int oi = 0; oi < seriesOrder.Count; oi++)
+                {
+                    string lbl = !string.IsNullOrEmpty(seriesMetaArr[oi]) ? seriesMetaArr[oi] : ("Series " + (oi + 1));
+                    rawLabels[oi] = lbl;
+                    int cnt;
+                    labelCounts[lbl] = labelCounts.TryGetValue(lbl, out cnt) ? (cnt + 1) : 1;
+                }
+                var labelSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                int sIdx = 0;
+                for (int oi = 0; oi < seriesOrder.Count; oi++)
+                {
+                    string sKey = seriesOrder[oi];
                     sIdx++;
                     var grp = seriesMap[sKey];
                     grp.Sort((a, b) =>
@@ -1828,10 +1962,18 @@ namespace OrClientTool
                         cleanGrp.Add(item);
                         images.Add(item);
                     }
+                    string sLabel = rawLabels[oi];
+                    if (labelCounts[sLabel] > 1)
+                    {
+                        int seen;
+                        seen = labelSeen.TryGetValue(sLabel, out seen) ? (seen + 1) : 1;
+                        labelSeen[sLabel] = seen;
+                        sLabel = System.Text.RegularExpressions.Regex.Replace(sLabel, @"\s*#\d+$", "") + " #" + seen;
+                    }
                     seriesList.Add(new Dictionary<string, object>
                     {
                         { "id", "S" + sIdx },
-                        { "label", "Series " + sIdx },
+                        { "label", sLabel },
                         { "count", cleanGrp.Count },
                         { "images", cleanGrp }
                     });
@@ -1852,6 +1994,168 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = "PACS 清單查詢失敗: " + ex.Message }, corsOrigin);
+            }
+        }
+
+        private static string FetchDicomSeriesLabel(string wadoJpgUrl)
+        {
+            try
+            {
+                string dcmUrl = System.Text.RegularExpressions.Regex.Replace(
+                    wadoJpgUrl, @"contentType=[^&]+", "contentType=application/dicom",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                dcmUrl = System.Text.RegularExpressions.Regex.Replace(
+                    dcmUrl, @"&rows=\d+", "",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                var req = (HttpWebRequest)WebRequest.Create(dcmUrl);
+                req.Proxy = null;
+                req.Timeout = 3000;
+                req.ReadWriteTimeout = 3000;
+                byte[] buf = new byte[32768];
+                int total = 0;
+                using (var resp = req.GetResponse())
+                using (var st = resp.GetResponseStream())
+                {
+                    while (total < buf.Length)
+                    {
+                        int n = st.Read(buf, total, buf.Length - total);
+                        if (n <= 0) break;
+                        total += n;
+                    }
+                }
+                if (total < 140) return "";
+                if (buf[128] != 'D' || buf[129] != 'I' || buf[130] != 'C' || buf[131] != 'M') return "";
+
+                string modality = "", seriesDesc = "", protocolName = "", contrastAgent = "", iop = "", seriesNum = "";
+                bool isExplicit = true;
+                int pos = 132;
+                while (pos + 8 <= total)
+                {
+                    ushort group = BitConverter.ToUInt16(buf, pos);
+                    ushort elem = BitConverter.ToUInt16(buf, pos + 2);
+                    if (group > 0x0028) break;
+                    pos += 4;
+
+                    string vr = "";
+                    uint len = 0;
+                    bool explicitHere = (group == 0x0002) || isExplicit;
+                    if (explicitHere && pos + 4 <= total)
+                    {
+                        byte b0 = buf[pos], b1 = buf[pos + 1];
+                        if (b0 >= 'A' && b0 <= 'Z' && b1 >= 'A' && b1 <= 'Z')
+                        {
+                            vr = "" + (char)b0 + (char)b1;
+                            if (vr == "OB" || vr == "OW" || vr == "OF" || vr == "SQ" || vr == "UT" || vr == "UN" || vr == "UC" || vr == "UR")
+                            {
+                                if (pos + 8 > total) break;
+                                len = BitConverter.ToUInt32(buf, pos + 4);
+                                pos += 8;
+                            }
+                            else
+                            {
+                                len = BitConverter.ToUInt16(buf, pos + 2);
+                                pos += 4;
+                            }
+                        }
+                        else
+                        {
+                            len = BitConverter.ToUInt32(buf, pos);
+                            pos += 4;
+                        }
+                    }
+                    else
+                    {
+                        len = BitConverter.ToUInt32(buf, pos);
+                        pos += 4;
+                    }
+
+                    if (len == 0xFFFFFFFF)
+                    {
+                        // Undefined length sequence/item: skip until Sequence Delimitation Item (FFFE,E0DD)
+                        bool foundEnd = false;
+                        while (pos + 8 <= total)
+                        {
+                            if (buf[pos] == 0xFE && buf[pos + 1] == 0xFF && buf[pos + 2] == 0xDD && buf[pos + 3] == 0xE0)
+                            {
+                                pos += 8;
+                                foundEnd = true;
+                                break;
+                            }
+                            pos += 2;
+                        }
+                        if (!foundEnd) break;
+                        continue;
+                    }
+                    if (pos + (long)len > total) break;
+
+                    string val = "";
+                    if ((group == 0x0002 && elem == 0x0010) ||
+                        (group == 0x0008 && (elem == 0x0060 || elem == 0x103E)) ||
+                        (group == 0x0018 && (elem == 0x0010 || elem == 0x1030)) ||
+                        (group == 0x0020 && (elem == 0x0011 || elem == 0x0037)))
+                    {
+                        val = Encoding.UTF8.GetString(buf, pos, (int)len).Trim('\0', ' ', '\r', '\n');
+                        if (group == 0x0002 && elem == 0x0010 && val == "1.2.840.10008.1.2")
+                            isExplicit = false;
+                        else if (group == 0x0008 && elem == 0x0060) modality = val;
+                        else if (group == 0x0008 && elem == 0x103E) seriesDesc = val;
+                        else if (group == 0x0018 && elem == 0x0010) contrastAgent = val;
+                        else if (group == 0x0018 && elem == 0x1030) protocolName = val;
+                        else if (group == 0x0020 && elem == 0x0011) seriesNum = val;
+                        else if (group == 0x0020 && elem == 0x0037) iop = val;
+                    }
+                    pos += (int)len;
+                }
+
+                string plane = "";
+                if (!string.IsNullOrEmpty(iop))
+                {
+                    var parts = iop.Split('\\');
+                    if (parts.Length >= 6)
+                    {
+                        double rx, ry, rz, cx, cy, cz;
+                        if (double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out rx) &&
+                            double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out ry) &&
+                            double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out rz) &&
+                            double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out cx) &&
+                            double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out cy) &&
+                            double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out cz))
+                        {
+                            double nx = Math.Abs(ry * cz - rz * cy);
+                            double ny = Math.Abs(rz * cx - rx * cz);
+                            double nz = Math.Abs(rx * cy - ry * cx);
+                            if (nz >= nx && nz >= ny) plane = "Ax";
+                            else if (ny >= nx && ny >= nz) plane = "Cor";
+                            else plane = "Sag";
+                        }
+                    }
+                }
+
+                string name = !string.IsNullOrEmpty(seriesDesc) ? seriesDesc : protocolName;
+                if (string.IsNullOrEmpty(name))
+                {
+                    if (!string.IsNullOrEmpty(plane)) name = (!string.IsNullOrEmpty(modality) ? modality + " " : "") + plane;
+                    else if (!string.IsNullOrEmpty(modality)) name = modality + (!string.IsNullOrEmpty(seriesNum) ? " #" + seriesNum : "");
+                }
+                else if (!string.IsNullOrEmpty(plane))
+                {
+                    string up = name.ToUpperInvariant();
+                    if (!up.Contains("AX") && !up.Contains("COR") && !up.Contains("SAG") && !up.Contains("SCOUT") && !up.Contains("TOPO"))
+                        name = plane + " " + name;
+                }
+
+                if (!string.IsNullOrEmpty(contrastAgent))
+                {
+                    string up = (name ?? "").ToUpperInvariant();
+                    if (!up.Contains("C+") && !up.Contains("+C") && !up.Contains("CONTRAST") && !up.Contains("POST"))
+                        name = (string.IsNullOrEmpty(name) ? "C+" : (name + " C+"));
+                }
+                return (name ?? "").Trim();
+            }
+            catch
+            {
+                return "";
             }
         }
 
@@ -2572,7 +2876,7 @@ namespace OrClientTool
         private List<Dictionary<string, object>> GetOrSurgeriesForChart(int chart, string divStr, string admitDate = "")
         {
             var result = new List<Dictionary<string, object>>();
-            if (chart <= 0 || string.IsNullOrEmpty(_orServer)) return result;
+            if (chart == 0 || string.IsNullOrEmpty(_orServer)) return result;
             string chartKey = chart.ToString();
 
             // Filter surgeries to current admission (>= admitDate - 1 day) when admitDate is known
