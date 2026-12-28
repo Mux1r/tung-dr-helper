@@ -2095,30 +2095,30 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
-    padding: 10px 14px;
+    gap: 6px 10px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-2);
   }
   .tl-query-group {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-shrink: 0;
   }
   .tl-chart-wrap {
     position: relative;
-    width: 152px;
+    width: 144px;
   }
   .tl-chart-wrap .input-box {
-    height: 34px;
-    font-size: var(--fs-lg);
+    height: 32px;
+    font-size: var(--fs-md);
     font-family: var(--mono);
-    padding: 0 28px 0 10px;
+    padding: 0 24px 0 9px;
   }
   .tl-query-btn {
-    height: 34px;
-    padding: 0 14px;
+    height: 32px;
+    padding: 0 12px;
     border: none;
     border-radius: var(--r-md);
     background: var(--primary);
@@ -2126,20 +2126,29 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     font-size: var(--fs-md);
     font-weight: 700;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tl-query-btn.icon-only {
+    width: 32px;
+    padding: 0;
+    flex-shrink: 0;
   }
 
   .tl-patient-inline {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 200px;
+    align-items: baseline;
+    gap: 4px 7px;
+    flex: 1 1 130px;
     min-width: 0;
     padding-left: 10px;
     border-left: 1px solid var(--border);
   }
-  .tl-patient-name { font-size: var(--fs-xl); font-weight: 800; color: var(--text); }
-  .tl-patient-meta { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; }
+  .tl-patient-name { font-size: var(--fs-lg); font-weight: 800; color: var(--text); white-space: nowrap; }
+  .tl-patient-meta { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; font-family: var(--mono); white-space: nowrap; }
+  .tl-patient-sep { color: var(--text-muted); opacity: 0.45; font-size: var(--fs-xs); }
   .tl-count-filters {
     display: flex;
     align-items: center;
@@ -2258,19 +2267,12 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     overflow: hidden;
   }
   .tl-detail-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-  }
-  .tl-head-left {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    min-width: 0;
+    gap: 6px;
+    padding: 11px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
   }
   .tl-head-row1 {
     display: flex;
@@ -2284,16 +2286,22 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .tl-head-row2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .tl-head-meta {
     font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
   }
   .tl-head-actions {
     display: flex;
@@ -2452,10 +2460,11 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .tl-row-sig { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-muted); }
 
   @media (max-width: 720px) {
-    .tl-patient-inline { border-left: none; padding-left: 0; padding-top: 6px; border-top: 1px solid var(--border); flex-basis: 100%; }
     .tl-count-filters { margin-left: 0; }
-    .tl-query-group { width: 100%; }
-    .tl-chart-wrap { flex: 1; width: auto; }
+    .tl-chart-wrap { width: 132px; }
+  }
+  @media (max-width: 480px) {
+    .tl-patient-inline { border-left: none; padding-left: 0; }
   }
 
   @media (prefers-reduced-motion: reduce) { .live-dot, .sync-dot { animation: none; } }
@@ -2736,8 +2745,8 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .tl-modal-overlay {
     position: fixed; inset: 0; z-index: 1800;
     background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(8px);
-    display: none; align-items: flex-start; justify-content: center;
-    padding: min(10vh, 72px) 14px 20px;
+    display: none; align-items: center; justify-content: center;
+    padding: 20px 14px;
   }
   .tl-modal-overlay.show { display: flex; }
   .tl-modal-sheet {
@@ -2775,7 +2784,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 <div id="splash" role="status" aria-label="Synaphis 載入中">
   <div class="sp-face"><img alt="" width="152" height="152" decoding="sync" /></div>
   <div class="sp-name brand-name">Syn<b>aph<i>i</i>s</b></div>
-  <div class="sp-sub">院內手術與會診查詢</div>
+  <div class="sp-sub">院內臨床查詢</div>
 </div>
 <script>
 (function () {
@@ -2888,7 +2897,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   <div class="install-banner-ico"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></div>
   <div class="install-banner-text">
     <div class="install-banner-title">安裝 Synaphis</div>
-    <div id="installBannerSub" class="install-banner-sub">加入主畫面，像 App 一樣全螢幕使用</div>
+    <div id="installBannerSub" class="install-banner-sub">加入主畫面，全螢幕使用</div>
   </div>
   <button id="btnInstallBannerAct" class="install-banner-act" type="button">步驟</button>
   <button id="btnInstallBannerClose" class="install-banner-close" type="button" aria-label="關閉安裝提醒"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
@@ -3023,7 +3032,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
             <svg class="chev-icon lucide-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
           </button>
           <div class="date-capsule">
-            <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="點選開啟日期區間選擇器">
+            <button id="btnDatePicker" class="date-nav-pill" type="button" aria-expanded="false" title="選擇日期">
               <span id="dateNavLabel">今天</span>
             </button>
             <span class="date-nav-sep" aria-hidden="true"></span>
@@ -3131,10 +3140,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <section class="tl-topbar">
           <div class="tl-query-group">
             <div class="tl-chart-wrap">
-              <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證字號..." />
+              <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證" />
               <button id="tlChartClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
             </div>
-            <button id="btnTlQuery" class="tl-query-btn" type="button">查詢</button>
+            <button id="btnTlQuery" class="tl-query-btn icon-only" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
           <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
         </section>
@@ -3149,12 +3158,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <main id="viewCodes" class="container view-pane">
       <div class="tl-shell">
         <section class="tl-topbar" style="flex-wrap:wrap;gap:10px;">
-          <div class="tl-query-group" style="flex:1;min-width:240px;">
-            <div class="tl-chart-wrap" style="flex:1;max-width:360px;">
-              <input id="codeInput" class="input-box" type="text" autocomplete="off" placeholder="輸入代碼或關鍵字（如 54019、ENT-15、鼻腔、CT）" />
+          <div class="tl-query-group" style="flex:0 1 260px;min-width:180px;">
+            <div class="tl-chart-wrap" style="flex:1;width:auto;">
+              <input id="codeInput" class="input-box" type="text" autocomplete="off" placeholder="代碼或關鍵字..." />
               <button id="codeClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
             </div>
-            <button id="btnCodeQuery" class="tl-query-btn" type="button">查詢</button>
+            <button id="btnCodeQuery" class="tl-query-btn icon-only" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
           <div class="quick-chips" id="codeFilters">
             <button class="chip active" data-cflt="all" type="button">全部</button>
@@ -3167,7 +3176,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </section>
         <div id="codeMeta" style="font-size: var(--fs-md);color:var(--text-muted);padding:8px 14px 4px;"></div>
         <div id="codeContent" style="padding:0 10px 14px;">
-          <div class="empty-state" style="border:none;">輸入院內代碼（如 54019、ENT-15）或中英文關鍵字即可即時查詢名稱、類別與自費金額</div>
+          <div class="empty-state" style="border:none;">輸入代碼或關鍵字查詢</div>
         </div>
       </div>
     </main>
@@ -4624,7 +4633,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     updateFilterActiveDot();
 
     if (list.length === 0) {
-      resultArea.innerHTML = `<div class="empty-state">${state.rows.length > 0 ? '無符合篩選條件的手術資料' : '查無手術資料'}</div>`;
+      resultArea.innerHTML = `<div class="empty-state">${state.rows.length > 0 ? '查無符合項目' : '查無手術資料'}</div>`;
       return;
     }
     if (state.viewMode === 'card') renderCards(list);
@@ -5469,6 +5478,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     tlPatientBar.innerHTML = `
       <span class="tl-patient-name copyable copy tap" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
       ${p.chartNumber ? `<span class="tl-patient-meta copyable copy tap" data-copy="${escapeHtml(p.chartNumber)}" data-label="病歷號">${escapeHtml(p.chartNumber)}</span>` : ''}
+      ${p.chartNumber && ageSex ? `<span class="tl-patient-sep">·</span>` : ''}
       ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
@@ -5567,7 +5577,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     };
     renderModalBody();
     overlay.classList.add('show');
-    slideY($('tlPickerSheet'), 1);
+    if (!still()) $('tlPickerSheet').animate(
+      { transform: ['translateY(14px) scale(0.97)', 'none'], opacity: [0, 1] },
+      { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
   }
   $('tlPickerClose').addEventListener('click', closeVisitPickerModal);
   $('tlPickerOverlay').addEventListener('click', e => { if (e.target === $('tlPickerOverlay')) closeVisitPickerModal(); });
@@ -5691,13 +5704,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     let bodyHtml = '';
     if (tab === 'exams') {
       const rangeBar = `<div class="tl-hist-bar" style="margin-top:0;margin-bottom:12px;padding-top:0;border-top:none;" data-top-range="exams">
-        <span>範圍：</span>
         ${[180, 365, 1095].map(d => `<button type="button" class="tl-hist-btn ${defaultDays === d ? 'active' : ''}" data-days="${d}">${d === 180 ? '近 6 個月' : d === 365 ? '近 1 年' : '近 3 年'}</button>`).join('')}
       </div>`;
       bodyHtml = rangeBar + renderExamsContent(items);
     } else if (tab === 'labs') {
       const rangeBar = `<div class="tl-hist-bar" style="margin-top:0;margin-bottom:12px;padding-top:0;border-top:none;" data-top-range="labs">
-        <span>範圍：</span>
         ${[90, 180, 365].map(d => `<button type="button" class="tl-hist-btn ${defaultDays === d ? 'active' : ''}" data-days="${d}">${d === 90 ? '近 3 個月' : d === 180 ? '近 6 個月' : '近 1 年'}</button>`).join('')}
       </div>`;
       bodyHtml = rangeBar + renderLabsContent(items);
@@ -5844,7 +5855,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   const examCategory = name => (EXAM_GUESS.find(([re]) => re.test(name)) || [, '其他'])[1];
 
   function renderExamsContent(exams) {
-    if (!exams || exams.length === 0) return `<div class="empty-state">無影像或檢查報告</div>`;
+    if (!exams || exams.length === 0) return `<div class="empty-state">無檢查紀錄</div>`;
     const all = [...exams].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const sameYear = new Set(all.map(e => (e.date || '').slice(0, 4))).size === 1;
     const cats = [...new Set(all.map(e => examCategory(e.name)))];
@@ -5892,8 +5903,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const curIdx = list.findIndex(x => x.id === it.id);
     const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
     const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
+    const sameYr = it.date && it.endDate && it.date.slice(0, 4) === it.endDate.slice(0, 4);
     const dateRange = it.type === 'IPD'
-      ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (it.endDate || '')}`
+      ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (sameYr ? it.endDate.slice(5) : (it.endDate || ''))}`
       : (it.date || '');
 
     // Build tabs dynamically (ENT-list style: SO in its own tab, only show tabs with data)
@@ -5927,7 +5939,6 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
     const histBar = (kind, activeDays) => `
       <div class="tl-hist-bar" data-hist-kind="${kind}">
-        <span>範圍：</span>
         <button type="button" class="tl-hist-btn ${activeDays === 0 ? 'active' : ''}" data-hist-days="0">當次就醫</button>
         <button type="button" class="tl-hist-btn ${activeDays === 180 ? 'active' : ''}" data-hist-days="180">近 6 個月</button>
         <button type="button" class="tl-hist-btn ${activeDays === 365 ? 'active' : ''}" data-hist-days="365">近 1 年</button>
@@ -5960,15 +5971,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const metaLine = [it.dept, it.doctor, it.bed].filter(Boolean).join(' · ');
     box.innerHTML = `
       <div class="tl-detail-head">
-        <div class="tl-head-left">
-          <div class="tl-head-row1">
-            <span class="tl-badge ${typeCls}">${typeText}</span>
-            <span class="tl-head-date">${escapeHtml(dateRange)}</span>
-          </div>
-          ${metaLine ? `<div class="tl-head-row2">${escapeHtml(metaLine)}</div>` : ''}
+        <div class="tl-head-row1">
+          <span class="tl-badge ${typeCls}">${typeText}</span>
+          <span class="tl-head-date">${escapeHtml(dateRange)}</span>
         </div>
-        <div class="tl-head-actions">
-          <button class="tl-nav-btn" id="btnTlToggleList" type="button">▾ 切換紀錄 (${(tlState.items || []).length})</button>
+        <div class="tl-head-row2">
+          <span class="tl-head-meta">${escapeHtml(metaLine)}</span>
+          <div class="tl-head-actions">
+            <button class="tl-nav-btn" id="btnTlToggleList" type="button">切換紀錄 (${(tlState.items || []).length})</button>
+          </div>
         </div>
       </div>
       <div class="tl-tab-bar">
@@ -6460,8 +6471,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       }
       setMode(state.mode);
       if (state.mode === 'divdr' && state.selectedDivCode) runQuery(false);
-      else if (state.mode === 'divdr') resultArea.innerHTML = `<div class="empty-state">請先選擇科別以查詢手術清單</div>`;
-      else resultArea.innerHTML = `<div class="empty-state">請輸入條件後點擊查詢</div>`;
+      else if (state.mode === 'divdr') resultArea.innerHTML = `<div class="empty-state">請選擇科別</div>`;
+      else resultArea.innerHTML = `<div class="empty-state">請輸入查詢條件</div>`;
     } catch (err) {
       if ($('pinOverlay') && $('pinOverlay').classList.contains('show')) return;
       showToast(err.message);
@@ -6484,7 +6495,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const q = codeInput.value.trim();
     if (!q && codeFilter === 'all' && !refresh) {
       codeMeta.textContent = '';
-      codeContent.innerHTML = '<div class="empty-state" style="border:none;">輸入院內代碼（如 54019、ENT-15）或中英文關鍵字即可即時查詢名稱、類別與自費金額</div>';
+      codeContent.innerHTML = '<div class="empty-state" style="border:none;">輸入代碼或關鍵字查詢</div>';
       return;
     }
     const seq = ++codeReqSeq;
@@ -6497,7 +6508,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const items = data.items || [];
       codeMeta.textContent = `符合 ${data.matched} 筆${data.matched > items.length ? `，顯示前 ${items.length} 筆` : ''}`;
       if (!items.length) {
-        codeContent.innerHTML = '<div class="empty-state" style="border:none;">查無符合項目，請換個代碼或關鍵字試試</div>';
+        codeContent.innerHTML = '<div class="empty-state" style="border:none;">查無符合項目</div>';
         return;
       }
       const rowsHtml = items.map(it => {
