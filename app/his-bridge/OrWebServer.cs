@@ -1062,11 +1062,9 @@ namespace OrClientTool
                                 {
                                     string vType = vItem.ContainsKey("type") ? (vItem["type"] ?? "OPD").ToString() : "OPD";
                                     int vVsn = vItem.ContainsKey("vsn") ? Convert.ToInt32(vItem["vsn"]) : 0;
-                                    int vOrd = vItem.ContainsKey("orderNo") ? Convert.ToInt32(vItem["orderNo"]) : 0;
                                     string vStart = vItem.ContainsKey("date") ? (vItem["date"] ?? "").ToString() : "";
                                     string vEnd = vItem.ContainsKey("endDate") ? (vItem["endDate"] ?? "").ToString() : "";
-                                    var vd = MoClient.QueryTimelineVisitDetail(_moServer, chart, vType, vVsn, vOrd, idNo, vStart, vEnd);
-                                    var vMeds = vd.ContainsKey("medications") ? vd["medications"] as List<Dictionary<string, object>> : null;
+                                    var vMeds = MoClient.QueryVisitMedicationsOnly(_moServer, vVsn, vStart, vEnd);
                                     if (vMeds != null && vMeds.Count > 0)
                                     {
                                         resArr[ci] = new Dictionary<string, object>
@@ -1108,6 +1106,11 @@ namespace OrClientTool
                 if (kind == "labs")
                 {
                     var labs = MoClient.QueryAllLabTests(rptSrv, chart, idNo, days);
+                    foreach (var l in labs)
+                    {
+                        if (!l.ContainsKey("date") && l.ContainsKey("orderedDate"))
+                            l["date"] = l["orderedDate"];
+                    }
                     sw.Stop();
                     SendJson(ns, 200, new
                     {
@@ -1927,9 +1930,9 @@ namespace OrClientTool
                         string lbl = FetchDicomSeriesLabel(firstWado);
                         if (!string.IsNullOrEmpty(lbl))
                         {
-                            seriesMetaArr[capIdx] = lbl;
                             lock (_pacsLock)
                             {
+                                seriesMetaArr[capIdx] = lbl;
                                 if (_pacsSeriesLabelCache.Count > 2000) _pacsSeriesLabelCache.Clear();
                                 _pacsSeriesLabelCache[capKey] = lbl;
                             }
@@ -1944,12 +1947,15 @@ namespace OrClientTool
                 var seriesList = new List<Dictionary<string, object>>();
                 var labelCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 var rawLabels = new string[seriesOrder.Count];
-                for (int oi = 0; oi < seriesOrder.Count; oi++)
+                lock (_pacsLock)
                 {
-                    string lbl = !string.IsNullOrEmpty(seriesMetaArr[oi]) ? seriesMetaArr[oi] : ("Series " + (oi + 1));
-                    rawLabels[oi] = lbl;
-                    int cnt;
-                    labelCounts[lbl] = labelCounts.TryGetValue(lbl, out cnt) ? (cnt + 1) : 1;
+                    for (int oi = 0; oi < seriesOrder.Count; oi++)
+                    {
+                        string lbl = !string.IsNullOrEmpty(seriesMetaArr[oi]) ? seriesMetaArr[oi] : ("Series " + (oi + 1));
+                        rawLabels[oi] = lbl;
+                        int cnt;
+                        labelCounts[lbl] = labelCounts.TryGetValue(lbl, out cnt) ? (cnt + 1) : 1;
+                    }
                 }
                 var labelSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 int sIdx = 0;
@@ -2030,16 +2036,21 @@ namespace OrClientTool
                 req.ReadWriteTimeout = 3000;
                 byte[] buf = new byte[32768];
                 int total = 0;
-                using (var resp = req.GetResponse())
-                using (var st = resp.GetResponseStream())
+                try
                 {
-                    while (total < buf.Length)
+                    using (var resp = req.GetResponse())
+                    using (var st = resp.GetResponseStream())
                     {
-                        int n = st.Read(buf, total, buf.Length - total);
-                        if (n <= 0) break;
-                        total += n;
+                        while (total < buf.Length)
+                        {
+                            int n = st.Read(buf, total, buf.Length - total);
+                            if (n <= 0) break;
+                            total += n;
+                        }
+                        if (total >= buf.Length) { try { req.Abort(); } catch { } }
                     }
                 }
+                catch { if (total < 140) return ""; }
                 if (total < 140) return "";
                 if (buf[128] != 'D' || buf[129] != 'I' || buf[130] != 'C' || buf[131] != 'M') return "";
 
@@ -2088,19 +2099,26 @@ namespace OrClientTool
 
                     if (len == 0xFFFFFFFF)
                     {
-                        // Undefined length sequence/item: skip until Sequence Delimitation Item (FFFE,E0DD)
-                        bool foundEnd = false;
-                        while (pos + 8 <= total)
+                        // Undefined length sequence/item: track nesting depth until matching (FFFE,E0DD)
+                        int depth = 1;
+                        while (pos + 8 <= total && depth > 0)
                         {
-                            if (buf[pos] == 0xFE && buf[pos + 1] == 0xFF && buf[pos + 2] == 0xDD && buf[pos + 3] == 0xE0)
+                            if (buf[pos] == 0xFE && buf[pos + 1] == 0xFF)
                             {
-                                pos += 8;
-                                foundEnd = true;
-                                break;
+                                ushort del = BitConverter.ToUInt16(buf, pos + 2);
+                                if (del == 0xE0DD) { depth--; pos += 8; continue; }
+                                if (del == 0xE000 && BitConverter.ToUInt32(buf, pos + 4) == 0xFFFFFFFF) { pos += 8; continue; }
+                                if (del == 0xE00D) { pos += 8; continue; }
+                            }
+                            else if (pos + 12 <= total && buf[pos + 4] == 'S' && buf[pos + 5] == 'Q' && BitConverter.ToUInt32(buf, pos + 8) == 0xFFFFFFFF)
+                            {
+                                depth++;
+                                pos += 12;
+                                continue;
                             }
                             pos += 2;
                         }
-                        if (!foundEnd) break;
+                        if (depth > 0) break;
                         continue;
                     }
                     if (pos + (long)len > total) break;
@@ -2111,7 +2129,7 @@ namespace OrClientTool
                         (group == 0x0018 && (elem == 0x0010 || elem == 0x1030)) ||
                         (group == 0x0020 && (elem == 0x0011 || elem == 0x0037)))
                     {
-                        val = Encoding.UTF8.GetString(buf, pos, (int)len).Trim('\0', ' ', '\r', '\n');
+                        val = DecodeDicomString(buf, pos, (int)len);
                         if (group == 0x0002 && elem == 0x0010 && val == "1.2.840.10008.1.2")
                             isExplicit = false;
                         else if (group == 0x0008 && elem == 0x0060) modality = val;
@@ -2172,6 +2190,21 @@ namespace OrClientTool
             catch
             {
                 return "";
+            }
+        }
+
+        private static string DecodeDicomString(byte[] buf, int offset, int count)
+        {
+            if (count <= 0) return "";
+            try
+            {
+                var strictUtf8 = new UTF8Encoding(false, true);
+                return strictUtf8.GetString(buf, offset, count).Trim('\0', ' ', '\r', '\n');
+            }
+            catch
+            {
+                try { return Encoding.GetEncoding(950).GetString(buf, offset, count).Trim('\0', ' ', '\r', '\n'); }
+                catch { return Encoding.ASCII.GetString(buf, offset, count).Trim('\0', ' ', '\r', '\n'); }
             }
         }
 

@@ -2055,6 +2055,60 @@ namespace OrClientTool
             return exams;
         }
 
+        public static List<Dictionary<string, object>> QueryVisitMedicationsOnly(
+            string moServer, int vsn, string startStr, string endStr)
+        {
+            var meds = new List<Dictionary<string, object>>();
+            if (vsn <= 0) return meds;
+            DateTime startDt;
+            if (!DateTime.TryParseExact((startStr ?? "").Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out startDt))
+                startDt = DateTime.Today;
+            DateTime endDt;
+            if (!DateTime.TryParseExact((endStr ?? "").Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out endDt))
+                endDt = startDt;
+            if (endDt < startDt) endDt = startDt;
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                object[] pOrd = new object[]
+                {
+                    new object[] { "vsn", vsn, 3, 1, 0, 0, 0 },
+                    new object[] { "pre_dat1", startDt.AddDays(-1), 9, 1, 0, 0, 0 },
+                    new object[] { "pre_dat2", endDt.AddDays(3), 9, 1, 0, 0, 0 }
+                };
+                var tOrd = GetTable(moServer, MOQRY_CLSID, "dspOrderList", pOrd, 7);
+                foreach (var r in tOrd.Rows)
+                {
+                    int mapNo = 0;
+                    int.TryParse(Get(r, "map_no"), out mapNo);
+                    if (mapNo < 9000 || mapNo > 9999) continue;
+                    string code = Get(r, "chg_cod");
+                    string nam = Get(r, "nam").Trim();
+                    string adv = Get(r, "adv").Trim();
+                    if (string.IsNullOrEmpty(nam)) continue;
+                    if (IsBoilerplateOsOrder(code, nam, mapNo)) continue;
+                    string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
+                    string usg = Get(r, "usg");
+                    string route = Get(r, "itm1");
+                    string preDat = FormatIsoDate(Get(r, "pre_dat"));
+                    string key = nam + "|" + usg;
+                    if (seen.Contains(key)) continue;
+                    seen.Add(key);
+                    var m = new Dictionary<string, object>();
+                    m["name"] = nam;
+                    if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
+                    if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
+                    if (!string.IsNullOrEmpty(route)) m["route"] = route;
+                    if (!string.IsNullOrEmpty(preDat)) m["date"] = preDat;
+                    if (!string.IsNullOrEmpty(adv)) m["note"] = adv;
+                    meds.Add(m);
+                }
+            }
+            catch { }
+            return meds;
+        }
+
         public static Dictionary<string, object> QueryTimelineVisitDetail(
             string moServer,
             int chart,
