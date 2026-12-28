@@ -189,8 +189,11 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   /* 設定滑到定位才收掉捲軸，後面的頁面不會往旁邊跳；關閉時馬上放回來 */
   html:has(.settings:not([hidden])) { overflow: hidden; transition: overflow 0s 0.45s allow-discrete; }
   /* 詳情、彈窗打開時後面的頁面不捲。手機整頁鎖住；電腦鎖住會少掉捲軸、頁面往旁邊跳，改成不把捲動傳出去 */
-  @media (pointer: coarse) { html:has(.detail-overlay.open, .date-popover-backdrop.open, .syn-modal-wrap:not([hidden])) { overflow: hidden; } }
+  @media (pointer: coarse) { html:has(.detail-overlay.open, .date-popover-backdrop.open, .syn-modal-wrap:not([hidden]), .tl-modal-overlay.show, .pacs-overlay.show, .pin-overlay.show, .tour-overlay:not([hidden])) { overflow: hidden; } }
   .detail-overlay, .date-popover-backdrop, .syn-modal-wrap, .syn-modal-scrim, .detail-modal, .syn-modal-body { overflow-y: auto; overscroll-behavior: contain; }
+  .tl-modal-overlay, .tl-modal-list, .pacs-overlay, .pin-overlay, .tour-overlay { overscroll-behavior: contain; }
+  .tl-modal-overlay, .pacs-overlay { touch-action: none; }
+  .tl-modal-list { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 
   /* ── 玻璃：頁首、選單、彈窗共用。頁首做在 ::before，裡面的選單才模糊得到頁面 ── */
   .topbar-inner::before, .nav-menu, .combo-menu, .date-popover, .detail-modal, .toast {
@@ -2095,32 +2098,32 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
-    padding: 8px 12px;
+    gap: 8px 10px;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-2);
   }
-  .tl-query-group {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
+  .tl-search-bar {
+    flex: 1 1 280px;
+    max-width: 520px;
+    min-width: 0;
   }
   .tl-chart-wrap {
     position: relative;
-    width: 144px;
+    flex: 1 1 0;
+    min-width: 108px;
+    display: flex;
+    align-items: center;
   }
   .tl-chart-wrap .input-box {
-    height: 32px;
-    font-size: var(--fs-md);
+    width: 100%;
     font-family: var(--mono);
-    padding: 0 24px 0 9px;
   }
   .tl-query-btn {
     height: 32px;
     padding: 0 12px;
     border: none;
-    border-radius: var(--r-md);
+    border-radius: var(--r-full);
     background: var(--primary);
     color: var(--on-primary);
     font-size: var(--fs-md);
@@ -2130,25 +2133,35 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     align-items: center;
     justify-content: center;
   }
-  .tl-query-btn.icon-only {
-    width: 32px;
-    padding: 0;
-    flex-shrink: 0;
-  }
 
   .tl-patient-inline {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: baseline;
-    gap: 4px 7px;
-    flex: 1 1 130px;
+    gap: 6px;
+    flex-shrink: 0;
+    max-width: 46%;
     min-width: 0;
-    padding-left: 10px;
-    border-left: 1px solid var(--border);
+    padding: 0 10px;
+    white-space: nowrap;
+    overflow: hidden;
   }
-  .tl-patient-name { font-size: var(--fs-lg); font-weight: 800; color: var(--text); white-space: nowrap; }
-  .tl-patient-meta { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; font-family: var(--mono); white-space: nowrap; }
-  .tl-patient-sep { color: var(--text-muted); opacity: 0.45; font-size: var(--fs-xs); }
+  .tl-patient-name {
+    font-size: var(--fs-md);
+    font-weight: 800;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tl-patient-meta {
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-family: var(--mono);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   .tl-count-filters {
     display: flex;
     align-items: center;
@@ -2160,24 +2173,34 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 9px;
+    padding: 3px 10px;
     border-radius: var(--r-full);
     border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text-2);
+    background: transparent;
+    color: var(--text-muted);
     font-size: var(--fs-sm);
     font-weight: 700;
     cursor: pointer;
+    opacity: 0.6;
   }
-  .tl-count-btn.active {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--on-primary);
+  .tl-count-btn.active { opacity: 1; }
+  .tl-count-btn.ipd.active {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+    color: var(--primary);
   }
   .tl-count-btn.er.active {
-    background: var(--emg-fg);
-    border-color: var(--emg-fg);
-    color: var(--on-primary);
+    background: var(--emg-bg);
+    border-color: color-mix(in srgb, var(--emg-fg) 42%, transparent);
+    color: var(--emg-fg);
+  }
+  .tl-count-btn.opd.active {
+    background: color-mix(in srgb, var(--gold) 18%, transparent);
+    border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+    color: color-mix(in srgb, var(--gold) 65%, var(--text));
+  }
+  [data-theme="dark"] .tl-count-btn.opd.active {
+    color: var(--gold);
   }
 
   /* Collapsible visit picker — distinct recessed drawer visually separated from detail card */
@@ -2229,26 +2252,54 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   }
   .tl-item-row1 {
     display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
   }
-  .tl-date { font-family: var(--mono); font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+  .tl-date {
+    font-family: var(--mono);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    text-align: right;
+  }
+  .tl-date.live { color: var(--primary); font-weight: 700; }
   .tl-badge {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
-    padding: 1.5px 7px;
+    min-width: 38px;
+    padding: 2px 7px;
     border-radius: var(--r-sm);
     font-size: var(--fs-xs);
     font-weight: 700;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .tl-badge.ipd { background: var(--primary-soft); color: var(--primary); }
   .tl-badge.er  { background: var(--emg-bg); color: var(--emg-fg); }
-  .tl-badge.opd { background: var(--tag-bg); color: var(--text-2); }
+  .tl-badge.opd { background: color-mix(in srgb, var(--gold) 18%, transparent); color: color-mix(in srgb, var(--gold) 65%, var(--text)); }
+  [data-theme="dark"] .tl-badge.opd { color: var(--gold); }
   .tl-badge.live { background: var(--primary); color: var(--on-primary); }
-  .tl-item-meta { font-size: var(--fs-sm); color: var(--text-muted); display: flex; gap: 6px; align-items: center; }
+  .tl-item-meta {
+    font-size: var(--fs-md);
+    color: var(--text-2);
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .tl-meta-dept { font-weight: 700; color: var(--text); flex-shrink: 0; }
+  .tl-meta-dr { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+  .tl-meta-bed { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); flex-shrink: 0; }
+  .tl-item-chev { color: var(--text-muted); font-size: var(--fs-md); flex-shrink: 0; }
   .tl-item-dx {
     font-size: var(--fs-sm);
     color: var(--text-2);
@@ -2461,10 +2512,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
 
   @media (max-width: 720px) {
     .tl-count-filters { margin-left: 0; }
-    .tl-chart-wrap { width: 132px; }
-  }
-  @media (max-width: 480px) {
-    .tl-patient-inline { border-left: none; padding-left: 0; }
+    .tl-search-bar { max-width: none; }
   }
 
   @media (prefers-reduced-motion: reduce) { .live-dot, .sync-dot { animation: none; } }
@@ -3138,14 +3186,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <main id="viewTimeline" class="container view-pane">
       <div class="tl-shell">
         <section class="tl-topbar">
-          <div class="tl-query-group">
+          <div class="unified-search-bar tl-search-bar">
             <div class="tl-chart-wrap">
               <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證" />
               <button id="tlChartClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
             </div>
-            <button id="btnTlQuery" class="tl-query-btn icon-only" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+            <span id="tlPatientDiv" class="ub-divider" style="display:none;"></span>
+            <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
+            <button id="btnTlQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
-          <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
         </section>
         <nav id="tlMainTabs" class="tl-main-tabs" style="display:none;" role="tablist" aria-label="病歷分頁"></nav>
 
@@ -3158,12 +3207,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <main id="viewCodes" class="container view-pane">
       <div class="tl-shell">
         <section class="tl-topbar" style="flex-wrap:wrap;gap:10px;">
-          <div class="tl-query-group" style="flex:0 1 260px;min-width:180px;">
-            <div class="tl-chart-wrap" style="flex:1;width:auto;">
+          <div class="unified-search-bar tl-search-bar" style="flex:1 1 220px;max-width:340px;">
+            <div class="tl-chart-wrap">
               <input id="codeInput" class="input-box" type="text" autocomplete="off" placeholder="代碼或關鍵字..." />
               <button id="codeClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
             </div>
-            <button id="btnCodeQuery" class="tl-query-btn icon-only" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+            <button id="btnCodeQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
           <div class="quick-chips" id="codeFilters">
             <button class="chip active" data-cflt="all" type="button">全部</button>
@@ -4971,7 +5020,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     chart: '',
     patient: null,
     items: [],
-    filter: 'ALL',
+    filters: new Set(['IPD', 'ER', 'OPD']),
     selectedId: '',
     listOpen: true,
     activeTab: '',
@@ -5418,11 +5467,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       tlState.patient = cached.patient || { chartNumber: resolvedChart };
       tlState.items = cached.items || [];
       if (!sameChart) {
-        tlState.filter = 'ALL';
+        tlState.filters = new Set(['IPD', 'ER', 'OPD']);
         tlState.selectedId = '';
         tlState.mainTab = 'visits';
         tlState.activeTab = '';
       }
+      if (isIdQuery && tlState.chart) { tlChartInput.value = tlState.chart; syncTlClear(); }
       renderTimelinePatientBar();
       renderMainTabs();
       renderMainSection(0);
@@ -5432,7 +5482,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const seq = ++tlSeq;
     const prevChart = tlState.chart;
     tlState.chart = ch;
-    tlState.filter = 'ALL';
+    tlState.filters = new Set(['IPD', 'ER', 'OPD']);
     if (force) {
       const prefixes = [...new Set([ch, cacheKey, prevChart].filter(Boolean))].map(p => p + ':');
       Object.keys(tlState.detailCache).forEach(k => {
@@ -5448,7 +5498,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     tlState.mainTab = 'visits';
     tlState.activeTab = '';
     tlPatientBar.style.display = 'none';
+    $('tlPatientDiv').style.display = 'none';
     $('tlMainTabs').style.display = 'none';
+    $('btnTlQuery').classList.add('loading');
     tlContent.classList.remove('stale');
     tlContent.innerHTML = `<div class="empty-state" style="border:none;">載入中…</div>`;
     try {
@@ -5458,7 +5510,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const data = await apiFetch(`/api/timeline?${qs}`);
       if (seq !== tlSeq) return;
       tlState.patient = data.patient || { chartNumber: ch };
-      if (tlState.patient.chartNumber) tlState.chart = String(tlState.patient.chartNumber);
+      if (tlState.patient.chartNumber) {
+        tlState.chart = String(tlState.patient.chartNumber);
+        if (isIdQuery) { tlChartInput.value = tlState.chart; syncTlClear(); }
+      }
       tlState.items = data.items || [];
       tlState.timelineCache[cacheKey] = { patient: tlState.patient, items: tlState.items };
       if (tlState.chart) tlState.timelineCache[tlState.chart] = tlState.timelineCache[cacheKey];
@@ -5468,17 +5523,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     } catch (err) {
       if (seq !== tlSeq) return;
       tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢失敗：${escapeHtml(err.message)}</div>`;
+    } finally {
+      if (seq === tlSeq) $('btnTlQuery').classList.remove('loading');
     }
   }
 
   function renderTimelinePatientBar() {
     const p = tlState.patient || {};
-    const ageSex = [p.age, p.gender === 'Male' ? 'M' : (p.gender === 'Female' ? 'F' : '')].filter(Boolean).join(' ');
+    const ageSex = [p.age, p.gender === 'Male' ? 'M' : (p.gender === 'Female' ? 'F' : '')].filter(Boolean).join('');
+    $('tlPatientDiv').style.display = '';
     tlPatientBar.style.display = 'flex';
     tlPatientBar.innerHTML = `
       <span class="tl-patient-name copyable copy tap" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
-      ${p.chartNumber ? `<span class="tl-patient-meta copyable copy tap" data-copy="${escapeHtml(p.chartNumber)}" data-label="病歷號">${escapeHtml(p.chartNumber)}</span>` : ''}
-      ${p.chartNumber && ageSex ? `<span class="tl-patient-sep">·</span>` : ''}
       ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
@@ -5517,56 +5573,27 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
   }
 
+  function toggleVisitFilter(type) {
+    if (!tlState.filters) tlState.filters = new Set(['IPD', 'ER', 'OPD']);
+    if (tlState.filters.has(type)) tlState.filters.delete(type);
+    else tlState.filters.add(type);
+  }
   function closeVisitPickerModal() {
     $('tlPickerOverlay').classList.remove('show');
   }
   function openVisitPickerModal() {
     const overlay = $('tlPickerOverlay');
     const renderModalBody = () => {
-      const totalCnt = tlState.items.length;
-      const ipdCnt = tlState.items.filter(x => x.type === 'IPD').length;
-      const erCnt = tlState.items.filter(x => x.type === 'ER').length;
-      const opdCnt = tlState.items.filter(x => x.type === 'OPD').length;
-      $('tlPickerTitle').textContent = `切換就醫紀錄（共 ${totalCnt} 筆）`;
-      $('tlPickerFilters').innerHTML = [
-        `<button class="tl-count-btn ${tlState.filter === 'ALL' ? 'active' : ''}" data-tl-filter="ALL" type="button">全部 ${totalCnt}</button>`,
-        ipdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'IPD' ? 'active' : ''}" data-tl-filter="IPD" type="button">住院 ${ipdCnt}</button>` : '',
-        erCnt > 0  ? `<button class="tl-count-btn er ${tlState.filter === 'ER' ? 'active' : ''}" data-tl-filter="ER" type="button">急診 ${erCnt}</button>` : '',
-        opdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'OPD' ? 'active' : ''}" data-tl-filter="OPD" type="button">門診 ${opdCnt}</button>` : ''
-      ].filter(Boolean).join('');
+      $('tlPickerTitle').textContent = '切換紀錄';
+      $('tlPickerFilters').innerHTML = renderVisitFilterHtml();
       $('tlPickerFilters').querySelectorAll('[data-tl-filter]').forEach(btn => {
         btn.addEventListener('click', () => {
-          tlState.filter = btn.dataset.tlFilter;
+          toggleVisitFilter(btn.dataset.tlFilter);
           renderModalBody();
         });
       });
       const list = getFilteredTimelineItems();
-      $('tlPickerList').innerHTML = list.length === 0
-        ? `<div class="empty-state" style="border:none;">查無符合條件的就醫紀錄</div>`
-        : list.map(it => {
-          const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
-          const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
-          const dateDisp = it.type === 'IPD'
-            ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : ((it.endDate || '').slice(5) || '')}`
-            : (it.date || '');
-          return `
-            <button class="tl-item ${it.id === tlState.selectedId ? 'active' : ''}" data-tl-id="${escapeHtml(it.id)}" type="button">
-              <div class="tl-item-main">
-                <div class="tl-item-row1">
-                  <span class="tl-date">${escapeHtml(dateDisp)}</span>
-                  <span class="tl-badge ${typeCls}">${typeText}</span>
-                  ${it.isCurrent ? `<span class="tl-badge live">住院中</span>` : ''}
-                  <span class="tl-item-meta">
-                    ${it.dept ? `<span>${escapeHtml(it.dept)}</span>` : ''}
-                    ${it.doctor ? `<span>${escapeHtml(it.doctor)}</span>` : ''}
-                    ${it.bed ? `<span style="font-family:var(--mono);">${escapeHtml(it.bed)}</span>` : ''}
-                  </span>
-                </div>
-                ${it.diagnosis ? `<div class="tl-item-dx">${escapeHtml(it.diagnosis)}</div>` : ''}
-              </div>
-              <span style="color:var(--text-muted);font-size: var(--fs-md);">›</span>
-            </button>`;
-        }).join('');
+      $('tlPickerList').innerHTML = renderVisitListHtml(list);
       $('tlPickerList').querySelectorAll('.tl-item').forEach(btn => {
         btn.addEventListener('click', () => {
           const target = list.find(x => x.id === btn.dataset.tlId);
@@ -5585,64 +5612,111 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   $('tlPickerClose').addEventListener('click', closeVisitPickerModal);
   $('tlPickerOverlay').addEventListener('click', e => { if (e.target === $('tlPickerOverlay')) closeVisitPickerModal(); });
 
+  // 彈窗開啟時擋住視窗外或捲到底後的捲動穿透到背後頁面（含 iOS Safari 短清單與桌面滾輪）
+  (() => {
+    const MODAL_OPEN_SEL = '.tl-modal-overlay.show, .detail-overlay.open, .syn-modal-wrap:not([hidden]), .pacs-overlay.show, .pin-overlay.show, .tour-overlay:not([hidden]), .date-popover-backdrop.open';
+    const MODAL_DLG_SEL = '.tl-modal-sheet, .detail-modal, .syn-modal, .pacs-overlay, .pin-card, .tour-card, .date-popover';
+    const findScroller = (target, dlg, horiz) => {
+      for (let el = target; el && el !== dlg.parentElement; el = el.parentElement) {
+        const s = getComputedStyle(el);
+        if (horiz) {
+          if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) return el;
+        } else {
+          if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+        }
+        if (el === dlg) break;
+      }
+      return null;
+    };
+    let tx = 0, ty = 0;
+    document.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (e.touches.length !== 1 || !document.querySelector(MODAL_OPEN_SEL)) return;
+      const t = e.target;
+      if (t && t.closest('input[type="range"], .pacs-stage')) return;
+      const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty;
+      const horiz = Math.abs(dx) > Math.abs(dy);
+      const dlg = t && t.closest(MODAL_DLG_SEL);
+      const scroller = dlg ? findScroller(t, dlg, horiz) : null;
+      if (!scroller) { e.preventDefault(); return; }
+      if (!horiz) {
+        if ((scroller.scrollTop <= 0 && dy > 0) || (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1 && dy < 0)) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+    document.addEventListener('wheel', e => {
+      if (e.ctrlKey || !document.querySelector(MODAL_OPEN_SEL)) return;
+      const t = e.target;
+      if (t && t.closest('.pacs-stage')) return;
+      const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const dlg = t && t.closest(MODAL_DLG_SEL);
+      const scroller = dlg ? findScroller(t, dlg, horiz) : null;
+      if (!scroller) { e.preventDefault(); return; }
+      if (!horiz) {
+        if ((scroller.scrollTop <= 0 && e.deltaY < 0) || (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1 && e.deltaY > 0)) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+  })();
+
   function renderVisitListHtml(list) {
     if (!list || list.length === 0) {
-      return `<div class="empty-state" style="border:none;">查無符合條件的就醫紀錄</div>`;
+      return `<div class="empty-state" style="border:none;">查無就醫紀錄</div>`;
     }
     return list.map(it => {
       const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
       const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
+      const sameYr = it.date && it.endDate && it.date.slice(0, 4) === it.endDate.slice(0, 4);
       const dateDisp = it.type === 'IPD'
-        ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : ((it.endDate || '').slice(5) || '')}`
+        ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (sameYr ? it.endDate.slice(5) : (it.endDate || ''))}`
         : (it.date || '');
       return `
         <button class="tl-item ${it.id === tlState.selectedId ? 'active' : ''}" data-tl-id="${escapeHtml(it.id)}" type="button">
+          <span class="tl-badge ${typeCls}">${typeText}</span>
           <div class="tl-item-main">
             <div class="tl-item-row1">
-              <span class="tl-date">${escapeHtml(dateDisp)}</span>
-              <span class="tl-badge ${typeCls}">${typeText}</span>
-              ${it.isCurrent ? `<span class="tl-badge live">住院中</span>` : ''}
               <span class="tl-item-meta">
-                ${it.dept ? `<span>${escapeHtml(it.dept)}</span>` : ''}
-                ${it.doctor ? `<span>${escapeHtml(it.doctor)}</span>` : ''}
-                ${it.bed ? `<span style="font-family:var(--mono);">${escapeHtml(it.bed)}</span>` : ''}
+                ${it.dept ? `<span class="tl-meta-dept">${escapeHtml(it.dept)}</span>` : ''}
+                ${it.doctor ? `<span class="tl-meta-dr">${escapeHtml(it.doctor)}</span>` : ''}
+                ${it.bed ? `<span class="tl-meta-bed">${escapeHtml(it.bed)}</span>` : ''}
               </span>
+              <span class="tl-date ${it.isCurrent ? 'live' : ''}">${escapeHtml(dateDisp)}</span>
             </div>
             ${it.diagnosis ? `<div class="tl-item-dx">${escapeHtml(it.diagnosis)}</div>` : ''}
           </div>
-          <span style="color:var(--text-muted);font-size: var(--fs-md);">›</span>
+          <span class="tl-item-chev">›</span>
         </button>`;
     }).join('');
   }
 
   function renderVisitFilterHtml() {
-    const totalCnt = tlState.items.length;
+    const f = tlState.filters || new Set(['IPD', 'ER', 'OPD']);
     const ipdCnt = tlState.items.filter(x => x.type === 'IPD').length;
     const erCnt = tlState.items.filter(x => x.type === 'ER').length;
     const opdCnt = tlState.items.filter(x => x.type === 'OPD').length;
     return [
-      `<button class="tl-count-btn ${tlState.filter === 'ALL' ? 'active' : ''}" data-tl-filter="ALL" type="button">全部 ${totalCnt}</button>`,
-      ipdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'IPD' ? 'active' : ''}" data-tl-filter="IPD" type="button">住院 ${ipdCnt}</button>` : '',
-      erCnt > 0  ? `<button class="tl-count-btn er ${tlState.filter === 'ER' ? 'active' : ''}" data-tl-filter="ER" type="button">急診 ${erCnt}</button>` : '',
-      opdCnt > 0 ? `<button class="tl-count-btn ${tlState.filter === 'OPD' ? 'active' : ''}" data-tl-filter="OPD" type="button">門診 ${opdCnt}</button>` : ''
+      ipdCnt > 0 ? `<button class="tl-count-btn ipd ${f.has('IPD') ? 'active' : ''}" data-tl-filter="IPD" type="button" aria-pressed="${f.has('IPD')}">住院 ${ipdCnt}</button>` : '',
+      erCnt > 0  ? `<button class="tl-count-btn er ${f.has('ER') ? 'active' : ''}" data-tl-filter="ER" type="button" aria-pressed="${f.has('ER')}">急診 ${erCnt}</button>` : '',
+      opdCnt > 0 ? `<button class="tl-count-btn opd ${f.has('OPD') ? 'active' : ''}" data-tl-filter="OPD" type="button" aria-pressed="${f.has('OPD')}">門診 ${opdCnt}</button>` : ''
     ].filter(Boolean).join('');
   }
 
   function renderInitialVisitPicker(dir = 0) {
     const list = getFilteredTimelineItems();
+    const filterHtml = renderVisitFilterHtml();
     tlContent.innerHTML = `
       <div class="tl-picker-wrap" id="tlInlinePicker">
-        <div class="tl-picker-head">
-          <span>就醫紀錄</span>
-          <span>共 ${list.length} 筆</span>
-        </div>
-        <div class="tl-modal-filters">${renderVisitFilterHtml()}</div>
+        ${filterHtml ? `<div class="tl-modal-filters">${filterHtml}</div>` : ''}
         <div class="tl-list" style="max-height:none;" id="tlInlineList">${renderVisitListHtml(list)}</div>
       </div>`;
     if (dir) turn($('tlInlinePicker'), dir);
     $('tlInlinePicker').querySelectorAll('[data-tl-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        tlState.filter = btn.dataset.tlFilter;
+        toggleVisitFilter(btn.dataset.tlFilter);
         renderInitialVisitPicker(0);
       });
     });
@@ -5767,8 +5841,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
 
   function getFilteredTimelineItems() {
-    if (tlState.filter === 'ALL') return tlState.items;
-    return tlState.items.filter(x => x.type === tlState.filter);
+    if (!tlState.filters) return tlState.items;
+    return tlState.items.filter(x => tlState.filters.has(x.type));
   }
 
   // 選一筆看內容：等資料的時候舊的先變淡，到了才換
