@@ -253,7 +253,7 @@ namespace OrClientTool
                         }
 
                         string requestRole = "";
-                        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
+                        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase) && !path.Equals("/api/page-version", StringComparison.OrdinalIgnoreCase))
                         {
                             if (pinRequired)
                             {
@@ -308,6 +308,22 @@ namespace OrClientTool
                             }
                             byte[] fontBytes = File.ReadAllBytes(fontPath);
                             SendResponse(ns, 200, "OK", "font/ttf", fontBytes, "*");
+                            return;
+                        }
+
+                        // 網頁的版本，給開著的頁面判斷有沒有新版；不含任何院內資料，所以不必驗證 PIN。
+                        // 用內容（忽略換行差異）計算，各節點才會一致；放在 /api/ 下，固定入口頁才會轉送
+                        if (path.Equals("/api/page-version", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string pagePath = Path.Combine(_webRoot, "index.html");
+                            string pageVer = "";
+                            if (File.Exists(pagePath))
+                            {
+                                byte[] pageBytes = Encoding.UTF8.GetBytes(File.ReadAllText(pagePath, Encoding.UTF8).Replace("\r", ""));
+                                using (var sha = System.Security.Cryptography.SHA256.Create())
+                                    pageVer = BitConverter.ToString(sha.ComputeHash(pageBytes), 0, 8).Replace("-", "");
+                            }
+                            SendJson(ns, 200, new { page = pageVer }, corsOrigin);
                             return;
                         }
 
