@@ -25,9 +25,12 @@ public class Os99CtrlInfo
 public static class Os99Win32
 {
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    public delegate bool PropEnumProcEx(IntPtr hWnd, IntPtr lpszString, IntPtr hData, UIntPtr dwData);
 
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int EnumPropsEx(IntPtr hWnd, PropEnumProcEx lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, StringBuilder lParam);
@@ -40,19 +43,24 @@ public static class Os99Win32
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+    [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hWnd, ref POINT lpPoint);
     [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr hWnd);
 
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern IntPtr VirtualAllocEx(IntPtr hProc, IntPtr addr, uint size, uint allocType, uint protect);
     [DllImport("kernel32.dll")] public static extern bool VirtualFreeEx(IntPtr hProc, IntPtr addr, uint size, uint freeType);
     [DllImport("kernel32.dll")] public static extern bool ReadProcessMemory(IntPtr hProc, IntPtr baseAddr, byte[] buf, uint size, out IntPtr read);
+    [DllImport("kernel32.dll")] public static extern bool WriteProcessMemory(IntPtr hProc, IntPtr baseAddr, byte[] buf, uint size, out IntPtr written);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
 
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
@@ -73,6 +81,18 @@ public static class Os99Win32
     public const uint TB_BUTTONCOUNT = 0x0418;
     public const uint TB_GETBUTTON   = 0x0417;
     public const uint TB_GETITEMRECT = 0x041D;
+
+    static Os99Win32()
+    {
+        try { SetProcessDPIAware(); } catch { }
+    }
+
+    public static int GetWindowTop(IntPtr h)
+    {
+        if (h == IntPtr.Zero) return 0;
+        RECT r;
+        return GetWindowRect(h, out r) ? r.Top : 0;
+    }
 
     public static string GetClass(IntPtr h)
     {
@@ -232,7 +252,252 @@ public static class Os99Win32
     {
         if (h == IntPtr.Zero) return;
         if (IsIconic(h)) ShowWindow(h, 9); // SW_RESTORE
-        SetForegroundWindow(h);
+        IntPtr fg = GetForegroundWindow();
+        uint pid;
+        uint fgT = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid);
+        uint me = GetCurrentThreadId();
+        bool att = fgT != 0 && fgT != me && AttachThreadInput(me, fgT, true);
+        try { BringWindowToTop(h); SetForegroundWindow(h); }
+        finally { if (att) AttachThreadInput(me, fgT, false); }
+    }
+
+    public static void PostClickClient(IntPtr h, int clientX, int clientY)
+    {
+        if (h == IntPtr.Zero) return;
+        IntPtr lp = (IntPtr)(((clientY & 0xFFFF) << 16) | (clientX & 0xFFFF));
+        PostMessage(h, 0x0201, (IntPtr)1, lp); // WM_LBUTTONDOWN
+        PostMessage(h, 0x0202, IntPtr.Zero, lp); // WM_LBUTTONUP
+    }
+
+    public static void ActivateMdiChild(IntPtr mainHwnd, IntPtr childHwnd)
+    {
+        if (mainHwnd == IntPtr.Zero || childHwnd == IntPtr.Zero) return;
+        foreach (var c in EnumChildren(mainHwnd, false))
+        {
+            if (c.ClassName == "MDIClient")
+            {
+                PostMessage(c.Hwnd, 0x0222, childHwnd, IntPtr.Zero); // WM_MDIACTIVATE
+                break;
+            }
+        }
+    }
+
+    private static IntPtr GetVclObject(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return IntPtr.Zero;
+        IntPtr found = IntPtr.Zero;
+        EnumPropsEx(hwnd, (h, s, data, lp) =>
+        {
+            if ((long)s > 0xFFFF)
+            {
+                string name = Marshal.PtrToStringAuto(s);
+                if (name != null && name.StartsWith("ControlOfs", StringComparison.Ordinal)) { found = data; return false; }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static int ReadProcI32(IntPtr hProc, int addr)
+    {
+        if (addr <= 0x10000) return 0;
+        byte[] b = new byte[4]; IntPtr rd;
+        return (ReadProcessMemory(hProc, (IntPtr)addr, b, 4, out rd) && (int)rd == 4) ? BitConverter.ToInt32(b, 0) : 0;
+    }
+
+    private static string ReadDelphiAnsi(IntPtr hProc, int strPtr)
+    {
+        if (strPtr <= 0x10000) return "";
+        int len = ReadProcI32(hProc, strPtr - 4);
+        if (len <= 0 || len > 256) return "";
+        byte[] b = new byte[len]; IntPtr rd;
+        if (!ReadProcessMemory(hProc, (IntPtr)strPtr, b, (uint)len, out rd) || (int)rd != len) return "";
+        return Encoding.GetEncoding(950).GetString(b);
+    }
+
+    private static int FindPublishedField(IntPtr hProc, int objPtr, string wantName)
+    {
+        int cls = ReadProcI32(hProc, objPtr);
+        for (int depth = 0; depth < 10 && cls > 0x10000; depth++)
+        {
+            foreach (int vmtOff in new[] { -56, -52 })
+            {
+                int ft = ReadProcI32(hProc, cls + vmtOff);
+                if (ft > 0x400000 && ft < 0x10000000)
+                {
+                    byte[] hdr = new byte[6]; IntPtr rd;
+                    if (ReadProcessMemory(hProc, (IntPtr)ft, hdr, 6, out rd) && (int)rd == 6)
+                    {
+                        int count = BitConverter.ToUInt16(hdr, 0);
+                        int classTab = BitConverter.ToInt32(hdr, 2);
+                        if (count > 0 && count < 1000 && classTab > 0x400000 && classTab < 0x10000000)
+                        {
+                            int pos = ft + 6;
+                            for (int i = 0; i < count; i++)
+                            {
+                                int fOff = ReadProcI32(hProc, pos);
+                                byte[] nl = new byte[1];
+                                if (!ReadProcessMemory(hProc, (IntPtr)(pos + 6), nl, 1, out rd)) break;
+                                int nLen = nl[0];
+                                if (nLen <= 0 || nLen > 64) break;
+                                byte[] nb = new byte[nLen];
+                                if (!ReadProcessMemory(hProc, (IntPtr)(pos + 7), nb, (uint)nLen, out rd)) break;
+                                string nm = Encoding.ASCII.GetString(nb);
+                                if (string.Equals(nm, wantName, StringComparison.OrdinalIgnoreCase))
+                                    return ReadProcI32(hProc, objPtr + fOff);
+                                pos += 7 + nLen;
+                            }
+                        }
+                    }
+                }
+            }
+            int parentPtr = ReadProcI32(hProc, cls - 36);
+            cls = parentPtr > 0x10000 ? ReadProcI32(hProc, parentPtr) : 0;
+        }
+        return 0;
+    }
+
+    // Reads a windowless VCL TLabel / TDBText Caption by calibrating TControl.FText offset against a known sibling label.
+    public static string ReadVclFieldText(IntPtr formHwnd, string anchorField, string anchorContains, string targetField)
+    {
+        IntPtr formObjPtr = GetVclObject(formHwnd);
+        if (formObjPtr == IntPtr.Zero) return "";
+        uint pid; GetWindowThreadProcessId(formHwnd, out pid);
+        IntPtr hProc = OpenProcess(0x0010, false, pid);
+        if (hProc == IntPtr.Zero) return "";
+        try
+        {
+            int formObj = (int)formObjPtr.ToInt64();
+            int anchorPtr = FindPublishedField(hProc, formObj, anchorField);
+            int targetPtr = FindPublishedField(hProc, formObj, targetField);
+            if (anchorPtr == 0 || targetPtr == 0) return "";
+            for (int off = 0x38; off <= 0x80; off += 4)
+            {
+                string a = ReadDelphiAnsi(hProc, ReadProcI32(hProc, anchorPtr + off));
+                if (!string.IsNullOrEmpty(a) && a.IndexOf(anchorContains, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return (ReadDelphiAnsi(hProc, ReadProcI32(hProc, targetPtr + off)) ?? "").Trim();
+            }
+            return "";
+        }
+        finally { CloseHandle(hProc); }
+    }
+
+    // Clicks a Delphi TSpeedButton by component field name without moving the mouse cursor.
+    public static bool ClickVclSpeedButton(IntPtr formHwnd, string buttonField, string expectedCaptionPart)
+    {
+        IntPtr formObjPtr = GetVclObject(formHwnd);
+        if (formObjPtr == IntPtr.Zero) return false;
+        uint pid; GetWindowThreadProcessId(formHwnd, out pid);
+        IntPtr hProc = OpenProcess(0x0010, false, pid);
+        if (hProc == IntPtr.Zero) return false;
+        try
+        {
+            int formObj = (int)formObjPtr.ToInt64();
+            int btnPtr = FindPublishedField(hProc, formObj, buttonField);
+            if (btnPtr == 0) return false;
+
+            if (!string.IsNullOrEmpty(expectedCaptionPart))
+            {
+                bool capOk = false;
+                for (int off = 0x38; off <= 0x80; off += 4)
+                {
+                    string s = ReadDelphiAnsi(hProc, ReadProcI32(hProc, btnPtr + off));
+                    if (!string.IsNullOrEmpty(s) && s.IndexOf(expectedCaptionPart, StringComparison.OrdinalIgnoreCase) >= 0) { capOk = true; break; }
+                }
+                if (!capOk) return false;
+            }
+
+            // In every 32-bit Delphi TControl, FLeft/FTop/FWidth/FHeight immediately follow FWindowProc.Data (== btnPtr).
+            int selfOff = 0;
+            for (int off = 0x28; off <= 0x54; off += 4)
+            {
+                if (ReadProcI32(hProc, btnPtr + off) == btnPtr) { selfOff = off; break; }
+            }
+            if (selfOff == 0) return false;
+            int left = ReadProcI32(hProc, btnPtr + selfOff + 4);
+            int top  = ReadProcI32(hProc, btnPtr + selfOff + 8);
+            int w    = ReadProcI32(hProc, btnPtr + selfOff + 12);
+            int h    = ReadProcI32(hProc, btnPtr + selfOff + 16);
+            if (w < 12 || w > 500 || h < 12 || h > 300) return false;
+
+            // Match FParent pointer against child HWNDs' ControlOfs property.
+            var map = new Dictionary<int, IntPtr>();
+            map[formObj] = formHwnd;
+            foreach (var ch in EnumChildren(formHwnd, false))
+            {
+                IntPtr co = GetVclObject(ch.Hwnd);
+                if (co != IntPtr.Zero) map[(int)co.ToInt64()] = ch.Hwnd;
+            }
+            IntPtr parentHwnd = IntPtr.Zero;
+            for (int off = 0x24; off < selfOff; off += 4)
+            {
+                int p = ReadProcI32(hProc, btnPtr + off);
+                if (p != 0 && map.ContainsKey(p)) { parentHwnd = map[p]; break; }
+            }
+            if (parentHwnd == IntPtr.Zero) return false;
+
+            PostClickClient(parentHwnd, left + w / 2, top + h / 2);
+            return true;
+        }
+        finally { CloseHandle(hProc); }
+    }
+
+    // Switches a Delphi TPageControl tab by matching tab header text via TCM_GETITEMA + TCM_GETITEMRECT.
+    public static bool SelectTabByText(IntPtr rootHwnd, string tabText)
+    {
+        if (rootHwnd == IntPtr.Zero || string.IsNullOrEmpty(tabText)) return false;
+        uint pid; GetWindowThreadProcessId(rootHwnd, out pid);
+        IntPtr hProc = OpenProcess(0x0008 | 0x0010 | 0x0020, false, pid);
+        if (hProc == IntPtr.Zero) return false;
+        IntPtr mem = VirtualAllocEx(hProc, IntPtr.Zero, 512, 0x3000, 0x04);
+        if (mem == IntPtr.Zero) { CloseHandle(hProc); return false; }
+        try
+        {
+            foreach (var pg in EnumChildren(rootHwnd, true))
+            {
+                if (pg.ClassName != "TPageControl") continue;
+                int cnt = (int)SendMessage(pg.Hwnd, 0x1304, IntPtr.Zero, IntPtr.Zero).ToInt64(); // TCM_GETITEMCOUNT
+                if (cnt <= 0 || cnt > 30) continue;
+
+                for (int i = 0; i < cnt; i++)
+                {
+                    // 32-bit TCITEMA: mask=TCIF_TEXT(1), dwState=0, dwStateMask=0, pszText=mem+64, cchTextMax=128
+                    byte[] tc = new byte[28];
+                    BitConverter.GetBytes(1).CopyTo(tc, 0);
+                    BitConverter.GetBytes((int)mem.ToInt64() + 64).CopyTo(tc, 12);
+                    BitConverter.GetBytes(128).CopyTo(tc, 16);
+                    IntPtr wr;
+                    string itemText = "";
+                    if (WriteProcessMemory(hProc, mem, tc, 28, out wr) && SendMessage(pg.Hwnd, 0x1305, (IntPtr)i, mem) != IntPtr.Zero) // TCM_GETITEMA
+                    {
+                        byte[] tb = new byte[128]; IntPtr trd;
+                        if (ReadProcessMemory(hProc, IntPtr.Add(mem, 64), tb, 128, out trd))
+                        {
+                            int nul = Array.IndexOf(tb, (byte)0);
+                            if (nul < 0) nul = 128;
+                            itemText = Encoding.GetEncoding(950).GetString(tb, 0, nul);
+                        }
+                    }
+                    if (string.IsNullOrEmpty(itemText) || itemText.IndexOf(tabText, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (SendMessage(pg.Hwnd, 0x130A, (IntPtr)i, mem) != IntPtr.Zero) // TCM_GETITEMRECT
+                    {
+                        byte[] rb = new byte[16]; IntPtr rd;
+                        if (ReadProcessMemory(hProc, mem, rb, 16, out rd) && (int)rd == 16)
+                        {
+                            int l = BitConverter.ToInt32(rb, 0), t = BitConverter.ToInt32(rb, 4), r = BitConverter.ToInt32(rb, 8), b = BitConverter.ToInt32(rb, 12);
+                            PostClickClient(pg.Hwnd, (l + r) / 2, (t + b) / 2);
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        finally
+        {
+            VirtualFreeEx(hProc, mem, 0, 0x8000);
+            CloseHandle(hProc);
+        }
     }
 
     public static void ClickAt(int x, int y)

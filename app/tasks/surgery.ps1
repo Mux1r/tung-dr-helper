@@ -89,11 +89,21 @@ try {
                 [void](Click-ConsentMenuButton -MatchText '2 手術同意書')
                 $hwnd = Fill-Form2Consent -ZhDiagnosis $job.zhDiagnosis -ZhProcedure $job.zhProcedure -Reason $job.reason
                 Log '已填入診斷、術式與原因'
-                [void](Wait-Until -MinWaitMs 2000 -Hint '已填入「2 手術同意書」。請先核對再存檔：簽名頁一開啟就會自動代主治醫師簽名送出。完成後切回「同意書表單」視窗。' -Condition {
-                    $signMsg = Update-SelfieSignPage
-                    if ($signMsg) { Log $signMsg }
-                    (Test-FormClosed $hwnd) -and (Test-ConsentMenuInForeground)
+                $tracker = New-Form2SignTracker
+                $lastHint = ''
+                [void](Wait-Until -MinWaitMs 1500 -Hint '已填入「2 手術同意書」。請核對後存檔：跳出簽名頁並完成簽名後，才會開啟第 3 張表單。' -Condition {
+                    $closed = Test-FormClosed $hwnd
+                    $ss = Step-SelfieSign -WakeUnfocused:$closed
+                    if ($ss.Message) { Log $ss.Message }
+                    if ($closed -and -not $tracker.SignDone) {
+                        $nextHint = if ($ss.State -eq 'manual_wait') { '請先在簽名頁完成手術同意書簽名（顯示「簽署完成」或關閉簽名頁後會自動開啟第 3 張表單）。' }
+                                    elseif ($ss.State -eq 'loading') { '已偵測到手術同意書簽名頁，正在自動完成簽名…' }
+                                    else { '等待手術同意書簽名頁開啟並完成簽名…（若未存檔略過簽名，可按「下一張」）' }
+                        if ($nextHint -ne $lastHint) { $script:lastHint = $nextHint; Emit 'WAIT' $nextHint }
+                    }
+                    Test-Form2StepDone -Tracker $tracker -FormClosed $closed -ConsentMenuForeground (Test-ConsentMenuInForeground) -SignStep $ss
                 })
+                Start-Sleep -Milliseconds 400
             }
             'form3' {
                 Emit 'STEP' "form3`t3 手術前評估紀錄"; Assert-SamePatient; Log '開啟「3 手術前評估紀錄」'
@@ -127,11 +137,23 @@ try {
                 Close-ConsentMenu
                 Start-Sleep -Milliseconds 300
                 if ((Find-Ns51Window) -eq [IntPtr]::Zero) {
-                    $res = Wait-Until -MinWaitMs 500 -Hint '請按 OS99 左下角「自費材料系統 (NS51)」，視窗開啟後會自動填入代碼；填入的幾秒請勿操作滑鼠與鍵盤。' -Condition { (Find-Ns51Window) -ne [IntPtr]::Zero }
+                    Log '自動點選 OS99 左側「自費材料 (NS51)」…'
+                    Emit 'WAIT' '正在自動開啟「自費材料系統 (NS51)」並等待載入…'
+                    [void](Open-Ns51Window -TimeoutSec 18)
+                    Emit 'WAIT' ''
+                }
+                if ((Find-Ns51Window) -eq [IntPtr]::Zero) {
+                    $popErr = Get-HisPopupErrorText
+                    $nsHint = if ($popErr -match '無開立手術通知') { 'OS99 提示本次看診尚未存檔手術通知：請先在 OS99「手術通知」按確認存檔，開啟 NS51 後會自動填入代碼。' }
+                              else { '未能自動開出 NS51，請按 OS99 左下角「自費材料」，視窗開啟後會自動填入代碼；填入的幾秒請勿操作滑鼠與鍵盤。' }
+                    if ($popErr) { Log "⚠ $popErr" }
+                    $res = Wait-Until -MinWaitMs 500 -Hint $nsHint -Condition { (Find-Ns51Window) -ne [IntPtr]::Zero }
                     if ($res -eq 'skip') { break }
                     Start-Sleep -Milliseconds 800
                 }
-                [void](Fill-Ns51SelfPay -Items $items -ExpectedChart $job.chart -OnLog { param($m) Log $m })
+                Emit 'WAIT' '正在等待 NS51 載入病人資料並自動勾選自費代碼，請勿操作滑鼠與鍵盤…'
+                [void](Fill-Ns51SelfPay -Items $items -ExpectedChart $job.chart -WaitChartMs 20000 -OnLog { param($m) Log $m })
+                Emit 'WAIT' ''
                 Log 'NS51 自費代碼已填入，請核對後自行存檔'
             }
         }

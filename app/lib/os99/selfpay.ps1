@@ -1,5 +1,13 @@
 ﻿# Self-pay code catalog loader & local fuzzy matcher (PowerShell 5.1)
 
+function Get-ExactCodeKey {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
+    $t = $Text.Trim().ToUpperInvariant()
+    $t = $t -replace '[－–—]', '-' -replace '＃', '#' -replace '＋', '+' -replace '／', '/'
+    return ($t -replace '\s+', '')
+}
+
 function Normalize-CodeToken {
     param([string]$Text)
     if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
@@ -14,8 +22,8 @@ function Extract-PrimaryCode {
     param([string]$RawCode)
     if ([string]::IsNullOrWhiteSpace($RawCode)) { return '' }
     $c = $RawCode.Trim()
-    # e.g. "GS-85/(單次)" -> "GS-85", "CM001 / H301-7" -> "CM001"
-    if ($c -match '^([A-Za-z0-9\-]+)') {
+    # e.g. "GS-85/(單次)" -> "GS-85", "CM001 / H301-7" -> "CM001", "E314-2#" -> "E314-2#"
+    if ($c -match '^([A-Za-z0-9\-#]+)') {
         return $Matches[1].Trim()
     }
     return $c
@@ -67,6 +75,7 @@ function Load-SelfPayCatalog {
 
         [void]$catalog.Add([PSCustomObject]@{
             code        = $primary
+            exactCode   = (Get-ExactCodeKey $primary)
             rawCode     = $rawCode
             category    = $cat
             name        = $name
@@ -88,10 +97,23 @@ function Load-MergedSelfPayCatalog {
     )
     $csvItems = Load-SelfPayCatalog -CsvPath $CsvPath
     $merged = New-Object System.Collections.ArrayList
-    $byNorm = @{}
+    $byExact = @{}
+    $csvByNorm = @{}
+    $byAliasNorm = @{}
+    $ambigAlias = @{}
     foreach ($it in $csvItems) {
         [void]$merged.Add($it)
-        if (-not $byNorm.ContainsKey($it.normCode)) { $byNorm[$it.normCode] = $it }
+        if (-not $byExact.ContainsKey($it.exactCode)) { $byExact[$it.exactCode] = $it }
+        if (-not $csvByNorm.ContainsKey($it.normCode)) { $csvByNorm[$it.normCode] = New-Object System.Collections.ArrayList }
+        [void]$csvByNorm[$it.normCode].Add($it)
+        foreach ($na in $it.normAliases) {
+            if ($na -eq $it.normCode) { continue }
+            if ($byAliasNorm.ContainsKey($na) -and $byAliasNorm[$na] -ne $it) {
+                $ambigAlias[$na] = $true
+            } else {
+                $byAliasNorm[$na] = $it
+            }
+        }
     }
 
     $ns51Count = 0
@@ -101,13 +123,55 @@ function Load-MergedSelfPayCatalog {
             $cache = ([System.IO.File]::ReadAllText($Ns51CachePath, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json
             $ns51SyncedAt = ($cache.syncedAt + '')
             $ns51Count = [int]$cache.count
+            # 先統計 NS51 完整代碼集合與去連字號後的出現次數，避免 ENT-2-3 與 ENT-23 這類不同品項互蓋
+            $nsExactSet = New-Object System.Collections.Generic.HashSet[string]
+            $nsNormCount = @{}
+            foreach ($n in $cache.items) {
+                $c0 = ($n.code + '').Trim()
+                if (-not $c0) { continue }
+                $ek0 = Get-ExactCodeKey $c0
+                if ($nsExactSet.Add($ek0)) {
+                    $nc0 = Normalize-CodeToken $c0
+                    $nsNormCount[$nc0] = 1 + [int]$nsNormCount[$nc0]
+                }
+            }
+            $seenNsExact = New-Object System.Collections.Generic.HashSet[string]
             foreach ($n in $cache.items) {
                 $code = ($n.code + '').Trim()
                 if ([string]::IsNullOrWhiteSpace($code)) { continue }
+                $exact = Get-ExactCodeKey $code
+                if (-not $seenNsExact.Add($exact)) { continue }
                 $nc = Normalize-CodeToken $code
-                if ($byNorm.ContainsKey($nc)) {
+
+                $ex = $null
+                if ($byExact.ContainsKey($exact)) {
+                    # 1. 完整代碼完全一致（含連字號與 #）：直接對應，絕不與其他品項混淆
+                    $ex = $byExact[$exact]
+                } elseif ([int]$nsNormCount[$nc] -eq 1) {
+                    # 2. 只有在該去符號代碼於 NS51 全院唯一、且 CSV 原本代碼不存在於 NS51 時，才校正為 NS51 院內代碼（如 ORTH-779 → ORTH779、CM001 / H301-7 → H301-7）
+                    if ($csvByNorm.ContainsKey($nc)) {
+                        $unmatchedCsv = @($csvByNorm[$nc] | Where-Object { -not $nsExactSet.Contains($_.exactCode) })
+                        if ($unmatchedCsv.Count -eq 1) { $ex = $unmatchedCsv[0] }
+                    }
+                    if (-not $ex -and $byAliasNorm.ContainsKey($nc) -and -not $ambigAlias[$nc] -and -not $nsExactSet.Contains($byAliasNorm[$nc].exactCode)) {
+                        $ex = $byAliasNorm[$nc]
+                    }
+                }
+
+                if ($ex) {
+                    if ($ex.exactCode -ne $exact) {
+                        $oldCode = $ex.code
+                        $oldNorm = $ex.normCode
+                        if ($oldCode -and ($ex.aliases -notcontains $oldCode)) { $ex.aliases = @($ex.aliases) + @($oldCode) }
+                        if ($oldNorm -and ($ex.normAliases -notcontains $oldNorm)) { $ex.normAliases = @($ex.normAliases) + @($oldNorm) }
+                        if ($code -and ($ex.aliases -notcontains $code)) { $ex.aliases = @($code) + @($ex.aliases) }
+                        if ($nc -and ($ex.normAliases -notcontains $nc)) { $ex.normAliases = @($nc) + @($ex.normAliases) }
+                        $ex.code = $code
+                        $ex.exactCode = $exact
+                        $ex.normCode = $nc
+                        $byExact[$exact] = $ex
+                    }
                     # Enrich existing CSV entry if price was '-' or empty
-                    $ex = $byNorm[$nc]
                     if (([string]::IsNullOrWhiteSpace($ex.price) -or $ex.price -eq '-') -and -not [string]::IsNullOrWhiteSpace($n.price)) {
                         $ex.price = $n.price
                     }
@@ -116,6 +180,7 @@ function Load-MergedSelfPayCatalog {
                 $nm = ($n.name + '').Trim()
                 $itemObj = [PSCustomObject]@{
                     code        = $code
+                    exactCode   = $exact
                     rawCode     = $code
                     category    = 'NS51院內同步'
                     name        = $nm
@@ -126,7 +191,7 @@ function Load-MergedSelfPayCatalog {
                     normCode    = $nc
                     normAliases = @($nc)
                 }
-                $byNorm[$nc] = $itemObj
+                $byExact[$exact] = $itemObj
                 [void]$merged.Add($itemObj)
             }
         } catch {}
@@ -203,6 +268,7 @@ function Match-SelfPayRemarkLocal {
 
     foreach ($seg in $segments) {
         $tok = $seg.token
+        $exact = Get-ExactCodeKey $tok
         $norm = Normalize-CodeToken $tok
         if ($norm.Length -lt 2) { continue }
         # Room name only: handled by Get-ConditionalSelfPayItems (would otherwise normalize to item OR-2-2)
@@ -211,10 +277,20 @@ function Match-SelfPayRemarkLocal {
         $hit = $null
         $confidence = ''
 
-        # 1. Exact normalized primary code match
+        # 1. Exact primary code match (preserves hyphens & #, so ENT-2-3 and ENT-23 never collide)
         foreach ($item in $Catalog) {
-            if ($item.normCode -eq $norm) {
+            $itemExact = if ($item.exactCode) { $item.exactCode } else { Get-ExactCodeKey $item.code }
+            if ($itemExact -eq $exact) {
                 $hit = $item; $confidence = 'exact'; break
+            }
+        }
+
+        # 1a. Normalized primary code match ONLY when unambiguous across the entire catalog
+        $normHits = @()
+        if (-not $hit) {
+            $normHits = @($Catalog | Where-Object { $_.normCode -eq $norm })
+            if ($normHits.Count -eq 1) {
+                $hit = $normHits[0]; $confidence = 'exact'
             }
         }
 
@@ -228,16 +304,23 @@ function Match-SelfPayRemarkLocal {
             }
         }
 
-        # 2. Exact normalized alias match (e.g. THT-1 -> ORTHTHT, PEAK -> ENT-15)
-        if (-not $hit) {
-            $aliasHits = @($Catalog | Where-Object { $_.normAliases -contains $norm })
-            if ($aliasHits.Count -eq 1) {
-                $hit = $aliasHits[0]; $confidence = 'alias'
+        # 2. Alias match (skip if token is already an ambiguous primary code like ENT23 -> ENT-2-3 vs ENT-23)
+        if (-not $hit -and $normHits.Count -eq 0) {
+            $exactAliasHits = @($Catalog | Where-Object {
+                ($_.aliases | Where-Object { (Get-ExactCodeKey $_) -eq $exact }).Count -gt 0
+            })
+            if ($exactAliasHits.Count -eq 1) {
+                $hit = $exactAliasHits[0]; $confidence = 'alias'
+            } else {
+                $aliasHits = @($Catalog | Where-Object { $_.normAliases -contains $norm })
+                if ($aliasHits.Count -eq 1) {
+                    $hit = $aliasHits[0]; $confidence = 'alias'
+                }
             }
         }
 
-        # 3. Substring match on normalized alias or name (only if unique and token >= 4 chars)
-        if (-not $hit -and $norm.Length -ge 4) {
+        # 3. Substring match on normalized alias or name (only if unique, non-ambiguous, and token >= 4 chars)
+        if (-not $hit -and $normHits.Count -eq 0 -and $norm.Length -ge 4) {
             $subHits = @($Catalog | Where-Object {
                 ($_.normCode -eq $norm) -or
                 ($_.normAliases | Where-Object { $_ -like "*$norm*" -or ($_.Length -ge 4 -and $norm -like "*$_*") }).Count -gt 0 -or

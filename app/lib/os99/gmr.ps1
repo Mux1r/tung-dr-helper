@@ -258,16 +258,25 @@ function Invoke-Os99GmrAnalyze {
     $site = if ($parsed.site -and ($validSites -contains $parsed.site)) { $parsed.site } else { Detect-SiteLocal -Diagnosis $Diagnosis -Procedure $Procedure }
     $reason = if ($parsed.reason -eq '診斷') { '診斷' } else { '治療' }
 
-    # Validate any extraSelfPay codes against catalog
+    # Validate any extraSelfPay codes against catalog (exact code with hyphens first; normalized fallback only when unique)
     $extraMatched = @()
     if ($parsed.extraSelfPay -and $Catalog) {
-        $byNorm = @{}
-        foreach ($c in $Catalog) { $byNorm[$c.normCode] = $c }
+        $byExact = @{}; $byNorm = @{}; $ambigNorm = @{}
+        foreach ($c in $Catalog) {
+            $ek = if ($c.exactCode) { $c.exactCode } else { Get-ExactCodeKey $c.code }
+            if ($ek -and -not $byExact.ContainsKey($ek)) { $byExact[$ek] = $c }
+            if ($byNorm.ContainsKey($c.normCode) -and $byNorm[$c.normCode].code -ne $c.code) {
+                $ambigNorm[$c.normCode] = $true
+            } else {
+                $byNorm[$c.normCode] = $c
+            }
+        }
         foreach ($ep in $parsed.extraSelfPay) {
             if (-not $ep.code) { continue }
+            $ek = Get-ExactCodeKey $ep.code
             $nc = Normalize-CodeToken $ep.code
-            if ($byNorm.ContainsKey($nc)) {
-                $catItem = $byNorm[$nc]
+            $catItem = if ($byExact.ContainsKey($ek)) { $byExact[$ek] } elseif ($byNorm.ContainsKey($nc) -and -not $ambigNorm[$nc]) { $byNorm[$nc] } else { $null }
+            if ($catItem) {
                 $q = if ($ep.qty -and [int]$ep.qty -gt 0) { [int]$ep.qty } else { 1 }
                 $extraMatched += [PSCustomObject]@{
                     code       = $catItem.code

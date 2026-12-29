@@ -58,6 +58,30 @@ function Find-FirstWindowByClass {
     return [IntPtr]::Zero
 }
 
+function Read-Os99PatientChart {
+    param([IntPtr]$MainHwnd, [array]$AllChildren = $null)
+    if (-not $AllChildren) { $AllChildren = [Os99Win32]::EnumChildren($MainHwnd, $false) }
+    $opdForm = $AllChildren | Where-Object { $_.ClassName -eq 'TfmOsopdfrm' } | Select-Object -First 1
+    if ($opdForm) {
+        $opdCtrls = [Os99Win32]::EnumChildren($opdForm.Hwnd, $false)
+        # 1. 「患者基本資料」區塊左上角第一個 TDBEdit (dbeChart)：從看診一覽表點進來的病人都填在這裡
+        $gbPt = $opdCtrls | Where-Object { $_.ClassName -eq 'TGroupBox' -and $_.Text.Trim() -eq '患者基本資料' } | Select-Object -First 1
+        if ($gbPt) {
+            $dbEdits = @([Os99Win32]::EnumChildren($gbPt.Hwnd, $false) | Where-Object { $_.ClassName -eq 'TDBEdit' } | Sort-Object @{ Expression = { [int](($_.Top - $gbPt.Top) / 12) } }, @{ Expression = { $_.Left - $gbPt.Left } })
+            if ($dbEdits.Count -gt 0 -and $dbEdits[0].Text.Trim() -match '^\d{4,8}$') {
+                return $dbEdits[0].Text.Trim()
+            }
+        }
+        # 2. 備援：看診一覽表上方病歷號搜尋框 edChart
+        $chartEdit = $opdCtrls | Where-Object { $_.ClassName -eq 'TEdit' -and $_.Width -ge 50 -and $_.Text.Trim() -match '^\d{4,8}$' } | Sort-Object Top, Left | Select-Object -First 1
+        if ($chartEdit) { return $chartEdit.Text.Trim() }
+    }
+    # 3. 備援：主視窗上方病歷號標籤 dbtChart
+    $topChart = [Os99Win32]::ReadVclFieldText($MainHwnd, 'lbChart', '病歷號', 'dbtChart')
+    if ($topChart -and $topChart.Trim() -match '^\d{4,8}$') { return $topChart.Trim() }
+    return ''
+}
+
 function Read-Os99Context {
     $main = Find-FirstWindowByClass -ClassName 'TfmOssysfrm' -VisibleOnly $false
     if ($main -eq [IntPtr]::Zero) {
@@ -86,14 +110,8 @@ function Read-Os99Context {
     $typeBtn = $oprCtrls | Where-Object { $_.ClassName -eq 'TRadioButton' -and $_.Checked -eq 1 } | Select-Object -First 1
     $surgType = if ($typeBtn) { $typeBtn.Text.Trim() } else { '常規手術' }
 
-    # Patient chart number from TfmOsopdfrm (門診患者基本資料) if present
-    $chart = ''
-    $opdForm = $children | Where-Object { $_.ClassName -eq 'TfmOsopdfrm' } | Select-Object -First 1
-    if ($opdForm) {
-        $opdCtrls = [Os99Win32]::EnumChildren($opdForm.Hwnd, $true)
-        $chartEdit = $opdCtrls | Where-Object { $_.ClassName -eq 'TEdit' -and $_.Text -match '^\d{6,8}$' } | Select-Object -First 1
-        if ($chartEdit) { $chart = $chartEdit.Text.Trim() }
-    }
+    # Patient chart number from TfmOsopdfrm (患者基本資料 dbeChart / edChart) or main header dbtChart
+    $chart = Read-Os99PatientChart -MainHwnd $main -AllChildren ([Os99Win32]::EnumChildren($main, $false))
 
     return [PSCustomObject]@{
         chart          = $chart
@@ -132,12 +150,25 @@ function Open-ConsentMenu {
 
     $main = Find-FirstWindowByClass -ClassName 'TfmOssysfrm' -VisibleOnly $false
     if ($main -eq [IntPtr]::Zero) { throw '找不到 OS99 主視窗。' }
-    [Os99Win32]::BringToFront($main)
-    Start-Sleep -Milliseconds 250
 
     $children = [Os99Win32]::EnumChildren($main, $true)
     $oprForm = $children | Where-Object { $_.ClassName -eq 'TfmOsoprsht' } | Select-Object -First 1
     if (-not $oprForm) { throw '找不到 OS99 手術通知視窗。' }
+
+    [Os99Win32]::ActivateMdiChild($main, $oprForm.Hwnd)
+    Start-Sleep -Milliseconds 120
+
+    # 優先直接對工具列送出「同意/說明書」按鈕點擊（不受浮動視窗遮擋、也不移動滑鼠）
+    if ([Os99Win32]::ClickVclSpeedButton($oprForm.Hwnd, 'sbHelpIndex', '同意')) {
+        for ($i = 0; $i -lt 12; $i++) {
+            Start-Sleep -Milliseconds 150
+            $menu = Find-FirstWindowByClass -ClassName 'TfmOsargfrm' -VisibleOnly $true
+            if ($menu -ne [IntPtr]::Zero) { return $menu }
+        }
+    }
+
+    [Os99Win32]::BringToFront($main)
+    Start-Sleep -Milliseconds 250
 
     $oprCtrls = [Os99Win32]::EnumChildren($oprForm.Hwnd, $true)
     $tb = $oprCtrls | Where-Object { $_.ClassName -eq 'TToolBar' } | Select-Object -First 1
@@ -222,8 +253,9 @@ function Fill-Form2Consent {
     Start-Sleep -Milliseconds 300
 
     $ctrls = [Os99Win32]::EnumChildren($found.FrameHwnd, $true)
-    # Main 6 wide TEdit boxes (y=258,282,309,333,360,384): indices 0, 2, 4 are Diagnosis, Procedure, Reason
-    $wideEdits = @($ctrls | Where-Object { $_.ClassName -eq 'TEdit' -and $_.Width -ge 500 -and $_.Top -lt 450 } | Sort-Object Top)
+    $frameTop = try { [Os99Win32]::GetWindowTop($found.FrameHwnd) } catch { 0 }
+    # Main 6 wide TEdit boxes (relative y < 450 inside TfrmMoinsto1; subtract frameTop so secondary monitors with Y offset never chop fields): indices 0, 2, 4 are Diagnosis, Procedure, Reason
+    $wideEdits = @($ctrls | Where-Object { $_.ClassName -eq 'TEdit' -and $_.Width -ge 500 -and ($_.Top - $frameTop) -lt 450 } | Sort-Object Top)
     if ($wideEdits.Count -lt 5) {
         throw "手術同意書欄位數異常（找到 $($wideEdits.Count) 個寬輸入框），請手動填寫。"
     }
@@ -344,20 +376,63 @@ function Find-Ns51Window {
     return [IntPtr]::Zero
 }
 
+function Get-HisPopupErrorText {
+    foreach ($cls in @('TMessageForm', '#32770')) {
+        foreach ($w in @([Os99Win32]::FindTopWindowsByClass($cls, $true))) {
+            $txts = @([Os99Win32]::GetText($w)) + @([Os99Win32]::EnumChildren($w, $true) | ForEach-Object { $_.Text })
+            $joined = ($txts -join ' ')
+            if ($joined -match '無開立手術通知|無法預開自費|查無該筆手術|無預定手術|參數帶入開啟失敗') {
+                return ($joined -replace '\s+', ' ').Trim()
+            }
+        }
+    }
+    return ''
+}
+
+# 自動點選 OS99 左側欄「自費材料 (sbNs51)」開啟 NS51；若手術通知尚未存檔跳出提示則提早結束交由使用者處理
+function Open-Ns51Window {
+    param([int]$TimeoutSec = 18)
+    $existing = Find-Ns51Window
+    if ($existing -ne [IntPtr]::Zero) { return $existing }
+    $main = Find-FirstWindowByClass -ClassName 'TfmOssysfrm' -VisibleOnly $false
+    if ($main -eq [IntPtr]::Zero) { return [IntPtr]::Zero }
+    if (-not [Os99Win32]::ClickVclSpeedButton($main, 'sbNs51', '自費')) { return [IntPtr]::Zero }
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 300
+        $ns = Find-Ns51Window
+        if ($ns -ne [IntPtr]::Zero) { return $ns }
+        if (Get-HisPopupErrorText) { return [IntPtr]::Zero }
+    }
+    return (Find-Ns51Window)
+}
+
+function Get-Ns51PatientChart {
+    param([IntPtr]$Window)
+    # 1. 由 OS99 左下角帶醫囑號開啟時，病歷號顯示於上方標題列 LA_Chart（TComboBox 為空且在隱藏頁籤）
+    $lbl = [Os99Win32]::ReadVclFieldText($Window, 'LA1', '病歷號', 'LA_Chart')
+    if ($lbl -and $lbl.Trim() -match '^\d{4,8}$') { return $lbl.Trim() }
+    # 2. 手動以病歷號查詢時，病歷號在「手術患者」頁籤的 cbInput (TComboBox)
+    $combo = [Os99Win32]::EnumChildren($Window, $false) | Where-Object { $_.ClassName -eq 'TComboBox' -and $_.Text.Trim() -match '^\d{4,8}$' } | Select-Object -First 1
+    if ($combo) { return $combo.Text.Trim() }
+    return ''
+}
+
 # 確認 NS51 現在是同一位病人；任何一邊讀不到病歷號就無法確認，跟其他表單一樣停下來
 function Assert-Ns51SamePatient {
     param([IntPtr]$Window, [string]$Chart, [int]$WaitMs = 4000)
     $Chart = $Chart.Trim()
     if (-not $Chart) { throw '手術通知上讀不到病歷號，無法確認 NS51 是不是同一位病人，沒有勾選。請核對病人後在 NS51 自行勾選自費項目。' }
     $sw = [Diagnostics.Stopwatch]::StartNew()
+    $nsChart = ''
     while ($true) {
-        $combo = [Os99Win32]::EnumChildren($Window, $true) | Where-Object { $_.ClassName -eq 'TComboBox' -and $_.Text -match '^\d{6,8}$' } | Select-Object -First 1
-        if ($combo -or $sw.ElapsedMilliseconds -ge $WaitMs) { break }
-        Start-Sleep -Milliseconds 300   # 視窗剛開，病歷號可能晚一點才出現
+        $nsChart = Get-Ns51PatientChart -Window $Window
+        if ($nsChart -or $sw.ElapsedMilliseconds -ge $WaitMs) { break }
+        Start-Sleep -Milliseconds 300   # 視窗剛開還在載入材料資料，病歷號可能晚一點才出現
     }
-    if (-not $combo) { throw "NS51 讀不到病歷號，無法確認是不是 $Chart，沒有勾選。請核對病人後在 NS51 自行勾選自費項目，或重新開啟 NS51 再試。" }
-    if ($combo.Text.TrimStart('0') -ne $Chart.TrimStart('0')) {
-        throw "病歷號不符！手術通知為 $Chart，但 NS51 目前為 $($combo.Text)，已停止填入以避免填錯病人。"
+    if (-not $nsChart) { throw "NS51 讀不到病歷號，無法確認是不是 $Chart，沒有勾選。請核對病人後在 NS51 自行勾選自費項目，或重新開啟 NS51 再試。" }
+    if ($nsChart.TrimStart('0') -ne $Chart.TrimStart('0')) {
+        throw "病歷號不符！手術通知為 $Chart，但 NS51 目前為 $nsChart，已停止填入以避免填錯病人。"
     }
 }
 
@@ -365,7 +440,8 @@ function Fill-Ns51SelfPay {
     param(
         [array]$Items,
         [string]$ExpectedChart = '',
-        [scriptblock]$OnLog = $null
+        [scriptblock]$OnLog = $null,
+        [int]$WaitChartMs = 4000
     )
     $nsWin = Find-Ns51Window
     if ($nsWin -eq [IntPtr]::Zero) {
@@ -374,19 +450,35 @@ function Fill-Ns51SelfPay {
     [Os99Win32]::BringToFront($nsWin)
     Start-Sleep -Milliseconds 300
 
-    Assert-Ns51SamePatient $nsWin $ExpectedChart
+    Assert-Ns51SamePatient -Window $nsWin -Chart $ExpectedChart -WaitMs $WaitChartMs
     $ctrls = [Os99Win32]::EnumChildren($nsWin, $true)
 
-    # Find TGroupBox '關鍵字' -> top TEdit is 品項代碼
+    # Find TGroupBox '關鍵字' -> top TEdit is 品項代碼；若停在「材料執行」或外層頁籤，自動切到「材料選擇」
     $kwBox = $ctrls | Where-Object { $_.ClassName -eq 'TGroupBox' -and $_.Text -like '*關鍵字*' } | Select-Object -First 1
-    if (-not $kwBox) { throw '在 NS51 找不到「關鍵字」輸入區塊（請確認已切到「材料選擇」頁籤）。' }
+    if (-not $kwBox) {
+        [void][Os99Win32]::ClickVclSpeedButton($nsWin, 'Tfmpreordfrm', '材料登錄')
+        Start-Sleep -Milliseconds 300
+        [void][Os99Win32]::SelectTabByText($nsWin, '材料登錄')
+        Start-Sleep -Milliseconds 250
+        if ([Os99Win32]::SelectTabByText($nsWin, '材料選擇')) { Start-Sleep -Milliseconds 350 }
+        $ctrls = [Os99Win32]::EnumChildren($nsWin, $true)
+        $kwBox = $ctrls | Where-Object { $_.ClassName -eq 'TGroupBox' -and $_.Text -like '*關鍵字*' } | Select-Object -First 1
+    }
+    if (-not $kwBox) { throw '在 NS51 找不到「關鍵字」輸入區塊（請確認已進入該筆手術的「材料選擇」頁籤）。' }
 
     $kwEdits = @([Os99Win32]::EnumChildren($kwBox.Hwnd, $true) | Where-Object { $_.ClassName -eq 'TEdit' } | Sort-Object Top)
     if ($kwEdits.Count -lt 1) { throw '在 NS51「關鍵字」區塊找不到品項代碼輸入框。' }
     $codeEdit = $kwEdits[0]
 
-    # Find '手術材料' TDBGrid
+    # Find '手術材料' TDBGrid（若停在「所有材料」頁籤則自動切回「手術材料」）
     $matTab = $ctrls | Where-Object { $_.ClassName -eq 'TTabSheet' -and $_.Text -like '*手術材料*' } | Select-Object -First 1
+    if (-not $matTab) {
+        if ([Os99Win32]::SelectTabByText($nsWin, '手術材料')) {
+            Start-Sleep -Milliseconds 250
+            $ctrls = [Os99Win32]::EnumChildren($nsWin, $true)
+            $matTab = $ctrls | Where-Object { $_.ClassName -eq 'TTabSheet' -and $_.Text -like '*手術材料*' } | Select-Object -First 1
+        }
+    }
     if (-not $matTab) { throw '在 NS51 找不到「手術材料」清單。' }
     $matGrid = [Os99Win32]::EnumChildren($matTab.Hwnd, $true) | Where-Object { $_.ClassName -eq 'TDBGrid' } | Select-Object -First 1
     if (-not $matGrid) { throw '在 NS51「手術材料」找不到資料表 (TDBGrid)。' }

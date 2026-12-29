@@ -913,7 +913,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
 
     <!-- ── 手術表單與自費（OS99 → 同意書表單 1～4、6 → NS51） ── -->
     <section class="page" data-page="surgery" aria-labelledby="h-surgery">
-      <div class="head"><h1 id="h-surgery">手術表單與自費</h1><span class="sub">依序填好同意書表單與 NS51 自費；每張由您核對後存檔，手術同意書存檔後會自動代主治醫師簽名</span><div class="need"><span>先開啟</span><b>OS99 手術通知</b><small>切到要處理的病人；輪到自費時再從 OS99 左下角開 NS51</small></div></div>
+      <div class="head"><h1 id="h-surgery">手術表單與自費</h1><span class="sub">依序填好同意書表單與 NS51 自費；每張由您核對後存檔，手術同意書存檔後會自動完成簽名再接第 3 張</span><div class="need"><span>先開啟</span><b>OS99 手術通知</b><small>切到要處理的病人；輪到自費時會自動點開 NS51</small></div></div>
       <div class="glass card">
         <div class="pt"><div style="flex:1;min-width:200px"><b id="sxPt" class="ptnone">未讀取病人</b><div style="font-size:var(--fs-sm);color:var(--ink2)" id="sxPtSub">在 OS99 開啟該病人的「手術通知」後讀取</div></div>
           <button class="linkbtn" id="sxReset"><svg class="i"><use href="#refresh"/></svg>下一位</button></div>
@@ -3052,7 +3052,7 @@ $('#homeRestartPmenu').onclick = function () { doRestartPmenu(this, null); };
 
 // ── 手術表單與自費 ──
 var SX_TASK = '手術表單';
-var SX_SHORT = { form1: '完成說明書後切回同意書表單', form2: '核對後存檔，會自動簽名', form3: '核對、存檔並關閉', form4: '畫圖、存檔並關閉', form6: '核對、存檔並關閉', ns51: '請開啟左下角 NS51' };
+var SX_SHORT = { form1: '完成說明書後切回同意書表單', form2: '核對後存檔，簽完名接第 3 張', form3: '核對、存檔並關閉', form4: '畫圖、存檔並關閉', form6: '核對、存檔並關閉', ns51: '自動開啟並填入 NS51' };
 var SX_CONF = { exact: '精確', alias: '簡稱', rule: '規則', fuzzy: '模糊', gmr: 'GMR', manual: '手動' };
 var sxCase = null, sxItems = [], sxCatalog = [], sxCatLoaded = false, sxPick = { reason: '治療', site: '', anes: '' };   // 部位、麻醉沒有預設值：判斷不出來就要自己選
 

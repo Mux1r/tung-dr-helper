@@ -1209,14 +1209,18 @@ function Invoke-RestartPmenu([switch]$Interactive) {
 
 # ── 手術表單與自費、診斷書（lib\os99）：第一次用到才載入，放在獨立模組裡，不跟這裡的同名函式互相覆蓋 ──
 $script:Os99Module = $null
+$script:Os99ModuleStamp = ''
 $script:Ns51Sync = $null
 function Invoke-Os99([scriptblock]$Body, [object[]]$ArgList = @()) {
-    if (-not $script:Os99Module) {
+    $stamp = @(Get-ChildItem (Join-Path $Dir 'lib\os99') -Filter *.ps1 -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.LastWriteTimeUtc.Ticks)" }) -join '|'
+    if (-not $script:Os99Module -or $stamp -ne $script:Os99ModuleStamp) {
+        if ($script:Os99Module) { Remove-Module $script:Os99Module -Force -ErrorAction SilentlyContinue }
         $script:Os99Module = New-Module -Name TdhOs99 -ArgumentList $Dir -ScriptBlock {
             param($Os99AppDir)
             . (Join-Path $Os99AppDir 'lib\os99\api.ps1')
             Export-ModuleMember -Function @()
         }
+        $script:Os99ModuleStamp = $stamp
     }
     & $script:Os99Module $Body @ArgList
 }
