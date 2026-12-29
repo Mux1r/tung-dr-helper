@@ -5701,6 +5701,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.31.0',
+      date: '2026-12-29',
+      items: ['從會診通知的連結打開時，直接帶入病歷號並查詢就醫紀錄。'],
+    },
+    {
       version: '1.30.3',
       date: '2026-12-29',
       items: ['修正收合時最後跳一下。', 'Android 安裝步驟改成跟現在的 Chrome 選單一樣。'],
@@ -7014,6 +7019,22 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   // Init & auto-query today's division schedule (using cache when available)
+  // 會診通知的連結（#consult=會診單號）：網址不放病歷號，由這裡查出來再帶入就醫紀錄。要輸入 PIN 的，解鎖後 loadMeta 會再來一次
+  async function openLinkedConsult() {
+    const no = (/^#consult=(\w+)$/.exec(location.hash) || [])[1];
+    if (!no) return;
+    try {
+      const { items = [] } = await apiFetch('/api/consults?div=330&days=7&status=all');
+      history.replaceState(null, '', location.pathname + location.search);
+      const hit = items.find(x => String(x.ordNo) === no);
+      if (hit && hit.chart) openTimelineForChart(String(hit.chart));
+      else showToast('找不到這筆會診，可能已超過 7 天');
+    } catch (err) {
+      if (!err.requirePin) showToast('會診讀取失敗：' + err.message);
+    }
+  }
+  window.addEventListener('hashchange', openLinkedConsult); // 已經開著時又點了另一則通知
+
   async function loadMeta() {
     showView('or'); // 每次打開都從手術清單開始，不記上次停在哪
     if (tlState.chart && tlState.timelineCache[tlState.chart]) {
@@ -7029,6 +7050,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const auth = await apiFetch('/api/auth').finally(window.__hideSplash);
       state.isFunnel = !!(auth && auth.isFunnel);
       applyRole((auth && auth.role) || 'general');
+      openLinkedConsult();
       pingLiveStatus(false);
       state.meta = await apiFetch('/api/meta');
       if (state.meta && Array.isArray(state.meta.divisions)) {
