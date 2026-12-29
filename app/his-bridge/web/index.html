@@ -93,7 +93,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     --bar-btn-line: var(--border-strong);
     --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
     --mono: "HospitalEUDC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    --room-font: "HospitalEUDC", ui-serif, Georgia, "Noto Serif", "Times New Roman", serif;
+    --room-font: "HospitalEUDC", ui-serif, Cambria, "Noto Serif", "Times New Roman", serif;
   }
 
   [data-theme="dark"] {
@@ -1093,6 +1093,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--room-font);
     font-size: var(--fs-room);
     font-weight: 700;
+    font-variant-numeric: lining-nums tabular-nums;
     line-height: 1;
     padding: 0;
     border-radius: 0;
@@ -1224,26 +1225,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     flex-shrink: 0;
   }
   /* Fixed column positions, widths, and heights on OR list rows */
-  .or-top {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    min-width: 0;
-  }
-  .or-top-main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
   .or-row .b-room {
-    width: 30px;
-    min-width: 30px;
+    width: 32px;
+    min-width: 32px;
     height: 24px;
-    line-height: 22px;
+    line-height: 24px;
     margin-top: 0;
     text-align: left;
+    align-self: center;
     flex-shrink: 0;
   }
   .or-row .card-head {
@@ -1285,11 +1274,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 24px;
     align-items: center;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 6px;
   }
   .or-row .patient-name {
-    width: 66px;
-    min-width: 66px;
+    width: 74px;
+    min-width: 74px;
     height: 22px;
     line-height: 22px;
     padding: 0;
@@ -1300,14 +1289,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     white-space: nowrap;
   }
   .or-row .pt-age {
-    width: 36px;
-    min-width: 36px;
+    width: 38px;
+    min-width: 38px;
     height: 22px;
     line-height: 22px;
   }
   .or-row .meta-mono {
-    width: 58px;
-    min-width: 58px;
+    width: 60px;
+    min-width: 60px;
     height: 22px;
     line-height: 22px;
     flex-shrink: 0;
@@ -1316,7 +1305,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .or-row .card-proc-line {
     height: 20px;
     line-height: 20px;
-    margin-top: 3px;
+    margin-top: 2px;
   }
   .or-row .card-dx-line {
     height: 18px;
@@ -1490,6 +1479,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--room-font);
     font-size: var(--fs-room);
     font-weight: 700;
+    font-variant-numeric: lining-nums tabular-nums;
     line-height: 1;
     color: var(--text);
     white-space: nowrap;
@@ -1953,7 +1943,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .pin-overlay:not(.show) { display: none; }
   .pin-overlay:not(.show) .pin-form { opacity: 0; transition: opacity 0.1s; } /* 主畫面淡入前先收掉，兩邊的字不會疊在一起 */
   /* 不可用 HospitalEUDC：Safari 以 U+F79A 畫密碼圓點，會被造字字型的空白字蓋掉 */
-  input[type="password"] { font-family: -apple-system, system-ui, sans-serif; }
+  input[type="password"], .pin-secret { font-family: -apple-system, system-ui, sans-serif; }
+  /* PIN 用 text + text-security 遮罩，避免 Chrome 密碼管理員誤把篩選欄（全部醫師）配成帳號跳出自動填入 */
+  .pin-secret { -webkit-text-security: disc; }
 
   @media (max-width: 640px) {
     .topbar { padding: 8px 8px 0; }
@@ -2316,7 +2308,6 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   html.embed-mode body { padding-bottom: 24px; }
   html.embed-mode .topbar, html.embed-mode #splash, html.embed-mode #installBanner, html.embed-mode #pinOverlay { display: none !important; }
   html.embed-mode .container { max-width: none; padding: 6px 4px 16px; }
-  html.embed-mode .detail-overlay, html.embed-mode .tl-modal-overlay, html.embed-mode .pacs-overlay { background: var(--scrim); }
 
   /* ── 叢集控制台：統一身分組管理（Syn + Desktop 共用） ── */
   .role-panel {
@@ -3323,7 +3314,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.34.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.34.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3417,9 +3408,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <button class="seg-btn" type="button" data-pin-role="ent" aria-pressed="false">ENT</button>
         <button class="seg-btn" type="button" data-pin-role="general" aria-pressed="false">一般</button>
       </div>
-      <label>目前的管理員 PIN<input class="input-box" name="current" type="password" inputmode="numeric" autocomplete="off" required></label>
-      <label>新 PIN（8 碼以上數字）<input class="input-box" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8,32}" autocomplete="new-password" required></label>
-      <label>再輸入一次<input class="input-box" name="again" type="password" inputmode="numeric" autocomplete="new-password" required></label>
+      <label>目前的管理員 PIN<input class="input-box pin-secret" name="current" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" required></label>
+      <label>新 PIN（8 碼以上數字）<input class="input-box pin-secret" name="pin" type="text" inputmode="numeric" pattern="[0-9]{8,32}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" required></label>
+      <label>再輸入一次<input class="input-box pin-secret" name="again" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" required></label>
       <div id="pinChangeResult" role="status"></div>
     </div>
     <div class="syn-modal-foot"><button class="syn-btn-full" type="submit">套用到所有節點</button></div>
@@ -3464,7 +3455,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <div class="unified-search-bar">
       <div id="searchFields" class="search-fields two-col">
         <div class="combo-wrap" id="primaryWrap">
-          <input id="primaryInput" class="input-box" type="text" autocomplete="off" />
+          <input id="primaryInput" class="input-box" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" />
           <span id="primaryArrow" class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
           <button id="primaryClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
           <div id="primaryMenu" class="combo-menu">
@@ -3479,7 +3470,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <span id="ubDiv" class="ub-divider"></span>
 
         <div class="combo-wrap" id="drWrap">
-          <input id="drInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" value="全部醫師" />
+          <input id="drInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" value="全部醫師" />
           <span class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
           <div id="drMenu" class="combo-menu align-right">
             <div class="combo-search-wrap">
@@ -3922,12 +3913,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 </div>
 
 <div id="pinOverlay" class="pin-overlay" role="dialog" aria-modal="true" aria-label="輸入存取密碼">
-  <form id="pinUnlock" class="pin-form" novalidate>
+  <form id="pinUnlock" class="pin-form" autocomplete="off" novalidate>
     <div class="pin-hero"><span class="brand-mark" aria-hidden="true"></span></div>
     <h2><span class="brand-name">Syn<b>aph<i>i</i>s</b></span><small>查詢</small></h2>
     <div class="pin-body">
       <div class="pin-box">
-        <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="輸入 PIN" aria-label="PIN 碼" aria-describedby="pinError" />
+        <input id="pinInput" class="pin-secret" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="輸入 PIN" aria-label="PIN 碼" aria-describedby="pinError" />
         <button id="btnPinSubmit" class="btn-main" type="submit" aria-label="解鎖"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="shackle" d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="10" rx="2.5"/></svg></button>
       </div>
       <label class="pin-keep"><input id="pinKeep" type="checkbox" /><span>記住 PIN <small>公用電腦請勿勾選</small></span></label>
@@ -5490,27 +5481,23 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const showPri = r.pri_code === '0';
       chunks.push(`
       <div class="or-row tap ${cardToneClass(r.status, r)}" data-card-idx="${i}">
-        <div class="or-top">
-          <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
-          <div class="or-top-main">
-            <div class="card-head">
-              <div class="card-head-left">
-                <span class="or-status-slot"><span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span></span>
-                <span class="or-dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
-                ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
-              </div>
-              <span class="card-time">${escapeHtml(timeTxt.trim() || '—')}</span>
-            </div>
-
-            <div class="patient-line">
-              <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam || '—')}</span>
-              <span class="pt-age">${escapeHtml(ageSexText(r) || '—')}</span>
-              <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart || '—')}</span>
-              <span class="pt-sep" aria-hidden="true"></span>
-              <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
-              <span class="ane-text ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
-            </div>
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
+            <span class="or-status-slot"><span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span></span>
+            <span class="or-dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
+            ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
           </div>
+          <span class="card-time">${escapeHtml(timeTxt.trim() || '—')}</span>
+        </div>
+
+        <div class="patient-line">
+          <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam || '—')}</span>
+          <span class="pt-age">${escapeHtml(ageSexText(r) || '—')}</span>
+          <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart || '—')}</span>
+          <span class="pt-sep" aria-hidden="true"></span>
+          <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+          <span class="ane-text ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
         </div>
 
         <div class="card-proc-line" title="${escapeHtml(r.obj || '')}">${escapeHtml(r.obj || '—')}</div>
@@ -5862,6 +5849,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.34.1',
+      date: '2026-12-30',
+      items: ['修正手術清單字體與排版顯示異常，優化卡片彈窗開啟體驗，並修正輸入 PIN 時誤跳瀏覽器自動填入的問題。'],
+    },
     {
       version: '1.34.0',
       date: '2026-12-30',
@@ -7777,26 +7769,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         else if ($('viewCluster').classList.contains('active')) refreshClusterConsole();
       }
     });
-    // 偵測彈窗／PACS 閱片器開關，通知外層 Desktop 將 iframe 展開蓋滿全視窗（不被左側懸浮側欄切掉）
+    // 僅全螢幕不透明 PACS 閱片器展開蓋滿整個 Desktop 視窗；半透明卡片彈窗留在原框架內，避免開啟時背後清單位移跑版
     let lastModalOpen = false;
     const checkModalOpen = () => {
-      const open = !!(
-        $('orDetailOverlay')?.classList.contains('open') ||
-        $('tlPickerOverlay')?.classList.contains('show') ||
-        $('pacsOverlay')?.classList.contains('show') ||
-        $('datePopoverBackdrop')?.classList.contains('open') ||
-        ($('pinChangeModal') && !$('pinChangeModal').hidden)
-      );
+      const open = !!$('pacsOverlay')?.classList.contains('show');
       if (open !== lastModalOpen) {
         lastModalOpen = open;
         window.parent.postMessage({ type: 'syn-modal', open }, '*');
       }
     };
     const mo = new MutationObserver(checkModalOpen);
-    ['orDetailOverlay', 'tlPickerOverlay', 'pacsOverlay', 'datePopoverBackdrop', 'pinChangeModal'].forEach(id => {
-      const el = $(id);
-      if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'hidden'] });
-    });
+    const pacsEl = $('pacsOverlay');
+    if (pacsEl) mo.observe(pacsEl, { attributes: true, attributeFilter: ['class', 'hidden'] });
     window.parent.postMessage({ type: 'syn-ready' }, '*');
   }
   if ($('btnClusterUpdateAll')) {
