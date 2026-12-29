@@ -71,10 +71,17 @@ namespace OrClientTool
             new Dictionary<int, KeyValuePair<DateTime, List<Dictionary<string, object>>>>();
         private readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>> _orRoomRegCache =
             new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, Dictionary<string, string>>>>();
+        private sealed class DicomSeriesMeta
+        {
+            public string SeriesUid = "";
+            public int SeriesNum = int.MaxValue;
+            public string Label = "";
+        }
+
         private readonly object _pacsLock = new object();
         private readonly Dictionary<string, string> _pacsWadoCache = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Queue<string> _pacsWadoOrder = new Queue<string>();
-        private readonly Dictionary<string, string> _pacsSeriesLabelCache = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, DicomSeriesMeta> _pacsDicomMetaCache = new Dictionary<string, DicomSeriesMeta>(StringComparer.Ordinal);
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
@@ -2112,21 +2119,16 @@ namespace OrClientTool
                             int lastDot = uid.LastIndexOf('.');
                             string sKey = lastDot > 0 ? uid.Substring(0, lastDot) : "default";
                             string tail = lastDot > 0 ? uid.Substring(lastDot + 1) : k;
-                            long seqNum = 0;
-                            if (!long.TryParse(tail, out seqNum))
-                            {
-                                int ki;
-                                seqNum = int.TryParse(k, out ki) ? ki : images.Count + 1;
-                            }
 
                             int idx = 0;
                             int.TryParse(k, out idx);
                             var imgObj = new Dictionary<string, object>
                             {
                                 { "index", idx > 0 ? idx : images.Count + 1 },
-                                { "seq", seqNum },
+                                { "tail", tail },
                                 { "seriesKey", sKey },
                                 { "sopInstanceUid", uid },
+                                { "wadoUrl", wadoUrl },
                                 { "imageUrl", "/api/pacs/image?uid=" + Uri.EscapeDataString(uid) }
                             };
                             if (!seriesMap.ContainsKey(sKey))
@@ -2139,71 +2141,220 @@ namespace OrClientTool
                     }
                 }
 
-                // 平行讀取每個 Series 第 1 張的 DICOM Header（僅讀前 32KB），取得官方 Series Description / View / C+ 標籤
-                var seriesMetaArr = new string[seriesOrder.Count];
-                int maxMetaFetch = Math.Min(seriesOrder.Count, 24);
-                var tasks = new List<System.Threading.Tasks.Task>();
-                for (int si = 0; si < maxMetaFetch; si++)
+                // 依 SOP Instance UID 尾碼精確排序（支援 Siemens MRI 等 >19 位數字尾碼），並以 DICOM (0020,000E) SeriesInstanceUID 切分與合併序列
+                var runs = new List<List<Dictionary<string, object>>>();
+                for (int oi = 0; oi < seriesOrder.Count; oi++)
                 {
-                    int capIdx = si;
-                    string capKey = seriesOrder[capIdx];
-                    string cachedLbl = null;
-                    lock (_pacsLock) { _pacsSeriesLabelCache.TryGetValue(capKey, out cachedLbl); }
-                    if (!string.IsNullOrEmpty(cachedLbl))
+                    var grp = seriesMap[seriesOrder[oi]];
+                    grp.Sort((a, b) =>
                     {
-                        seriesMetaArr[capIdx] = cachedLbl;
-                        continue;
-                    }
-                    var firstGrp = seriesMap[capKey];
-                    string firstUid = firstGrp.Count > 0 ? (firstGrp[0]["sopInstanceUid"] ?? "").ToString() : "";
-                    string firstWado = null;
-                    lock (_pacsLock) { _pacsWadoCache.TryGetValue(firstUid, out firstWado); }
-                    if (string.IsNullOrEmpty(firstWado)) continue;
+                        int cmp = CompareNumericTail((a["tail"] ?? "").ToString(), (b["tail"] ?? "").ToString());
+                        if (cmp != 0) return cmp;
+                        return Convert.ToInt32(a["index"]).CompareTo(Convert.ToInt32(b["index"]));
+                    });
 
-                    tasks.Add(System.Threading.Tasks.Task.Factory.StartNew(() =>
+                    int gapCount = 0;
+                    for (int i = 1; i < grp.Count; i++)
                     {
-                        string lbl = FetchDicomSeriesLabel(firstWado);
-                        if (!string.IsNullOrEmpty(lbl))
+                        if (!IsConsecutiveNumericString((grp[i - 1]["tail"] ?? "").ToString(), (grp[i]["tail"] ?? "").ToString()))
+                            gapCount++;
+                    }
+
+                    if (gapCount > 0 && gapCount <= 32)
+                    {
+                        var curRun = new List<Dictionary<string, object>> { grp[0] };
+                        for (int i = 1; i < grp.Count; i++)
                         {
-                            lock (_pacsLock)
+                            if (!IsConsecutiveNumericString((grp[i - 1]["tail"] ?? "").ToString(), (grp[i]["tail"] ?? "").ToString()))
                             {
-                                seriesMetaArr[capIdx] = lbl;
-                                if (_pacsSeriesLabelCache.Count > 2000) _pacsSeriesLabelCache.Clear();
-                                _pacsSeriesLabelCache[capKey] = lbl;
+                                runs.Add(curRun);
+                                curRun = new List<Dictionary<string, object>>();
+                            }
+                            curRun.Add(grp[i]);
+                        }
+                        if (curRun.Count > 0) runs.Add(curRun);
+                    }
+                    else
+                    {
+                        runs.Add(grp);
+                    }
+                }
+
+                // 平行讀取各區塊頭尾的 DICOM Header；若同區塊頭尾 SeriesInstanceUID 不同，採二分切分（上限 60 次查詢）
+                var metaByUid = new Dictionary<string, DicomSeriesMeta>(StringComparer.Ordinal);
+                int totalProbes = 0;
+                const int MaxProbes = 60;
+
+                Action<List<Dictionary<string, object>>> probeBatch = (itemsToProbe) =>
+                {
+                    var uniqueToFetch = new List<Dictionary<string, object>>();
+                    var seenUid = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var it in itemsToProbe)
+                    {
+                        string u = (it["sopInstanceUid"] ?? "").ToString();
+                        if (string.IsNullOrEmpty(u) || !seenUid.Add(u)) continue;
+                        bool already = false;
+                        DicomSeriesMeta cached = null;
+                        lock (_pacsLock)
+                        {
+                            already = metaByUid.ContainsKey(u);
+                            if (!already) _pacsDicomMetaCache.TryGetValue(u, out cached);
+                            if (!already && cached != null) metaByUid[u] = cached;
+                        }
+                        if (already || cached != null) continue;
+                        if (totalProbes >= MaxProbes) continue;
+                        totalProbes++;
+                        uniqueToFetch.Add(it);
+                    }
+                    if (uniqueToFetch.Count == 0) return;
+
+                    var fetchTasks = new List<System.Threading.Tasks.Task>(uniqueToFetch.Count);
+                    foreach (var it in uniqueToFetch)
+                    {
+                        string capUid = (it["sopInstanceUid"] ?? "").ToString();
+                        string capWado = (it["wadoUrl"] ?? "").ToString();
+                        fetchTasks.Add(System.Threading.Tasks.Task.Factory.StartNew(() =>
+                        {
+                            DicomSeriesMeta meta = FetchDicomSeriesMeta(capWado);
+                            if (meta != null && (!string.IsNullOrEmpty(meta.SeriesUid) || !string.IsNullOrEmpty(meta.Label)))
+                            {
+                                lock (_pacsLock)
+                                {
+                                    metaByUid[capUid] = meta;
+                                    if (_pacsDicomMetaCache.Count > 4000) _pacsDicomMetaCache.Clear();
+                                    _pacsDicomMetaCache[capUid] = meta;
+                                }
+                            }
+                        }));
+                    }
+                    try { System.Threading.Tasks.Task.WaitAll(fetchTasks.ToArray(), 3500); } catch { }
+                };
+
+                // 最多 8 輪（涵蓋單區塊內最多 ~256 張無跳號混排序列的二分切分）
+                for (int wave = 0; wave < 8; wave++)
+                {
+                    var toProbe = new List<Dictionary<string, object>>();
+                    foreach (var run in runs)
+                    {
+                        if (run.Count == 0) continue;
+                        toProbe.Add(run[0]);
+                        if (run.Count > 1) toProbe.Add(run[run.Count - 1]);
+                    }
+                    probeBatch(toProbe);
+
+                    bool anySplit = false;
+                    var nextRuns = new List<List<Dictionary<string, object>>>(runs.Count);
+                    lock (_pacsLock)
+                    {
+                        foreach (var run in runs)
+                        {
+                            if (run.Count <= 2)
+                            {
+                                if (run.Count == 2)
+                                {
+                                    DicomSeriesMeta m0, m1;
+                                    metaByUid.TryGetValue((run[0]["sopInstanceUid"] ?? "").ToString(), out m0);
+                                    metaByUid.TryGetValue((run[1]["sopInstanceUid"] ?? "").ToString(), out m1);
+                                    if (m0 != null && m1 != null && !string.IsNullOrEmpty(m0.SeriesUid) && !string.IsNullOrEmpty(m1.SeriesUid) &&
+                                        !string.Equals(m0.SeriesUid, m1.SeriesUid, StringComparison.Ordinal))
+                                    {
+                                        nextRuns.Add(new List<Dictionary<string, object>> { run[0] });
+                                        nextRuns.Add(new List<Dictionary<string, object>> { run[1] });
+                                        continue;
+                                    }
+                                }
+                                nextRuns.Add(run);
+                                continue;
+                            }
+                            DicomSeriesMeta mFirst, mLast;
+                            metaByUid.TryGetValue((run[0]["sopInstanceUid"] ?? "").ToString(), out mFirst);
+                            metaByUid.TryGetValue((run[run.Count - 1]["sopInstanceUid"] ?? "").ToString(), out mLast);
+                            if (mFirst != null && mLast != null &&
+                                !string.IsNullOrEmpty(mFirst.SeriesUid) && !string.IsNullOrEmpty(mLast.SeriesUid) &&
+                                !string.Equals(mFirst.SeriesUid, mLast.SeriesUid, StringComparison.Ordinal) &&
+                                totalProbes < MaxProbes)
+                            {
+                                int mid = run.Count / 2;
+                                nextRuns.Add(run.GetRange(0, mid));
+                                nextRuns.Add(run.GetRange(mid, run.Count - mid));
+                                anySplit = true;
+                            }
+                            else
+                            {
+                                nextRuns.Add(run);
                             }
                         }
-                    }));
+                    }
+                    runs = nextRuns;
+                    if (!anySplit) break;
                 }
-                if (tasks.Count > 0)
+
+                // 依真實 DICOM SeriesInstanceUID 合併同序列區塊（無 UID 時退回 sKey）
+                var finalMap = new Dictionary<string, List<Dictionary<string, object>>>(StringComparer.Ordinal);
+                var finalMeta = new Dictionary<string, DicomSeriesMeta>(StringComparer.Ordinal);
+                var finalOrder = new List<string>();
+                lock (_pacsLock)
                 {
-                    try { System.Threading.Tasks.Task.WaitAll(tasks.ToArray(), 3500); } catch { }
+                    for (int ri = 0; ri < runs.Count; ri++)
+                    {
+                        var run = runs[ri];
+                        if (run.Count == 0) continue;
+                        DicomSeriesMeta m = null;
+                        metaByUid.TryGetValue((run[0]["sopInstanceUid"] ?? "").ToString(), out m);
+                        if (m == null && run.Count > 1)
+                            metaByUid.TryGetValue((run[run.Count - 1]["sopInstanceUid"] ?? "").ToString(), out m);
+
+                        string key = (m != null && !string.IsNullOrEmpty(m.SeriesUid))
+                            ? m.SeriesUid
+                            : ((run[0]["seriesKey"] ?? "").ToString() + "#" + ri);
+
+                        if (!finalMap.ContainsKey(key))
+                        {
+                            finalMap[key] = new List<Dictionary<string, object>>();
+                            finalOrder.Add(key);
+                            finalMeta[key] = m;
+                        }
+                        else if (finalMeta[key] == null && m != null)
+                        {
+                            finalMeta[key] = m;
+                        }
+                        finalMap[key].AddRange(run);
+                    }
                 }
+
+                // 依 DICOM SeriesNumber 由小到大排序（無 SeriesNumber 保持原出現順序）
+                var origRank = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (int i = 0; i < finalOrder.Count; i++) origRank[finalOrder[i]] = i;
+                finalOrder.Sort((a, b) =>
+                {
+                    int na = (finalMeta[a] != null) ? finalMeta[a].SeriesNum : int.MaxValue;
+                    int nb = (finalMeta[b] != null) ? finalMeta[b].SeriesNum : int.MaxValue;
+                    int cmp = na.CompareTo(nb);
+                    return cmp != 0 ? cmp : origRank[a].CompareTo(origRank[b]);
+                });
 
                 var seriesList = new List<Dictionary<string, object>>();
                 var labelCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var rawLabels = new string[seriesOrder.Count];
-                lock (_pacsLock)
+                var rawLabels = new string[finalOrder.Count];
+                for (int oi = 0; oi < finalOrder.Count; oi++)
                 {
-                    for (int oi = 0; oi < seriesOrder.Count; oi++)
-                    {
-                        string lbl = !string.IsNullOrEmpty(seriesMetaArr[oi]) ? seriesMetaArr[oi] : ("Series " + (oi + 1));
-                        rawLabels[oi] = lbl;
-                        int cnt;
-                        labelCounts[lbl] = labelCounts.TryGetValue(lbl, out cnt) ? (cnt + 1) : 1;
-                    }
+                    DicomSeriesMeta m = finalMeta[finalOrder[oi]];
+                    string lbl = (m != null && !string.IsNullOrEmpty(m.Label)) ? m.Label : ("Series " + (oi + 1));
+                    rawLabels[oi] = lbl;
+                    int cnt;
+                    labelCounts[lbl] = labelCounts.TryGetValue(lbl, out cnt) ? (cnt + 1) : 1;
                 }
+
                 var labelSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 int sIdx = 0;
-                for (int oi = 0; oi < seriesOrder.Count; oi++)
+                for (int oi = 0; oi < finalOrder.Count; oi++)
                 {
-                    string sKey = seriesOrder[oi];
+                    string fKey = finalOrder[oi];
                     sIdx++;
-                    var grp = seriesMap[sKey];
+                    var grp = finalMap[fKey];
                     grp.Sort((a, b) =>
                     {
-                        long sa = Convert.ToInt64(a["seq"]);
-                        long sb = Convert.ToInt64(b["seq"]);
-                        int cmp = sa.CompareTo(sb);
+                        int cmp = CompareNumericTail((a["tail"] ?? "").ToString(), (b["tail"] ?? "").ToString());
                         if (cmp != 0) return cmp;
                         return Convert.ToInt32(a["index"]).CompareTo(Convert.ToInt32(b["index"]));
                     });
@@ -2254,7 +2405,53 @@ namespace OrClientTool
             }
         }
 
-        private static string FetchDicomSeriesLabel(string wadoJpgUrl)
+        private static bool IsAllDigits(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+                if (s[i] < '0' || s[i] > '9') return false;
+            return true;
+        }
+
+        private static string TrimLeadingZeros(string s)
+        {
+            int i = 0;
+            while (i < s.Length - 1 && s[i] == '0') i++;
+            return i > 0 ? s.Substring(i) : s;
+        }
+
+        private static int CompareNumericTail(string a, string b)
+        {
+            a = a ?? "";
+            b = b ?? "";
+            if (IsAllDigits(a) && IsAllDigits(b))
+            {
+                string na = TrimLeadingZeros(a);
+                string nb = TrimLeadingZeros(b);
+                if (na.Length != nb.Length) return na.Length.CompareTo(nb.Length);
+                return string.CompareOrdinal(na, nb);
+            }
+            return string.CompareOrdinal(a, b);
+        }
+
+        private static bool IsConsecutiveNumericString(string prev, string curr)
+        {
+            if (!IsAllDigits(prev) || !IsAllDigits(curr)) return false;
+            string a = TrimLeadingZeros(prev);
+            string b = TrimLeadingZeros(curr);
+            char[] chars = a.ToCharArray();
+            int carry = 1;
+            for (int i = chars.Length - 1; i >= 0 && carry > 0; i--)
+            {
+                int d = (chars[i] - '0') + carry;
+                if (d == 10) { chars[i] = '0'; carry = 1; }
+                else { chars[i] = (char)('0' + d); carry = 0; }
+            }
+            string aPlusOne = carry > 0 ? ("1" + new string(chars)) : new string(chars);
+            return string.Equals(aPlusOne, b, StringComparison.Ordinal);
+        }
+
+        private static DicomSeriesMeta FetchDicomSeriesMeta(string wadoJpgUrl)
         {
             try
             {
@@ -2269,7 +2466,7 @@ namespace OrClientTool
                 req.Proxy = null;
                 req.Timeout = 3000;
                 req.ReadWriteTimeout = 3000;
-                byte[] buf = new byte[32768];
+                byte[] buf = new byte[16384];
                 int total = 0;
                 try
                 {
@@ -2285,11 +2482,11 @@ namespace OrClientTool
                         if (total >= buf.Length) { try { req.Abort(); } catch { } }
                     }
                 }
-                catch { if (total < 140) return ""; }
-                if (total < 140) return "";
-                if (buf[128] != 'D' || buf[129] != 'I' || buf[130] != 'C' || buf[131] != 'M') return "";
+                catch { if (total < 140) return null; }
+                if (total < 140) return null;
+                if (buf[128] != 'D' || buf[129] != 'I' || buf[130] != 'C' || buf[131] != 'M') return null;
 
-                string modality = "", seriesDesc = "", protocolName = "", contrastAgent = "", iop = "", seriesNum = "";
+                string modality = "", seriesDesc = "", protocolName = "", contrastAgent = "", iop = "", seriesNum = "", seriesUid = "";
                 bool isExplicit = true;
                 int pos = 132;
                 while (pos + 8 <= total)
@@ -2362,7 +2559,7 @@ namespace OrClientTool
                     if ((group == 0x0002 && elem == 0x0010) ||
                         (group == 0x0008 && (elem == 0x0060 || elem == 0x103E)) ||
                         (group == 0x0018 && (elem == 0x0010 || elem == 0x1030)) ||
-                        (group == 0x0020 && (elem == 0x0011 || elem == 0x0037)))
+                        (group == 0x0020 && (elem == 0x000E || elem == 0x0011 || elem == 0x0037)))
                     {
                         val = DecodeDicomString(buf, pos, (int)len);
                         if (group == 0x0002 && elem == 0x0010 && val == "1.2.840.10008.1.2")
@@ -2371,6 +2568,7 @@ namespace OrClientTool
                         else if (group == 0x0008 && elem == 0x103E) seriesDesc = val;
                         else if (group == 0x0018 && elem == 0x0010) contrastAgent = val;
                         else if (group == 0x0018 && elem == 0x1030) protocolName = val;
+                        else if (group == 0x0020 && elem == 0x000E) seriesUid = val;
                         else if (group == 0x0020 && elem == 0x0011) seriesNum = val;
                         else if (group == 0x0020 && elem == 0x0037) iop = val;
                     }
@@ -2410,7 +2608,7 @@ namespace OrClientTool
                 else if (!string.IsNullOrEmpty(plane))
                 {
                     string up = name.ToUpperInvariant();
-                    if (!up.Contains("AX") && !up.Contains("COR") && !up.Contains("SAG") && !up.Contains("SCOUT") && !up.Contains("TOPO"))
+                    if (!up.Contains("AX") && !up.Contains("COR") && !up.Contains("SAG") && !up.Contains("TRA") && !up.Contains("SCOUT") && !up.Contains("TOPO") && !up.Contains("LOCALIZER"))
                         name = plane + " " + name;
                 }
 
@@ -2420,11 +2618,19 @@ namespace OrClientTool
                     if (!up.Contains("C+") && !up.Contains("+C") && !up.Contains("CONTRAST") && !up.Contains("POST"))
                         name = (string.IsNullOrEmpty(name) ? "C+" : (name + " C+"));
                 }
-                return (name ?? "").Trim();
+
+                int sNumParsed;
+                int sNumVal = int.TryParse(seriesNum, out sNumParsed) ? sNumParsed : int.MaxValue;
+                return new DicomSeriesMeta
+                {
+                    SeriesUid = seriesUid ?? "",
+                    SeriesNum = sNumVal,
+                    Label = (name ?? "").Trim()
+                };
             }
             catch
             {
-                return "";
+                return null;
             }
         }
 

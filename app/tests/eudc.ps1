@@ -2,7 +2,7 @@
 # 院內造字轉標準字（HIS Bridge 內建版的 OrWebServer.cs）。只用自編的字串，不連院內系統
 . (Join-Path $PSScriptRoot '_common.ps1')
 $b = Join-Path $App 'his-bridge'
-Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions'
+Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions'
 $flags = [Reflection.BindingFlags]'Static,NonPublic,Public'
 $ws = [AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { try { $_.GetTypes() } catch { } } | Where-Object { $_.Name -eq 'OrWebServer' } | Select-Object -First 1
 $fix = { param($s) $ws.GetMethod('NormalizePua', $flags).Invoke($null, @([string]$s)) }

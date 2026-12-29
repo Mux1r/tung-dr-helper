@@ -62,12 +62,14 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     --fs-lg: 14px;
     --fs-xl: 16px;
     --fs-2xl: 18px;
+    --fs-room: 22px;
 
     /* 圓角 */
     --r-sm: 6px;
     --r-md: 8px;
     --r-lg: 12px;
     --r-xl: 16px;
+    --r-2xl: 22px;
     --r-full: 999px;
 
     --shadow-lg: 0 10px 28px -8px rgba(30, 42, 54, 0.2), 0 1px 3px rgba(30, 42, 54, 0.06);
@@ -90,6 +92,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     --bar-btn-line: var(--border-strong);
     --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
     --mono: "HospitalEUDC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --room-font: "HospitalEUDC", ui-serif, Georgia, "Noto Serif", "Times New Roman", serif;
   }
 
   [data-theme="dark"] {
@@ -1086,14 +1089,16 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     background: transparent;
     color: var(--text);
     border: none;
-    font-family: var(--mono);
-    font-size: var(--fs-lg);
-    font-weight: 600;
+    font-family: var(--room-font);
+    font-size: var(--fs-room);
+    font-weight: 700;
+    line-height: 1;
     padding: 0;
     border-radius: 0;
-    min-width: 24px;
-    letter-spacing: 0.01em;
+    min-width: 30px;
+    letter-spacing: -0.01em;
     justify-content: flex-start;
+    align-self: flex-start;
   }
   .badge:is(.b-op, .b-ane, .b-anedone, .b-sew, .b-wait) {
     background: color-mix(in srgb, var(--c) 13%, transparent);
@@ -1171,13 +1176,13 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     border-bottom: 1px solid var(--border) !important;
   }
   .or-row {
-    padding: 12px 14px;
+    padding: 12px 14px 13px;
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
     background: var(--sheet);
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
@@ -1204,7 +1209,9 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     color: var(--text-2);
     white-space: nowrap;
     flex-shrink: 0;
-    width: 56px;
+    width: 50px;
+    height: 22px;
+    line-height: 22px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1215,22 +1222,56 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     opacity: 0.65;
     flex-shrink: 0;
   }
-  /* Fixed column widths on OR list rows for crisp vertical alignment */
+  /* Fixed column positions, widths, and heights on OR list rows */
+  .or-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .or-top-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
   .or-row .b-room {
-    width: 28px;
-    min-width: 28px;
+    width: 30px;
+    min-width: 30px;
+    height: 24px;
+    line-height: 22px;
+    margin-top: 0;
     text-align: left;
+    flex-shrink: 0;
+  }
+  .or-row .card-head {
+    height: 24px;
+    align-items: center;
   }
   .or-row .or-status-slot {
-    width: 102px;
-    min-width: 102px;
+    width: 96px;
+    min-width: 96px;
+    height: 22px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
   }
+  .or-row .or-status-slot .badge {
+    width: 96px;
+    height: 22px;
+    padding: 0 6px;
+    justify-content: center;
+  }
+  .or-row .or-status-slot .badge:is(.b-rec, .b-open, .b-done, .b-can) {
+    padding: 0;
+    justify-content: flex-start;
+  }
   .or-row .or-dr {
-    width: 58px;
-    min-width: 58px;
+    width: 56px;
+    min-width: 56px;
+    height: 22px;
+    line-height: 22px;
     flex-shrink: 0;
     font-size: var(--fs-md);
     font-weight: 400;
@@ -1240,27 +1281,74 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     text-overflow: ellipsis;
   }
   .or-row .patient-line {
+    height: 24px;
+    align-items: center;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 4px;
   }
-  .or-row .patient-line .ane-pill { margin-left: auto; }
   .or-row .patient-name {
-    width: 74px;
-    min-width: 74px;
+    width: 66px;
+    min-width: 66px;
+    height: 22px;
+    line-height: 22px;
+    padding: 0;
+    margin-left: 0;
     flex-shrink: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .or-row .pt-age {
+    width: 36px;
+    min-width: 36px;
+    height: 22px;
+    line-height: 22px;
+  }
   .or-row .meta-mono {
-    width: 64px;
-    min-width: 64px;
+    width: 58px;
+    min-width: 58px;
+    height: 22px;
+    line-height: 22px;
     flex-shrink: 0;
     text-align: left;
   }
   .or-row .card-proc-line {
-    margin-top: 2px;
+    height: 20px;
+    line-height: 20px;
+    margin-top: 3px;
   }
+  .or-row .card-dx-line {
+    height: 18px;
+    line-height: 18px;
+  }
+  .or-row .card-dx-line.empty { opacity: 0.4; }
+  /* Plain colored anesthesia text (no pill box) for fixed-width low-noise display */
+  .ane-text {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 36px;
+    min-width: 36px;
+    height: 20px;
+    line-height: 20px;
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ane-text.empty { font-weight: 400; opacity: 0.45; }
+  .ane-text.ane-ga { color: #545896; }
+  [data-theme="dark"] .ane-text.ane-ga { color: #a5aee3; }
+  .ane-text.ane-la { color: #4d7249; }
+  [data-theme="dark"] .ane-text.ane-la { color: #9dc599; }
+  .ane-text.ane-iv { color: #835b26; }
+  [data-theme="dark"] .ane-text.ane-iv { color: #d6b27c; }
+  .ane-text.ane-reg { color: #7a4d6e; }
+  [data-theme="dark"] .ane-text.ane-reg { color: #cba2c0; }
   /* ── Anesthesia Type Pill (low-saturation Morandi accents, never steals focus) ── */
   .ane-pill {
     display: inline-flex;
@@ -1271,8 +1359,8 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     font-weight: 700;
     line-height: 1.35;
     letter-spacing: 0.02em;
-    padding: 1px 6px;
-    border-radius: var(--r-sm);
+    padding: 1px 7px;
+    border-radius: var(--r-full);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text-muted);
@@ -1294,7 +1382,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
 
   .card-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     flex-wrap: nowrap;
     gap: 6px;
@@ -1312,6 +1400,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     font-size: var(--fs-xs);
     font-weight: 400;
     color: var(--text-muted);
+    line-height: 22px;
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -1348,16 +1437,16 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .detail-overlay.open { display: flex; }
   .detail-modal {
     width: 100%;
-    max-width: 540px;
-    max-height: 86vh;
+    max-width: 640px;
+    max-height: 90vh;
     overflow-y: auto;
     background: var(--glass-modal);
     border-radius: var(--r-xl);
     box-shadow: var(--shadow-lg);
-    padding: 16px 18px;
+    padding: 18px 20px 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
   .dm-head {
     display: flex;
@@ -1389,34 +1478,49 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    min-height: 26px;
   }
-  .dm-room-pill {
+  .dm-room-text {
     display: inline-flex;
     align-items: center;
-    min-height: 22px;
-    padding: 1px 9px;
-    border-radius: var(--r-full);
-    background: var(--tag-bg);
+    min-width: 34px;
+    height: 26px;
+    font-family: var(--room-font);
+    font-size: var(--fs-room);
+    font-weight: 700;
+    line-height: 1;
     color: var(--text);
-    font-family: var(--mono);
-    font-size: var(--fs-md);
-    font-weight: 600;
     white-space: nowrap;
+  }
+  .dm-pills .badge {
+    min-width: 96px;
+    height: 24px;
+    justify-content: center;
+  }
+  .dm-pills .badge:is(.b-rec, .b-open, .b-done, .b-can) {
+    justify-content: flex-start;
+  }
+  .dm-pills .badge:is(.b-emg, .b-urg) {
+    min-width: 0;
+    padding: 0 9px;
   }
   .dm-subline {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    min-height: 20px;
     font-size: var(--fs-sm);
     color: var(--text-2);
     line-height: 1.4;
   }
-  .dm-sub-dr { font-weight: 500; color: var(--text); }
-  .dm-sub-ward { font-family: var(--mono); font-weight: 500; color: var(--text-2); }
+  .dm-sub-dr { min-width: 52px; font-weight: 500; color: var(--text); }
+  .dm-sub-ward { min-width: 54px; font-family: var(--mono); font-weight: 500; color: var(--text-2); }
+  .dm-sub-ane { min-width: 32px; margin-left: 0; justify-content: flex-start; width: auto; height: auto; line-height: 1.4; }
   .dm-sub-time { font-family: var(--mono); color: var(--text-muted); }
   .dm-sub-dot { color: var(--border-strong); user-select: none; }
+  .dm-sub-empty { color: var(--text-muted); font-weight: 400; }
   .dm-section {
     background: var(--glass-in);
     border: 1px solid var(--glass-line);
@@ -1430,8 +1534,48 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--text-muted);
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
   }
+  /* 詳情頁區塊：標題一律放在框外上方；只有術式與團隊用圓角膠囊，診斷與備註採純文字分層 */
+  .dm-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dm-block > .dm-label {
+    padding-left: 12px;
+  }
+  .dm-capsule {
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 18px;
+    border-radius: var(--r-2xl);
+    background: var(--primary-soft);
+    border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.45;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .dm-capsule.empty {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .dm-capsule.copyable { border-radius: var(--r-2xl); }
+  .dm-plain {
+    width: 100%;
+    padding: 2px 12px;
+    line-height: 1.5;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .dm-plain.dx { min-height: 22px; font-size: var(--fs-md); font-weight: 400; color: var(--text-2); }
+  .dm-plain.cmt { min-height: 20px; font-size: var(--fs-sm); font-weight: 400; color: var(--text-muted); }
+  .dm-plain.empty { color: var(--text-muted); opacity: 0.5; }
   .dm-val {
     font-size: var(--fs-lg);
     font-weight: 600;
@@ -1541,23 +1685,32 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .dm-team-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 12px;
+    gap: 8px;
   }
-  .dm-team-item {
+  .dm-team-pill {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 3px 0;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--r-full);
+    background: var(--glass-in);
+    border: 1px solid var(--glass-line);
     min-width: 0;
   }
-  .dm-team-item .role {
+  .dm-team-pill.copyable { border-radius: var(--r-full); }
+  .dm-team-pill.is-empty {
+    background: transparent;
+    border-color: color-mix(in srgb, var(--border) 55%, transparent);
+  }
+  .dm-team-pill .role {
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--text-muted);
     flex-shrink: 0;
   }
-  .dm-team-item .val {
+  .dm-team-pill .val {
     display: inline-flex;
     align-items: baseline;
     justify-content: flex-end;
@@ -1570,13 +1723,18 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     white-space: nowrap;
     min-width: 0;
   }
-  .dm-team-item .code {
+  .dm-team-pill .val.empty {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .dm-team-pill .code {
     font-family: var(--mono);
     font-size: var(--fs-xs);
     font-weight: 400;
     color: var(--text-muted);
   }
   .dm-meta {
+    padding: 0 10px;
     font-size: var(--fs-xs);
     font-family: var(--mono);
     color: var(--text-muted);
@@ -1787,6 +1945,10 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   @media (max-width: 640px) {
     .topbar { padding: 8px 8px 0; }
     .container { padding: 8px; }
+    .detail-overlay { padding: 8px; }
+    .detail-modal { max-height: 92vh; padding: 16px 14px 14px; gap: 13px; }
+    .dm-team-grid { gap: 7px; }
+    .dm-team-pill { padding: 5px 12px; }
   }
 
   @media (max-width: 350px) { .nav-wrap { margin-left: 3px; } }
@@ -2042,6 +2204,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .install-banner-text { flex: 1; min-width: 0; }
   .install-banner-title { font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; }
   .install-banner-sub { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+  .install-banner-off { height: 28px; margin-left: -8px; padding: 0 8px; border: none; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .install-banner-act { height: 32px; padding: 0 12px; border: none; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; flex-shrink: 0; }
   .install-banner-close { width: 28px; height: 28px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
   .install-banner-close svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
@@ -2064,11 +2227,13 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     overflow: hidden;
   }
   #installPickModal, #installGuideModal, #iconAskModal { z-index: 210; } /* 蓋過 PIN 畫面，還沒輸入也能先安裝 */
+  body:has(.pin-overlay.show) .install-banner { z-index: 210; } /* 橫條也是；平常維持在設定頁和視窗底下 */
   .install-pick { max-width: 384px; padding: 20px; text-align: center; }
   .install-pick h3 { font-size: 16px; font-weight: 700; }
   .install-pick p { font-size: var(--fs-sm); color: var(--text-muted); margin: 4px 0 16px; }
   .install-pick-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
   .install-pick-list.ready { grid-template-columns: 1fr; justify-items: center; }
+  .install-pick-list.ready ~ .icon-ask-off { display: none; }
   .install-pick-list button { display: flex; justify-content: center; padding: 12px; border: none; border-radius: 16px; background: var(--primary-soft); cursor: pointer; }
   .install-pick-list button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--primary); }
   .install-pick-list.ready button { background: none; box-shadow: none; pointer-events: none; }
@@ -2079,6 +2244,7 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .icon-ask-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .icon-ask-no { height: 40px; border: 1px solid var(--glass-line); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
   .icon-ask-off { display: flex; align-items: center; gap: 8px; height: 36px; margin: 16px auto 0; padding: 0 12px; border: none; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+  .install-pick-later + .icon-ask-off { margin-top: 0; }
   .icon-ask-off > span { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; transition: background-color 0.15s, border-color 0.15s; }
   .icon-ask-off[aria-checked="true"] > span { background: var(--main); border-color: var(--main); }
   .icon-ask-off svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -3028,7 +3194,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.29.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.30.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3053,6 +3219,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   <div class="install-banner-text">
     <div class="install-banner-title">安裝 Synaphis</div>
     <div id="installBannerSub" class="install-banner-sub">加入主畫面，全螢幕使用</div>
+    <button id="btnInstallBannerOff" class="install-banner-off" type="button">不再提醒</button>
   </div>
   <button id="btnInstallBannerAct" class="install-banner-act" type="button">步驟</button>
   <button id="btnInstallBannerClose" class="install-banner-close" type="button" aria-label="關閉安裝提醒"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
@@ -3069,6 +3236,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     </div>
     <button id="btnInstallPick" class="syn-btn-full" type="button">用這個圖示安裝</button>
     <button class="install-pick-later" type="button" data-close-modal="installPickModal">先用網頁版</button>
+    <button id="installOff" class="icon-ask-off" type="button" role="checkbox" aria-checked="false"><span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>不再提醒</button>
   </div>
 </div>
 
@@ -4947,12 +5115,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       ['刀助', tm.tech || ''],
       ['刷手', tm.scrubNurse || ''],
       ['流動', tm.circNurse || '']
-    ].filter(x => x[1]);
-    const subParts = [];
-    if (r.emp_nam) subParts.push(`<span class="dm-sub-dr copyable copy tap" data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀">${escapeHtml(r.emp_nam)}</span>`);
-    if (r.ward) subParts.push(`<span class="dm-sub-ward copyable copy tap" data-copy="${escapeHtml(r.ward)}" data-label="床號">${escapeHtml(r.ward)}</span>`);
+    ];
     const schedTxt = `${r.opr_dat || ''} ${shName}${r.api_hm ? ' ' + r.api_hm : ''}`.trim();
-    if (schedTxt) subParts.push(`<span class="dm-sub-time">${escapeHtml(schedTxt)}</span>`);
     const papers = [['單號', r.ord_no], ['同意書', r.consent], ['開單', r.ord_dat]].filter(x => x[1]);
     const papersOpen = preserveScroll && $('dmMoreBtn')?.ariaExpanded === 'true'; // 背景更新重畫時不收起來
 
@@ -4960,36 +5124,50 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <div class="dm-head">
         <div>
           <div class="dm-title-row">
-            <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size: var(--fs-2xl);">${escapeHtml(r.nam)}</span>
-            ${ageSexText(r) ? `<span class="meta-mono" style="width:auto;">${escapeHtml(ageSexText(r))}</span>` : ''}
-            <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
+            <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size: var(--fs-2xl);">${escapeHtml(r.nam || '—')}</span>
+            <span class="meta-mono" style="width:auto;">${escapeHtml(ageSexText(r) || '—')}</span>
+            <span class="meta-mono ${r.chart ? 'copyable copy tap' : ''}" ${r.chart ? `data-copy="${escapeHtml(r.chart)}" data-label="病歷號"` : ''}>${escapeHtml(r.chart || '—')}</span>
           </div>
         </div>
         <button class="dm-close" id="dmCloseBtn" type="button" aria-label="關閉">×</button>
       </div>
 
       <div class="dm-pills">
-        <span class="dm-room-pill copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
+        <span class="dm-room-text copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
         <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
-        ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
         ${r.pri_code === '0' && r.pri_typ ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
       </div>
 
-      ${subParts.length ? `<div class="dm-subline">${subParts.join('<span class="dm-sub-dot" aria-hidden="true">·</span>')}</div>` : ''}
-
-      <div class="dm-section">
-        <div class="dm-label">手術術式</div>
-        <div class="dm-val copyable copy tap" data-copy="${escapeHtml(r.obj)}" data-label="術式">${escapeHtml(r.obj || '—')}</div>
-        ${r.sub ? `<div class="dm-label" style="margin-top:4px;">術前診斷</div><div class="dm-val dx copyable copy tap" data-copy="${escapeHtml(r.sub)}" data-label="診斷">${escapeHtml(r.sub)}</div>` : ''}
-        ${r.cmt ? `<div class="dm-label" style="margin-top:4px;">備註</div><div class="dm-val cmt copyable copy tap" data-copy="${escapeHtml(r.cmt)}" data-label="備註">${escapeHtml(r.cmt)}</div>` : ''}
+      <div class="dm-subline">
+        <span class="dm-sub-dr ${r.emp_nam ? 'copyable copy tap' : 'dm-sub-empty'}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
+        <span class="dm-sub-dot" aria-hidden="true">·</span>
+        <span class="dm-sub-ward ${r.ward ? 'copyable copy tap' : 'dm-sub-empty'}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+        <span class="dm-sub-dot" aria-hidden="true">·</span>
+        <span class="ane-text dm-sub-ane ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
+        <span class="dm-sub-dot" aria-hidden="true">·</span>
+        <span class="dm-sub-time">${escapeHtml(schedTxt || '—')}</span>
       </div>
 
-      ${hasAnyStep ? `
-      <div class="dm-section">
+      <div class="dm-block">
+        <div class="dm-label">手術術式</div>
+        <div class="dm-capsule ${r.obj ? 'copyable copy tap' : 'empty'}" ${r.obj ? `data-copy="${escapeHtml(r.obj)}" data-label="術式"` : ''}>${escapeHtml(r.obj || '—')}</div>
+      </div>
+
+      <div class="dm-block">
+        <div class="dm-label">術前診斷</div>
+        <div class="dm-plain dx ${r.sub ? 'copyable copy tap' : 'empty'}" ${r.sub ? `data-copy="${escapeHtml(r.sub)}" data-label="診斷"` : ''}>${escapeHtml(r.sub || '—')}</div>
+      </div>
+
+      <div class="dm-block">
+        <div class="dm-label">備註</div>
+        <div class="dm-plain cmt ${r.cmt ? 'copyable copy tap' : 'empty'}" ${r.cmt ? `data-copy="${escapeHtml(r.cmt)}" data-label="備註"` : ''}>${escapeHtml(r.cmt || '—')}</div>
+      </div>
+
+      <div class="dm-block">
         <div class="dm-label">手術時間軸</div>
         <div class="dm-timeline">
           ${allSteps.map(([lbl, tm], idx) => {
-            const cls = idx < lastDoneIdx ? (tm ? 'done' : '') : (idx === lastDoneIdx ? 'current' : '');
+            const cls = !hasAnyStep ? '' : (idx < lastDoneIdx ? (tm ? 'done' : '') : (idx === lastDoneIdx ? 'current' : ''));
             return `<div class="dm-node ${cls}">
               <span class="dm-dot"></span>
               <span class="dm-node-lbl">${lbl}</span>
@@ -4997,15 +5175,17 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
             </div>`;
           }).join('')}
         </div>
-      </div>` : ''}
+      </div>
 
-      ${teamRoles.length ? `
-      <div class="dm-section">
+      <div class="dm-block">
         <div class="dm-label">手術團隊</div>
         <div class="dm-team-grid">
-          ${teamRoles.map(([role, name]) => `<div class="dm-team-item copyable copy tap" data-copy="${escapeHtml(name)}" data-label="${role}"><span class="role">${role}</span><span class="val">${formatStaffHtml(name)}</span></div>`).join('')}
+          ${teamRoles.map(([role, name]) => name
+            ? `<div class="dm-team-pill copyable copy tap" data-copy="${escapeHtml(name)}" data-label="${role}"><span class="role">${role}</span><span class="val">${formatStaffHtml(name)}</span></div>`
+            : `<div class="dm-team-pill is-empty"><span class="role">${role}</span><span class="val empty">—</span></div>`
+          ).join('')}
         </div>
-      </div>` : ''}
+      </div>
 
       ${papers.length ? `<div class="dm-meta" id="dmMeta"${papersOpen ? '' : ' hidden'}>${papers.map(([k, v]) => `${k} ${escapeHtml(v)}`).join(' · ')}</div>` : ''}
 
@@ -5107,27 +5287,31 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const showPri = r.pri_code === '0';
       chunks.push(`
       <div class="or-row tap ${cardToneClass(r.status, r)}" data-card-idx="${i}">
-        <div class="card-head">
-          <div class="card-head-left">
-            <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
-            <span class="or-status-slot"><span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span></span>
-            <span class="or-dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
-            ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
-          </div>
-          ${timeTxt.trim() ? `<span class="card-time">${escapeHtml(timeTxt.trim())}</span>` : ''}
-        </div>
+        <div class="or-top">
+          <span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span>
+          <div class="or-top-main">
+            <div class="card-head">
+              <div class="card-head-left">
+                <span class="or-status-slot"><span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span></span>
+                <span class="or-dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
+                ${showPri ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+              </div>
+              <span class="card-time">${escapeHtml(timeTxt.trim() || '—')}</span>
+            </div>
 
-        <div class="patient-line">
-          <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam)}</span>
-          <span class="pt-age">${escapeHtml(ageSexText(r))}</span>
-          <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart)}</span>
-          <span class="pt-sep" aria-hidden="true"></span>
-          <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
-          ${r.ane_typ ? `<span class="ane-pill ${aneClass(r)}" title="麻醉方式：${escapeHtml(aneFullName(r))}">${escapeHtml(r.ane_typ)}</span>` : ''}
+            <div class="patient-line">
+              <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam || '—')}</span>
+              <span class="pt-age">${escapeHtml(ageSexText(r) || '—')}</span>
+              <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart || '—')}</span>
+              <span class="pt-sep" aria-hidden="true"></span>
+              <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
+              <span class="ane-text ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
+            </div>
+          </div>
         </div>
 
         <div class="card-proc-line" title="${escapeHtml(r.obj || '')}">${escapeHtml(r.obj || '—')}</div>
-        ${r.sub ? `<div class="card-dx-line" title="${escapeHtml(r.sub)}">${escapeHtml(r.sub)}</div>` : ''}
+        <div class="card-dx-line ${r.sub ? '' : 'empty'}" title="${escapeHtml(r.sub || '')}">${escapeHtml(r.sub || '—')}</div>
       </div>
       `);
     });
@@ -5283,8 +5467,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   // ── 安裝提醒（Android / iOS）、使用教學、更新紀錄 ──
-  const INSTALL_DISMISS_KEY = 'synaphis_install_banner_dismissed_at';
-  const isStandaloneApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // 有沒有裝成 app，設定按鈕和安裝提醒都看這裡。和 Rixvia、Pheluna、Vitas 的 installState.ts 同一套，要一起改。
+  let installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const INSTALL_OFF_KEY = 'synaphis_install_off'; // 選過「不再提醒」就不再自動跳出，設定裡的「安裝 App」還在
+  let installClosed = false; // 這次打開已經關掉或選過；下次打開還沒裝就再提醒
   const detectOs = () => {
     const ua = navigator.userAgent;
     if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
@@ -5295,7 +5481,16 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   let deferredInstallPrompt = window.__installPrompt || null; // 入口頁先接住的
 
   // 圖示：app 內的標誌立刻換；主畫面圖示在安裝時就固定了，要重新加入才會變
-  const iconGuideOs = !isStandaloneApp ? null : osKind !== 'desktop' ? osKind : /Windows/.test(navigator.userAgent) ? 'windows' : null;
+  const iconGuideOs = () => !installed ? null : osKind !== 'desktop' ? osKind : /Windows/.test(navigator.userAgent) ? 'windows' : null;
+  function setInstalled(value) {
+    installed = value;
+    if (value) $('installBanner').hidden = true;
+    $('installLabel').textContent = iconGuideOs() ? '更換圖示' : '安裝 App';
+  }
+  setInstalled(installed);
+  window.addEventListener('appinstalled', () => setInstalled(true));
+  // 裝過了又用瀏覽器打開：Chrome 查得到（manifest 要列 related_applications），iPhone 查不到
+  if (!installed && !deferredInstallPrompt) navigator.getInstalledRelatedApps?.().then(apps => { if (apps.length) setInstalled(true); }).catch(() => {});
   let iconStyle = localStorage.getItem('synaphis_icon_style') === 'mascot' ? 'mascot' : 'pro';
   function applyIcon(style) {
     iconStyle = style;
@@ -5312,29 +5507,32 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pressSeg('icon-set', style);
     swapIcon(() => applyIcon(style));
     localStorage.setItem('synaphis_icon_style', style);
-    if (iconGuideOs && !iconAskOff()) openIconAsk();
+    if (iconGuideOs() && !isOff(ICON_ASK_OFF_KEY)) openIconAsk();
   }));
   // 先問要不要也換主畫面的圖示，要換才打開教學；設定裡的「更換圖示」不受「不再提醒」影響
   const ICON_ASK_OFF_KEY = 'synaphis_icon_ask_off';
-  const iconAskOff = () => { try { return localStorage.getItem(ICON_ASK_OFF_KEY) === '1'; } catch { return false; } };
+  const isOff = key => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+  const saveOff = (key, off) => { try { off ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch {} };
+  // 「不再提醒」勾選框，勾了馬上記住
+  for (const [id, key] of [['iconAskOff', ICON_ASK_OFF_KEY], ['installOff', INSTALL_OFF_KEY]]) {
+    $(id).addEventListener('click', e => {
+      const off = e.currentTarget.getAttribute('aria-checked') !== 'true';
+      e.currentTarget.setAttribute('aria-checked', String(off));
+      saveOff(key, off);
+    });
+  }
   function openIconAsk() {
-    const windows = iconGuideOs === 'windows';
+    const windows = iconGuideOs() === 'windows';
     $('iconAskTitle').textContent = windows ? '也要換電腦桌面的圖示嗎？' : '也要換手機主畫面的圖示嗎？';
     $('iconAskSub').textContent = `App 裡已經換好了，${windows ? '桌面' : '主畫面'}的要重新安裝才會變`;
     $('iconAskArt').setAttribute('viewBox', windows ? '0 0 240 168' : '0 0 240 176');
     $('iconAskArt').setAttribute('aria-label', windows ? '電腦桌面換成新圖示的樣子' : '手機主畫面換成新圖示的樣子');
     $('iconAskArt').querySelectorAll('[data-os]').forEach(g => { g.style.display = (g.dataset.os === 'windows') === windows ? '' : 'none'; });
     $('iconAskArt').querySelectorAll('image').forEach(i => i.setAttribute('href', '/his-bridge/' + (iconStyle === 'pro' ? 'pro-' : '') + 'icon-192.png'));
-    $('iconAskOff').setAttribute('aria-checked', String(iconAskOff()));
+    $('iconAskOff').setAttribute('aria-checked', String(isOff(ICON_ASK_OFF_KEY)));
     $('iconAskModal').hidden = false;
   }
-  $('iconAskOff').addEventListener('click', e => {
-    const off = e.currentTarget.getAttribute('aria-checked') !== 'true';
-    e.currentTarget.setAttribute('aria-checked', String(off));
-    try { off ? localStorage.setItem(ICON_ASK_OFF_KEY, '1') : localStorage.removeItem(ICON_ASK_OFF_KEY); } catch {}
-  });
   $('btnIconAskSteps').addEventListener('click', () => { $('iconAskModal').hidden = true; openIconGuide(); });
-  if (iconGuideOs) $('installLabel').textContent = '更換圖示';
   $('btnReload').addEventListener('click', e => { e.currentTarget.ariaBusy = 'true'; location.reload(); });
   $('btnLiveSync').addEventListener('click', () => pingLiveStatus(true));
 
@@ -5347,18 +5545,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   function openIconGuide() {
     const link = `${SHARE_URL}?icon=${iconStyle}`;
     const copyStep = `複製專用連結<span class="copy-url">${link}</span><button id="btnCopyIconLink" class="copy-link" type="button">複製</button>`;
-    showGuide(iconGuideOs === 'windows' ? '更換 App 圖示' : '更換主畫面圖示', '', iconGuideOs === 'ios'
+    showGuide(iconGuideOs() === 'windows' ? '更換 App 圖示' : '更換主畫面圖示', '', iconGuideOs() === 'ios'
       ? [copyStep, '用 Safari 打開連結，點「分享」→「加入主畫面」', '打開新的輸入 PIN，確認沒問題再刪掉舊的']
-      : [copyStep, iconGuideOs === 'windows' ? '在「開始」選單對 Synaphis 按右鍵，選「解除安裝」' : '長按主畫面上的 Synaphis，選「解除安裝」', '用原本的瀏覽器打開連結，到設定點「安裝 App」']);
+      : [copyStep, iconGuideOs() === 'windows' ? '在「開始」選單對 Synaphis 按右鍵，選「解除安裝」' : '長按主畫面上的 Synaphis，選「解除安裝」', '用原本的瀏覽器打開連結，到設定點「安裝 App」']);
     $('btnCopyIconLink').addEventListener('click', e => { copyText(link, '連結'); e.currentTarget.textContent = '已複製'; });
   }
 
   // 圖示在安裝時就固定了，所以安裝前先選；換了要帶 ?icon= 重新載入，瀏覽器才會讀到新圖示。
   // 和 Rixvia、Pheluna、Vitas 的 InstallIconPicker 對應，要一起改。直接開節點沒有主畫面圖示可選，照舊教用固定入口。
   const INSTALL_PICKED_KEY = 'synaphis_install_icon_picked', INSTALL_CONTINUE_KEY = 'synaphis_install_continue';
-  const canPickIcon = !isStandaloneApp && !!document.querySelector('link[rel="manifest"][href^="/his-bridge/"]');
+  const canPickIcon = !!document.querySelector('link[rel="manifest"][href^="/his-bridge/"]');
   const readFlag = (store, key) => { try { return window[store].getItem(key) !== null; } catch { return false; } };
-  const dismissInstall = () => { $('installBanner').hidden = true; try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch {} };
+  const closeInstall = () => { $('installBanner').hidden = true; installClosed = true; };
   let pickedIcon = iconStyle, pickReady = false;
   function markPick(style) {
     pickedIcon = style;
@@ -5374,7 +5572,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('installPickTitle').textContent = pickReady ? '圖示選好了' : '選桌面圖示';
     $('installPickSub').textContent = pickReady ? '接著安裝 Synaphis' : '安裝後要換圖示，得重新安裝';
     $('btnInstallPick').textContent = !pickReady ? '用這個圖示安裝' : deferredInstallPrompt ? '安裝' : '看安裝步驟';
-    dismissInstall();
+    closeInstall();
+    $('installOff').setAttribute('aria-checked', String(isOff(INSTALL_OFF_KEY)));
     document.activeElement?.blur(); // 收起 PIN 的鍵盤
     $('installPickModal').hidden = false;
   }
@@ -5390,14 +5589,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   function showInstallBannerIfNeeded() {
-    if (isStandaloneApp) return;
+    if (installed) return;
     const goOn = canPickIcon && readFlag('sessionStorage', INSTALL_CONTINUE_KEY);
     const firstPick = canPickIcon && !readFlag('localStorage', INSTALL_PICKED_KEY) && !new URLSearchParams(location.search).has('icon');
     if (goOn && (osKind !== 'desktop' || deferredInstallPrompt)) return openInstallPick();
-    try {
-      const ts = Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0);
-      if (ts && Date.now() - ts < 3 * 86400 * 1000) return;
-    } catch {}
+    // 只要沒安裝，每次打開都提醒，選了「不再提醒」才停
+    if (installClosed || isOff(INSTALL_OFF_KEY)) return;
     if (osKind === 'ios' || osKind === 'android' || deferredInstallPrompt) {
       if (firstPick) return openInstallPick();
       $('installBannerSub').textContent = osKind === 'ios' ? '點「分享」，再點「加入主畫面」' : '安裝到主畫面，像 App 一樣全螢幕使用';
@@ -5408,6 +5605,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    setInstalled(false); // 瀏覽器說還能裝，就是沒裝
     showInstallBannerIfNeeded();
   });
   setTimeout(showInstallBannerIfNeeded, osKind === 'android' ? 4000 : 800); // Android 先等安裝視窗準備好，等不到才教手動步驟
@@ -5442,12 +5640,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     openInstallGuide();
   }
 
-  $('btnInstallApp').addEventListener('click', () => iconGuideOs ? openIconGuide() : canPickIcon ? openInstallPick() : triggerInstallApp());
+  $('btnInstallApp').addEventListener('click', () => iconGuideOs() ? openIconGuide() : canPickIcon ? openInstallPick() : triggerInstallApp());
   $('btnInstallBannerAct').addEventListener('click', () => canPickIcon ? openInstallPick() : triggerInstallApp());
-  $('btnInstallBannerClose').addEventListener('click', () => {
-    $('installBanner').hidden = true;
-    try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch {}
-  });
+  $('btnInstallBannerClose').addEventListener('click', closeInstall);
+  $('btnInstallBannerOff').addEventListener('click', () => { saveOff(INSTALL_OFF_KEY, true); closeInstall(); });
 
   // 意見回報：和 Rixvia、Vitas 共用同一個收件處，只能新增、不能讀；這把是公開金鑰。刻意不收截圖，畫面上有病人資料
   $('btnFeedback').addEventListener('click', () => { $('feedbackResult').textContent = ''; $('feedbackModal').hidden = false; $('feedbackText').focus(); });
@@ -5477,9 +5673,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
-      version: '1.29.1',
+      version: '1.30.1',
       date: '2026-12-29',
-      items: ['手術清單恢復固定欄寬對齊，改回純文字分層呈現，只保留手術狀態、急診刀與麻醉方式為重點標籤。', '手術詳情的術式、診斷、備註與團隊改回卡片區塊並拉開字重層次，保留「單據」收折鈕並改以純文字顯示。'],
+      items: ['手術清單恢復固定位置與寬高，房號以襯線大字獨立置於最左欄，只保留手術狀態與急診刀為膠囊，麻醉改以固定寬度有色純文字呈現。', '手術詳情向外舒展且欄位寬高固定：標題皆移至框外上方，僅保留狀態、術式與團隊四個固定膠囊，診斷與備註改純文字拉開輕重，時間軸直接無框展開。', '修正 PACS 閱片器在 Siemens MRI 等同前綴 UID 影像下所有序列混在一起的問題，改以真實 DICOM SeriesInstanceUID 切分並依 SeriesNumber 排序。'],
+    },
+    {
+      version: '1.30.0',
+      date: '2026-12-29',
+      items: ['只要還沒安裝，每次打開都會提醒，可以選「不再提醒」；之後仍可從設定的「安裝 App」安裝。', '設定裡同一顆按鈕，沒安裝時是「安裝 App」，裝好後變成「更換圖示」。'],
     },
     {
       version: '1.28.0',
