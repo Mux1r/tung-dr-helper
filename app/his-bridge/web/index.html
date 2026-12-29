@@ -2130,7 +2130,8 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   /* 展開：箭頭轉半圈，內容長出來 */
   :where([aria-expanded="true"], details[open] > summary) :where(.lucide-chevron-down) { rotate: 180deg; }
   :where([aria-expanded="true"]) :where(.lucide-chevron-right) { rotate: 90deg; }
-  details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 0.22s var(--ease), opacity 0.22s, content-visibility 0.22s allow-discrete; }
+  /* flow-root：內容的上下外距算進高度一起收，不然收到最後會跳一下 */
+  details::details-content { display: flow-root; block-size: 0; overflow: clip; opacity: 0; transition: block-size 0.22s var(--ease), opacity 0.22s, content-visibility 0.22s allow-discrete; }
   details[open]::details-content { block-size: auto; opacity: 1; }
   /* 打勾：勾是畫出來的。check：勾一直都在，外面的按鈕要有 aria-checked；draw：出現時畫一次 */
   .check path, .draw path { stroke-dasharray: 23; }
@@ -5647,7 +5648,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       : osKind === 'android'
       ? [
           '用 Chrome 開啟固定入口網址（https://mux1r.github.io/his-bridge/）。',
-          '點擊右上角「⋮」選單，選擇「安裝應用程式」或「加到主畫面」。',
+          '點擊右上角「⋮」選單，選擇「安裝並建立捷徑」（有些手機是「安裝應用程式」或「加到主畫面」）。',
           '確認安裝後，即可從主畫面全螢幕開啟 Synaphis。',
         ]
       : [
@@ -5699,6 +5700,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.30.3',
+      date: '2026-12-29',
+      items: ['修正收合時最後跳一下。', 'Android 安裝步驟改成跟現在的 Chrome 選單一樣。'],
+    },
     {
       version: '1.30.2',
       date: '2026-12-29',
