@@ -1711,17 +1711,29 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
     flex-shrink: 0;
   }
   .dm-team-pill .val {
-    display: inline-flex;
+    flex: 1;
+    min-width: 0;
+    display: flex;
     align-items: baseline;
-    justify-content: flex-end;
-    gap: 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
     font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
+  }
+  .dm-team-pill .val::-webkit-scrollbar { display: none; }
+  .dm-team-pill .val.has-more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+  .dm-team-pill .val.has-more-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px); mask-image: linear-gradient(to right, transparent, #000 14px); }
+  .dm-team-pill .val.has-more-l.has-more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+  .dm-team-pill .val-inner {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: baseline;
+    flex-shrink: 0;
   }
   .dm-team-pill .val.empty {
     color: var(--text-muted);
@@ -3194,7 +3206,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.30.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.30.2</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -5103,18 +5115,25 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     let lastDoneIdx = -1;
     allSteps.forEach(([, t], idx) => { if (t) lastDoneIdx = idx; });
     const hasAnyStep = lastDoneIdx >= 0;
-    const formatStaffHtml = raw => String(raw || '').split('、').map(part => {
+    const formatStaffHtml = (raw, showCode) => String(raw || '').split('、').map(part => {
       const m = part.trim().match(/^(.+?)\s+(\d+)$/);
-      if (m) return `<span>${escapeHtml(m[1])} <span class="code">${escapeHtml(m[2])}</span></span>`;
+      if (m) return showCode
+        ? `<span>${escapeHtml(m[1])} <span class="code">${escapeHtml(m[2])}</span></span>`
+        : `<span>${escapeHtml(m[1])}</span>`;
       return `<span>${escapeHtml(part.trim())}</span>`;
     }).join('<span>、</span>');
+    const formatStaffCopy = (raw, showCode) => String(raw || '').split('、').map(part => {
+      const m = part.trim().match(/^(.+?)\s+(\d+)$/);
+      if (m) return showCode ? `${m[1]} ${m[2]}` : m[1];
+      return part.trim();
+    }).filter(Boolean).join('、');
 
     const tm = r.team || {};
     const teamRoles = [
-      ['麻醫', tm.aneDr || ''],
-      ['刀助', tm.tech || ''],
-      ['刷手', tm.scrubNurse || ''],
-      ['流動', tm.circNurse || '']
+      ['麻醫', tm.aneDr || '', false],
+      ['刀助', tm.tech || '', true],
+      ['刷手', tm.scrubNurse || '', false],
+      ['流動', tm.circNurse || '', false]
     ];
     const schedTxt = `${r.opr_dat || ''} ${shName}${r.api_hm ? ' ' + r.api_hm : ''}`.trim();
     const papers = [['單號', r.ord_no], ['同意書', r.consent], ['開單', r.ord_dat]].filter(x => x[1]);
@@ -5180,9 +5199,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <div class="dm-block">
         <div class="dm-label">手術團隊</div>
         <div class="dm-team-grid">
-          ${teamRoles.map(([role, name]) => name
-            ? `<div class="dm-team-pill copyable copy tap" data-copy="${escapeHtml(name)}" data-label="${role}"><span class="role">${role}</span><span class="val">${formatStaffHtml(name)}</span></div>`
-            : `<div class="dm-team-pill is-empty"><span class="role">${role}</span><span class="val empty">—</span></div>`
+          ${teamRoles.map(([role, name, showCode]) => name
+            ? `<div class="dm-team-pill copyable copy tap" data-copy="${escapeHtml(formatStaffCopy(name, showCode))}" data-label="${role}"><span class="role">${role}</span><span class="val"><span class="val-inner">${formatStaffHtml(name, showCode)}</span></span></div>`
+            : `<div class="dm-team-pill is-empty"><span class="role">${role}</span><span class="val empty"><span class="val-inner">—</span></span></div>`
           ).join('')}
         </div>
       </div>
@@ -5231,6 +5250,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
     orDetailOverlay.classList.add('open');
     requestAnimationFrame(() => {
+      orDetailModal.querySelectorAll('.dm-team-pill .val').forEach(el => {
+        const updateFade = () => {
+          el.classList.toggle('has-more-l', el.scrollLeft > 2);
+          el.classList.toggle('has-more-r', el.scrollWidth - el.scrollLeft - el.clientWidth > 2);
+        };
+        updateFade();
+        el.addEventListener('scroll', updateFade, { passive: true });
+      });
       const tl = orDetailModal.querySelector('.dm-timeline');
       if (!tl) return;
       if (preserveScroll && prevTlScroll !== null) {
@@ -5672,6 +5699,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.30.2',
+      date: '2026-12-29',
+      items: ['手術團隊僅刀助顯示員代，麻醫、刷手、流動改為純姓名；2 人以上超寬時格內支援單行橫滑並加上邊緣淡出提示，不換行也不切字。', '會診清單自動排除已取消（DC）的會診單，不再顯示或計入待看數。'],
+    },
     {
       version: '1.30.1',
       date: '2026-12-29',

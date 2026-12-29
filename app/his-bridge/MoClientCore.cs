@@ -3711,6 +3711,7 @@ namespace OrClientTool
                 "WHERE d.map_no = " + mapNo.ToString(CultureInfo.InvariantCulture) +
                 " AND d.ord_dat >= \"" + fromStr + "\"" +
                 " AND d.sts = \"N\"" +
+                " AND (d.tsc IS NULL OR d.tsc <> \"D\")" +
                 " AND t.ord_no = d.ord_no " +
                 "ORDER BY d.ord_dat DESC, d.ord_hm DESC";
 
@@ -3818,6 +3819,7 @@ namespace OrClientTool
                 int fromDiv = 0; int.TryParse(Get(r, "div_no"), out fromDiv);
                 int rptMan = 0; int.TryParse(Get(r, "rpt_man"), out rptMan);
                 string tsc = Get(r, "tsc");
+                if (string.Equals(tsc, "D", StringComparison.OrdinalIgnoreCase)) continue; // 排除已取消（DC）會診
                 string exeDatRaw = Get(r, "exe_dat");
                 bool isPending = (tsc != "7") && (string.IsNullOrEmpty(exeDatRaw) || exeDatRaw == "29991231" || rptMan == 0);
                 if (isPending) pendingTotal++;
