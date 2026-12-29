@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F6F5F2">
-<title>童童醫師助手</title>
-<link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png?v=3323">
+<title>Synaphis Desktop</title>
+<link rel="icon" type="image/png" sizes="256x256" href="/synaphis-pro.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <!-- Noto Sans TC 平常不附這幾個字（䪸侰秢譩），另外要才會和旁邊的字同一種字型 -->
@@ -23,9 +23,15 @@
   --c-code:#B57B45;--c-code2:#F8F1EA;--c-code3:#B57B45;
   --c-sx:#647F38;--c-sx2:#F1F5E9;--c-sx3:#647F38;
   --c-cert:#A0527F;--c-cert2:#F8EDF3;--c-cert3:#A0527F;
+  --c-or:#2E9E8F;--c-or2:#ECF6F4;--c-or3:#2E9E8F;
+  --c-tl:#4B89C8;--c-tl2:#EDF4FB;--c-tl3:#4B89C8;
+  --c-con:#8E6CB8;--c-con2:#F3EEF9;--c-con3:#8E6CB8;
+  --c-cl:#1A7084;--c-cl2:#EAF4F7;--c-cl3:#1A7084;
   --c-sys:#65645E;--c-sys2:#F1F0EC;--c-sys3:#65645E;--mark:#2E9E8F;
+  --glass-pop:rgba(255,255,255,0.68);--glass-modal:rgba(255,255,255,0.82);--glass-in:rgba(0,0,0,0.032);--glass-line:rgba(0,0,0,0.10);--glass-shadow:0 10px 30px -14px rgba(24,32,36,0.18),0 1px 3px rgba(24,32,36,0.05);
+  --wash-a:color-mix(in srgb,#f5c98a 13%,transparent);--wash-b:color-mix(in srgb,#4fb4dc 11%,transparent);--ease:cubic-bezier(0.32,0.72,0,1);
   --fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:14px;--fs-xl:16px;--fs-2xl:18px;--fs-3xl:22px;--fs-4xl:30px;
-  --r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--r-full:999px}
+  --r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--r-2xl:22px;--r-full:999px}
 [data-theme=dark]{--bg:#161817;--surface:#232726;--surface2:#2D3230;--side:#1B1E1D;--ink:#DAD9D3;--ink2:#ABAAA2;--line:#383E3C;--track:#303533;color-scheme:dark;
   --ok:#3EB8A7;--ok-fg:#6CC4B8;--warn:#E6A157;--warn-fg:#E6A157;--bad:#E4728C;--bad-fg:#EC92A6;--rc-text:70%;
   --accent:#54B2A5;--accent2:#1D3431;--f-soft:#1D3431;--accfg:#142021;--tile:#2A2F2D;--tile-hover:#383F3C;
@@ -36,30 +42,92 @@
   --c-code:#D2965D;--c-code2:#33281E;--c-code3:#D2965D;
   --c-sx:#A3BF70;--c-sx2:#272E1E;--c-sx3:#A3BF70;
   --c-cert:#D08DB4;--c-cert2:#34232D;--c-cert3:#D08DB4;
-  --c-sys:#A5A49D;--c-sys2:#2A2C2B;--c-sys3:#A5A49D;--mark:#54B2A5}
+  --c-or:#54B2A5;--c-or2:#1B322F;--c-or3:#54B2A5;
+  --c-tl:#7EB2E6;--c-tl2:#1E2D3B;--c-tl3:#7EB2E6;
+  --c-con:#B39AE0;--c-con2:#292338;--c-con3:#B39AE0;
+  --c-cl:#88CADD;--c-cl2:#1A2F36;--c-cl3:#88CADD;
+  --c-sys:#A5A49D;--c-sys2:#2A2C2B;--c-sys3:#A5A49D;--mark:#54B2A5;
+  --glass-pop:rgba(34,39,38,0.72);--glass-modal:rgba(34,39,38,0.86);--glass-in:rgba(255,255,255,0.045);--glass-line:rgba(255,255,255,0.12);--glass-shadow:0 12px 32px -12px rgba(0,0,0,0.55);
+  --wash-a:color-mix(in srgb,#e0b45e 6%,transparent);--wash-b:color-mix(in srgb,#3f9fd0 9%,transparent)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);color:var(--ink)}
 body{margin:0;font-family:"HospitalEUDC","Outfit","Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:var(--fs-lg);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
-body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:var(--bg)}   /* 純色背景，不用漸層 */
-button,input,select,textarea{font:inherit;color:inherit;transition:color,background-color,border-color,box-shadow,opacity,transform;transition-duration:150ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(520px 360px at 8% 6%,var(--wash-a),transparent 70%),radial-gradient(640px 420px at 36% 12%,var(--wash-b),transparent 72%),var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit;transition:color,background-color,border-color,box-shadow,opacity,transform;transition-duration:160ms;transition-timing-function:var(--ease)}
 button{cursor:pointer}button:disabled{cursor:default;opacity:.45}
+button:not(:disabled):active{transform:scale(.975)}
 :focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .num{font-variant-numeric:tabular-nums}
 svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.app{display:grid;grid-template-columns:216px 1fr;gap:0;padding:0;height:100vh}
-.glass{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:none}
+.app{display:grid;grid-template-columns:224px 1fr;gap:14px;padding:12px 14px 12px 12px;height:100vh;transition:grid-template-columns .24s var(--ease)}
+body.side-collapsed .app{grid-template-columns:68px 1fr}
+.glass{background:var(--glass-pop);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:0.5px solid var(--glass-line);border-radius:var(--r-xl);box-shadow:var(--glass-shadow)}
 .sec{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
-.side{display:flex;flex-direction:column;padding:18px 12px 14px;min-height:0;border-right:1px solid var(--line);background:var(--side);position:relative}
-.nav-ind{position:absolute;left:12px;top:0;width:3px;height:22px;border-radius:var(--r-full);background:var(--accent);opacity:0;pointer-events:none;z-index:2;will-change:transform,height,background-color}
+/* 左側懸浮圓角毛玻璃工具列 */
+.side{display:flex;flex-direction:column;padding:14px 10px 12px;min-height:0;overflow-y:auto;scrollbar-width:none;border-radius:var(--r-2xl);border:0.5px solid var(--glass-line);background:var(--glass-pop);-webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35);box-shadow:var(--glass-shadow);position:relative}
+.side::-webkit-scrollbar{display:none}
+.nav-ind{position:absolute;left:10px;top:0;width:3px;height:20px;border-radius:var(--r-full);background:var(--accent);opacity:0;pointer-events:none;z-index:2;will-change:transform,height,background-color}
 .side.has-ind .nav button[aria-current=page]::before{display:none}
-.navlabel{display:flex;align-items:center;gap:10px;font-size:var(--fs-xs);font-weight:600;letter-spacing:1.2px;color:var(--ink2);padding:14px 12px 6px}
-.navlabel::after{content:"";flex:1;height:1px;background:var(--line)}
-.brand{display:flex;align-items:center;gap:10px;padding:7px 8px;margin-bottom:10px;font-weight:700;font-size:var(--fs-xl);cursor:pointer;border-radius:var(--r-md);border:0;background:transparent;color:var(--ink);text-align:left;width:100%;user-select:none;transition:background-color .16s ease,color .16s ease}
-.brand:hover{background:var(--tile-hover)}
+.navlabel{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);font-weight:600;letter-spacing:1.1px;color:var(--ink2);padding:12px 10px 4px;white-space:nowrap}
+.navlabel::after{content:"";flex:1;height:1px;background:var(--glass-line)}
+.side-head{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 6px;font-weight:700;font-size:var(--fs-lg);cursor:pointer;border-radius:var(--r-full);border:0;background:transparent;color:var(--ink);text-align:left;flex:1;min-width:0;user-select:none;transition:background-color .16s ease,color .16s ease}
+.brand:hover{background:var(--glass-in)}
 .brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.brand .logo{width:32px;height:32px;border-radius:var(--r-md);overflow:hidden;flex:none;display:block;box-shadow:0 0 0 1px var(--line)}.brand .logo img{width:100%;height:100%;display:block;object-fit:cover}
+.brand .logo{width:30px;height:30px;border-radius:10px;overflow:hidden;flex:none;display:block;box-shadow:0 0 0 0.5px var(--glass-line)}.brand .logo img{width:100%;height:100%;display:block;object-fit:cover}
+.brand-txt{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.brand-syn{font-size:var(--fs-lg);font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.brand-syn b{font-weight:inherit;color:transparent;background:linear-gradient(90deg,#2b3238,#2a5d8f 45%,#0b7480);-webkit-background-clip:text;background-clip:text}
+[data-theme=dark] .brand-syn b{background-image:linear-gradient(90deg,#e6e9ec,#8fbdf0 45%,#6fd6d6)}
+.brand-syn i{font-style:normal;color:transparent;background:linear-gradient(#e5b759 0.34em,#1b6988 0);-webkit-background-clip:text;background-clip:text}
+[data-theme=dark] .brand-syn i{background-image:linear-gradient(#f5dc9e 0.34em,#80cae3 0)}
+.brand-sub{font-size:10px;font-weight:500;color:var(--ink2);letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+.side-toggle{width:28px;height:28px;border-radius:var(--r-full);border:0;background:transparent;color:var(--ink2);display:grid;place-items:center;flex:none}
+.side-toggle:hover{background:var(--glass-in);color:var(--ink)}
+body.side-collapsed .side{padding:14px 8px 12px;align-items:center}
+body.side-collapsed .side-head{flex-direction:column;gap:6px;width:100%}
+body.side-collapsed .brand{justify-content:center;padding:4px;flex:none}
+body.side-collapsed .brand-txt,body.side-collapsed .navlabel,body.side-collapsed .nav button .ntxt,body.side-collapsed .side-role-pill .rtxt,body.side-collapsed .foot{display:none}
+body.side-collapsed .nav{width:100%}
+body.side-collapsed .nav button{justify-content:center;padding:9px 0;border-radius:var(--r-full)}
+body.side-collapsed .nav-ind{display:none}
+body.side-collapsed .seg{flex-direction:column;height:auto;width:42px;border-radius:var(--r-xl)}
+body.side-collapsed .seg button{height:28px}
+body.side-collapsed .side-role-pill{justify-content:center;padding:0;width:40px;height:34px}
+.side-role-pill{display:flex;align-items:center;gap:7px;width:100%;height:34px;padding:0 10px;margin-top:8px;border-radius:var(--r-full);border:0.5px solid var(--glass-line);background:var(--glass-in);color:var(--ink2);font-size:var(--fs-xs);font-weight:500;text-align:left}
+.side-role-pill:hover{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 45%,var(--glass-line))}
+.side-role-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--ok)}
+.side-role-dot.admin{background:var(--c-cl)}.side-role-dot.ent{background:var(--c-adm)}.side-role-dot.general{background:var(--ink2)}
+.side-role-pill .rtxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+/* 嵌入 Synaphis 查詢視圖 */
+.page.syn-page{max-width:none;height:100%;min-height:calc(100vh - 56px);gap:0;padding:0}
+.syn-frame-wrap{position:relative;flex:1;min-height:0;width:100%;height:100%;display:flex;flex-direction:column}
+.syn-frame-wrap iframe{width:100%;height:100%;flex:1;border:0;background:transparent}
+.syn-frame-wrap.modal-full{position:fixed;inset:0;z-index:95;width:100vw;height:100vh;padding:0}
+.syn-frame-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:var(--fs-md);pointer-events:none}
+/* Mediva 控制中心樣式設定頁 + PIN 彈窗 */
+.cc-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+@media(max-width:720px){.cc-grid{grid-template-columns:1fr}}
+.cc-tile{padding:16px 18px;border-radius:var(--r-xl);background:var(--glass-pop);border:0.5px solid var(--glass-line);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:10px}
+.cc-tile-top{display:flex;align-items:center;gap:10px}
+.cc-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--tc,var(--accent)) 14%,transparent);color:var(--tc,var(--accent));flex:none}
+.cc-title{font-size:var(--fs-lg);font-weight:700;color:var(--ink);line-height:1.25}
+.cc-sub{font-size:var(--fs-sm);color:var(--ink2);line-height:1.35}
+.cc-pill-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cc-seg{display:inline-flex;padding:3px;border-radius:var(--r-full);background:var(--glass-in);border:0.5px solid var(--glass-line);gap:2px}
+.cc-seg button{height:28px;padding:0 12px;border:0;border-radius:var(--r-full);background:transparent;color:var(--ink2);font-size:var(--fs-sm);font-weight:600}
+.cc-seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.pin-modal-wrap{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 52%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pin-modal{width:100%;max-width:340px;padding:22px 20px 18px;border-radius:var(--r-2xl);background:var(--glass-modal);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:0.5px solid var(--glass-line);box-shadow:0 18px 44px -14px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px}
+.pin-modal h3{margin:0;font-size:var(--fs-xl);font-weight:700}
+.pin-modal input[type=password]{height:42px;padding:0 14px;border-radius:var(--r-full);border:1px solid var(--glass-line);background:var(--surface);font-family:-apple-system,system-ui,sans-serif;font-size:var(--fs-xl);letter-spacing:3px;text-align:center;outline:none}
+.pin-modal input[type=password]:focus{border-color:var(--accent)}
+.pin-modal-err{min-height:18px;font-size:var(--fs-sm);color:var(--bad-fg);text-align:center}
+.home-brand-icon{width:56px;height:56px;border-radius:16px;object-fit:cover;display:none;box-shadow:0 4px 16px -6px rgba(0,0,0,.22)}
+body.icon-pro .home-spark{display:none}
+body.icon-pro .home-brand-icon{display:block}
 /* 首頁（Claude 風格極簡問候） */
 .page[data-page="home"]{max-width:720px;min-height:calc(100vh - 88px);justify-content:center;padding-bottom:6vh}
 .home-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -114,25 +182,26 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke
 .home-link .hic{width:34px;height:34px;border-radius:var(--r-md);display:grid;place-items:center;background:color-mix(in srgb,var(--fc) 12%,transparent);color:var(--fc);flex:none}
 .home-link b{display:block;font-size:var(--fs-lg);font-weight:600;color:var(--ink);line-height:1.3}
 .home-link small{display:block;font-size:var(--fs-sm);color:var(--ink2);margin-top:2px;line-height:1.35}
-.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:var(--r-md);color:var(--ink2);background:none;border:0;font-weight:500;margin:2px 0;text-align:left;position:relative}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 11px;border-radius:var(--r-full);color:var(--ink2);background:none;border:0;font-weight:500;margin:2px 0;text-align:left;position:relative}
 .nav button svg{color:var(--fc)}
-.nav button:hover{background:color-mix(in srgb,var(--fc) 8%,transparent);color:var(--ink)}
-.nav button[aria-current=page]{background:color-mix(in srgb,var(--fc) 12%,transparent);color:var(--ink);font-weight:700}
-.nav button[aria-current=page]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:var(--r-full);background:var(--fc)}
-.nav.sys button{padding:8px 12px;font-size:var(--fs-md)}
+.nav button:hover{background:color-mix(in srgb,var(--fc) 9%,transparent);color:var(--ink)}
+.nav button[aria-current=page]{background:color-mix(in srgb,var(--fc) 14%,transparent);color:var(--ink);font-weight:700}
+.nav button[aria-current=page]::before{content:"";position:absolute;left:2px;top:8px;bottom:8px;width:3px;border-radius:var(--r-full);background:var(--fc)}
+.nav.sys button{padding:8px 11px;font-size:var(--fs-md)}
 .nav .dot-new{width:6px;height:6px;border-radius:50%;background:var(--bad);margin-left:auto}
 .grow{flex:1}
-.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);font-weight:500;font-size:var(--fs-md);width:100%;margin-top:8px}
+.pillbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border-radius:var(--r-full);border:0.5px solid var(--glass-line);background:var(--glass-in);font-weight:500;font-size:var(--fs-md);width:100%;margin-top:8px}
 .pillbtn:hover{background:var(--tile-hover)}
-.seg{display:flex;height:36px;padding:3px;border-radius:var(--r-md);background:var(--track);border:1px solid var(--line);margin-top:8px}
-.seg button{flex:1;display:grid;place-items:center;border-radius:var(--r-sm);border:0;background:none;color:var(--ink2)}
-.seg button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.seg{display:flex;height:34px;padding:3px;border-radius:var(--r-full);background:var(--glass-in);border:0.5px solid var(--glass-line);margin-top:8px}
+.seg button{flex:1;display:grid;place-items:center;border-radius:var(--r-full);border:0;background:none;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.16)}
 [data-theme=dark] .seg button[aria-pressed=true],[data-theme=dark] .gfn button[aria-selected=true]{background:#333836;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 [data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23A8A79F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 [data-theme=dark] .toast{background:#2C312F;color:var(--ink);border:1px solid var(--line)}
 .seg button[aria-pressed=true].sun{color:#D97706}.seg button[aria-pressed=true].moon{color:#F3C969}
 .foot{font-size:var(--fs-xs);color:var(--ink2);text-align:center;margin-top:10px}
-main{overflow:auto;display:flex;flex-direction:column;min-width:0;padding:28px 36px 40px}
+main{overflow:auto;display:flex;flex-direction:column;min-width:0;padding:18px 26px 32px}
+main.syn-active{padding:6px 8px 6px 4px;overflow:hidden}
 .page{display:none;flex-direction:column;gap:18px;width:100%;max-width:1040px;margin:0 auto}.page.on{display:flex}
 .head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 2px 4px}
 .head h1{font-size:var(--fs-3xl);margin:0;font-weight:700;letter-spacing:.3px;line-height:1.3}
@@ -464,7 +533,7 @@ html[data-theme=dark] .mbar [data-theme-set=dark],html[data-theme=light] .mbar [
 @keyframes tdhspin{to{transform:rotate(360deg)}}
 html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-switch *::after{transition:none!important}
 @media (max-height:760px){.side{padding-top:12px;padding-bottom:10px}.brand{margin-bottom:4px}.navlabel{padding:8px 12px 3px}.nav button{padding:6px 12px;margin:1px 0}}
-@media (max-width:960px){.app{grid-template-columns:1fr;height:auto}.side{display:none}.mbar{display:flex}.tiles,.checks{grid-template-columns:1fr 1fr}.grid2,.adm,.steps{grid-template-columns:1fr}.adm-side{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
+@media (max-width:960px){.app{grid-template-columns:1fr!important;gap:0;padding:8px;height:auto}.side{display:none}.mbar{display:flex;padding:8px 12px;margin-bottom:12px;border:0.5px solid var(--glass-line);border-radius:var(--r-full);background:var(--glass-pop);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--glass-shadow)}.tiles,.checks{grid-template-columns:1fr 1fr}.grid2,.adm,.steps{grid-template-columns:1fr}.adm-side{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -501,50 +570,68 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
   <symbol id="save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
   <symbol id="puzzle" viewBox="0 0 24 24"><path d="M19.4 12.6a2.5 2.5 0 0 1 0 3.5V19a2 2 0 0 1-2 2h-2.9a2.5 2.5 0 1 0-5 0H6.6a2 2 0 0 1-2-2v-2.9a2.5 2.5 0 1 1 0-5V8.2a2 2 0 0 1 2-2h2.9a2.5 2.5 0 1 1 5 0h2.9a2 2 0 0 1 2 2v2.9a2.5 2.5 0 0 0 0 1.5z"/></symbol>
   <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></symbol>
+  <symbol id="scalpel" viewBox="0 0 24 24"><path d="M20 4 9.5 14.5"/><path d="m14.5 9.5-7 7L4 20l4.5-1.5 7-7"/><path d="m17 7 3-3"/></symbol>
+  <symbol id="clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+  <symbol id="steth" viewBox="0 0 24 24"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></symbol>
+  <symbol id="server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+  <symbol id="panel-left" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
 </svg>
 
 <div id="offline" role="alert" hidden style="position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:10;padding:10px 18px;border-radius:var(--r-full);background:var(--bad);color:var(--accfg);font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.2)"></div>
 <div class="app" id="app">
   <aside class="side" id="sideNav">
     <div class="nav-ind" id="navInd" aria-hidden="true"></div>
-    <button type="button" class="brand" id="brandHome" title="回到首頁"><div class="logo"><img src="data:image/png;base64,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" alt="童童醫師助手"></div><span>童童醫師助手</span></button>
+    <div class="side-head">
+      <button type="button" class="brand" id="brandHome" title="回到首頁">
+        <div class="logo"><img id="brandLogoImg" src="/synaphis-pro.png" alt="Synaphis Desktop"></div>
+        <span class="brand-txt"><span class="brand-syn">Syn<b>aph<i>i</i>s</b></span><span class="brand-sub">Desktop</span></span>
+      </button>
+      <button type="button" class="side-toggle" id="btnSideCollapse" title="收合／展開側欄" aria-label="收合側欄"><svg class="i"><use href="#panel-left"/></svg></button>
+    </div>
     <nav class="nav" aria-label="首頁">
-      <button data-page="home" style="--fc:var(--c-adm)"><svg class="i"><use href="#home"/></svg>首頁</button>
+      <button data-page="home" title="首頁" style="--fc:var(--c-adm)"><svg class="i"><use href="#home"/></svg><span class="ntxt">首頁</span></button>
     </nav>
-    <div class="navlabel" id="nl-doc">病歷文件</div>
+    <div class="navlabel" id="nl-query">查詢</div>
+    <nav class="nav" aria-labelledby="nl-query">
+      <button data-page="syn-or" data-feat="or" title="手術清單" style="--fc:var(--c-or)"><svg class="i"><use href="#scalpel"/></svg><span class="ntxt">手術清單</span></button>
+      <button data-page="syn-timeline" data-feat="timeline" title="病歷查詢／PACS" style="--fc:var(--c-tl)"><svg class="i"><use href="#clipboard"/></svg><span class="ntxt">病歷查詢</span></button>
+      <button data-page="syn-consults" data-feat="consults" title="ENT 會診" style="--fc:var(--c-con)"><svg class="i"><use href="#steth"/></svg><span class="ntxt">ENT 會診</span></button>
+      <button data-page="codes" data-feat="codes" title="代碼查詢" style="--fc:var(--c-code)"><svg class="i"><use href="#search"/></svg><span class="ntxt">代碼查詢</span></button>
+    </nav>
+    <div class="navlabel" id="nl-doc">病歷與作業</div>
     <nav class="nav" aria-labelledby="nl-doc">
-      <button data-page="adm" style="--fc:var(--c-adm)"><svg class="i"><use href="#pen"/></svg>入院記錄</button>
-      <button data-page="surgery" style="--fc:var(--c-sx)"><svg class="i"><use href="#form"/></svg>手術表單與自費</button>
-      <button data-page="cert" style="--fc:var(--c-cert)"><svg class="i"><use href="#award"/></svg>診斷書</button>
-    </nav>
-    <div class="navlabel" id="nl-adm">行政與教學</div>
-    <nav class="nav" aria-labelledby="nl-adm">
-      <button data-page="mo00" style="--fc:var(--c-mo00)"><svg class="i"><use href="#list"/></svg>住院醫師掛名</button>
-      <button data-page="work" style="--fc:var(--c-work)"><svg class="i"><use href="#brief"/></svg>值班加班申請</button>
-      <button data-page="cdp" style="--fc:var(--c-cdp)"><svg class="i"><use href="#file"/></svg>作業填寫</button>
-    </nav>
-    <div class="navlabel" id="nl-find">查詢</div>
-    <nav class="nav" aria-labelledby="nl-find">
-      <button data-page="codes" style="--fc:var(--c-code)"><svg class="i"><use href="#search"/></svg>代碼查詢</button>
+      <button data-page="adm" data-feat="adm" title="入院記錄" style="--fc:var(--c-adm)"><svg class="i"><use href="#pen"/></svg><span class="ntxt">入院記錄</span></button>
+      <button data-page="surgery" data-feat="surgery" title="手術表單與自費" style="--fc:var(--c-sx)"><svg class="i"><use href="#form"/></svg><span class="ntxt">手術表單與自費</span></button>
+      <button data-page="cert" data-feat="cert" title="診斷書" style="--fc:var(--c-cert)"><svg class="i"><use href="#award"/></svg><span class="ntxt">診斷書</span></button>
+      <button data-page="mo00" data-feat="mo00" title="住院醫師掛名" style="--fc:var(--c-mo00)"><svg class="i"><use href="#list"/></svg><span class="ntxt">住院醫師掛名</span></button>
+      <button data-page="work" data-feat="work" title="值班加班申請" style="--fc:var(--c-work)"><svg class="i"><use href="#brief"/></svg><span class="ntxt">值班加班申請</span></button>
+      <button data-page="cdp" data-feat="cdp" title="作業填寫" style="--fc:var(--c-cdp)"><svg class="i"><use href="#file"/></svg><span class="ntxt">作業填寫</span></button>
     </nav>
     <div class="grow"></div>
     <div class="navlabel" id="nl-sys">系統</div>
     <nav class="nav sys" aria-labelledby="nl-sys">
-      <button data-page="about" style="--fc:var(--c-sys)"><svg class="i"><use href="#gear"/></svg>設定<span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button>
+      <button data-page="syn-cluster" data-feat="cluster" title="叢集與身分組" style="--fc:var(--c-cl)"><svg class="i"><use href="#server"/></svg><span class="ntxt">叢集與身分組</span></button>
+      <button data-page="about" title="設定" style="--fc:var(--c-sys)"><svg class="i"><use href="#gear"/></svg><span class="ntxt">設定</span><span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button>
     </nav>
+    <button type="button" class="side-role-pill" id="sideRoleBtn" title="切換身分或 PIN 登入">
+      <span class="side-role-dot general" id="sideRoleDot"></span>
+      <span class="rtxt" id="sideRoleText">一般醫師</span>
+    </button>
     <div class="seg" role="group" aria-label="外觀">
       <button class="sun" data-theme-set="light" aria-label="淺色"><svg class="i"><use href="#sun"/></svg></button>
       <button class="moon" data-theme-set="dark" aria-label="深色"><svg class="i"><use href="#moon"/></svg></button>
     </div>
-    <div class="foot" id="foot">童童醫師助手</div>
+    <div class="foot" id="foot">Synaphis Desktop</div>
   </aside>
 
   <main id="main">
-    <div class="mbar" id="mbar"><button type="button" class="mbrand" id="brandHomeMob" title="回到首頁"><span class="logo"><img id="mobLogoImg" alt="童童醫師助手"></span><span>童童醫師助手</span></button><span class="mpage" id="mobPageLabel">首頁</span><span class="mtools"><button type="button" data-theme-set="light" title="切換為淺色" aria-label="切換為淺色"><svg class="i"><use href="#sun"/></svg></button><button type="button" data-theme-set="dark" title="切換為深色" aria-label="切換為深色"><svg class="i"><use href="#moon"/></svg></button><button type="button" data-go="about" title="設定" aria-label="設定"><svg class="i"><use href="#gear"/></svg><span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button></span></div>
+    <div class="mbar" id="mbar"><button type="button" class="mbrand" id="brandHomeMob" title="回到首頁"><span class="logo"><img id="mobLogoImg" src="/synaphis-pro.png" alt="Synaphis Desktop"></span><span class="brand-syn">Syn<b>aph<i>i</i>s</b></span></button><span class="mpage" id="mobPageLabel">首頁</span><span class="mtools"><button type="button" data-theme-set="light" title="切換為淺色" aria-label="切換為淺色"><svg class="i"><use href="#sun"/></svg></button><button type="button" data-theme-set="dark" title="切換為深色" aria-label="切換為深色"><svg class="i"><use href="#moon"/></svg></button><button type="button" data-go="about" title="設定" aria-label="設定"><svg class="i"><use href="#gear"/></svg><span class="dot-new" data-newdot role="img" aria-label="有新版本" hidden></span></button></span></div>
     <!-- ── 首頁（Claude 風格問候與快速入口） ── -->
     <section class="page" data-page="home" aria-labelledby="h-home">
       <div class="home-wrap">
         <div class="home-head">
+          <img class="home-brand-icon" id="homeBrandIcon" src="/synaphis-pro.png" alt="">
           <div class="home-spark" data-mood="smile" aria-hidden="true">
             <img class="hs-base" src="/avatars/base.png" alt="">
             <svg class="hs-face" viewBox="0 0 160 160">
@@ -655,31 +742,43 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
         <div class="home-sub" id="homeSub"></div>
         <div class="home-rule" aria-hidden="true"></div>
         <div class="home-links">
-          <button type="button" class="home-link" data-go="adm" style="--fc:var(--c-adm)">
+          <button type="button" class="home-link" data-go="syn-or" data-feat="or" style="--fc:var(--c-or)">
+            <span class="hic"><svg class="i"><use href="#scalpel"/></svg></span>
+            <span><b>手術清單</b><small>即時查看刀房進度、主刀、麻醉與手術詳情</small></span>
+          </button>
+          <button type="button" class="home-link" data-go="syn-timeline" data-feat="timeline" style="--fc:var(--c-tl)">
+            <span class="hic"><svg class="i"><use href="#clipboard"/></svg></span>
+            <span><b>病歷查詢／PACS</b><small>身分證或病歷號查檢驗、影像與就醫時間軸</small></span>
+          </button>
+          <button type="button" class="home-link" data-go="syn-consults" data-feat="consults" style="--fc:var(--c-con)">
+            <span class="hic"><svg class="i"><use href="#steth"/></svg></span>
+            <span><b>ENT 會診</b><small>即時查看耳鼻喉科待看與已回覆會診清單</small></span>
+          </button>
+          <button type="button" class="home-link" data-go="adm" data-feat="adm" style="--fc:var(--c-adm)">
             <span class="hic"><svg class="i"><use href="#pen"/></svg></span>
             <span><b>入院記錄</b><small>HIS Bridge 抓資料直連 GMR 生成與貼上</small></span>
           </button>
-          <button type="button" class="home-link" data-go="surgery" style="--fc:var(--c-sx)">
+          <button type="button" class="home-link" data-go="surgery" data-feat="surgery" style="--fc:var(--c-sx)">
             <span class="hic"><svg class="i"><use href="#form"/></svg></span>
             <span><b>手術表單與自費</b><small>讀取 OS99 手術通知，填同意書表單與 NS51 自費</small></span>
           </button>
-          <button type="button" class="home-link" data-go="cert" style="--fc:var(--c-cert)">
+          <button type="button" class="home-link" data-go="cert" data-feat="cert" style="--fc:var(--c-cert)">
             <span class="hic"><svg class="i"><use href="#award"/></svg></span>
             <span><b>診斷書</b><small>查手術紀錄產生診斷與醫囑，核對後再填入</small></span>
           </button>
-          <button type="button" class="home-link" data-go="mo00" style="--fc:var(--c-mo00)">
+          <button type="button" class="home-link" data-go="mo00" data-feat="mo00" style="--fc:var(--c-mo00)">
             <span class="hic"><svg class="i"><use href="#list"/></svg></span>
             <span><b>住院醫師掛名</b><small>依主治醫師與優先規則自動分配填寫</small></span>
           </button>
-          <button type="button" class="home-link" data-go="work" style="--fc:var(--c-work)">
+          <button type="button" class="home-link" data-go="work" data-feat="work" style="--fc:var(--c-work)">
             <span class="hic"><svg class="i"><use href="#brief"/></svg></span>
             <span><b>值班加班申請</b><small>讀取班表，在 OF00 自動填寫加班單</small></span>
           </button>
-          <button type="button" class="home-link" data-go="cdp" style="--fc:var(--c-cdp)">
+          <button type="button" class="home-link" data-go="cdp" data-feat="cdp" style="--fc:var(--c-cdp)">
             <span class="hic"><svg class="i"><use href="#file"/></svg></span>
             <span><b>作業填寫</b><small>職涯作業系統擴充功能與快速啟動</small></span>
           </button>
-          <button type="button" class="home-link" data-go="codes" style="--fc:var(--c-code)">
+          <button type="button" class="home-link" data-go="codes" data-feat="codes" style="--fc:var(--c-code)">
             <span class="hic"><svg class="i"><use href="#search"/></svg></span>
             <span><b>院內代碼查詢</b><small>秒查全院檢查碼、處置碼與自費品項價格</small></span>
           </button>
@@ -688,6 +787,14 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
             <span><b>重開 PMENU</b><small>一鍵關閉並重開院內登入畫面，快速更換使用者</small></span>
           </button>
         </div>
+      </div>
+    </section>
+
+    <!-- ── 內嵌 Synaphis 查詢視圖（手術清單／病歷查詢／ENT 會診／叢集與身分組） ── -->
+    <section class="page syn-page" data-page="syn" aria-label="Synaphis 查詢">
+      <div class="syn-frame-wrap" id="synFrameWrap">
+        <div class="syn-frame-loading" id="synFrameLoading">正在連線本機 Synaphis 引擎…</div>
+        <iframe id="synFrame" title="Synaphis 查詢" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </section>
 
@@ -957,9 +1064,44 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
       </div>
     </section>
 
-    <!-- ── 設定（關於與更新 ／ OCR 複製 分頁） ── -->
+    <!-- ── 設定（Mediva 控制中心：帳號身分組／外觀 ＋ 關於與更新 ／ OCR 複製 ／ PMENU 助手） ── -->
     <section class="page" data-page="about" aria-labelledby="h-about">
-      <div class="head"><h1 id="h-about">設定</h1><span class="sub">版本更新、背景常駐與輔助工具開關</span></div>
+      <div class="head"><h1 id="h-about">設定</h1><span class="sub">帳號身分、外觀、版本更新與輔助工具</span></div>
+      <div class="cc-grid">
+        <div class="cc-tile">
+          <div class="cc-tile-top">
+            <span class="cc-ico" style="--tc:var(--c-cl)"><svg class="i"><use href="#key"/></svg></span>
+            <div style="min-width:0;flex:1">
+              <div class="cc-title" id="ccRoleTitle">一般醫師</div>
+              <div class="cc-sub" id="ccRoleSub">以院內 PMENU 帳號自動辨識身分</div>
+            </div>
+          </div>
+          <div class="cc-pill-row">
+            <button type="button" class="btn2" id="btnOpenPinSwitch" style="border-radius:var(--r-full);height:32px;padding:0 12px;font-size:var(--fs-sm)"><svg class="i"><use href="#key"/></svg>切換 PIN 登入</button>
+            <button type="button" class="btn2" id="btnPinLogout" hidden style="border-radius:var(--r-full);height:32px;padding:0 12px;font-size:var(--fs-sm)">登出切回院內帳號</button>
+            <button type="button" class="btn2" id="btnOpenRoleCenter" hidden style="border-radius:var(--r-full);height:32px;padding:0 12px;font-size:var(--fs-sm)"><svg class="i"><use href="#server"/></svg>身分組管理</button>
+          </div>
+        </div>
+        <div class="cc-tile">
+          <div class="cc-tile-top">
+            <span class="cc-ico" style="--tc:var(--c-adm)"><svg class="i"><use href="#spark"/></svg></span>
+            <div>
+              <div class="cc-title">外觀與圖示</div>
+              <div class="cc-sub">深淺色與 Mediva 標誌／角色風格</div>
+            </div>
+          </div>
+          <div class="cc-pill-row">
+            <div class="cc-seg" role="group" aria-label="深淺色模式">
+              <button type="button" data-theme-set="light">淺色</button>
+              <button type="button" data-theme-set="dark">深色</button>
+            </div>
+            <div class="cc-seg" role="group" aria-label="圖示風格">
+              <button type="button" data-icon-style="pro" aria-pressed="true">標誌</button>
+              <button type="button" data-icon-style="mascot" aria-pressed="false">角色</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="tabs" role="tablist" aria-label="設定分頁">
         <button type="button" role="tab" data-stab="upd" aria-selected="true">關於與更新</button>
         <button type="button" role="tab" data-stab="ocr" aria-selected="false">OCR 複製</button>
@@ -984,7 +1126,7 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
           <div class="row">
             <div class="t">
               <b>啟用 OCR 表格快速複製<span class="chip" id="ocrChip" style="--c:var(--ink2);margin-left:8px">未啟動</span></b>
-              <small>專為手術系統（ORCLIENT）與住院醫囑系統（MOCLIENT）唯讀表格設計，純本機點陣辨識 &lt; 3 ms；開啟後會隨童童醫師助手自動背景啟動</small>
+              <small>專為手術系統（ORCLIENT）與住院醫囑系統（MOCLIENT）唯讀表格設計，純本機點陣辨識 &lt; 3 ms；開啟後會隨 Synaphis Desktop 自動背景啟動</small>
             </div>
             <button class="switch" id="ocrToggle" role="switch" aria-checked="false" aria-label="啟用 OCR 複製"></button>
           </div>
@@ -1031,6 +1173,18 @@ html.theme-switch,html.theme-switch *,html.theme-switch *::before,html.theme-swi
   </main>
 </div>
 <div id="guideMain"></div>
+<div class="pin-modal-wrap" id="pinSwitchModal" role="dialog" aria-modal="true" aria-labelledby="pinSwitchTitle" hidden>
+  <form class="pin-modal" id="pinSwitchForm" autocomplete="off">
+    <h3 id="pinSwitchTitle">使用 PIN 切換身分</h3>
+    <div style="font-size:var(--fs-sm);color:var(--ink2)">輸入 Synaphis 存取密碼（一般／ENT／管理員），可覆蓋目前 PMENU 權限。</div>
+    <input type="password" id="pinSwitchInput" inputmode="numeric" placeholder="輸入 PIN 密碼" required>
+    <div class="pin-modal-err" id="pinSwitchErr" role="status"></div>
+    <div class="btns" style="justify-content:flex-end">
+      <button type="button" class="btn2" id="btnPinSwitchCancel" style="border-radius:var(--r-full)">取消</button>
+      <button type="submit" class="btn" id="btnPinSwitchOk" style="border-radius:var(--r-full)">驗證切換</button>
+    </div>
+  </form>
+</div>
 <div class="toast-host" id="toastHost" aria-live="polite"></div>
 
 <script src="/vendor/gsap.min.js"></script>
@@ -1577,15 +1731,166 @@ function applyTheme(t) {
     el.classList.remove('theme-switch');
   });
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#161817' : '#F6F5F2';
+  if (typeof postToSyn === 'function') postToSyn({ type: 'syn-theme', theme: t });
 }
 var theme = null; try { theme = localStorage.getItem('theme'); } catch (e) {}
 applyTheme(theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.onclick = function () { applyTheme(b.dataset.themeSet); try { localStorage.setItem('theme', b.dataset.themeSet); } catch (e) {} }; });
 
+// ── 圖示風格（標誌 pro / 角色 mascot）與左側懸浮工具列收合 ──
+function applyIconStyle(style) {
+  var isPro = style !== 'mascot';
+  document.body.classList.toggle('icon-pro', isPro);
+  var src = isPro ? '/synaphis-pro.png' : '/synaphis-mascot.webp';
+  ['brandLogoImg', 'mobLogoImg', 'homeBrandIcon'].forEach(function (id) {
+    var el = document.getElementById(id); if (el) el.src = src;
+  });
+  document.querySelectorAll('[data-icon-style]').forEach(function (b) {
+    b.setAttribute('aria-pressed', String((b.dataset.iconStyle === 'pro') === isPro));
+  });
+}
+var savedIcon = 'pro'; try { savedIcon = localStorage.getItem('synaphis_desktop_icon') || 'pro'; } catch (e) {}
+applyIconStyle(savedIcon);
+document.querySelectorAll('[data-icon-style]').forEach(function (b) {
+  b.onclick = function () {
+    applyIconStyle(b.dataset.iconStyle);
+    try { localStorage.setItem('synaphis_desktop_icon', b.dataset.iconStyle); } catch (e) {}
+  };
+});
+(function () {
+  var col = false; try { col = localStorage.getItem('synaphis_side_collapsed') === '1'; } catch (e) {}
+  document.body.classList.toggle('side-collapsed', col);
+  var btn = document.getElementById('btnSideCollapse');
+  if (btn) btn.onclick = function () {
+    var next = document.body.classList.toggle('side-collapsed');
+    try { localStorage.setItem('synaphis_side_collapsed', next ? '1' : '0'); } catch (e) {}
+  };
+})();
+
+// ── 嵌入 Synaphis iframe 管理（透明畫布 + postMessage 同步 + 彈窗全螢幕覆蓋） ──
+var synFrameReady = false, synFrameLoaded = false, synPendingView = 'or';
+function postToSyn(msg) {
+  var f = document.getElementById('synFrame');
+  if (f && f.contentWindow && synFrameLoaded) {
+    try { f.contentWindow.postMessage(msg, '*'); } catch (e) {}
+  }
+}
+function ensureSynFrame(viewName) {
+  synPendingView = viewName || synPendingView || 'or';
+  var f = document.getElementById('synFrame');
+  if (!f) return;
+  var base = (S && S.auth && S.auth.bridgeUrl) || 'http://127.0.0.1:8080';
+  if (!synFrameLoaded) {
+    synFrameLoaded = true;
+    f.onload = function () {
+      var ld = document.getElementById('synFrameLoading'); if (ld) ld.hidden = true;
+      syncSynFrameState();
+    };
+    f.src = base + '/?embed=1&view=' + encodeURIComponent(synPendingView);
+  } else {
+    postToSyn({ type: 'syn-view', view: synPendingView });
+  }
+}
+function syncSynFrameState() {
+  var curTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  postToSyn({ type: 'syn-theme', theme: curTheme });
+  if (S && S.auth) postToSyn({ type: 'syn-role', role: S.auth.role, features: S.auth.features, pin: S.auth.pin || '' });
+  postToSyn({ type: 'syn-view', view: synPendingView });
+}
+window.addEventListener('message', function (e) {
+  if (!e.data || typeof e.data !== 'object') return;
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(e.origin || '')) return;
+  if (e.data.type === 'syn-ready') {
+    synFrameReady = true;
+    var ld = document.getElementById('synFrameLoading'); if (ld) ld.hidden = true;
+    syncSynFrameState();
+  } else if (e.data.type === 'syn-modal') {
+    var wrap = document.getElementById('synFrameWrap');
+    if (wrap) wrap.classList.toggle('modal-full', !!e.data.open);
+  } else if (e.data.type === 'syn-roles-updated') {
+    api('POST', '/api/auth/refresh').then(function (r) {
+      if (S && r && r.auth) { S.auth = r.auth; applyAuthUI(); syncSynFrameState(); TDHMotion.toast('已同步最新身分組權限', 'ok'); }
+    }, function () {});
+  }
+});
+
+// ── 三層權限 UI 控制（當 S.auth 存在時依功能矩陣顯隱；測試環境未帶 auth 時全開相容） ──
+var ROLE_LABELS = { admin: '管理員', ent: 'ENT 耳鼻喉科', general: '一般醫師' };
+function isFeatureAllowed(feat) {
+  if (!feat) return true;
+  if (!S || !S.auth || !S.auth.features) return true;
+  return !!S.auth.features[feat];
+}
+function applyAuthUI() {
+  var auth = S && S.auth;
+  var role = (auth && auth.role) || 'general';
+  var mode = (auth && auth.mode) || 'account';
+  document.querySelectorAll('[data-feat]').forEach(function (el) {
+    el.hidden = !isFeatureAllowed(el.dataset.feat);
+  });
+  // 若目前停在被收回權限的頁面，安全退回首頁
+  var curNavBtn = document.querySelector('.nav button[data-page="' + page + '"]');
+  if (curNavBtn && curNavBtn.hidden) showPage('home');
+
+  var rLbl = ROLE_LABELS[role] || '一般醫師';
+  var dot = document.getElementById('sideRoleDot');
+  if (dot) dot.className = 'side-role-dot ' + role;
+  var stxt = document.getElementById('sideRoleText');
+  var u = (S && S.user) || {};
+  if (stxt) stxt.textContent = (u.surname ? (u.surname + '醫師 · ') : '') + rLbl;
+  var ccT = document.getElementById('ccRoleTitle');
+  if (ccT) ccT.textContent = (u.name ? (u.name + ' · ') : '') + rLbl;
+  var ccS = document.getElementById('ccRoleSub');
+  if (ccS) ccS.textContent = mode === 'pin'
+    ? '目前以 PIN 覆蓋身分登入，登出可切回 PMENU 院內帳號'
+    : (u.empNo ? ('PMENU 院內帳號 (' + u.empNo + (u.dept ? ' · ' + u.dept : '') + ')') : '尚未偵測到 PMENU，目前以一般醫師開啟');
+  var btnOut = document.getElementById('btnPinLogout');
+  if (btnOut) btnOut.hidden = (mode !== 'pin');
+  var btnRc = document.getElementById('btnOpenRoleCenter');
+  if (btnRc) btnRc.hidden = (role !== 'admin');
+}
+
+// PIN 切換彈窗與登出
+var pinModal = document.getElementById('pinSwitchModal');
+function openPinSwitchModal() {
+  if (!pinModal) return;
+  document.getElementById('pinSwitchErr').textContent = '';
+  document.getElementById('pinSwitchInput').value = '';
+  pinModal.hidden = false;
+  setTimeout(function () { document.getElementById('pinSwitchInput').focus(); }, 40);
+}
+function closePinSwitchModal() { if (pinModal) pinModal.hidden = true; }
+if (document.getElementById('btnOpenPinSwitch')) document.getElementById('btnOpenPinSwitch').onclick = openPinSwitchModal;
+if (document.getElementById('sideRoleBtn')) document.getElementById('sideRoleBtn').onclick = function () { showPage('about'); };
+if (document.getElementById('btnPinSwitchCancel')) document.getElementById('btnPinSwitchCancel').onclick = closePinSwitchModal;
+if (pinModal) pinModal.onclick = function (e) { if (e.target === pinModal) closePinSwitchModal(); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pinModal && !pinModal.hidden) { e.preventDefault(); closePinSwitchModal(); } });
+if (document.getElementById('btnOpenRoleCenter')) document.getElementById('btnOpenRoleCenter').onclick = function () { showPage('syn-cluster'); };
+if (document.getElementById('btnPinLogout')) document.getElementById('btnPinLogout').onclick = function () {
+  api('POST', '/api/auth/logout').then(function (r) {
+    if (S && r && r.auth) { S.auth = r.auth; applyAuthUI(); syncSynFrameState(); TDHMotion.toast('已切回院內帳號身分', 'ok'); }
+  }, function (e) { TDHMotion.toast(e.message, 'bad'); });
+};
+if (document.getElementById('pinSwitchForm')) document.getElementById('pinSwitchForm').onsubmit = function (e) {
+  e.preventDefault();
+  var inp = document.getElementById('pinSwitchInput'), err = document.getElementById('pinSwitchErr'), btn = document.getElementById('btnPinSwitchOk');
+  var pin = (inp.value || '').trim(); if (!pin) return;
+  btn.disabled = true; err.textContent = '驗證中…';
+  api('POST', '/api/auth/pin', { pin: pin }).then(function (r) {
+    if (S && r && r.auth) { S.auth = r.auth; applyAuthUI(); syncSynFrameState(); }
+    closePinSwitchModal();
+    TDHMotion.toast('已切換身分：' + (ROLE_LABELS[r.auth.role] || r.auth.role), 'ok');
+  }, function (ex) {
+    err.textContent = ex.message || 'PIN 密碼錯誤';
+    inp.select();
+  }).then(function () { btn.disabled = false; });
+};
+
 // ── 頁面切換 ──
 var page = 'home';
-var PAGE_COLOR = { home: 'adm', work: 'work', adm: 'adm', surgery: 'sx', cert: 'cert', mo00: 'mo00', cdp: 'cdp', codes: 'code', set: 'sys', about: 'sys' };
-var PAGE_TITLE = { home: '首頁', work: '值班加班申請', adm: '入院記錄', surgery: '手術表單與自費', cert: '診斷書', mo00: '住院醫師掛名', cdp: '作業填寫', codes: '代碼查詢', about: '設定' };
+var PAGE_COLOR = { home: 'adm', 'syn-or': 'or', 'syn-timeline': 'tl', 'syn-consults': 'con', 'syn-cluster': 'cl', work: 'work', adm: 'adm', surgery: 'sx', cert: 'cert', mo00: 'mo00', cdp: 'cdp', codes: 'code', set: 'sys', about: 'sys' };
+var PAGE_TITLE = { home: '首頁', 'syn-or': '手術清單', 'syn-timeline': '病歷查詢', 'syn-consults': 'ENT 會診', 'syn-cluster': '叢集與身分組', work: '值班加班申請', adm: '入院記錄', surgery: '手術表單與自費', cert: '診斷書', mo00: '住院醫師掛名', cdp: '作業填寫', codes: '代碼查詢', about: '設定' };
+var SYN_MAP = { 'syn-or': 'or', 'syn-timeline': 'timeline', 'syn-consults': 'consults', 'syn-cluster': 'cluster' };
 function applyPageColor() {
   var c = PAGE_COLOR[page] || 'work';
   [document.documentElement].forEach(function (el) {   // 懸浮視窗的顏色跟著它自己的模式（renderGuide）
@@ -1595,6 +1900,9 @@ function applyPageColor() {
 function showPage(p) {
   var prevPage = page;
   page = p; applyPageColor();
+  var isSyn = !!SYN_MAP[p];
+  var secKey = isSyn ? 'syn' : p;
+  main.classList.toggle('syn-active', isSyn);
   var activeNav = null;
   document.querySelectorAll('.nav button').forEach(function (b) {
     if (b.dataset.page === p) { b.setAttribute('aria-current', 'page'); activeNav = b; }
@@ -1602,14 +1910,16 @@ function showPage(p) {
   });
   var activeSec = null;
   main.querySelectorAll('.page').forEach(function (s) {
-    var on = s.dataset.page === p;
+    var on = s.dataset.page === secKey;
     s.classList.toggle('on', on);
     if (on) activeSec = s;
   });
   var mobLbl = document.getElementById('mobPageLabel');
   if (mobLbl) mobLbl.textContent = PAGE_TITLE[p] || '';
   if (activeNav) requestAnimationFrame(function () { TDHMotion.moveNavIndicator(activeNav); });
-  if (p === 'home') {
+  if (isSyn) {
+    ensureSynFrame(SYN_MAP[p]);
+  } else if (p === 'home') {
     if (!TDHMotion.isHomeBooted()) TDHMotion.bootHome();
     else if (prevPage !== 'home') TDHMotion.returnHome();
   } else if (activeSec && prevPage !== p) {
@@ -1887,7 +2197,7 @@ function togglePip() {
   documentPictureInPicture.requestWindow({ width: 320, height: 160, preferInitialWindowPlacement: true }).then(function (w) {
     pip = w;
     document.querySelectorAll('style, link[rel=stylesheet]').forEach(function (n) { w.document.head.appendChild(n.cloneNode(true)); });
-    w.document.title = '童童醫師助手（進度）';   // 跟主視窗不同名，叫主視窗到最前面時才找得到對的
+    w.document.title = 'Synaphis Desktop（進度）';   // 跟主視窗不同名，叫主視窗到最前面時才找得到對的
     w.document.body.className = 'pipdoc';
     w.document.body.appendChild(document.querySelector('svg[aria-hidden]').cloneNode(true));   // 圖示定義
     w.document.body.insertAdjacentHTML('beforeend', guideHtml(true));
@@ -2418,7 +2728,7 @@ $('#setForm').onsubmit = function (e) {
 // ── 關於與更新 ──
 function renderVersion(v) {
   $('#verLabel').textContent = 'v' + v.app;
-  document.getElementById('foot').textContent = '童童醫師助手 v' + v.app;
+  document.getElementById('foot').textContent = 'Synaphis Desktop v' + v.app;
   $('#updRollback').disabled = !v.canRollback;
   $('#updAuto').setAttribute('aria-checked', String(v.auto));
   $('#updLog').textContent = v.log || '尚無更新紀錄。';
@@ -2479,7 +2789,7 @@ $('#bootAuto').onclick = function () {
   }, function (e) { setMsg($('#bootMsg'), e.message, 'bad'); });
 };
 $('#btnQuitBg').onclick = function () {
-  ask(this, '確定要完全結束背景常駐？\n結束後需重新點「童童醫師助手.cmd」開啟。', '結束', true).then(function (ok) {
+  ask(this, '確定要完全結束背景常駐？\n結束後需重新點「Synaphis Desktop.cmd」開啟。', '結束', true).then(function (ok) {
     if (!ok) return;
     api('POST', '/api/quit').then(function () { setMsg($('#bootMsg'), '已結束背景常駐，可關閉此視窗。', 'warn'); window.close(); }, function () {});
   });
@@ -2939,7 +3249,8 @@ sxSeg('reason', '治療'); sxSeg('site', ''); sxSeg('anes', ''); sxRenderItems()
 function loadState() {
   return api('GET', '/api/state').then(function (s) {
     var first = !S; S = s;
-    renderHome(); renderSchedule(); renderSettings(); renderVersion(s.version); renderOcr(s.ocr); renderPmenu(s.pmenu);
+    renderHome(); applyAuthUI(); renderSchedule(); renderSettings(); renderVersion(s.version); renderOcr(s.ocr); renderPmenu(s.pmenu);
+    if (synFrameLoaded) syncSynFrameState();
     $('#bootAuto').setAttribute('aria-checked', String(!!s.bootAuto));
     updateSteps();
     if (first) { main.querySelectorAll('.page.busy').forEach(function (p) { p.classList.remove('busy'); p.inert = false; }); admReset(); selectAdm('CC'); loadMo00(); if (s.task && s.task.running) { taskName = s.task.name; startPolling(); } checkUpdateQuiet(); if (page === 'adm' && !patient) refreshPatient(); }
@@ -3025,8 +3336,8 @@ $('#codeFilters').querySelectorAll('[data-cflt]').forEach(function (b) {
 });
 
 function applyHashPage(h) {
-  if (['home', 'work', 'adm', 'surgery', 'cert', 'mo00', 'cdp', 'codes', 'about'].indexOf(h) < 0) return false;
-  if (h === 'mo00' || h === 'about' || h === 'home' || h === 'codes') setLayout('full');
+  if (['home', 'syn-or', 'syn-timeline', 'syn-consults', 'syn-cluster', 'work', 'adm', 'surgery', 'cert', 'mo00', 'cdp', 'codes', 'about'].indexOf(h) < 0) return false;
+  if (h === 'mo00' || h === 'about' || h === 'home' || h === 'codes' || SYN_MAP[h]) setLayout('full');
   else if (layout === 'compact') { guideFn = (h === 'work' ? 'ot' : h); renderGuide(); }
   showPage(h);
   return true;

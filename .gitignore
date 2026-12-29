@@ -1,11 +1,13 @@
 # 個人資料不進 GitHub
 data/
+roles.local.json
 # 更新功能的版本、備份、紀錄（每台電腦自己的）
 update/
 *.csv
 *.log
 *.png
 !app/web/icon-*.png
+!app/web/synaphis-*.png
 !app/web/avatars/*.png
 !app/extension/icon-*.png
 # 捷徑含本機路徑，用 make-shortcut.ps1 在各自電腦上建立

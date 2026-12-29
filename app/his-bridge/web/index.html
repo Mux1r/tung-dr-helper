@@ -7,6 +7,7 @@
 <script>
 if (/iPhone|iPod/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content = 'initial-scale=1.08, minimum-scale=1.08, maximum-scale=1.08, user-scalable=no';
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed-mode');
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="theme-color" />
@@ -2276,6 +2277,86 @@ document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, 
   .pin-change { display: flex; flex-direction: column; gap: 12px; }
   .pin-change label { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-md); color: var(--text-2); }
   .pin-change .input-box { padding: 0 12px; }
+  /* ── Desktop 嵌入模式（?embed=1）：透明背景承接外層畫布，隱藏手機 topbar 與安裝橫條 ── */
+  html.embed-mode, html.embed-mode body { background: transparent !important; background-image: none !important; }
+  html.embed-mode body { padding-bottom: 24px; }
+  html.embed-mode .topbar, html.embed-mode #splash, html.embed-mode #installBanner, html.embed-mode #pinOverlay { display: none !important; }
+  html.embed-mode .container { max-width: none; padding: 6px 4px 16px; }
+  html.embed-mode .detail-overlay, html.embed-mode .tl-modal-overlay, html.embed-mode .pacs-overlay { background: var(--scrim); }
+
+  /* ── 叢集控制台：統一身分組管理（Syn + Desktop 共用） ── */
+  .role-panel {
+    margin-top: 14px;
+    padding: 16px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--border);
+    background: var(--sheet);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .role-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .role-panel-title { font-size: var(--fs-xl); font-weight: 600; color: var(--text); }
+  .role-panel-sub { font-size: var(--fs-sm); color: var(--text-muted); margin-top: 2px; }
+  .role-subsec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .role-subsec-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); letter-spacing: 0.03em; }
+  .role-toggles { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .role-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text); cursor: pointer; }
+  .role-toggle input { accent-color: var(--primary); width: 15px; height: 15px; margin: 0; }
+  .role-wl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .role-wl-box {
+    padding: 12px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--border);
+    background: var(--glass-in);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .role-wl-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+  .role-wl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 8px 0 10px;
+    border-radius: var(--r-full);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: var(--fs-sm);
+    color: var(--text);
+  }
+  .role-wl-chip code { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; }
+  .role-wl-chip small { color: var(--text-muted); font-size: var(--fs-xs); }
+  .role-wl-chip button { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 0 2px; font-size: var(--fs-md); line-height: 1; }
+  .role-wl-add { display: flex; gap: 6px; flex-wrap: wrap; }
+  .role-wl-add input {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-full);
+    border: 1px solid var(--border);
+    background: var(--field);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    outline: none;
+    min-width: 0;
+  }
+  .role-wl-add input:focus { border-color: var(--primary); }
+  .role-matrix { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+  .role-matrix th, .role-matrix td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; cursor: default; }
+  .role-matrix th { background: transparent; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+  .role-matrix th:not(:first-child), .role-matrix td:not(:first-child) { text-align: center; width: 76px; }
+  .role-matrix tr.role-grp td { background: var(--glass-in); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; padding: 5px 10px; }
+  .role-matrix input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer; }
+  .role-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border); }
+  #roleSaveMsg { font-size: var(--fs-sm); color: var(--text-muted); white-space: pre-line; }
+
   #pinChangeResult { font-size: var(--fs-md); white-space: pre-line; }
   .cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
   .cl-ver { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
@@ -3207,7 +3288,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.30.2</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.32.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3657,6 +3738,63 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <div id="clusterList">
           <div class="empty-state" style="border:none;">載入中…</div>
         </div>
+
+        <section id="clusterRolesPanel" class="role-panel" aria-label="身分組管理">
+          <div class="role-panel-head">
+            <div>
+              <div class="role-panel-title">身分組管理</div>
+              <div class="role-panel-sub">Synaphis 手機版與 Desktop 共用；修改後同步到所有院內節點（不進公開 repo）</div>
+            </div>
+            <button id="btnRolePinShortcut" class="chip" type="button" style="height:30px;padding:0 12px;font-size:var(--fs-sm);">修改三組 PIN</button>
+          </div>
+
+          <div class="role-subsec">
+            <div class="role-subsec-title">自動歸類規則（Desktop 院內帳號）</div>
+            <div class="role-toggles">
+              <label class="role-toggle"><input id="roleAutoEntDept" type="checkbox" checked>PMENU 科別含「耳鼻喉」自動歸 ENT</label>
+              <label class="role-toggle"><input id="roleAutoEntDiv" type="checkbox" checked>HIS 耳鼻喉科會診主治名單（div=330）自動歸 ENT</label>
+            </div>
+          </div>
+
+          <div class="role-subsec">
+            <div class="role-subsec-title">院內員編白名單（掛在院長室等跨科特例）</div>
+            <div class="role-wl-grid">
+              <div class="role-wl-box">
+                <div class="role-subsec-title" style="color:var(--primary);">管理員員編</div>
+                <div id="roleAdminChips" class="role-wl-chips"></div>
+                <div class="role-wl-add">
+                  <input id="roleAdminEmpIn" type="text" inputmode="numeric" placeholder="員編" style="width:92px;">
+                  <input id="roleAdminNoteIn" type="text" placeholder="備註（選填）" style="flex:1;">
+                  <button id="btnAddAdminEmp" class="chip" type="button" style="height:32px;padding:0 10px;">加入</button>
+                </div>
+              </div>
+              <div class="role-wl-box">
+                <div class="role-subsec-title" style="color:var(--ok-fg);">ENT 額外白名單</div>
+                <div id="roleEntChips" class="role-wl-chips"></div>
+                <div class="role-wl-add">
+                  <input id="roleEntEmpIn" type="text" inputmode="numeric" placeholder="員編" style="width:92px;">
+                  <input id="roleEntNoteIn" type="text" placeholder="備註（選填）" style="flex:1;">
+                  <button id="btnAddEntEmp" class="chip" type="button" style="height:32px;padding:0 10px;">加入</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="role-subsec">
+            <div class="role-subsec-title">各身分組開放功能（管理員固定全開）</div>
+            <div style="overflow-x:auto;">
+              <table class="role-matrix" aria-label="身分組功能權限表">
+                <thead><tr><th>功能</th><th>一般</th><th>ENT</th><th>管理員</th></tr></thead>
+                <tbody id="roleMatrixBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="role-panel-foot">
+            <span id="roleSaveMsg"></span>
+            <button id="btnSaveRoles" class="tl-query-btn" type="button" style="height:34px;padding:0 16px;font-size:var(--fs-sm);">儲存並同步所有節點</button>
+          </div>
+        </section>
       </div>
     </main>
     </div>
@@ -4302,14 +4440,26 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     return data;
   }
 
-  function applyRole(role) {
+  function applyRole(role, features) {
     state.role = role || 'general';
     const isAdmin = state.role === 'admin';
-    const canConsults = state.role === 'admin' || state.role === 'ent';
-    const clusterNav = document.querySelector('[data-nav="cluster"]');
-    if (clusterNav) clusterNav.style.display = isAdmin ? '' : 'none';
-    const consultsNav = document.querySelector('[data-nav="consults"]');
-    if (consultsNav) consultsNav.style.display = canConsults ? '' : 'none';
+    const isEnt = state.role === 'ent';
+    const defFeat = {
+      or: true, timeline: true, codes: true,
+      consults: isAdmin || isEnt,
+      cluster: isAdmin
+    };
+    state.features = Object.assign({}, defFeat, features || {});
+    if (isAdmin) { Object.keys(state.features).forEach(k => { state.features[k] = true; }); }
+    const setNavVis = (nav, show) => {
+      const el = document.querySelector(`[data-nav="${nav}"]`);
+      if (el) el.style.display = show ? '' : 'none';
+    };
+    setNavVis('or', !!state.features.or);
+    setNavVis('timeline', !!state.features.timeline);
+    setNavVis('codes', !!state.features.codes);
+    setNavVis('consults', !!state.features.consults);
+    setNavVis('cluster', isAdmin);
     const verBtn = $('appVersion');
     if (verBtn) {
       verBtn.style.cursor = isAdmin ? 'pointer' : 'default';
@@ -4351,7 +4501,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const r = await apiFetch('/api/auth');
       savePin(p, $('pinKeep').checked);
       state.isFunnel = !!r.isFunnel;
-      applyRole(r.role || 'general');
+      applyRole(r.role || 'general', r.features);
       await Promise.all([unlock(), loadMeta()]);
       $('pinInput').value = '';
     } catch (err) {
@@ -5481,7 +5631,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   // 分享固定入口（不帶目前頁面、病歷號或 PIN）：手機開系統分享選單，電腦直接複製
-  const SHARE_URL = location.pathname.startsWith('/his-bridge/') ? location.origin + '/his-bridge/' : 'https://mux1r.github.io/his-bridge/';
+  const ENTRY_BASE = location.pathname.startsWith('/synaphis/') ? '/synaphis/' : (location.pathname.startsWith('/his-bridge/') ? '/his-bridge/' : '');
+  const SHARE_URL = 'https://mux1r.github.io/synaphis/';
   $('btnShareUrl').addEventListener('click', async () => {
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
@@ -5524,8 +5675,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     iconStyle = style;
     document.querySelectorAll('.brand-mark:not(.seg *)').forEach(el => el.classList.toggle('mascot', style !== 'pro'));
     // 只有入口頁有這些連結；直接開節點時沒有主畫面圖示可換
-    document.querySelectorAll('link[href^="/his-bridge/"]').forEach(l =>
-      l.setAttribute('href', l.getAttribute('href').replace(/^\/his-bridge\/(pro-)?/, '/his-bridge/' + (style === 'pro' ? 'pro-' : ''))));
+    if (ENTRY_BASE) document.querySelectorAll(`link[href^="${ENTRY_BASE}"]`).forEach(l =>
+      l.setAttribute('href', l.getAttribute('href').replace(new RegExp('^' + ENTRY_BASE.replace(/\//g, '\\/') + '(pro-)?'), ENTRY_BASE + (style === 'pro' ? 'pro-' : ''))));
   }
   applyIcon(iconStyle);
   pressSeg('icon-set', iconStyle);
@@ -5556,7 +5707,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('iconAskArt').setAttribute('viewBox', windows ? '0 0 240 168' : '0 0 240 176');
     $('iconAskArt').setAttribute('aria-label', windows ? '電腦桌面換成新圖示的樣子' : '手機主畫面換成新圖示的樣子');
     $('iconAskArt').querySelectorAll('[data-os]').forEach(g => { g.style.display = (g.dataset.os === 'windows') === windows ? '' : 'none'; });
-    $('iconAskArt').querySelectorAll('image').forEach(i => i.setAttribute('href', '/his-bridge/' + (iconStyle === 'pro' ? 'pro-' : '') + 'icon-192.png'));
+    $('iconAskArt').querySelectorAll('image').forEach(i => i.setAttribute('href', (ENTRY_BASE || '/synaphis/') + (iconStyle === 'pro' ? 'pro-' : '') + 'icon-192.png'));
     $('iconAskOff').setAttribute('aria-checked', String(isOff(ICON_ASK_OFF_KEY)));
     $('iconAskModal').hidden = false;
   }
@@ -5582,7 +5733,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   // 圖示在安裝時就固定了，所以安裝前先選；換了要帶 ?icon= 重新載入，瀏覽器才會讀到新圖示。
   // 和 Rixvia、Pheluna、Vitas 的 InstallIconPicker 對應，要一起改。直接開節點沒有主畫面圖示可選，照舊教用固定入口。
   const INSTALL_PICKED_KEY = 'synaphis_install_icon_picked', INSTALL_CONTINUE_KEY = 'synaphis_install_continue';
-  const canPickIcon = !!document.querySelector('link[rel="manifest"][href^="/his-bridge/"]');
+  const canPickIcon = !!(ENTRY_BASE && document.querySelector(`link[rel="manifest"][href^="${ENTRY_BASE}"]`));
   const readFlag = (store, key) => { try { return window[store].getItem(key) !== null; } catch { return false; } };
   const closeInstall = () => { $('installBanner').hidden = true; installClosed = true; };
   let pickedIcon = iconStyle, pickReady = false;
@@ -5594,7 +5745,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (!$('installPickModal').hidden) return;
     pickReady = readFlag('sessionStorage', INSTALL_CONTINUE_KEY);
     try { sessionStorage.removeItem(INSTALL_CONTINUE_KEY); localStorage.setItem(INSTALL_PICKED_KEY, '1'); } catch {}
-    document.querySelectorAll('#installPickList img').forEach(img => { img.src = '/his-bridge/' + (img.parentNode.dataset.pick === 'pro' ? 'pro-' : '') + 'icon-192.png'; });
+    document.querySelectorAll('#installPickList img').forEach(img => { img.src = (ENTRY_BASE || '/synaphis/') + (img.parentNode.dataset.pick === 'pro' ? 'pro-' : '') + 'icon-192.png'; });
     markPick(iconStyle);
     $('installPickList').classList.toggle('ready', pickReady);
     $('installPickTitle').textContent = pickReady ? '圖示選好了' : '選桌面圖示';
@@ -5609,7 +5760,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   $('btnInstallPick').addEventListener('click', () => {
     if (pickedIcon !== iconStyle) {
       try { sessionStorage.setItem(INSTALL_CONTINUE_KEY, '1'); } catch {}
-      location.replace('/his-bridge/?icon=' + pickedIcon);
+      location.replace((ENTRY_BASE || '/synaphis/') + '?icon=' + pickedIcon);
       return;
     }
     $('installPickModal').hidden = true;
@@ -5641,18 +5792,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   function openInstallGuide() {
     const steps = osKind === 'ios'
       ? [
-          '建議先用 Safari 開啟固定入口網址（https://mux1r.github.io/his-bridge/）。',
+          '建議先用 Safari 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
           '點「分享」（方框加向上箭頭），沒看到的話先點「⋯」，往下滑點「加入主畫面」。',
           '點右上角「新增」，即可從主畫面全螢幕開啟 Synaphis。',
         ]
       : osKind === 'android'
       ? [
-          '用 Chrome 開啟固定入口網址（https://mux1r.github.io/his-bridge/）。',
+          '用 Chrome 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
           '點擊右上角「⋮」選單，選擇「安裝並建立捷徑」（有些手機是「安裝應用程式」或「加到主畫面」）。',
           '確認安裝後，即可從主畫面全螢幕開啟 Synaphis。',
         ]
       : [
-          '用 Chrome 或 Edge 開啟固定入口網址（https://mux1r.github.io/his-bridge/）。',
+          '用 Chrome 或 Edge 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
           '點擊網址列右側的「安裝」圖示，或從右上角選單選擇「安裝 Synaphis」。',
         ];
     showGuide('安裝 Synaphis', osKind === 'ios' ? 'iOS（Safari）' : osKind === 'android' ? 'Android（Chrome）' : '電腦瀏覽器', steps);
@@ -5700,6 +5851,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.32.0',
+      date: '2026-12-29',
+      items: ['叢集控制台新增「身分組管理」，統一設定三組 PIN、管理員／ENT 員編白名單與 Synaphis／Desktop 功能權限開關並同步所有節點。', '新增 Desktop 嵌入模式（?embed=1）與全螢幕彈窗連動協定，並將固定入口網址遷移至 /synaphis/。'],
+    },
     {
       version: '1.31.0',
       date: '2026-12-29',
@@ -7018,7 +7174,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); showPacsSlice(pacsState.idx + 1); }
   });
 
-  // Init & auto-query today's division schedule (using cache when available)
+  const EMBED_PARAMS = new URLSearchParams(location.search);
+  const EMBED_MODE = EMBED_PARAMS.get('embed') === '1';
+  const EMBED_VIEW = EMBED_PARAMS.get('view') || '';
+  const ALLOWED_EMBED_VIEWS = new Set(['or', 'timeline', 'codes', 'consults', 'cluster', 'speech']);
+
   // 會診通知的連結（#consult=會診單號）：網址不放病歷號，由這裡查出來再帶入就醫紀錄。要輸入 PIN 的，解鎖後 loadMeta 會再來一次
   async function openLinkedConsult() {
     const no = (/^#consult=(\w+)$/.exec(location.hash) || [])[1];
@@ -7035,8 +7195,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
   window.addEventListener('hashchange', openLinkedConsult); // 已經開著時又點了另一則通知
 
+  // Init & auto-query today's division schedule (using cache when available)
   async function loadMeta() {
-    showView('or'); // 每次打開都從手術清單開始，不記上次停在哪
+    const startView = (EMBED_MODE && ALLOWED_EMBED_VIEWS.has(EMBED_VIEW)) ? EMBED_VIEW : 'or';
+    showView(startView); // 一般模式每次打開都從手術清單開始；嵌入模式尊重外層指定分頁
     if (tlState.chart && tlState.timelineCache[tlState.chart]) {
       tlChartInput.value = tlState.chart;
       syncTlClear();
@@ -7049,9 +7211,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     try {
       const auth = await apiFetch('/api/auth').finally(window.__hideSplash);
       state.isFunnel = !!(auth && auth.isFunnel);
-      applyRole((auth && auth.role) || 'general');
+      if (!EMBED_MODE || !state.embedRoleLocked) applyRole((auth && auth.role) || 'general', auth && auth.features);
       openLinkedConsult();
       pingLiveStatus(false);
+      if (startView === 'consults') refreshConsults();
+      else if (startView === 'cluster') refreshClusterConsole();
       state.meta = await apiFetch('/api/meta');
       if (state.meta && Array.isArray(state.meta.divisions)) {
         state.divNames = new Map(state.meta.divisions.map(d => [String(d.code), d.shortName || d.fullName]));
@@ -7411,7 +7575,208 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   if ($('btnClusterRefresh')) {
-    $('btnClusterRefresh').addEventListener('click', () => refreshClusterConsole());
+    $('btnClusterRefresh').addEventListener('click', () => { refreshClusterConsole(); loadClusterRoles(); });
+  }
+  if ($('btnRolePinShortcut')) {
+    $('btnRolePinShortcut').addEventListener('click', () => $('btnClusterPin')?.click());
+  }
+
+  // ── 身分組管理（三組 PIN + 員編白名單 + Syn/Desktop 功能開關矩陣） ──
+  const ROLE_CATALOG_DEFAULT = [
+    { key: 'or',       label: '手術清單',       group: 'syn' },
+    { key: 'timeline', label: '病歷查詢／PACS', group: 'syn' },
+    { key: 'codes',    label: '代碼查詢',       group: 'syn' },
+    { key: 'consults', label: 'ENT 會診',       group: 'syn' },
+    { key: 'adm',      label: '入院記錄',       group: 'desktop' },
+    { key: 'work',     label: '值班加班申請',   group: 'desktop' },
+    { key: 'cdp',      label: '作業填寫',       group: 'desktop' },
+    { key: 'surgery',  label: '手術表單與自費', group: 'desktop' },
+    { key: 'cert',     label: '診斷書',         group: 'desktop' },
+    { key: 'mo00',     label: '住院醫師掛名',   group: 'desktop' }
+  ];
+  let roleCfgState = {
+    autoEntDept: true,
+    autoEntDivDoctors: true,
+    adminEmpNos: [],
+    entEmpNos: [],
+    features: {}
+  };
+  let roleCatalog = ROLE_CATALOG_DEFAULT;
+
+  function renderRoleChips(listKey, containerId) {
+    const host = $(containerId);
+    if (!host) return;
+    const arr = roleCfgState[listKey] || [];
+    if (!arr.length) {
+      host.innerHTML = '<span style="font-size:var(--fs-xs);color:var(--text-muted);line-height:26px;">尚未設定</span>';
+      return;
+    }
+    host.innerHTML = arr.map((it, idx) =>
+      `<span class="role-wl-chip"><code>${escapeHtml(it.empNo)}</code>${it.note ? `<small>${escapeHtml(it.note)}</small>` : ''}<button type="button" data-wl-del="${listKey}" data-wl-idx="${idx}" aria-label="移除 ${escapeHtml(it.empNo)}">×</button></span>`
+    ).join('');
+    host.querySelectorAll('[data-wl-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        roleCfgState[btn.dataset.wlDel].splice(Number(btn.dataset.wlIdx), 1);
+        renderRoleChips(btn.dataset.wlDel, containerId);
+      });
+    });
+  }
+
+  function renderRoleMatrix() {
+    const tb = $('roleMatrixBody');
+    if (!tb) return;
+    const groups = [['syn', 'Synaphis 查詢（手機與桌面共用）'], ['desktop', 'Synaphis Desktop 電腦作業']];
+    const rows = [];
+    for (const [gk, gTitle] of groups) {
+      rows.push(`<tr class="role-grp"><td colspan="4">${gTitle}</td></tr>`);
+      roleCatalog.filter(c => c.group === gk).forEach(c => {
+        const f = roleCfgState.features[c.key] || { general: false, ent: true };
+        rows.push(`<tr>
+          <td>${escapeHtml(c.label)}</td>
+          <td><input type="checkbox" data-rf-key="${escapeHtml(c.key)}" data-rf-role="general"${f.general ? ' checked' : ''} aria-label="${escapeHtml(c.label)} 一般"></td>
+          <td><input type="checkbox" data-rf-key="${escapeHtml(c.key)}" data-rf-role="ent"${f.ent ? ' checked' : ''} aria-label="${escapeHtml(c.label)} ENT"></td>
+          <td style="color:var(--text-muted);font-size:var(--fs-xs);">永遠開放</td>
+        </tr>`);
+      });
+    }
+    tb.innerHTML = rows.join('');
+    tb.querySelectorAll('[data-rf-key]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const k = cb.dataset.rfKey, r = cb.dataset.rfRole;
+        if (!roleCfgState.features[k]) roleCfgState.features[k] = { general: false, ent: true };
+        roleCfgState.features[k][r] = cb.checked;
+      });
+    });
+  }
+
+  function renderRolesPanel() {
+    if ($('roleAutoEntDept')) $('roleAutoEntDept').checked = !!roleCfgState.autoEntDept;
+    if ($('roleAutoEntDiv')) $('roleAutoEntDiv').checked = !!roleCfgState.autoEntDivDoctors;
+    renderRoleChips('adminEmpNos', 'roleAdminChips');
+    renderRoleChips('entEmpNos', 'roleEntChips');
+    renderRoleMatrix();
+  }
+
+  async function loadClusterRoles() {
+    if (!$('clusterRolesPanel')) return;
+    $('roleSaveMsg').textContent = '載入身分組設定中…';
+    try {
+      const data = await apiFetch('/api/admin/roles');
+      if (data && data.config) {
+        roleCfgState = {
+          autoEntDept: data.config.autoEntDept !== false,
+          autoEntDivDoctors: data.config.autoEntDivDoctors !== false,
+          adminEmpNos: Array.isArray(data.config.adminEmpNos) ? data.config.adminEmpNos.slice() : [],
+          entEmpNos: Array.isArray(data.config.entEmpNos) ? data.config.entEmpNos.slice() : [],
+          features: data.config.features ? JSON.parse(JSON.stringify(data.config.features)) : {}
+        };
+      }
+      if (data && Array.isArray(data.catalog) && data.catalog.length) roleCatalog = data.catalog;
+      renderRolesPanel();
+      $('roleSaveMsg').textContent = data?.config?.updatedAt ? `上次同步：${data.config.updatedAt}` : '使用預設身分組規則';
+    } catch (err) {
+      $('roleSaveMsg').textContent = '讀取失敗：' + (err?.message || '未知錯誤');
+    }
+  }
+
+  function bindWhitelistAdd(btnId, empId, noteId, listKey, chipsId) {
+    $(btnId)?.addEventListener('click', () => {
+      const emp = ($(empId)?.value || '').trim().replace(/\s+/g, '');
+      const note = ($(noteId)?.value || '').trim();
+      if (!emp) { $(empId)?.focus(); return; }
+      if (!roleCfgState[listKey].some(x => x.empNo === emp)) {
+        roleCfgState[listKey].push({ empNo: emp, note });
+      }
+      $(empId).value = '';
+      if ($(noteId)) $(noteId).value = '';
+      renderRoleChips(listKey, chipsId);
+    });
+  }
+  bindWhitelistAdd('btnAddAdminEmp', 'roleAdminEmpIn', 'roleAdminNoteIn', 'adminEmpNos', 'roleAdminChips');
+  bindWhitelistAdd('btnAddEntEmp', 'roleEntEmpIn', 'roleEntNoteIn', 'entEmpNos', 'roleEntChips');
+  $('roleAutoEntDept')?.addEventListener('change', e => { roleCfgState.autoEntDept = e.target.checked; });
+  $('roleAutoEntDiv')?.addEventListener('change', e => { roleCfgState.autoEntDivDoctors = e.target.checked; });
+
+  async function pushNodeRoles(node, payload) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.pin) headers['X-OR-PIN'] = state.pin;
+    try {
+      const res = await fetch(node.url + '/api/admin/roles', {
+        method: 'POST', headers, body: JSON.stringify(payload), cache: 'no-store', signal: AbortSignal.timeout(6000)
+      });
+      if (res.ok) return '';
+      const d = await res.json().catch(() => ({}));
+      return res.status === 404 ? '請先更新節點' : (d.error || 'HTTP ' + res.status);
+    } catch (_) {
+      return '離線';
+    }
+  }
+
+  $('btnSaveRoles')?.addEventListener('click', async () => {
+    const btn = $('btnSaveRoles'), out = $('roleSaveMsg');
+    btn.disabled = true;
+    out.textContent = '儲存並同步到各節點中…';
+    const targets = getClusterTargets();
+    const errs = await Promise.all(targets.map(n => pushNodeRoles(n, roleCfgState)));
+    btn.disabled = false;
+    const okCount = errs.filter(x => !x).length;
+    if (errs.every(x => !x)) {
+      out.textContent = `已同步至全部 ${targets.length} 個節點`;
+      showToast('身分組設定已同步');
+    } else {
+      out.textContent = targets.map((n, i) => `${n.name}：${errs[i] || '已同步'}`).join(' · ');
+      if (okCount > 0) showToast(`已同步 ${okCount} / ${targets.length} 個節點`);
+    }
+    if (okCount > 0 && EMBED_MODE && window.parent !== window) {
+      window.parent.postMessage({ type: 'syn-roles-updated' }, '*');
+    }
+  });
+
+  // 進入控制台時一併載入身分組設定
+  const _origRefreshCluster = refreshClusterConsole;
+  refreshClusterConsole = function () { loadClusterRoles(); return _origRefreshCluster.apply(this, arguments); };
+
+  // ── Desktop iframe 嵌入雙向協定（?embed=1） ──
+  if (EMBED_MODE && window.parent !== window) {
+    const isLocalOrigin = origin => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin || '');
+    window.addEventListener('message', e => {
+      if (!isLocalOrigin(e.origin) || !e.data || typeof e.data !== 'object') return;
+      const msg = e.data;
+      if (msg.type === 'syn-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+        applyTheme(msg.theme);
+      } else if (msg.type === 'syn-view' && ALLOWED_EMBED_VIEWS.has(msg.view)) {
+        switchView(msg.view, { skipFocus: true });
+      } else if (msg.type === 'syn-role') {
+        state.embedRoleLocked = true;
+        if (typeof msg.pin === 'string') state.pin = msg.pin;
+        applyRole(msg.role || 'general', msg.features);
+      } else if (msg.type === 'syn-refresh') {
+        if ($('viewOr').classList.contains('active')) runQuery(true);
+        else if ($('viewConsults').classList.contains('active')) refreshConsults();
+        else if ($('viewCluster').classList.contains('active')) refreshClusterConsole();
+      }
+    });
+    // 偵測彈窗／PACS 閱片器開關，通知外層 Desktop 將 iframe 展開蓋滿全視窗（不被左側懸浮側欄切掉）
+    let lastModalOpen = false;
+    const checkModalOpen = () => {
+      const open = !!(
+        $('orDetailOverlay')?.classList.contains('open') ||
+        $('tlPickerOverlay')?.classList.contains('show') ||
+        $('pacsOverlay')?.classList.contains('show') ||
+        $('datePopoverBackdrop')?.classList.contains('open') ||
+        ($('pinChangeModal') && !$('pinChangeModal').hidden)
+      );
+      if (open !== lastModalOpen) {
+        lastModalOpen = open;
+        window.parent.postMessage({ type: 'syn-modal', open }, '*');
+      }
+    };
+    const mo = new MutationObserver(checkModalOpen);
+    ['orDetailOverlay', 'tlPickerOverlay', 'pacsOverlay', 'datePopoverBackdrop', 'pinChangeModal'].forEach(id => {
+      const el = $(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    });
+    window.parent.postMessage({ type: 'syn-ready' }, '*');
   }
   if ($('btnClusterUpdateAll')) {
     $('btnClusterUpdateAll').addEventListener('click', async () => {

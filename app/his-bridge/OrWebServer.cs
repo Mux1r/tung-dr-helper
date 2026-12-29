@@ -32,6 +32,13 @@ namespace OrClientTool
         private string _cachedFunnelHashKey = null;
         // 在叢集控制台改的 PIN 存在節點本機（不進 git，才不會擋住自動更新），同角色時優先於 funnel-pin.sha256
         private const string LocalPinFile = "funnel-pin.local.sha256";
+        // 身分組管理設定（管理員／ENT 員編白名單與動態功能權限矩陣），存在節點本機不進 git
+        private const string LocalRolesFile = "roles.local.json";
+        private readonly object _rolesLock = new object();
+        private Dictionary<string, object> _cachedRolesConfig = null;
+        private DateTime _cachedRolesMtime = DateTime.MinValue;
+        private HashSet<string> _cachedEntDivEmpNos = null;
+        private DateTime _cachedEntDivAt = DateTime.MinValue;
 
         private class PinFailState
         {
@@ -314,9 +321,9 @@ namespace OrClientTool
                                 SendJson(ns, 403, new { error = "此功能僅限管理員使用" }, corsOrigin);
                                 return;
                             }
-                            if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase) && requestRole != "admin" && requestRole != "ent")
+                            if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase) && !IsFeatureEnabledForRole(requestRole, "consults"))
                             {
-                                SendJson(ns, 403, new { error = "此功能僅限耳鼻喉科與管理員使用" }, corsOrigin);
+                                SendJson(ns, 403, new { error = "此功能未開放給目前身分使用" }, corsOrigin);
                                 return;
                             }
                         }
@@ -368,9 +375,10 @@ namespace OrClientTool
 
                         if (path.Equals("/api/auth", StringComparison.OrdinalIgnoreCase))
                         {
-                            if (!pinRequired)
+                            bool verifyPin = query.ContainsKey("verifyPin") && query["verifyPin"] == "1";
+                            if (!pinRequired && !verifyPin)
                             {
-                                SendJson(ns, 200, new { ok = true, requirePin = false, isFunnel = isFunnel, role = "admin" }, corsOrigin);
+                                SendJson(ns, 200, new { ok = true, requirePin = false, isFunnel = isFunnel, role = "admin", features = GetFeaturesForRole("admin") }, corsOrigin);
                                 return;
                             }
                             int remainMin;
@@ -380,11 +388,11 @@ namespace OrClientTool
                                 return;
                             }
                             string reqPin = headers.ContainsKey("X-OR-PIN") ? headers["X-OR-PIN"] : (query.ContainsKey("pin") ? query["pin"] : "");
-                            string authRole = ResolveRequestRole(isFunnel, reqPin);
+                            string authRole = ResolveRequestRole(isFunnel || verifyPin, reqPin);
                             if (!string.IsNullOrEmpty(authRole))
                             {
                                 ClearPinFailure(clientIp);
-                                SendJson(ns, 200, new { ok = true, requirePin = true, isFunnel = isFunnel, role = authRole }, corsOrigin);
+                                SendJson(ns, 200, new { ok = true, requirePin = true, isFunnel = isFunnel, role = authRole, features = GetFeaturesForRole(authRole) }, corsOrigin);
                                 return;
                             }
                             if (!string.IsNullOrEmpty(reqPin) && RecordPinFailure(clientIp, out remainMin))
@@ -393,6 +401,18 @@ namespace OrClientTool
                                 return;
                             }
                             SendJson(ns, 401, new { ok = false, error = "密碼錯誤", requirePin = true, isFunnel = isFunnel }, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/role/config", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleRoleConfig(ns, requestRole, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/role/resolve", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleRoleResolve(ns, query, requestBody, corsOrigin);
                             return;
                         }
 
@@ -574,6 +594,12 @@ namespace OrClientTool
                         if (path.Equals("/api/admin/pin", StringComparison.OrdinalIgnoreCase) && method == "POST")
                         {
                             HandleAdminPin(ns, requestBody, clientIp, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/admin/roles", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleAdminRoles(ns, method, requestBody, corsOrigin);
                             return;
                         }
 
@@ -3030,6 +3056,346 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        // ── 統一身分組管理（Synaphis 手機版 + Synaphis Desktop 共用） ──
+        private static readonly string[][] RoleFeatureCatalog = new string[][]
+        {
+            new[] { "or",       "手術清單",       "syn",     "1", "1" },
+            new[] { "timeline", "病歷查詢／PACS", "syn",     "1", "1" },
+            new[] { "codes",    "代碼查詢",       "syn",     "1", "1" },
+            new[] { "consults", "ENT 會診",       "syn",     "0", "1" },
+            new[] { "adm",      "入院記錄",       "desktop", "1", "1" },
+            new[] { "work",     "值班加班申請",   "desktop", "1", "1" },
+            new[] { "cdp",      "作業填寫",       "desktop", "1", "1" },
+            new[] { "surgery",  "手術表單與自費", "desktop", "0", "1" },
+            new[] { "cert",     "診斷書",         "desktop", "0", "1" },
+            new[] { "mo00",     "住院醫師掛名",   "desktop", "0", "1" }
+        };
+
+        private static Dictionary<string, object> BuildDefaultRolesConfig()
+        {
+            var features = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var f in RoleFeatureCatalog)
+            {
+                features[f[0]] = new Dictionary<string, object>
+                {
+                    { "general", f[3] == "1" },
+                    { "ent",     f[4] == "1" }
+                };
+            }
+            return new Dictionary<string, object>
+            {
+                { "version", 1 },
+                { "updatedAt", "" },
+                { "autoEntDept", true },
+                { "autoEntDivDoctors", true },
+                { "adminEmpNos", new List<object>() },
+                { "entEmpNos", new List<object>() },
+                { "features", features }
+            };
+        }
+
+        private static List<Dictionary<string, object>> NormalizeEmpWhitelist(object raw)
+        {
+            var outList = new List<Dictionary<string, object>>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var arr = raw as System.Collections.IEnumerable;
+            if (arr == null || raw is string) return outList;
+            foreach (object item in arr)
+            {
+                string emp = "", note = "";
+                var dict = item as Dictionary<string, object>;
+                if (dict != null)
+                {
+                    if (dict.ContainsKey("empNo") && dict["empNo"] != null) emp = dict["empNo"].ToString().Trim();
+                    if (dict.ContainsKey("note") && dict["note"] != null) note = dict["note"].ToString().Trim();
+                }
+                else if (item != null)
+                {
+                    emp = item.ToString().Trim();
+                }
+                emp = System.Text.RegularExpressions.Regex.Replace(emp, @"\s+", "");
+                if (string.IsNullOrEmpty(emp) || emp.Length > 20 || !seen.Add(emp)) continue;
+                if (note.Length > 40) note = note.Substring(0, 40);
+                outList.Add(new Dictionary<string, object> { { "empNo", emp }, { "note", note } });
+            }
+            return outList;
+        }
+
+        private Dictionary<string, object> GetEffectiveRolesConfig()
+        {
+            string file = FunnelPinPath(LocalRolesFile);
+            lock (_rolesLock)
+            {
+                try
+                {
+                    DateTime mtime = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
+                    if (_cachedRolesConfig != null && mtime == _cachedRolesMtime)
+                        return _cachedRolesConfig;
+
+                    var cfg = BuildDefaultRolesConfig();
+                    if (File.Exists(file))
+                    {
+                        var parsed = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
+                        if (parsed != null)
+                        {
+                            if (parsed.ContainsKey("updatedAt") && parsed["updatedAt"] != null)
+                                cfg["updatedAt"] = parsed["updatedAt"].ToString();
+                            if (parsed.ContainsKey("autoEntDept") && parsed["autoEntDept"] != null)
+                                cfg["autoEntDept"] = Convert.ToBoolean(parsed["autoEntDept"]);
+                            if (parsed.ContainsKey("autoEntDivDoctors") && parsed["autoEntDivDoctors"] != null)
+                                cfg["autoEntDivDoctors"] = Convert.ToBoolean(parsed["autoEntDivDoctors"]);
+                            if (parsed.ContainsKey("adminEmpNos"))
+                                cfg["adminEmpNos"] = NormalizeEmpWhitelist(parsed["adminEmpNos"]);
+                            if (parsed.ContainsKey("entEmpNos"))
+                                cfg["entEmpNos"] = NormalizeEmpWhitelist(parsed["entEmpNos"]);
+                            var pFeat = parsed.ContainsKey("features") ? parsed["features"] as Dictionary<string, object> : null;
+                            var defFeat = cfg["features"] as Dictionary<string, object>;
+                            if (pFeat != null && defFeat != null)
+                            {
+                                foreach (var f in RoleFeatureCatalog)
+                                {
+                                    string key = f[0];
+                                    if (!pFeat.ContainsKey(key)) continue;
+                                    var row = pFeat[key] as Dictionary<string, object>;
+                                    if (row == null) continue;
+                                    var target = defFeat[key] as Dictionary<string, object>;
+                                    if (row.ContainsKey("general") && row["general"] != null) target["general"] = Convert.ToBoolean(row["general"]);
+                                    if (row.ContainsKey("ent") && row["ent"] != null) target["ent"] = Convert.ToBoolean(row["ent"]);
+                                }
+                            }
+                        }
+                    }
+                    _cachedRolesConfig = cfg;
+                    _cachedRolesMtime = mtime;
+                    return cfg;
+                }
+                catch
+                {
+                    return BuildDefaultRolesConfig();
+                }
+            }
+        }
+
+        private Dictionary<string, bool> GetFeaturesForRole(string role)
+        {
+            string r = (role ?? "general").Trim().ToLowerInvariant();
+            var res = new Dictionary<string, bool>(StringComparer.Ordinal);
+            var cfg = GetEffectiveRolesConfig();
+            var features = cfg["features"] as Dictionary<string, object>;
+            foreach (var f in RoleFeatureCatalog)
+            {
+                string key = f[0];
+                if (r == "admin") { res[key] = true; continue; }
+                bool enabled = (r == "ent") ? (f[4] == "1") : (f[3] == "1");
+                if (features != null && features.ContainsKey(key))
+                {
+                    var row = features[key] as Dictionary<string, object>;
+                    if (row != null && row.ContainsKey(r) && row[r] != null)
+                        enabled = Convert.ToBoolean(row[r]);
+                }
+                res[key] = enabled;
+            }
+            res["cluster"] = (r == "admin");
+            return res;
+        }
+
+        private bool IsFeatureEnabledForRole(string role, string featureKey)
+        {
+            var map = GetFeaturesForRole(role);
+            bool v;
+            return map.TryGetValue(featureKey, out v) && v;
+        }
+
+        private HashSet<string> GetEntDivEmpSet()
+        {
+            lock (_rolesLock)
+            {
+                if (_cachedEntDivEmpNos != null && (DateTime.UtcNow - _cachedEntDivAt).TotalMinutes < 30)
+                    return _cachedEntDivEmpNos;
+            }
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!string.IsNullOrEmpty(_orServer))
+                {
+                    var docsRaw = MidasClient.GetDivDoctors(_orServer, 330);
+                    foreach (var d in docsRaw)
+                    {
+                        if (d != null && d.Length > 0 && !string.IsNullOrWhiteSpace(d[0]))
+                            set.Add(d[0].Trim().TrimStart('0'));
+                    }
+                }
+            }
+            catch { }
+            lock (_rolesLock)
+            {
+                if (set.Count > 0 || _cachedEntDivEmpNos == null)
+                {
+                    _cachedEntDivEmpNos = set;
+                    _cachedEntDivAt = DateTime.UtcNow;
+                }
+                return _cachedEntDivEmpNos;
+            }
+        }
+
+        private static bool WhitelistContains(object rawList, string empNo)
+        {
+            if (string.IsNullOrWhiteSpace(empNo)) return false;
+            string norm = empNo.Trim().TrimStart('0');
+            var list = rawList as System.Collections.IEnumerable;
+            if (list == null) return false;
+            foreach (object it in list)
+            {
+                var d = it as Dictionary<string, object>;
+                if (d == null || !d.ContainsKey("empNo") || d["empNo"] == null) continue;
+                string candidate = d["empNo"].ToString().Trim().TrimStart('0');
+                if (!string.IsNullOrEmpty(candidate) && string.Equals(candidate, norm, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private void HandleRoleConfig(NetworkStream ns, string requestRole, string corsOrigin)
+        {
+            var cfg = GetEffectiveRolesConfig();
+            SendJson(ns, 200, new
+            {
+                ok = true,
+                role = string.IsNullOrEmpty(requestRole) ? "general" : requestRole,
+                features = GetFeaturesForRole(requestRole),
+                updatedAt = cfg.ContainsKey("updatedAt") ? cfg["updatedAt"] : ""
+            }, corsOrigin);
+        }
+
+        private void HandleRoleResolve(NetworkStream ns, Dictionary<string, string> q, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                string empNo = q.ContainsKey("empNo") ? q["empNo"].Trim() : "";
+                string dept = q.ContainsKey("dept") ? q["dept"].Trim() : "";
+                if (!string.IsNullOrWhiteSpace(requestBody))
+                {
+                    var body = Json.Deserialize<Dictionary<string, object>>(requestBody);
+                    if (body != null)
+                    {
+                        if (string.IsNullOrEmpty(empNo) && body.ContainsKey("empNo") && body["empNo"] != null) empNo = body["empNo"].ToString().Trim();
+                        if (string.IsNullOrEmpty(dept) && body.ContainsKey("dept") && body["dept"] != null) dept = body["dept"].ToString().Trim();
+                    }
+                }
+                var cfg = GetEffectiveRolesConfig();
+                string role = "general";
+                string reason = "default";
+                if (WhitelistContains(cfg["adminEmpNos"], empNo))
+                {
+                    role = "admin"; reason = "admin-whitelist";
+                }
+                else if (WhitelistContains(cfg["entEmpNos"], empNo))
+                {
+                    role = "ent"; reason = "ent-whitelist";
+                }
+                else if (Convert.ToBoolean(cfg["autoEntDept"]) && !string.IsNullOrEmpty(dept) &&
+                         (dept.IndexOf("耳鼻喉", StringComparison.OrdinalIgnoreCase) >= 0 || dept.IndexOf("ENT", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    role = "ent"; reason = "ent-dept";
+                }
+                else if (Convert.ToBoolean(cfg["autoEntDivDoctors"]) && !string.IsNullOrWhiteSpace(empNo))
+                {
+                    string norm = empNo.Trim().TrimStart('0');
+                    if (GetEntDivEmpSet().Contains(norm)) { role = "ent"; reason = "ent-div330"; }
+                }
+
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    role = role,
+                    reason = reason,
+                    features = GetFeaturesForRole(role),
+                    allFeaturesByRole = new Dictionary<string, object>
+                    {
+                        { "general", GetFeaturesForRole("general") },
+                        { "ent",     GetFeaturesForRole("ent") },
+                        { "admin",   GetFeaturesForRole("admin") }
+                    },
+                    updatedAt = cfg.ContainsKey("updatedAt") ? cfg["updatedAt"] : ""
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { ok = false, error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleAdminRoles(NetworkStream ns, string method, string requestBody, string corsOrigin)
+        {
+            try
+            {
+                if (method == "GET")
+                {
+                    var cfg = GetEffectiveRolesConfig();
+                    var catalog = new List<object>();
+                    foreach (var f in RoleFeatureCatalog)
+                        catalog.Add(new { key = f[0], label = f[1], group = f[2] });
+                    SendJson(ns, 200, new
+                    {
+                        ok = true,
+                        host = Environment.MachineName,
+                        config = cfg,
+                        catalog = catalog
+                    }, corsOrigin);
+                    return;
+                }
+                if (method != "POST")
+                {
+                    SendJson(ns, 405, new { error = "Method Not Allowed" }, corsOrigin);
+                    return;
+                }
+
+                var body = Json.Deserialize<Dictionary<string, object>>(string.IsNullOrWhiteSpace(requestBody) ? "{}" : requestBody);
+                if (body == null) { SendJson(ns, 400, new { error = "無效的設定格式" }, corsOrigin); return; }
+
+                var next = BuildDefaultRolesConfig();
+                next["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                if (body.ContainsKey("autoEntDept") && body["autoEntDept"] != null)
+                    next["autoEntDept"] = Convert.ToBoolean(body["autoEntDept"]);
+                if (body.ContainsKey("autoEntDivDoctors") && body["autoEntDivDoctors"] != null)
+                    next["autoEntDivDoctors"] = Convert.ToBoolean(body["autoEntDivDoctors"]);
+                if (body.ContainsKey("adminEmpNos"))
+                    next["adminEmpNos"] = NormalizeEmpWhitelist(body["adminEmpNos"]);
+                if (body.ContainsKey("entEmpNos"))
+                    next["entEmpNos"] = NormalizeEmpWhitelist(body["entEmpNos"]);
+                var inFeat = body.ContainsKey("features") ? body["features"] as Dictionary<string, object> : null;
+                var outFeat = next["features"] as Dictionary<string, object>;
+                if (inFeat != null && outFeat != null)
+                {
+                    foreach (var f in RoleFeatureCatalog)
+                    {
+                        string key = f[0];
+                        if (!inFeat.ContainsKey(key)) continue;
+                        var row = inFeat[key] as Dictionary<string, object>;
+                        if (row == null) continue;
+                        var target = outFeat[key] as Dictionary<string, object>;
+                        if (row.ContainsKey("general") && row["general"] != null) target["general"] = Convert.ToBoolean(row["general"]);
+                        if (row.ContainsKey("ent") && row["ent"] != null) target["ent"] = Convert.ToBoolean(row["ent"]);
+                    }
+                }
+
+                lock (_rolesLock)
+                {
+                    string file = FunnelPinPath(LocalRolesFile);
+                    string tmp = file + ".tmp";
+                    File.WriteAllText(tmp, Json.Serialize(next), new UTF8Encoding(false));
+                    if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+                    _cachedRolesConfig = next;
+                    _cachedRolesMtime = File.GetLastWriteTimeUtc(file);
+                }
+                SendJson(ns, 200, new { ok = true, host = Environment.MachineName, config = next }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { ok = false, error = ex.Message }, corsOrigin);
             }
         }
 

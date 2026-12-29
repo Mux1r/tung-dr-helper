@@ -107,7 +107,8 @@ public static class AppFront {
   public static string Resize(uint chromePid, int w, int h) {
     string res = "notfound";
     if (w < 200) w = 200; if (h < 100) h = 100;
-    IntPtr target = FindWindow("Chrome_WidgetWin_1", "童童醫師助手（進度）");
+    IntPtr target = FindWindow("Chrome_WidgetWin_1", "Synaphis Desktop（進度）");
+    if (target == IntPtr.Zero) target = FindWindow("Chrome_WidgetWin_1", "童童醫師助手（進度）");
     if (target == IntPtr.Zero) {
       EnumWindows((hw, l) => {
         uint pid; GetWindowThreadProcessId(hw, out pid);
@@ -197,7 +198,7 @@ public class PmenuBtnForm : System.Windows.Forms.Form {
     DoubleBuffered = true;
     SetStyle(System.Windows.Forms.ControlStyles.AllPaintingInWmPaint | System.Windows.Forms.ControlStyles.UserPaint | System.Windows.Forms.ControlStyles.OptimizedDoubleBuffer, true);
     _tip = new System.Windows.Forms.ToolTip();
-    _tip.SetToolTip(this, "重開 PMENU（更換使用者）— 童童醫師助手");
+    _tip.SetToolTip(this, "重開 PMENU（更換使用者）— Synaphis Desktop");
     CreateHandle();
   }
 
@@ -868,6 +869,194 @@ function Get-CurrentUser {
     return [ordered]@{ empNo = $empNo; name = $name; surname = $surname; dept = $dept; title = $title; source = $src; syncing = [bool]$script:RosterJob }
 }
 
+# ── 三層身分組判別（PMENU 自動認人 + 節點白名單／權限矩陣同步 + PIN 覆蓋切換） ──
+$script:PinOverride = $null
+$script:RoleCacheFile = Join-Path $Dir 'data\role-cache.json'
+$script:RoleMemCache = $null
+$script:RoleMemKey = ''
+$script:RoleMemAt = [datetime]::MinValue
+$script:RoleClusterNodes = @(
+    'http://127.0.0.1:8080',
+    'https://wpb005.tail54a813.ts.net',
+    'https://wpb128.tail54a813.ts.net',
+    'https://wpb265.tail54a813.ts.net',
+    'https://wpi018.tail54a813.ts.net'
+)
+
+function Get-DefaultRoleFeatures([string]$Role) {
+    $r = if ($Role) { $Role.Trim().ToLowerInvariant() } else { 'general' }
+    if ($r -eq 'admin') {
+        return [ordered]@{ or = $true; timeline = $true; codes = $true; consults = $true; adm = $true; work = $true; cdp = $true; surgery = $true; cert = $true; mo00 = $true; cluster = $true }
+    }
+    if ($r -eq 'ent') {
+        return [ordered]@{ or = $true; timeline = $true; codes = $true; consults = $true; adm = $true; work = $true; cdp = $true; surgery = $true; cert = $true; mo00 = $true; cluster = $false }
+    }
+    return [ordered]@{ or = $true; timeline = $true; codes = $true; consults = $false; adm = $true; work = $true; cdp = $true; surgery = $false; cert = $false; mo00 = $false; cluster = $false }
+}
+
+function ConvertTo-FeatureMap($Obj, [string]$Role) {
+    $base = Get-DefaultRoleFeatures $Role
+    if ($null -eq $Obj -or $Role -eq 'admin') { return $base }
+    $keys = @($base.Keys)
+    foreach ($k in $keys) {
+        if ($k -eq 'cluster') { $base[$k] = ($Role -eq 'admin'); continue }
+        $p = $Obj.PSObject.Properties[$k]
+        if ($null -ne $p -and $null -ne $p.Value) { $base[$k] = [bool]$p.Value }
+    }
+    return $base
+}
+
+function Read-RoleDiskCache {
+    if (Test-Path -LiteralPath $script:RoleCacheFile) {
+        try { return ([IO.File]::ReadAllText($script:RoleCacheFile, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch {}
+    }
+    return $null
+}
+
+function Save-RoleDiskCache($Data) {
+    try {
+        $d = Split-Path -Parent $script:RoleCacheFile
+        if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null }
+        [IO.File]::WriteAllText($script:RoleCacheFile, (ConvertTo-Json -InputObject $Data -Depth 6 -Compress), $Utf8)
+    } catch {}
+}
+
+function Invoke-BridgeRoleResolve([string]$EmpNo, [string]$Dept) {
+    $qs = "empNo=$([Uri]::EscapeDataString($EmpNo))&dept=$([Uri]::EscapeDataString($Dept))"
+    foreach ($base in $script:RoleClusterNodes) {
+        try {
+            $req = [System.Net.HttpWebRequest]::Create("$base/api/role/resolve?$qs")
+            $req.Proxy = $null
+            $req.Timeout = if ($base -like 'http://127.0.0.1*') { 1200 } else { 2200 }
+            $resp = $req.GetResponse()
+            try {
+                $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                $json = $sr.ReadToEnd()
+                $sr.Close()
+                $obj = ConvertFrom-Json -InputObject $json
+                if ($obj -and $obj.ok) { return $obj }
+            } finally { $resp.Close() }
+        } catch {}
+    }
+    return $null
+}
+
+function Invoke-BridgePinVerify([string]$Pin) {
+    if (-not $Pin) { throw '請輸入 PIN 密碼' }
+    # 優先向院內節點驗證（具備完整 funnel-pin.sha256），本機 127.0.0.1 作為備援
+    $pinHosts = @(
+        'https://wpb005.tail54a813.ts.net',
+        'https://wpb128.tail54a813.ts.net',
+        'https://wpb265.tail54a813.ts.net',
+        'https://wpi018.tail54a813.ts.net',
+        'http://127.0.0.1:8080'
+    )
+    $lastErr = '無法連線任何 Synaphis 節點驗證 PIN'
+    foreach ($base in $pinHosts) {
+        try {
+            $req = [System.Net.HttpWebRequest]::Create("$base/api/auth?verifyPin=1")
+            $req.Proxy = $null
+            $req.Timeout = 4000
+            $req.Headers.Add('X-OR-PIN', $Pin)
+            $resp = $req.GetResponse()
+            try {
+                $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                $obj = ConvertFrom-Json -InputObject $sr.ReadToEnd()
+                $sr.Close()
+                if ($obj -and $obj.ok -and $obj.role) { return $obj }
+            } finally { $resp.Close() }
+        } catch [System.Net.WebException] {
+            $wResp = $_.Exception.Response
+            if ($wResp) {
+                $code = [int]$wResp.StatusCode
+                $bodyTxt = ''
+                try {
+                    $sr = New-Object IO.StreamReader($wResp.GetResponseStream(), [Text.Encoding]::UTF8)
+                    $bodyTxt = $sr.ReadToEnd(); $sr.Close()
+                } catch {}
+                $wResp.Close()
+                if ($code -eq 401 -or $code -eq 429) {
+                    $errMsg = 'PIN 密碼錯誤'
+                    try { $j = ConvertFrom-Json -InputObject $bodyTxt; if ($j.error) { $errMsg = [string]$j.error } } catch {}
+                    throw $errMsg
+                }
+                $lastErr = "HTTP $code"
+            } else {
+                $lastErr = $_.Exception.Message
+            }
+        } catch {
+            $lastErr = $_.Exception.Message
+        }
+    }
+    throw $lastErr
+}
+
+function Get-EffectiveRole($User, [switch]$ForceRefresh) {
+    if ($null -ne $script:PinOverride) {
+        $r = [string]$script:PinOverride.role
+        return [ordered]@{
+            role      = $r
+            mode      = 'pin'
+            reason    = 'pin-login'
+            features  = (ConvertTo-FeatureMap $script:PinOverride.features $r)
+            pin       = [string]$script:PinOverride.pin
+            bridgeUrl = 'http://127.0.0.1:8080'
+        }
+    }
+    $empNo = if ($User -and $User.empNo) { ([string]$User.empNo).Trim() } else { '' }
+    $dept = if ($User -and $User.dept) { ([string]$User.dept).Trim() } else { '' }
+    $cacheKey = "$empNo|$dept"
+    if (-not $ForceRefresh -and $null -ne $script:RoleMemCache -and $script:RoleMemKey -eq $cacheKey -and ((Get-Date) - $script:RoleMemAt).TotalSeconds -lt 60) {
+        return $script:RoleMemCache
+    }
+
+    $resolved = $null
+    if (-not $NoBrowser -or $ForceRefresh) {
+        $resolved = Invoke-BridgeRoleResolve $empNo $dept
+    }
+    $role = 'general'
+    $reason = if ($empNo) { 'default' } else { 'no-pmenu' }
+    $features = $null
+
+    if ($resolved) {
+        $role = if ($resolved.role) { ([string]$resolved.role).ToLowerInvariant() } else { 'general' }
+        $reason = if ($resolved.reason) { [string]$resolved.reason } else { 'node' }
+        $features = ConvertTo-FeatureMap $resolved.features $role
+        Save-RoleDiskCache ([ordered]@{
+            empNo             = $empNo
+            dept              = $dept
+            role              = $role
+            reason            = $reason
+            features          = $features
+            allFeaturesByRole = $resolved.allFeaturesByRole
+            savedAt           = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        })
+    } else {
+        $disk = Read-RoleDiskCache
+        if ($disk -and $empNo -and ([string]$disk.empNo) -eq $empNo -and $disk.role) {
+            $role = ([string]$disk.role).ToLowerInvariant()
+            $reason = 'disk-cache'
+            $features = ConvertTo-FeatureMap $disk.features $role
+        } else {
+            if ($dept -match '耳鼻喉|ENT') { $role = 'ent'; $reason = 'offline-dept' }
+            $cachedAll = if ($disk -and $disk.allFeaturesByRole) { $disk.allFeaturesByRole.PSObject.Properties[$role] } else { $null }
+            $features = if ($cachedAll) { ConvertTo-FeatureMap $cachedAll.Value $role } else { Get-DefaultRoleFeatures $role }
+        }
+    }
+
+    $out = [ordered]@{
+        role      = $role
+        mode      = 'account'
+        reason    = $reason
+        features  = $features
+        bridgeUrl = 'http://127.0.0.1:8080'
+    }
+    $script:RoleMemCache = $out
+    $script:RoleMemKey = $cacheKey
+    $script:RoleMemAt = Get-Date
+    return $out
+}
+
 # ── OCR 快速複製工具（OcrCopy.exe）管理 ──
 $OcrDir = Join-Path $Dir 'tools\ocr-copy'
 $OcrExe = Join-Path $OcrDir 'OcrCopy.exe'
@@ -1073,9 +1262,15 @@ function Invoke-Api($Ctx, [string]$Route) {
             return @{ ok = $true }
         }
         'GET /api/state' {
-            try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
+            try {
+                $ico = Join-Path $Dir 'app.ico'
+                if (-not [AppFront]::ApplyIcon('Synaphis Desktop', $ico)) { [void][AppFront]::ApplyIcon('童童醫師助手', $ico) }
+            } catch {}
+            $curUser = Get-CurrentUser
+            $curAuth = Get-EffectiveRole $curUser
             return [ordered]@{ version = (Get-VersionInfo); settings = $Settings; kinds = $KindChoices; shifts = $ShiftCodeInfo
-                               user = (Get-CurrentUser)
+                               user = $curUser
+                               auth = $curAuth
                                ocr = (Get-OcrCopyState)
                                pmenu = (Get-PmenuState)
                                bootAuto = (Get-BootAutoStart); trayMode = (-not $NoBrowser)
@@ -1084,6 +1279,27 @@ function Invoke-Api($Ctx, [string]$Route) {
                                extGuideUrl = "http://127.0.0.1:$Port/install.html?t=$Token&ext=$([Uri]::EscapeDataString((Join-Path $Dir 'extension')))"
                                extInstalled = (Test-CdpExtensionInstalled)
                                schedule = [ordered]@{ month = $(if ($ScheduleMonth) { '{0} 年 {1} 月' -f ($ScheduleMonth.Year - 1911), $ScheduleMonth.Month } else { '' }); rows = @(Get-ScheduleRows) } }
+        }
+        'POST /api/auth/pin' {
+            $b = Read-Body $Ctx
+            $pinVal = if ($b -and $b.pin) { ([string]$b.pin).Trim() } else { '' }
+            $verified = Invoke-BridgePinVerify $pinVal
+            $script:PinOverride = [ordered]@{
+                role     = ([string]$verified.role).ToLowerInvariant()
+                pin      = $pinVal
+                features = $verified.features
+            }
+            $script:RoleMemCache = $null
+            return [ordered]@{ ok = $true; auth = (Get-EffectiveRole (Get-CurrentUser) -ForceRefresh) }
+        }
+        'POST /api/auth/logout' {
+            $script:PinOverride = $null
+            $script:RoleMemCache = $null
+            return [ordered]@{ ok = $true; auth = (Get-EffectiveRole (Get-CurrentUser) -ForceRefresh) }
+        }
+        'POST /api/auth/refresh' {
+            $script:RoleMemCache = $null
+            return [ordered]@{ ok = $true; auth = (Get-EffectiveRole (Get-CurrentUser) -ForceRefresh) }
         }
         'POST /api/boot/auto' {
             $on = [bool](Read-Body $Ctx).on
@@ -1416,7 +1632,7 @@ function Invoke-Api($Ctx, [string]$Route) {
             Write-ServerLog "懸浮視窗改大小：$sz"
             return @{ ok = ($sz -ne 'notfound'); size = $sz }
         }
-        'POST /api/front' { return @{ ok = [AppFront]::Front('童童醫師助手') } }
+        'POST /api/front' { return @{ ok = ([AppFront]::Front('Synaphis Desktop') -or [AppFront]::Front('童童醫師助手')) } }
         'POST /api/update/check' { return (Get-UpdateCheck) }
         'GET /api/update/peek' { return (Get-UpdatePeek) }
         'POST /api/update/apply' {
@@ -1518,8 +1734,11 @@ function Clear-ActiveFile {
 }
 function Open-AppWindow([string]$Page = '') {
     $targetUrl = if ($Page) { "$Url#$Page" } else { $Url }
-    if (-not $Page -and [AppFront]::Front('童童醫師助手')) {
-        try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
+    if (-not $Page -and ([AppFront]::Front('Synaphis Desktop') -or [AppFront]::Front('童童醫師助手'))) {
+        try {
+            $ico = Join-Path $Dir 'app.ico'
+            if (-not [AppFront]::ApplyIcon('Synaphis Desktop', $ico)) { [void][AppFront]::ApplyIcon('童童醫師助手', $ico) }
+        } catch {}
         return
     }
     $exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
@@ -1552,12 +1771,12 @@ if (-not $NoBrowser) {
     [void]$psTray.AddScript({
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
         $ni = New-Object System.Windows.Forms.NotifyIcon
-        $ni.Text = '童童醫師助手（點一下開啟）'
+        $ni.Text = 'Synaphis Desktop（點一下開啟）'
         if (Test-Path $TrayState.IconPath) { $ni.Icon = New-Object System.Drawing.Icon($TrayState.IconPath, [System.Windows.Forms.SystemInformation]::SmallIconSize) }
         else { $ni.Icon = [System.Drawing.SystemIcons]::Application }
 
         $menu = New-Object System.Windows.Forms.ContextMenuStrip
-        $miOpen = $menu.Items.Add('開啟童童醫師助手')
+        $miOpen = $menu.Items.Add('開啟 Synaphis Desktop')
         $miOpen.Font = New-Object System.Drawing.Font($miOpen.Font, [System.Drawing.FontStyle]::Bold)
         $miOpen.Add_Click({ $TrayState.OpenPage = '' })
 
@@ -1578,10 +1797,10 @@ if (-not $NoBrowser) {
         $miBoot.Add_Click({ $TrayState.BootChecked = $miBoot.Checked; $TrayState.ToggleBoot = $true })
         [void]$menu.Items.Add($miBoot)
 
-        $miRestart = $menu.Items.Add('重新啟動童童醫師助手')
+        $miRestart = $menu.Items.Add('重新啟動 Synaphis Desktop')
         $miRestart.Add_Click({ $TrayState.Restart = $true; [System.Windows.Forms.Application]::ExitThread() })
 
-        $miExit = $menu.Items.Add('結束童童醫師助手')
+        $miExit = $menu.Items.Add('結束 Synaphis Desktop')
         $miExit.Add_Click({ $TrayState.Quit = $true; [System.Windows.Forms.Application]::ExitThread() })
 
         $ni.ContextMenuStrip = $menu
@@ -1667,7 +1886,10 @@ try {
         if ($script:RestartRequested -and -not (Test-TaskRunning)) { Write-ServerLog '更新完成，準備自動重啟'; return }
         $wait = $listener.GetContextAsync()
         while (-not $wait.Wait(350)) {
-            try { [void][AppFront]::ApplyIcon('童童醫師助手', (Join-Path $Dir 'app.ico')) } catch {}
+            try {
+                $ico = Join-Path $Dir 'app.ico'
+                if (-not [AppFront]::ApplyIcon('Synaphis Desktop', $ico)) { [void][AppFront]::ApplyIcon('童童醫師助手', $ico) }
+            } catch {}
             if ($script:TrayState) {
                 if ($null -ne $script:TrayState.OpenPage) {
                     $pg = [string]$script:TrayState.OpenPage
@@ -1701,7 +1923,7 @@ try {
             $path = $req.Url.AbsolutePath
             if ($req.Headers['Host'] -ne $HostOk) { Send $ctx 403 '' 'text/plain'; continue }   # 擋 DNS rebinding
             if ($path -eq '/' -and $req.HttpMethod -eq 'GET') {
-                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
+                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請點「Synaphis Desktop.cmd」或「童童醫師助手.cmd」開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes($IndexFile)) 'text/html; charset=utf-8'; continue
             }
             if ($path -eq '/favicon.ico' -and $req.HttpMethod -eq 'GET') {
@@ -1709,9 +1931,10 @@ try {
                 if (Test-Path $ic) { Send $ctx 200 ([IO.File]::ReadAllBytes($ic)) 'image/x-icon' } else { Send $ctx 404 '' 'text/plain' }
                 continue
             }
-            if (($path -eq '/icon-128.png' -or $path -eq '/icon-256.png') -and $req.HttpMethod -eq 'GET') {
-                $png = Join-Path $Dir ("web\" + $path.TrimStart('/'))
-                if (Test-Path $png) { Send $ctx 200 ([IO.File]::ReadAllBytes($png)) 'image/png' } else { Send $ctx 404 '' 'text/plain' }
+            if (($path -eq '/icon-128.png' -or $path -eq '/icon-256.png' -or $path -eq '/synaphis-pro.png' -or $path -eq '/synaphis-mascot.webp') -and $req.HttpMethod -eq 'GET') {
+                $asset = Join-Path $Dir ("web\" + $path.TrimStart('/'))
+                $mime = if ($path -like '*.webp') { 'image/webp' } else { 'image/png' }
+                if (Test-Path $asset) { Send $ctx 200 ([IO.File]::ReadAllBytes($asset)) $mime } else { Send $ctx 404 '' 'text/plain' }
                 continue
             }
             if ($path -match '^/avatars/(base|calm|smile|wink|thinking|surprised|sleepy|sparkle|question|sweat|ok)\.png$' -and $req.HttpMethod -eq 'GET') {
@@ -1725,7 +1948,7 @@ try {
                 continue
             }
             if ($path -eq '/install.html' -and $req.HttpMethod -eq 'GET') {
-                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請從童童醫師助手開啟。' 'text/plain; charset=utf-8'; continue }
+                if ($req.QueryString['t'] -ne $Token) { Send $ctx 403 '請從 Synaphis Desktop 開啟。' 'text/plain; charset=utf-8'; continue }
                 Send $ctx 200 ([IO.File]::ReadAllBytes((Join-Path $Dir 'extension\install.html'))) 'text/html; charset=utf-8'; continue
             }
             if ($path -notlike '/api/*') { Send $ctx 404 '' 'text/plain'; continue }
