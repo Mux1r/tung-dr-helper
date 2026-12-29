@@ -352,6 +352,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     display: flex;
     align-items: center;
     justify-content: flex-end;
+    gap: 4px;
     min-width: 32px;
     flex-shrink: 0;
   }
@@ -987,7 +988,41 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .toggle-pill input { accent-color: var(--primary); width: 13.5px; height: 13.5px; margin: 0; }
 
-  /* ── Collapsible Filter & Sort Drawer ── */
+  /* ── View Mode Toggle (List / Card) & Collapsible Filter Drawer ── */
+  .view-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 30px;
+    padding: 2px;
+    border-radius: var(--r-full);
+    background: var(--glass-in);
+    border: 1px solid var(--glass-line);
+    flex-shrink: 0;
+  }
+  .view-seg button {
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .view-seg button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+  @media (max-width: 520px) {
+    .view-seg { padding: 0; background: transparent; border-color: transparent; }
+    .view-seg button { width: 30px; height: 30px; color: var(--text-2); }
+    .view-seg button[aria-pressed="true"] { display: none; }
+  }
   .fs-toggle-btn {
     position: relative;
     width: 30px;
@@ -1217,13 +1252,6 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .pt-sep {
-    width: 1px;
-    height: 11px;
-    background: var(--border-strong);
-    opacity: 0.65;
-    flex-shrink: 0;
-  }
   /* Fixed column positions, widths, and heights on OR list rows */
   .or-row .b-room {
     width: 32px;
@@ -1274,7 +1302,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 24px;
     align-items: center;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 8px;
   }
   .or-row .patient-name {
     width: 74px;
@@ -1433,10 +1461,10 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     background: var(--glass-modal);
     border-radius: var(--r-xl);
     box-shadow: var(--shadow-lg);
-    padding: 18px 20px 16px;
+    padding: 16px 18px 14px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 11px;
   }
   .dm-head {
     display: flex;
@@ -1446,11 +1474,17 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     border-bottom: 1px solid var(--border);
     padding-bottom: 10px;
   }
+  .dm-head-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
   .dm-title-row {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 4px 10px;
   }
   .dm-close {
     width: 30px;
@@ -1500,18 +1534,25 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 14px;
     min-height: 20px;
     font-size: var(--fs-sm);
     color: var(--text-2);
     line-height: 1.4;
   }
-  .dm-sub-dr { min-width: 52px; font-weight: 500; color: var(--text); }
-  .dm-sub-ward { min-width: 54px; font-family: var(--mono); font-weight: 500; color: var(--text-2); }
-  .dm-sub-ane { min-width: 32px; margin-left: 0; justify-content: flex-start; width: auto; height: auto; line-height: 1.4; }
+  .dm-sub-dr { font-weight: 500; color: var(--text); }
+  .dm-sub-ward { font-family: var(--mono); font-weight: 500; color: var(--text-2); }
+  .dm-sub-ane { min-width: 0; margin-left: 0; justify-content: flex-start; width: auto; height: auto; line-height: 1.4; }
   .dm-sub-time { font-family: var(--mono); color: var(--text-muted); }
-  .dm-sub-dot { color: var(--border-strong); user-select: none; }
   .dm-sub-empty { color: var(--text-muted); font-weight: 400; }
+  .dm-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 520px) {
+    .dm-two-col { grid-template-columns: 1fr; gap: 10px; }
+  }
   .dm-section {
     background: var(--glass-in);
     border: 1px solid var(--glass-line);
@@ -1737,6 +1778,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     color: var(--text-muted);
   }
   .dm-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
     padding: 0 10px;
     font-size: var(--fs-xs);
     font-family: var(--mono);
@@ -1847,10 +1891,47 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   tbody tr:last-child td { border-bottom: none; }
   tr.st-op td:first-child { box-shadow: inset 3.5px 0 0 var(--primary); }
+  tr.st-surg td:first-child { box-shadow: inset 3.5px 0 0 var(--st-surg); }
+  tr.st-ane td:first-child { box-shadow: inset 3.5px 0 0 var(--st-ane); }
+  tr.st-anedone td:first-child { box-shadow: inset 3.5px 0 0 var(--st-ready); }
+  tr.st-sew td:first-child { box-shadow: inset 3.5px 0 0 var(--st-sew); }
   tr.st-rec td:first-child { box-shadow: inset 3.5px 0 0 var(--text-muted); }
-  tr.st-wait td:first-child { box-shadow: inset 3.5px 0 0 var(--border-strong); }
+  tr.st-wait td:first-child { box-shadow: inset 3.5px 0 0 var(--st-wait); }
   tr.st-open td:first-child { box-shadow: inset 3.5px 0 0 var(--border-strong); }
   tr.cancelled td { opacity: 0.5; }
+  tr.st-rec td, tr.st-done td { opacity: 0.88; }
+
+  /* Plan A compact OR list table */
+  .or-table-wrap { background: var(--sheet); }
+  .or-table th {
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+  }
+  .or-table td { padding: 9px 10px; }
+  @media (hover: hover) and (pointer: fine) {
+    .or-table tbody tr[data-row-idx]:hover td { background: var(--glass-in); }
+  }
+  .or-table .b-room { font-size: 18px; min-width: 24px; line-height: 1.1; }
+  .or-td-status { display: inline-flex; align-items: center; gap: 5px; }
+  .or-td-status .badge { min-width: 92px; height: 22px; padding: 0 7px; justify-content: center; }
+  .or-td-status .badge:is(.b-rec, .b-open, .b-done, .b-can) { min-width: 0; padding: 0; justify-content: flex-start; }
+  .or-td-status .badge:is(.b-emg, .b-urg) { min-width: 0; height: 20px; padding: 0 6px; font-size: var(--fs-xs); }
+  .or-td-pt-top { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+  .or-td-pt-name { font-size: var(--fs-lg); font-weight: 600; color: var(--text); }
+  .or-td-pt-age { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-muted); }
+  .or-td-pt-chart { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-muted); margin-top: 1px; }
+  .or-td-ward { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); white-space: nowrap; }
+  .or-td-dr { font-size: var(--fs-md); font-weight: 500; color: var(--text-2); white-space: nowrap; }
+  .or-td-ane { white-space: nowrap; }
+  .or-td-ane .ane-text { width: auto; min-width: 0; margin-left: 0; justify-content: flex-start; }
+  .or-td-proc { min-width: 210px; }
+  .or-td-proc-main { font-size: var(--fs-md); font-weight: 500; color: var(--text); line-height: 1.35; word-break: break-word; }
+  .or-td-proc-dx { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.35; margin-top: 2px; word-break: break-word; }
 
   .td-name { font-weight: 700; white-space: nowrap; }
   .td-name.male { color: var(--text); }
@@ -3314,7 +3395,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.34.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.35.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3517,6 +3598,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </div>
       </div>
       <div id="filterSortBar" class="a-action-right" style="display:none;">
+        <div id="orViewToggle" class="view-seg" role="group" aria-label="切換顯示方式">
+          <button type="button" data-or-view="table" aria-label="切換為列表顯示" title="列表顯示" aria-pressed="false">
+            <svg class="chev-icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+          <button type="button" data-or-view="card" aria-label="切換為卡片顯示" title="卡片顯示" aria-pressed="true">
+            <svg class="chev-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/></svg>
+          </button>
+        </div>
         <button id="btnToggleFilter" class="fs-toggle-btn" type="button" aria-label="篩選與排序" title="篩選與排序">
           <span class="fs-icon"><svg class="chev-icon" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>
           <span id="filterActiveDot" class="fs-active-dot"></span>
@@ -3939,6 +4028,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const savedMode = localStorage.getItem('or_mode');
   const savedDiv = localStorage.getItem('or_div_code') || '';
+  const isDesktopViewport = () => document.documentElement.classList.contains('embed-mode') || window.matchMedia('(min-width: 820px)').matches;
+  const viewModeStorageKey = () => isDesktopViewport() ? 'or_view_mode_desktop' : 'or_view_mode_mobile';
+  const resolveInitialViewMode = () => {
+    const saved = localStorage.getItem(viewModeStorageKey());
+    if (saved === 'table' || saved === 'card') return saved;
+    return isDesktopViewport() ? 'table' : 'card';
+  };
   const state = {
     mode: (savedMode === 'chart' || savedMode === 'room') ? savedMode : 'divdr',
     meta: { divisions: [], doctors: [], rooms: [] },
@@ -3955,7 +4051,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     shiftFilter: 'all',
     kwFilter: '',
     sortBy: 'time_dr',
-    viewMode: 'card',
+    viewMode: resolveInitialViewMode(),
     primaryItems: [],
     primaryFiltered: [],
     primaryIdx: -1,
@@ -5157,8 +5253,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     return 'b-reg';
   }
   function formatRoomLabel(r) {
-    const rm = r.opr_room || '—';
-    return state.detailMode && r.opr_seq ? `${rm} #${r.opr_seq}` : rm;
+    return (r && r.opr_room) || '—';
   }
   function formatStatusBadge(r) {
     const tc1 = String(r.tc1 || '');
@@ -5225,6 +5320,26 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const open = filterDrawer.classList.toggle('open');
       btnToggleFilter.classList.toggle('open', open);
     });
+  }
+  const orViewToggle = $('orViewToggle');
+  function syncViewToggle() {
+    if (!orViewToggle) return;
+    orViewToggle.querySelectorAll('[data-or-view]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.orView === state.viewMode));
+    });
+  }
+  if (orViewToggle) {
+    orViewToggle.querySelectorAll('[data-or-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.orView;
+        if (next !== 'table' && next !== 'card') return;
+        state.viewMode = next;
+        try { localStorage.setItem(viewModeStorageKey(), next); } catch (_) {}
+        syncViewToggle();
+        renderResults();
+      });
+    });
+    syncViewToggle();
   }
   function updateFilterActiveDot() {
     if (!filterActiveDot) return;
@@ -5308,7 +5423,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
     orDetailModal.innerHTML = `
       <div class="dm-head">
-        <div>
+        <div class="dm-head-main">
+          <div class="dm-pills">
+            <span class="dm-room-text copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}</span>
+            <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
+            ${r.pri_code === '0' && r.pri_typ ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
+          </div>
           <div class="dm-title-row">
             <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名" style="font-size: var(--fs-2xl);">${escapeHtml(r.nam || '—')}</span>
             <span class="meta-mono" style="width:auto;">${escapeHtml(ageSexText(r) || '—')}</span>
@@ -5318,19 +5438,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <button class="dm-close" id="dmCloseBtn" type="button" aria-label="關閉">×</button>
       </div>
 
-      <div class="dm-pills">
-        <span class="dm-room-text copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(r.opr_room || '—')}${r.opr_seq ? ' #' + escapeHtml(r.opr_seq) : ''}</span>
-        <span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>
-        ${r.pri_code === '0' && r.pri_typ ? `<span class="badge ${priClass(r.pri_typ)}">${escapeHtml(r.pri_typ)}</span>` : ''}
-      </div>
-
       <div class="dm-subline">
         <span class="dm-sub-dr ${r.emp_nam ? 'copyable copy tap' : 'dm-sub-empty'}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</span>
-        <span class="dm-sub-dot" aria-hidden="true">·</span>
         <span class="dm-sub-ward ${r.ward ? 'copyable copy tap' : 'dm-sub-empty'}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
-        <span class="dm-sub-dot" aria-hidden="true">·</span>
         <span class="ane-text dm-sub-ane ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
-        <span class="dm-sub-dot" aria-hidden="true">·</span>
         <span class="dm-sub-time">${escapeHtml(schedTxt || '—')}</span>
       </div>
 
@@ -5339,14 +5450,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <div class="dm-capsule ${r.obj ? 'copyable copy tap' : 'empty'}" ${r.obj ? `data-copy="${escapeHtml(r.obj)}" data-label="術式"` : ''}>${escapeHtml(r.obj || '—')}</div>
       </div>
 
-      <div class="dm-block">
-        <div class="dm-label">術前診斷</div>
-        <div class="dm-plain dx ${r.sub ? 'copyable copy tap' : 'empty'}" ${r.sub ? `data-copy="${escapeHtml(r.sub)}" data-label="診斷"` : ''}>${escapeHtml(r.sub || '—')}</div>
-      </div>
-
-      <div class="dm-block">
-        <div class="dm-label">備註</div>
-        <div class="dm-plain cmt ${r.cmt ? 'copyable copy tap' : 'empty'}" ${r.cmt ? `data-copy="${escapeHtml(r.cmt)}" data-label="備註"` : ''}>${escapeHtml(r.cmt || '—')}</div>
+      <div class="dm-two-col">
+        <div class="dm-block">
+          <div class="dm-label">術前診斷</div>
+          <div class="dm-plain dx ${r.sub ? 'copyable copy tap' : 'empty'}" ${r.sub ? `data-copy="${escapeHtml(r.sub)}" data-label="診斷"` : ''}>${escapeHtml(r.sub || '—')}</div>
+        </div>
+        <div class="dm-block">
+          <div class="dm-label">備註</div>
+          <div class="dm-plain cmt ${r.cmt ? 'copyable copy tap' : 'empty'}" ${r.cmt ? `data-copy="${escapeHtml(r.cmt)}" data-label="備註"` : ''}>${escapeHtml(r.cmt || '—')}</div>
+        </div>
       </div>
 
       <div class="dm-block">
@@ -5373,7 +5485,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </div>
       </div>
 
-      ${papers.length ? `<div class="dm-meta" id="dmMeta"${papersOpen ? '' : ' hidden'}>${papers.map(([k, v]) => `${k} ${escapeHtml(v)}`).join(' · ')}</div>` : ''}
+      ${papers.length ? `<div class="dm-meta" id="dmMeta"${papersOpen ? '' : ' hidden'}>${papers.map(([k, v]) => `<span>${k} ${escapeHtml(v)}</span>`).join('')}</div>` : ''}
 
       <div class="dm-actions">
         ${papers.length ? `<button class="dm-more" id="dmMoreBtn" type="button" aria-expanded="${papersOpen}" aria-controls="dmMeta">單據</button>` : ''}
@@ -5406,7 +5518,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const cpBtn = $('dmCopyBtn');
     if (cpBtn) cpBtn.addEventListener('click', () => {
       const lines = [
-        `${r.opr_dat} ${shName} ${r.opr_room}${r.opr_seq ? ' #' + r.opr_seq : ''} ${r.time || r.api_hm || ''}`.trim(),
+        `${r.opr_dat} ${shName} ${r.opr_room} ${r.time || r.api_hm || ''}`.trim(),
         `${r.chart} ${r.nam} (${ageSexText(r)}) ${r.ward || ''} ${r.emp_nam} [${r.status}]`,
         `術式: ${r.obj || ''}`,
         `診斷: ${r.sub || ''}`
@@ -5495,7 +5607,6 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           <span class="patient-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam || '—')}</span>
           <span class="pt-age">${escapeHtml(ageSexText(r) || '—')}</span>
           <span class="meta-mono copyable copy tap" data-copy="${escapeHtml(r.chart)}" data-label="病歷號">${escapeHtml(r.chart || '—')}</span>
-          <span class="pt-sep" aria-hidden="true"></span>
           <span class="ward-muted ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</span>
           <span class="ane-text ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span>
         </div>
@@ -5525,33 +5636,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
   }
 
-  function getVisibleCols() {
-    const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
-    const all = [
-      ...(multiDay ? [{ key: 'opr_dat', label: '日期', cls: 'td-mono' }] : []),
-      { key: 'opr_room', label: '刀房', cls: 'col-nowrap' },
-      { key: 'status', label: '狀態', cls: 'col-nowrap' },
-      { key: 'time', label: '時間', cls: 'td-mono' },
-      { key: 'ward', label: '病房', cls: 'td-mono' },
-      { key: 'nam', label: '姓名', cls: 'td-name' },
-      { key: 'age', label: '年齡', cls: 'td-mono' },
-      { key: 'chart', label: '病歷號', cls: 'td-mono' },
-      { key: 'emp_nam', label: '主刀', cls: 'col-nowrap' },
-      { key: 'obj', label: '術式', cls: 'td-proc' },
-      { key: 'sub', label: '診斷', cls: 'td-dx' },
-      { key: 'pri_typ', label: '類別', cls: 'col-nowrap', detailOnly: true },
-      { key: 'cmt', label: '備註', cls: 'td-dx', detailOnly: true },
-      { key: 'consent', label: '同意書', cls: 'col-nowrap', detailOnly: true },
-      { key: 'ord_no', label: '單號', cls: 'td-mono', detailOnly: true }
-    ];
-    return state.detailMode ? all : all.filter(c => !c.detailOnly);
-  }
-
   function renderTable(list) {
-    const cols = getVisibleCols();
     const multiDay = state.mode === 'chart' || dateStart.value !== dateEnd.value;
     const showShiftDividers = state.sortBy === 'time_dr' || state.sortBy === 'time';
-    const copyKeys = new Set(['opr_room', 'ward', 'nam', 'chart', 'emp_nam']);
+    const colCount = 8;
     let lastGroupKey = '';
     const trChunks = [];
 
@@ -5562,40 +5650,56 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         if (gKey !== lastGroupKey) {
           lastGroupKey = gKey;
           const datePrefix = multiDay && r.opr_dat ? `${escapeHtml(r.opr_dat.slice(5))} ` : '';
-          trChunks.push(`<tr class="shift-sep-row"><td colspan="${cols.length}">${datePrefix}${shiftLabel(shRank)}</td></tr>`);
+          trChunks.push(`<tr class="shift-sep-row"><td colspan="${colCount}">${datePrefix}${shiftLabel(shRank)}</td></tr>`);
         }
       }
-      trChunks.push(`<tr class="${cardToneClass(r.status)}" data-row-idx="${idx}" style="cursor:pointer;">
-        ${cols.map(c => {
-          const val = r[c.key] || '';
-          let inner = escapeHtml(val);
-          let tdCls = c.cls;
-          if (c.key === 'status') inner = `<span class="badge ${statusClass(val, r)}">${formatStatusBadge(r)}</span>`;
-          else if (c.key === 'pri_typ') inner = `<span class="badge ${priClass(val)}">${inner}</span>`;
-          else if (c.key === 'opr_room') inner = `<span class="badge b-room">${escapeHtml(formatRoomLabel(r))}</span>`;
-          else if (c.key === 'ward' && val) inner = `<span class="meta-pill ward">${inner}</span>`;
-          else if (c.key === 'emp_nam' && val) inner = `<span class="meta-pill dr">${inner}</span>`;
-          else if (c.key === 'age') inner = escapeHtml(ageSexText(r));
-          else if (c.key === 'nam') tdCls += ' ' + genderClass(r.sex);
-          else if (c.key === 'time' && !val && r.api_hm) inner = escapeHtml(r.api_hm);
-          const copyAttr = copyKeys.has(c.key) && val ? ` data-copy="${escapeHtml(val)}" data-label="${c.label}"` : '';
-          return `<td class="${tdCls}"${copyAttr}>${inner}</td>`;
-        }).join('')}
+      const timeTxt = (multiDay ? ((r.opr_dat || '').slice(5) + ' ') : '') + (r.time || r.api_hm || '');
+      const showPri = r.pri_code === '0';
+      trChunks.push(`<tr class="${cardToneClass(r.status, r)}" data-row-idx="${idx}">
+        <td class="col-nowrap"><span class="badge b-room copyable copy tap" data-copy="${escapeHtml(r.opr_room)}" data-label="刀房">${escapeHtml(formatRoomLabel(r))}</span></td>
+        <td class="col-nowrap"><span class="or-td-status"><span class="badge ${statusClass(r.status, r)}">${formatStatusBadge(r)}</span>${showPri ? `<span class="badge ${priClass(r.pri_typ)}">急</span>` : ''}</span></td>
+        <td class="td-mono" style="font-size:var(--fs-sm);color:var(--text-muted);">${escapeHtml(timeTxt.trim() || '—')}</td>
+        <td>
+          <div class="or-td-pt-top">
+            <span class="or-td-pt-name ${genderClass(r.sex)} copyable copy tap" data-copy="${escapeHtml(r.nam)}" data-label="姓名">${escapeHtml(r.nam || '—')}</span>
+            <span class="or-td-pt-age">${escapeHtml(ageSexText(r) || '—')}</span>
+          </div>
+          <div class="or-td-pt-chart ${r.chart ? 'copyable copy tap' : ''}" ${r.chart ? `data-copy="${escapeHtml(r.chart)}" data-label="病歷號"` : ''}>${escapeHtml(r.chart || '—')}</div>
+        </td>
+        <td class="or-td-ward ${r.ward ? 'copyable copy tap' : ''}" ${r.ward ? `data-copy="${escapeHtml(r.ward)}" data-label="床號"` : ''}>${escapeHtml(r.ward || '—')}</td>
+        <td class="or-td-ane"><span class="ane-text ${r.ane_typ ? aneClass(r) : 'empty'}" ${r.ane_typ ? `title="麻醉方式：${escapeHtml(aneFullName(r))}"` : ''}>${escapeHtml(r.ane_typ || '—')}</span></td>
+        <td class="or-td-dr ${r.emp_nam ? 'copyable copy tap' : ''}" ${r.emp_nam ? `data-copy="${escapeHtml(r.emp_nam)}" data-label="主刀"` : ''}>${escapeHtml(r.emp_nam || '—')}</td>
+        <td class="or-td-proc">
+          <div class="or-td-proc-main">${escapeHtml(r.obj || '—')}</div>
+          ${r.sub ? `<div class="or-td-proc-dx">${escapeHtml(r.sub)}</div>` : ''}
+        </td>
       </tr>`);
     });
 
-    resultArea.innerHTML = `<div class="table-wrap"><table>
-      <thead><tr>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+    resultArea.innerHTML = `<div class="table-wrap or-table-wrap"><table class="or-table">
+      <thead><tr>
+        <th style="width:48px;">房號</th>
+        <th style="width:118px;">狀態</th>
+        <th style="width:56px;">時間</th>
+        <th style="width:152px;">病人</th>
+        <th style="width:58px;">床號</th>
+        <th style="width:46px;">麻醉</th>
+        <th style="width:66px;">主刀</th>
+        <th>術式 / 診斷</th>
+      </tr></thead>
       <tbody>${trChunks.join('')}</tbody>
     </table></div>`;
 
-    resultArea.querySelectorAll('td[data-copy]').forEach(td => {
-      td.addEventListener('click', e => {
+    resultArea.querySelectorAll('[data-copy]').forEach(el => {
+      el.setAttribute('role', 'button');
+      el.addEventListener('click', e => {
+        e.preventDefault();
         e.stopPropagation();
-        copyText(td.dataset.copy, td.dataset.label);
+        copyText(el.dataset.copy, el.dataset.label);
       });
     });
     resultArea.querySelectorAll('tr[data-row-idx]').forEach(tr => {
+      tr.setAttribute('role', 'button');
       tr.addEventListener('click', () => {
         const r = list[Number(tr.dataset.rowIdx)];
         if (r) openOrDetailModal(r);
@@ -5849,6 +5953,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.35.0',
+      date: '2026-12-30',
+      items: ['新增電腦版手術清單預設列表顯示與列表／卡片切換功能，並優化手術卡片與詳情排版。'],
+    },
     {
       version: '1.34.1',
       date: '2026-12-30',
