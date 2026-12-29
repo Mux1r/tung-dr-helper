@@ -2218,7 +2218,6 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .install-banner-text { flex: 1; min-width: 0; }
   .install-banner-title { font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; }
   .install-banner-sub { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
-  .install-banner-off { height: 28px; margin-left: -8px; padding: 0 8px; border: none; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .install-banner-act { height: 32px; padding: 0 12px; border: none; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; flex-shrink: 0; }
   .install-banner-close { width: 28px; height: 28px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
   .install-banner-close svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
@@ -2240,29 +2239,20 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     box-shadow: var(--shadow-lg);
     overflow: hidden;
   }
-  #installPickModal, #installGuideModal, #iconAskModal { z-index: 210; } /* 蓋過 PIN 畫面，還沒輸入也能先安裝 */
+  #installPickModal, #installGuideModal { z-index: 210; } /* 蓋過 PIN 畫面，還沒輸入也能先安裝 */
   body:has(.pin-overlay.show) .install-banner { z-index: 210; } /* 橫條也是；平常維持在設定頁和視窗底下 */
   .install-pick { max-width: 384px; padding: 20px; text-align: center; }
   .install-pick h3 { font-size: 16px; font-weight: 700; }
   .install-pick p { font-size: var(--fs-sm); color: var(--text-muted); margin: 4px 0 16px; }
   .install-pick-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
   .install-pick-list.ready { grid-template-columns: 1fr; justify-items: center; }
-  .install-pick-list.ready ~ .icon-ask-off { display: none; }
   .install-pick-list button { display: flex; justify-content: center; padding: 12px; border: none; border-radius: 16px; background: var(--primary-soft); cursor: pointer; }
   .install-pick-list button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--primary); }
   .install-pick-list.ready button { background: none; box-shadow: none; pointer-events: none; }
   .install-pick-list.ready button[aria-checked="false"] { display: none; }
   .install-pick-list img { width: 96px; height: 96px; border-radius: 25%; }
-  /* 切換圖示後的詢問，和 Rixvia、Pheluna、Vitas 的 HomeIconAsk 對應 */
-  .icon-ask-art { display: block; width: 100%; max-width: 272px; margin: 0 auto 16px; border-radius: 0 0 16px 16px; }
-  .icon-ask-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .icon-ask-no { height: 40px; border: 1px solid var(--glass-line); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; }
-  .icon-ask-off { display: flex; align-items: center; gap: 8px; height: 36px; margin: 16px auto 0; padding: 0 12px; border: none; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
-  .install-pick-later + .icon-ask-off { margin-top: 0; }
-  .icon-ask-off > span { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; transition: background-color 0.15s, border-color 0.15s; }
-  .icon-ask-off[aria-checked="true"] > span { background: var(--main); border-color: var(--main); }
-  .icon-ask-off svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .install-pick-later { height: 36px; margin-top: 8px; border: none; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+  .install-pick-later { width: 100%; height: 36px; margin-top: 8px; border: none; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+  .syn-guide-url { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--glass-in); font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); word-break: break-all; user-select: all; }
   .syn-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px 12px; }
   .syn-modal-head-l { display: flex; align-items: center; gap: 10px; }
   .syn-modal-ico { width: 36px; height: 36px; border-radius: 11px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
@@ -3288,7 +3278,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.32.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.33.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3313,38 +3303,22 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   <div class="install-banner-text">
     <div class="install-banner-title">安裝 Synaphis</div>
     <div id="installBannerSub" class="install-banner-sub">加入主畫面，全螢幕使用</div>
-    <button id="btnInstallBannerOff" class="install-banner-off" type="button">不再提醒</button>
   </div>
-  <button id="btnInstallBannerAct" class="install-banner-act" type="button">步驟</button>
+  <button id="btnInstallBannerAct" class="install-banner-act" type="button">安裝</button>
   <button id="btnInstallBannerClose" class="install-banner-close" type="button" aria-label="關閉安裝提醒"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </div>
 
 <div id="installPickModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="installPickTitle" hidden>
   <div class="syn-modal-scrim" data-close-modal="installPickModal"></div>
   <div class="syn-modal install-pick">
-    <h3 id="installPickTitle">選桌面圖示</h3>
-    <p id="installPickSub">安裝後要換圖示，得重新安裝</p>
+    <h3 id="installPickTitle">安裝 Synaphis</h3>
+    <p id="installPickSub">選擇桌面圖示後即可安裝</p>
     <div id="installPickList" class="install-pick-list" role="radiogroup" aria-labelledby="installPickTitle">
       <button type="button" role="radio" data-pick="pro" aria-label="標誌圖示" aria-checked="true"><img alt=""></button>
       <button type="button" role="radio" data-pick="mascot" aria-label="角色圖示" aria-checked="false"><img alt=""></button>
     </div>
-    <button id="btnInstallPick" class="syn-btn-full" type="button">用這個圖示安裝</button>
-    <button class="install-pick-later" type="button" data-close-modal="installPickModal">先用網頁版</button>
-    <button id="installOff" class="icon-ask-off" type="button" role="checkbox" aria-checked="false"><span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>不再提醒</button>
-  </div>
-</div>
-
-<div id="iconAskModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="iconAskTitle" hidden>
-  <div class="syn-modal-scrim" data-close-modal="iconAskModal"></div>
-  <div class="syn-modal install-pick">
-    <h3 id="iconAskTitle">也要換手機主畫面的圖示嗎？</h3>
-    <p id="iconAskSub">App 裡已經換好了，主畫面的要重新安裝才會變</p>
-    <svg id="iconAskArt" class="icon-ask-art" viewBox="0 0 240 176" role="img" aria-label="手機主畫面換成新圖示的樣子"><defs><linearGradient id="ask-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b84a8"/><stop offset="1" stop-color="#3f9a96"/></linearGradient><clipPath id="ask-app" clipPathUnits="objectBoundingBox"><rect width="1" height="1" rx=".25"/></clipPath></defs><g data-os="phone"><rect x="14" y="4" width="212" height="260" rx="32" fill="#20242c"/><rect x="20" y="10" width="200" height="260" rx="26" fill="url(#ask-bg)"/><text x="40" y="27" font-size="9" font-weight="700" fill="#fff">9:41</text><rect x="100" y="17" width="40" height="11" rx="5.5" fill="#20242c"/><rect x="184" y="19" width="17" height="8" rx="2.5" fill="#fff" opacity=".85"/><rect x="30" y="46" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="37" y="88" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="126" y="46" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="133" y="88" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="174" y="46" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="181" y="88" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="30" y="108" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="37" y="150" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="78" y="108" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="85" y="150" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="126" y="108" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="133" y="150" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="174" y="108" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="181" y="150" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="75" y="43" width="42" height="42" rx="12.5" fill="none" stroke="#fff" stroke-width="2"/><image x="78" y="46" width="36" height="36" href="/his-bridge/pro-icon-192.png" clip-path="url(#ask-app)"/><text x="96" y="95" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">Synaphis 查詢</text></g><g data-os="windows" style="display:none"><rect x="4" y="4" width="232" height="160" rx="10" fill="#20242c"/><rect x="9" y="9" width="222" height="150" rx="6" fill="url(#ask-bg)"/><rect x="22" y="82" width="36" height="36" rx="9.5" fill="#fff" opacity="0.5"/><rect x="29" y="124" width="22" height="4" rx="2" fill="#fff" opacity="0.5"/><rect x="19" y="19" width="42" height="42" rx="12.5" fill="none" stroke="#fff" stroke-width="2"/><image x="22" y="22" width="36" height="36" href="/his-bridge/pro-icon-192.png" clip-path="url(#ask-app)"/><text x="40" y="71" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">Synaphis 查詢</text><path d="M9 139h222v14a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6z" fill="#fff" opacity=".55"/><rect x="84" y="143" width="12" height="12" rx="3" fill="#20242c" opacity="0.7"/><rect x="102" y="143" width="12" height="12" rx="3" fill="#20242c" opacity="0.35"/><rect x="120" y="143" width="12" height="12" rx="3" fill="#20242c" opacity="0.35"/><rect x="138" y="143" width="12" height="12" rx="3" fill="#20242c" opacity="0.35"/></g></svg>
-    <div class="icon-ask-pair">
-      <button class="icon-ask-no" type="button" data-close-modal="iconAskModal">否</button>
-      <button id="btnIconAskSteps" class="syn-btn-full" type="button">是</button>
-    </div>
-    <button id="iconAskOff" class="icon-ask-off" type="button" role="checkbox" aria-checked="false"><span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>不再提醒</button>
+    <button id="btnInstallPick" class="syn-btn-full" type="button">安裝</button>
+    <button class="install-pick-later" type="button" data-close-modal="installPickModal">取消</button>
   </div>
 </div>
 
@@ -3358,8 +3332,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       </div>
       <button class="icon-btn" type="button" data-close-modal="installGuideModal" aria-label="關閉"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
-    <div class="syn-modal-body"><ol id="installGuideSteps" class="syn-steps"></ol></div>
-    <div class="syn-modal-foot"><button class="syn-btn-full" type="button" data-close-modal="installGuideModal">知道了</button></div>
+    <div class="syn-modal-body"><ol id="installGuideSteps" class="syn-steps"></ol><div id="installGuideExtra"></div></div>
+    <div class="syn-modal-foot" id="installGuideFoot"><button class="syn-btn-full" type="button" data-close-modal="installGuideModal">知道了</button></div>
   </div>
 </div>
 
@@ -5646,10 +5620,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   // ── 安裝提醒（Android / iOS）、使用教學、更新紀錄 ──
-  // 有沒有裝成 app，設定按鈕和安裝提醒都看這裡。和 Rixvia、Pheluna、Vitas 的 installState.ts 同一套，要一起改。
+  // 精簡流程（方案 B）：不主動跳全螢幕選圖示或換圖示詢問彈窗；僅手動點「安裝 App」時合併選圖示與安裝，換圖示安靜套用，需要換主畫面再點設定裡的「更換圖示」。
   let installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const INSTALL_OFF_KEY = 'synaphis_install_off'; // 選過「不再提醒」就不再自動跳出，設定裡的「安裝 App」還在
-  let installClosed = false; // 這次打開已經關掉或選過；下次打開還沒裝就再提醒
+  const INSTALL_OFF_KEY = 'synaphis_install_off';
+  const isOff = key => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+  const saveOff = (key, off) => { try { off ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch {} };
   const detectOs = () => {
     const ua = navigator.userAgent;
     if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
@@ -5659,7 +5634,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   const osKind = detectOs();
   let deferredInstallPrompt = window.__installPrompt || null; // 入口頁先接住的
 
-  // 圖示：app 內的標誌立刻換；主畫面圖示在安裝時就固定了，要重新加入才會變
+  // 圖示：app 內的標誌立刻換；主畫面圖示在安裝時就固定了，需要時可從設定「更換圖示」照步驟重裝
   const iconGuideOs = () => !installed ? null : osKind !== 'desktop' ? osKind : /Windows/.test(navigator.userAgent) ? 'windows' : null;
   function setInstalled(value) {
     installed = value;
@@ -5668,13 +5643,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
   setInstalled(installed);
   window.addEventListener('appinstalled', () => setInstalled(true));
-  // 裝過了又用瀏覽器打開：Chrome 查得到（manifest 要列 related_applications），iPhone 查不到
   if (!installed && !deferredInstallPrompt) navigator.getInstalledRelatedApps?.().then(apps => { if (apps.length) setInstalled(true); }).catch(() => {});
   let iconStyle = localStorage.getItem('synaphis_icon_style') === 'mascot' ? 'mascot' : 'pro';
   function applyIcon(style) {
     iconStyle = style;
     document.querySelectorAll('.brand-mark:not(.seg *)').forEach(el => el.classList.toggle('mascot', style !== 'pro'));
-    // 只有入口頁有這些連結；直接開節點時沒有主畫面圖示可換
     if (ENTRY_BASE) document.querySelectorAll(`link[href^="${ENTRY_BASE}"]`).forEach(l =>
       l.setAttribute('href', l.getAttribute('href').replace(new RegExp('^' + ENTRY_BASE.replace(/\//g, '\\/') + '(pro-)?'), ENTRY_BASE + (style === 'pro' ? 'pro-' : ''))));
   }
@@ -5686,79 +5659,73 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pressSeg('icon-set', style);
     swapIcon(() => applyIcon(style));
     localStorage.setItem('synaphis_icon_style', style);
-    if (iconGuideOs() && !isOff(ICON_ASK_OFF_KEY)) openIconAsk();
   }));
-  // 先問要不要也換主畫面的圖示，要換才打開教學；設定裡的「更換圖示」不受「不再提醒」影響
-  const ICON_ASK_OFF_KEY = 'synaphis_icon_ask_off';
-  const isOff = key => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
-  const saveOff = (key, off) => { try { off ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch {} };
-  // 「不再提醒」勾選框，勾了馬上記住
-  for (const [id, key] of [['iconAskOff', ICON_ASK_OFF_KEY], ['installOff', INSTALL_OFF_KEY]]) {
-    $(id).addEventListener('click', e => {
-      const off = e.currentTarget.getAttribute('aria-checked') !== 'true';
-      e.currentTarget.setAttribute('aria-checked', String(off));
-      saveOff(key, off);
-    });
-  }
-  function openIconAsk() {
-    const windows = iconGuideOs() === 'windows';
-    $('iconAskTitle').textContent = windows ? '也要換電腦桌面的圖示嗎？' : '也要換手機主畫面的圖示嗎？';
-    $('iconAskSub').textContent = `App 裡已經換好了，${windows ? '桌面' : '主畫面'}的要重新安裝才會變`;
-    $('iconAskArt').setAttribute('viewBox', windows ? '0 0 240 168' : '0 0 240 176');
-    $('iconAskArt').setAttribute('aria-label', windows ? '電腦桌面換成新圖示的樣子' : '手機主畫面換成新圖示的樣子');
-    $('iconAskArt').querySelectorAll('[data-os]').forEach(g => { g.style.display = (g.dataset.os === 'windows') === windows ? '' : 'none'; });
-    $('iconAskArt').querySelectorAll('image').forEach(i => i.setAttribute('href', (ENTRY_BASE || '/synaphis/') + (iconStyle === 'pro' ? 'pro-' : '') + 'icon-192.png'));
-    $('iconAskOff').setAttribute('aria-checked', String(isOff(ICON_ASK_OFF_KEY)));
-    $('iconAskModal').hidden = false;
-  }
-  $('btnIconAskSteps').addEventListener('click', () => { $('iconAskModal').hidden = true; openIconGuide(); });
   $('btnReload').addEventListener('click', e => { e.currentTarget.ariaBusy = 'true'; location.reload(); });
   $('btnLiveSync').addEventListener('click', () => pingLiveStatus(true));
 
-  function showGuide(title, os, steps) {
+  function showGuide(title, os, steps, opts = {}) {
     $('installGuideTitle').textContent = title;
     $('installGuideOs').textContent = os;
     $('installGuideSteps').innerHTML = steps.map((s, i) => `<li><span class="syn-step-num">${i + 1}</span><span>${s}</span></li>`).join('');
+    $('installGuideExtra').innerHTML = opts.link ? `<span class="syn-guide-url">${opts.link}</span>` : '';
+    const foot = $('installGuideFoot');
+    if (opts.link) {
+      foot.innerHTML = `<button id="btnCopyGuideLink" class="syn-btn-full" type="button">複製專用連結</button><button class="install-pick-later" type="button" data-close-modal="installGuideModal">關閉</button>`;
+      $('btnCopyGuideLink').addEventListener('click', e => { copyText(opts.link, '連結'); e.currentTarget.textContent = '已複製連結'; });
+      foot.querySelector('[data-close-modal]').addEventListener('click', () => { $('installGuideModal').hidden = true; });
+    } else {
+      foot.innerHTML = `<button class="syn-btn-full" type="button" data-close-modal="installGuideModal">知道了</button>`;
+      foot.querySelector('[data-close-modal]').addEventListener('click', () => { $('installGuideModal').hidden = true; });
+    }
     $('installGuideModal').hidden = false;
   }
   function openIconGuide() {
     const link = `${SHARE_URL}?icon=${iconStyle}`;
-    const copyStep = `複製專用連結<span class="copy-url">${link}</span><button id="btnCopyIconLink" class="copy-link" type="button">複製</button>`;
-    showGuide(iconGuideOs() === 'windows' ? '更換 App 圖示' : '更換主畫面圖示', '', iconGuideOs() === 'ios'
-      ? [copyStep, '用 Safari 打開連結，點「分享」→「加入主畫面」', '打開新的輸入 PIN，確認沒問題再刪掉舊的']
-      : [copyStep, iconGuideOs() === 'windows' ? '在「開始」選單對 Synaphis 按右鍵，選「解除安裝」' : '長按主畫面上的 Synaphis，選「解除安裝」', '用原本的瀏覽器打開連結，到設定點「安裝 App」']);
-    $('btnCopyIconLink').addEventListener('click', e => { copyText(link, '連結'); e.currentTarget.textContent = '已複製'; });
+    const os = iconGuideOs();
+    showGuide(os === 'windows' ? '更換 App 圖示' : '更換主畫面圖示', os === 'ios' ? 'iOS（Safari）' : os === 'android' ? 'Android' : 'Windows', os === 'ios'
+      ? ['點下方「複製專用連結」並用 Safari 開啟', '點「分享」→「加入主畫面」，登入確認後再刪舊圖示']
+      : [os === 'windows' ? '在開始選單對 Synaphis 按右鍵 →「解除安裝」（勿勾清除資料）' : '長按主畫面上的 Synaphis →「解除安裝」（勿勾清除資料）', '點下方「複製專用連結」用瀏覽器開啟，進設定點「安裝 App」'], { link });
   }
 
-  // 圖示在安裝時就固定了，所以安裝前先選；換了要帶 ?icon= 重新載入，瀏覽器才會讀到新圖示。
-  // 和 Rixvia、Pheluna、Vitas 的 InstallIconPicker 對應，要一起改。直接開節點沒有主畫面圖示可選，照舊教用固定入口。
-  const INSTALL_PICKED_KEY = 'synaphis_install_icon_picked', INSTALL_CONTINUE_KEY = 'synaphis_install_continue';
+  const INSTALL_CONTINUE_KEY = 'synaphis_install_continue';
   const canPickIcon = !!(ENTRY_BASE && document.querySelector(`link[rel="manifest"][href^="${ENTRY_BASE}"]`));
   const readFlag = (store, key) => { try { return window[store].getItem(key) !== null; } catch { return false; } };
-  const closeInstall = () => { $('installBanner').hidden = true; installClosed = true; };
+  const closeInstall = () => { $('installBanner').hidden = true; };
   let pickedIcon = iconStyle, pickReady = false;
+  function updatePickBtnLabel() {
+    $('btnInstallPick').textContent = pickReady
+      ? (deferredInstallPrompt ? '安裝' : '看安裝步驟')
+      : pickedIcon !== iconStyle
+        ? '套用圖示並安裝'
+        : (deferredInstallPrompt ? '安裝' : '看安裝步驟');
+  }
   function markPick(style) {
     pickedIcon = style;
     document.querySelectorAll('#installPickList [data-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pick === style)));
+    updatePickBtnLabel();
   }
   function openInstallPick() {
     if (!$('installPickModal').hidden) return;
     pickReady = readFlag('sessionStorage', INSTALL_CONTINUE_KEY);
-    try { sessionStorage.removeItem(INSTALL_CONTINUE_KEY); localStorage.setItem(INSTALL_PICKED_KEY, '1'); } catch {}
+    try { sessionStorage.removeItem(INSTALL_CONTINUE_KEY); } catch {}
+    if (pickReady && !deferredInstallPrompt && osKind !== 'desktop') {
+      closeInstall();
+      openInstallGuide();
+      return;
+    }
     document.querySelectorAll('#installPickList img').forEach(img => { img.src = (ENTRY_BASE || '/synaphis/') + (img.parentNode.dataset.pick === 'pro' ? 'pro-' : '') + 'icon-192.png'; });
     markPick(iconStyle);
     $('installPickList').classList.toggle('ready', pickReady);
-    $('installPickTitle').textContent = pickReady ? '圖示選好了' : '選桌面圖示';
-    $('installPickSub').textContent = pickReady ? '接著安裝 Synaphis' : '安裝後要換圖示，得重新安裝';
-    $('btnInstallPick').textContent = !pickReady ? '用這個圖示安裝' : deferredInstallPrompt ? '安裝' : '看安裝步驟';
+    $('installPickTitle').textContent = pickReady ? '圖示已準備好' : '安裝 Synaphis';
+    $('installPickSub').textContent = pickReady ? '點下方按鈕完成安裝' : '選擇桌面圖示後即可安裝';
+    updatePickBtnLabel();
     closeInstall();
-    $('installOff').setAttribute('aria-checked', String(isOff(INSTALL_OFF_KEY)));
-    document.activeElement?.blur(); // 收起 PIN 的鍵盤
+    document.activeElement?.blur();
     $('installPickModal').hidden = false;
   }
   document.querySelectorAll('#installPickList [data-pick]').forEach(b => b.addEventListener('click', () => markPick(b.dataset.pick)));
   $('btnInstallPick').addEventListener('click', () => {
-    if (pickedIcon !== iconStyle) {
+    if (!pickReady && pickedIcon !== iconStyle) {
       try { sessionStorage.setItem(INSTALL_CONTINUE_KEY, '1'); } catch {}
       location.replace((ENTRY_BASE || '/synaphis/') + '?icon=' + pickedIcon);
       return;
@@ -5768,15 +5735,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   function showInstallBannerIfNeeded() {
-    if (installed) return;
+    if (installed || EMBED_MODE) return;
     const goOn = canPickIcon && readFlag('sessionStorage', INSTALL_CONTINUE_KEY);
-    const firstPick = canPickIcon && !readFlag('localStorage', INSTALL_PICKED_KEY) && !new URLSearchParams(location.search).has('icon');
-    if (goOn && (osKind !== 'desktop' || deferredInstallPrompt)) return openInstallPick();
-    // 只要沒安裝，每次打開都提醒，選了「不再提醒」才停
-    if (installClosed || isOff(INSTALL_OFF_KEY)) return;
+    if (goOn) return openInstallPick();
+    if (isOff(INSTALL_OFF_KEY)) return;
     if (osKind === 'ios' || osKind === 'android' || deferredInstallPrompt) {
-      if (firstPick) return openInstallPick();
-      $('installBannerSub').textContent = osKind === 'ios' ? '點「分享」，再點「加入主畫面」' : '安裝到主畫面，像 App 一樣全螢幕使用';
+      $('installBannerSub').textContent = osKind === 'ios' ? '點「分享」→「加入主畫面」' : '安裝到主畫面，全螢幕使用';
       $('btnInstallBannerAct').textContent = deferredInstallPrompt ? '安裝' : '步驟';
       $('installBanner').hidden = false;
     }
@@ -5784,27 +5748,24 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    setInstalled(false); // 瀏覽器說還能裝，就是沒裝
+    setInstalled(false);
     showInstallBannerIfNeeded();
   });
-  setTimeout(showInstallBannerIfNeeded, osKind === 'android' ? 4000 : 800); // Android 先等安裝視窗準備好，等不到才教手動步驟
+  setTimeout(showInstallBannerIfNeeded, osKind === 'android' ? 4000 : 800);
 
   function openInstallGuide() {
     const steps = osKind === 'ios'
       ? [
-          '建議先用 Safari 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
-          '點「分享」（方框加向上箭頭），沒看到的話先點「⋯」，往下滑點「加入主畫面」。',
+          '點下方或上方「分享」（方框加箭頭），選「加入主畫面」。',
           '點右上角「新增」，即可從主畫面全螢幕開啟 Synaphis。',
         ]
       : osKind === 'android'
       ? [
-          '用 Chrome 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
-          '點擊右上角「⋮」選單，選擇「安裝並建立捷徑」（有些手機是「安裝應用程式」或「加到主畫面」）。',
+          '點右上角「⋮」選單，選擇「安裝應用程式」或「加到主畫面」。',
           '確認安裝後，即可從主畫面全螢幕開啟 Synaphis。',
         ]
       : [
-          '用 Chrome 或 Edge 開啟固定入口網址（https://mux1r.github.io/synaphis/）。',
-          '點擊網址列右側的「安裝」圖示，或從右上角選單選擇「安裝 Synaphis」。',
+          '點網址列右側「安裝」圖示，或從右上角選單選擇「安裝 Synaphis」。',
         ];
     showGuide('安裝 Synaphis', osKind === 'ios' ? 'iOS（Safari）' : osKind === 'android' ? 'Android（Chrome）' : '電腦瀏覽器', steps);
   }
@@ -5812,7 +5773,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   function triggerInstallApp() {
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
-      deferredInstallPrompt = null; // 安裝視窗一次只能開一次，取消後要等瀏覽器再給
+      deferredInstallPrompt = null;
       $('installBanner').hidden = true;
       return;
     }
@@ -5821,8 +5782,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   $('btnInstallApp').addEventListener('click', () => iconGuideOs() ? openIconGuide() : canPickIcon ? openInstallPick() : triggerInstallApp());
   $('btnInstallBannerAct').addEventListener('click', () => canPickIcon ? openInstallPick() : triggerInstallApp());
-  $('btnInstallBannerClose').addEventListener('click', closeInstall);
-  $('btnInstallBannerOff').addEventListener('click', () => { saveOff(INSTALL_OFF_KEY, true); closeInstall(); });
+  $('btnInstallBannerClose').addEventListener('click', () => { saveOff(INSTALL_OFF_KEY, true); closeInstall(); });
 
   // 意見回報：和 Rixvia、Vitas 共用同一個收件處，只能新增、不能讀；這把是公開金鑰。刻意不收截圖，畫面上有病人資料
   $('btnFeedback').addEventListener('click', () => { $('feedbackResult').textContent = ''; $('feedbackModal').hidden = false; $('feedbackText').focus(); });
@@ -5851,6 +5811,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.33.0',
+      date: '2026-12-29',
+      items: ['簡化安裝與更換圖示流程：不再自動彈出選圖示或換圖示詢問視窗，切換圖示直接靜默生效；手動點「安裝 App」時在同一張視窗內選好圖示即可安裝，關閉提示條一次就不再打擾。'],
+    },
     {
       version: '1.32.0',
       date: '2026-12-29',
@@ -6032,7 +5997,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       closeVisitPickerModal();
       return;
     }
-    const top = [tourOverlay, $('installPickModal'), $('iconAskModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => !el.hidden);
+    const top = [tourOverlay, $('installPickModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => el && !el.hidden);
     if (top) top.hidden = true;
     else if (orDetailOverlay.classList.contains('open')) closeOrDetailModal();
     else if (!navMenu.hidden) setNavMenu(false);
