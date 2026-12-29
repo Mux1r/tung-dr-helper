@@ -173,8 +173,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   #splash > * { animation: sp-in 0.3s var(--t); }
   @keyframes sp-in { from { opacity: 0; } }
   /* 標誌和字先淡掉再露出畫面，兩邊的字才不會疊在一起 */
-  #splash.out { opacity: 0; pointer-events: none; transition: opacity 0.2s 0.1s; }
-  #splash.out > * { opacity: 0; transition: opacity 0.12s; }
+  #splash.out { opacity: 0; pointer-events: none; transition: opacity 0.16s; }
+  #splash.out > * { opacity: 0; transition: opacity 0.1s; }
   #splash .sp-face { position: relative; width: 152px; height: 152px; }
   #splash .sp-face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
   [data-theme="dark"] #splash .sp-face img { filter: brightness(0.86); }
@@ -2222,6 +2222,50 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .install-banner-close { width: 28px; height: 28px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
   .install-banner-close svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 
+  .update-pill {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 160;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 14px;
+    border-radius: 999px;
+    background: var(--glass-modal);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    border: 0.5px solid var(--glass-line);
+    box-shadow: var(--shadow-lg);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+  .update-pill[hidden] { display: none; }
+  .update-pill-btn {
+    height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .update-pill-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
   .syn-modal-wrap { position: fixed; inset: 0; z-index: 180; display: flex; align-items: flex-start; justify-content: center; padding: calc(env(safe-area-inset-top) + 8vh) 16px 24px; }
   .syn-modal-scrim { position: absolute; inset: 0; background: var(--scrim); }
   .syn-modal {
@@ -3199,11 +3243,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   var start = window.__splashAt = window.__splashAt || performance.now();
   el.style.setProperty('--t', start - performance.now() + 'ms');
   var slow = setTimeout(function () { if (el) el.querySelector('.sp-sub').textContent = '載入較久，請檢查網路或重新整理'; }, 12000);
-  // 至少顯示 0.6 秒，避免一閃而過；不另外拖延
+  // App 準備好就立刻淡出開場畫面，不額外拖延
   window.__hideSplash = function () {
     if (!el) return;
     var node = el; el = null; clearTimeout(slow); window.__splashAt = 0;
-    setTimeout(function () { node.classList.add('out'); setTimeout(function () { node.remove(); window.dispatchEvent(new Event('splashend')); }, 320); }, Math.max(0, start + 600 - performance.now()));
+    node.classList.add('out');
+    setTimeout(function () { node.remove(); window.dispatchEvent(new Event('splashend')); }, 180);
   };
   // 程式出錯時讓開，才看得到底下的錯誤訊息
   window.addEventListener('error', function (e) { if (e.error) window.__hideSplash(); });
@@ -3278,7 +3323,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.33.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.34.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3297,6 +3342,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <div class="syn-modal-foot"><button id="feedbackSend" class="syn-btn-full" type="submit">送出</button></div>
   </div>
 </form>
+
+<div id="updatePill" class="update-pill" role="status" aria-live="polite" hidden>
+  <span>有新版本</span>
+  <button id="btnUpdateNow" class="update-pill-btn" type="button">更新</button>
+  <button id="btnUpdateDismiss" class="update-pill-close" type="button" aria-label="關閉更新提示"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+</div>
 
 <div id="installBanner" class="install-banner" role="region" aria-label="安裝提醒" hidden>
   <div class="install-banner-ico"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></div>
@@ -5812,6 +5863,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.34.0',
+      date: '2026-12-30',
+      items: ['取消自動強制重整與 30 分鐘跳回開場畫面：偵測到新版本時改於右下角顯示輕量「有新版本」膠囊由你決定何時更新，切回頁面僅在原地靜默刷新資料。', '取消開場畫面 0.6 秒強制停留，載入完成立即進入畫面。'],
+    },
+    {
       version: '1.33.0',
       date: '2026-12-29',
       items: ['簡化安裝與更換圖示流程：不再自動彈出選圖示或換圖示詢問視窗，切換圖示直接靜默生效；手動點「安裝 App」時在同一張視窗內選好圖示即可安裝，關閉提示條一次就不再打擾。'],
@@ -8262,39 +8318,54 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (t) { navigator.clipboard.writeText(t); showToast('已複製'); }
   });
 
-  // 開啟即更新：頁面本身不快取，打開就是最新；這裡處理切回來和整天開著的情況。
-  // 規則和 Rix／Luna／Vitas 的 appUpdate.ts 相同：有新版、或離開滿 30 分鐘就重新載入，有打到一半的內容就先不動
+  // 不打斷版本檢查：絕不自動強制 location.reload() 把使用者踢回開場畫面。
+  // - 偵測到新版本時，僅在右下角顯示輕量膠囊「有新版本 [更新]」，由使用者自行決定何時重載
+  // - 切回頁面若離開超過 5 分鐘，僅在未開啟彈窗／閱片器時原地靜默刷新清單資料，畫面不跳走
   (() => {
-    const AWAY_MS = 30 * 60000, IDLE_MS = 5 * 60000;
-    let loaded = null, hiddenAt = 0, lastInput = Date.now(), running = false;
+    const AWAY_REFRESH_MS = 5 * 60000, CHECK_COOLDOWN_MS = 60000;
+    let loaded = null, dismissedVer = null, hiddenAt = 0, lastCheck = 0, running = false;
+    const pill = $('updatePill'), btnNow = $('btnUpdateNow'), btnClose = $('btnUpdateDismiss');
+    if (btnNow) btnNow.addEventListener('click', () => { btnNow.disabled = true; btnNow.textContent = '更新中…'; location.reload(); });
+    if (btnClose) btnClose.addEventListener('click', () => { dismissedVer = pill?.dataset.ver || '1'; if (pill) pill.hidden = true; });
     const pageVersion = async () => {
       try {
         const res = await fetch('/api/page-version', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         return res.ok ? (await res.json()).page || null : null;
-      } catch { return null; } // 連不到就不重新載入，免得換成打不開的頁面
+      } catch { return null; }
     };
-    const canReload = () => document.visibilityState === 'visible'
-      && !$('feedbackText').value.trim() && $('pinChangeModal').hidden
-      && (!($('speechLoginModal')) || $('speechLoginModal').hidden)
-      && !spIsRecording && !($('spTranscript') && $('spTranscript').value.trim())
-      && !(isLocked() && $('pinInput').value);
-    async function check(away) {
+    const isOverlayOpen = () => !!(
+      $('orDetailOverlay')?.classList.contains('open') ||
+      $('pacsOverlay')?.classList.contains('show') ||
+      $('tlPickerOverlay')?.classList.contains('show') ||
+      ($('settingsPanel') && !$('settingsPanel').hidden)
+    );
+    async function check(returnedAfterMs) {
       if (running) return;
+      if (returnedAfterMs >= AWAY_REFRESH_MS && !isLocked() && !isOverlayOpen()) {
+        if ($('viewOr')?.classList.contains('active') && state.mode === 'divdr' && state.selectedDivCode) runQuery(true);
+        else if ($('viewConsults')?.classList.contains('active')) refreshConsults();
+      }
+      if (EMBED_MODE || (lastCheck && Date.now() - lastCheck < CHECK_COOLDOWN_MS)) return;
       running = true;
+      lastCheck = Date.now();
       try {
         const now = await pageVersion();
         if (!now) return;
-        if (loaded === null) loaded = now;
-        if ((now !== loaded || away) && canReload()) location.reload();
+        if (loaded === null) { loaded = now; return; }
+        if (now !== loaded && now !== dismissedVer && pill && !isLocked()) {
+          pill.dataset.ver = now;
+          pill.hidden = false;
+        }
       } finally { running = false; }
     }
-    ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { lastInput = Date.now(); }, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-      check(hiddenAt > 0 && Date.now() - hiddenAt >= AWAY_MS);
+      const awayMs = hiddenAt > 0 ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      check(awayMs);
     });
-    setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastInput >= IDLE_MS) check(false); }, 10 * 60000);
-    check(false);
+    setInterval(() => { if (document.visibilityState === 'visible') check(0); }, 15 * 60000);
+    check(0);
   })();
 
   loadMeta();
