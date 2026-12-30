@@ -3740,35 +3740,43 @@ namespace OrClientTool
                     return cached.Value;
             }
 
-            string srv = GetPcspcHosts()[0];
+            var pcspcHosts = GetPcspcHosts();
+            string srv = pcspcHosts[0];
             string esc = code.Replace("\"", "");
             string name = "", tc = "", unit = "", price = "", nhiPrice = "", laubau = "";
             bool found = false;
             bool selfPay = false;
 
-            try
+            // 先對主機列表做容錯探測，避免首台主機瞬斷即查無資料
+            for (int hi = 0; hi < pcspcHosts.Count; hi++)
             {
-                var tItem = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
-                    "SELECT FIRST 1 item_cod, nam, tc, sal_unit, laubau, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau FROM hispcd@sltpce::cgsiupp WHERE item_cod = \"" + esc + "\"", 3);
-                if (tItem.Rows.Count > 0)
+                string cand = pcspcHosts[hi];
+                try
                 {
-                    found = true;
-                    var r = tItem.Rows[0];
-                    name = CleanHisVal(Get(r, "nam"));
-                    tc = CleanHisVal(Get(r, "tc"));
-                    unit = CleanHisVal(Get(r, "sal_unit"));
-                    laubau = CleanHisVal(Get(r, "laubau"));
-                    string upGenStr = TrimDecimal(Get(r, "up_gen"));
-                    string upLauStr = TrimDecimal(Get(r, "up_lau"));
-                    double upGen = 0, upLau = 0;
-                    double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
-                    double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
-                    if (upGen > 0) price = upGenStr;
-                    if (upLau > 0) nhiPrice = upLauStr;
-                    selfPay = string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) || (upGen > 0 && upLau <= 0);
+                    var tItem = GetTableWithSql(cand, PCSPC_CLSID, "dsp_aie",
+                        "SELECT FIRST 1 item_cod, nam, tc, sal_unit, laubau, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau FROM hispcd@sltpce::cgsiupp WHERE item_cod = \"" + esc + "\"", 3);
+                    srv = cand;
+                    if (tItem.Rows.Count > 0)
+                    {
+                        found = true;
+                        var r = tItem.Rows[0];
+                        name = CleanHisVal(Get(r, "nam"));
+                        tc = CleanHisVal(Get(r, "tc"));
+                        unit = CleanHisVal(Get(r, "sal_unit"));
+                        laubau = CleanHisVal(Get(r, "laubau"));
+                        string upGenStr = TrimDecimal(Get(r, "up_gen"));
+                        string upLauStr = TrimDecimal(Get(r, "up_lau"));
+                        double upGen = 0, upLau = 0;
+                        double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
+                        double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
+                        if (upGen > 0) price = upGenStr;
+                        if (upLau > 0) nhiPrice = upLauStr;
+                        selfPay = string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) || (upGen > 0 && upLau <= 0);
+                    }
+                    break;
                 }
+                catch { }
             }
-            catch { }
 
             try
             {
@@ -4543,6 +4551,7 @@ namespace OrClientTool
 
             lock (_drugCacheLock)
             {
+                if (_drugCache.Count > 500) _drugCache.Clear();
                 _drugCache[code] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, detail);
             }
             return detail;

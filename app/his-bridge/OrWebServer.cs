@@ -1168,7 +1168,7 @@ namespace OrClientTool
                 }
                 if (cached != null)
                 {
-                    SendResponse(ns, 200, "OK", cached.ContentType, cached.Bytes, corsOrigin, "private, max-age=3600");
+                    SendResponse(ns, 200, "OK", cached.ContentType, cached.Bytes, corsOrigin, "no-store");
                     return;
                 }
 
@@ -1222,7 +1222,7 @@ namespace OrClientTool
                     }
                 }
 
-                SendResponse(ns, 200, "OK", outType, outBytes, corsOrigin, "private, max-age=3600");
+                SendResponse(ns, 200, "OK", outType, outBytes, corsOrigin, "no-store");
             }
             catch (Exception ex)
             {

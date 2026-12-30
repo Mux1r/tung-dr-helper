@@ -2339,8 +2339,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     cursor: pointer;
   }
   .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
-  .tl-allergy-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--r-full); background: color-mix(in srgb, var(--emg-fg) 14%, transparent); color: var(--emg-fg); font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; max-width: 100%; word-break: break-word; }
-  .tl-patient-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+  .tl-allergy-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--emg-fg) 26%, transparent); background: color-mix(in srgb, var(--emg-fg) 13%, transparent); color: var(--emg-fg); font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; min-width: 0; max-width: 100%; cursor: pointer; text-align: left; transition: background-color 0.14s; }
+  .tl-allergy-pill:hover { background: color-mix(in srgb, var(--emg-fg) 20%, transparent); }
+  .tl-allergy-pill svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .tl-allergy-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .tl-patient-extras { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px 8px; min-width: 0; }
   .tl-media-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background-color 0.14s, transform 0.12s; }
   .tl-media-pill:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
   .tl-media-pill svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
@@ -3060,6 +3063,10 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .pacs-switch-nav { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #e6edf5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
   .pacs-switch-nav:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
   .pacs-switch-nav:disabled { opacity: 0.28; cursor: default; }
+  @media (max-width: 520px) {
+    .pacs-switch-nav { display: none; }
+    .pacs-bar-left { gap: 6px; }
+  }
   .pacs-switch-btn { max-width: 100%; min-width: 0; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #f8fafc; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   .pacs-switch-btn:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
   .pacs-switch-btn:disabled { cursor: default; border-color: transparent; background: transparent; padding-left: 2px; }
@@ -3447,7 +3454,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.2</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -6042,6 +6049,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.38.2',
+      date: '2026-12-30',
+      items: [
+        '代碼／自費材料列表精簡為僅顯示品項名稱並修正代碼主色高亮（群組與別稱仍保留供搜尋與詳情彈窗檢視）。',
+        '手機版病歷查詢抬頭過敏膠囊收斂為單行可點按鈕（點開檢視完整過敏紀錄），並優化窄螢幕照片閱覽器頂部標題與競態防護。',
+      ],
+    },
+    {
       version: '1.38.1',
       date: '2026-12-30',
       items: ['修正手機版病歷查詢列排版：將「過敏史」與「照片」膠囊移出搜尋框外獨立成列，避免擠壓病患姓名與截斷文字。'],
@@ -6428,11 +6443,17 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
   }
 
+  const MAX_MEDIA_THUMB_BLOBS = 150;
   const mediaThumbBlobs = new Map();
   const mediaThumbInflight = new Map();
   async function loadMediaThumbBlob(url) {
     if (!url) return '';
-    if (mediaThumbBlobs.has(url)) return mediaThumbBlobs.get(url);
+    if (mediaThumbBlobs.has(url)) {
+      const hit = mediaThumbBlobs.get(url);
+      mediaThumbBlobs.delete(url);
+      mediaThumbBlobs.set(url, hit);
+      return hit;
+    }
     if (mediaThumbInflight.has(url)) return mediaThumbInflight.get(url);
     const p = (async () => {
       const headers = {};
@@ -6441,6 +6462,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (!res.ok) throw new Error('縮圖載入失敗');
       const bUrl = URL.createObjectURL(await res.blob());
       mediaThumbBlobs.set(url, bUrl);
+      while (mediaThumbBlobs.size > MAX_MEDIA_THUMB_BLOBS) {
+        const oldestKey = mediaThumbBlobs.keys().next().value;
+        const oldestUrl = mediaThumbBlobs.get(oldestKey);
+        mediaThumbBlobs.delete(oldestKey);
+        if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+      }
       return bUrl;
     })();
     mediaThumbInflight.set(url, p);
@@ -6551,7 +6578,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         card.addEventListener('click', () => {
           const idx = Number(card.dataset.mediaIdx || 0);
           const meta = MEDIA_CAT_META.find(c => c.key === activeGalleryCat);
-          const lbl = activeGalleryCat === 'all' ? `臨床照片（全部 ${filtered.length} 張）` : `臨床照片（${meta ? meta.label : ''} ${filtered.length} 張）`;
+          const lbl = activeGalleryCat === 'all' ? `照片 · 全部 (${filtered.length})` : `照片 · ${meta ? meta.label : ''} (${filtered.length})`;
           modal.hidden = true;
           openPhotoViewer(tlState.chart, filtered, idx, lbl, `photo:${activeGalleryCat}`);
         });
@@ -6584,9 +6611,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (tlPatientExtras) {
       if (algText || mediaList.length > 0) {
         tlPatientExtras.style.display = 'flex';
+        const algPrefix = algs.length > 1 ? `過敏 (${algs.length})：` : '過敏：';
         tlPatientExtras.innerHTML = `
-          ${algText ? `<span class="tl-allergy-pill" title="藥物過敏史：${escapeHtml(algText)}">過敏：${escapeHtml(algText)}</span>` : ''}
+          ${algText ? `<button type="button" class="tl-allergy-pill" id="btnTlAllergies" title="藥物過敏史：${escapeHtml(algText)}"><svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="tl-allergy-text">${algPrefix}${escapeHtml(algText)}</span></button>` : ''}
           ${mediaList.length > 0 ? `<button type="button" class="tl-media-pill" id="btnTlMediaGallery" title="檢視跨就醫臨床照片"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>照片 ${mediaList.length}</button>` : ''}`;
+        const algBtn = $('btnTlAllergies');
+        if (algBtn) algBtn.addEventListener('click', openAllergiesModal);
         const mediaBtn = $('btnTlMediaGallery');
         if (mediaBtn) mediaBtn.addEventListener('click', openMediaGalleryModal);
       } else {
@@ -6594,6 +6624,23 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         tlPatientExtras.innerHTML = '';
       }
     }
+  }
+  function openAllergiesModal() {
+    const algs = Array.isArray(tlState.allergies) ? tlState.allergies : [];
+    const modal = $('drugDetailModal'), title = $('drugDetailTitle'), sub = $('drugDetailSub'), body = $('drugDetailBody'), foot = $('drugDetailFoot');
+    if (!modal || !algs.length) return;
+    detailModalSeq++;
+    const pName = (tlState.patient && tlState.patient.name) || '';
+    title.textContent = pName ? `${pName} · 藥物過敏史` : '藥物過敏史';
+    sub.textContent = `共 ${algs.length} 筆院內過敏紀錄`;
+    body.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">${algs.map(a => `
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--emg-fg) 8%,transparent);border:1px solid color-mix(in srgb,var(--emg-fg) 20%,transparent);">
+        <span style="font-size:var(--fs-sm);font-weight:700;color:var(--emg-fg);word-break:break-word;">${escapeHtml(a.name || '')}</span>
+        <span style="font-size:11px;font-family:var(--mono);color:var(--text-muted);flex-shrink:0;">${escapeHtml([a.type, a.date].filter(Boolean).join(' · '))}</span>
+      </div>`).join('')}</div>`;
+    foot.innerHTML = `<button type="button" class="syn-btn-full" data-close-modal="drugDetailModal">關閉</button>`;
+    foot.querySelector('[data-close-modal]')?.addEventListener('click', () => { modal.hidden = true; });
+    modal.hidden = false;
   }
 
   const MAIN_TABS = [
@@ -7046,9 +7093,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     </div>`;
   }
 
+  let detailModalSeq = 0;
   async function openDrugDetailModal(code, name) {
     const modal = $('drugDetailModal'), title = $('drugDetailTitle'), sub = $('drugDetailSub'), body = $('drugDetailBody'), foot = $('drugDetailFoot');
     if (!modal) return;
+    const seq = ++detailModalSeq;
     title.textContent = name || code || '院內藥品詳情';
     sub.textContent = code ? `院內碼 ${code}` : '';
     const rixUrl = `https://mux1r.github.io/rixvia/?q=${encodeURIComponent(code || name || '')}`;
@@ -7062,6 +7111,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     modal.hidden = false;
     try {
       const res = await apiFetch(`/api/mo/drug?code=${encodeURIComponent(code)}`);
+      if (seq !== detailModalSeq || modal.hidden) return;
       const d = res && res.drug;
       if (!d) throw new Error('查無資料');
       title.textContent = d.brandName || name || code;
@@ -7085,6 +7135,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         ${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}
         <dl class="drug-kv">${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd>`).join('')}</dl>`;
     } catch (err) {
+      if (seq !== detailModalSeq || modal.hidden) return;
       body.innerHTML = `<div class="empty-state" style="border:none;">查無院內藥典資料（${escapeHtml(err.message)}），可點擊下方於 Rixvia 查詢。</div>`;
     }
   }
@@ -7296,7 +7347,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     mode: 'pacs', chart: '', switchList: [], activeSwitchId: '',
     allImages: [], series: [], activeSeries: '', images: [], idx: 0,
     zoom: 1, panX: 0, panY: 0, bri: 100, con: 100, rot: 0, flipH: false, invert: false,
-    blobUrls: new Map(), inflight: new Map(), seq: 0, preloadGen: 0
+    blobUrls: new Map(), inflight: new Map(), seq: 0, openSeq: 0, preloadGen: 0
   };
   const pacsOverlay = $('pacsOverlay');
   const pacsSeriesBar = $('pacsSeriesBar');
@@ -7363,7 +7414,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         kind: 'photo',
         chart,
         items: allMedia,
-        label: `臨床照片（全部 ${allMedia.length} 張）`,
+        label: `照片 · 全部 (${allMedia.length})`,
         sub: allMedia[0] && allMedia[0].date ? shortDate(allMedia[0].date) : '',
       });
       MEDIA_CAT_META.filter(c => c.key !== 'all').forEach(c => {
@@ -7374,7 +7425,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
             kind: 'photo',
             chart,
             items: subItems,
-            label: `臨床照片（${c.label} ${subItems.length} 張）`,
+            label: `照片 · ${c.label} (${subItems.length})`,
             sub: subItems[0] && subItems[0].date ? shortDate(subItems[0].date) : '',
           });
         }
@@ -7608,6 +7659,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     setPacsSwitchMenuOpen(false);
     pacsOverlay.classList.remove('show', 'mode-photo');
     pacsLoading.classList.remove('show');
+    pacsState.openSeq++;
     pacsState.seq++;
     pacsImg.src = '';
     pacsPhotoMeta.textContent = '';
@@ -7645,6 +7697,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     showPacsSlice(0).then(() => startSeriesPreload(0));
   }
   function openPhotoViewer(chart, items, startIdx, title, switchId) {
+    pacsState.openSeq++;
     clearPacsBlobs();
     setPacsSettingsOpen(false);
     setPacsSwitchMenuOpen(false);
@@ -7659,7 +7712,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pacsState.idx = Math.max(0, Math.min(list.length - 1, startIdx || 0));
     resetPacsView();
     pacsOverlay.classList.add('show', 'mode-photo');
-    pacsTitle.textContent = title || `臨床照片 (${list.length} 張)`;
+    pacsTitle.textContent = title || `照片 (${list.length})`;
     pacsSeriesBar.innerHTML = '';
     pacsSeriesBar.classList.remove('show');
     pacsSlider.min = '0';
@@ -7692,6 +7745,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     showPacsSlice(pacsState.idx).then(() => startSeriesPreload(pacsState.idx));
   }
   async function openPacsViewer(chart, an, title) {
+    const openSeq = ++pacsState.openSeq;
     clearPacsBlobs();
     setPacsSettingsOpen(false);
     setPacsSwitchMenuOpen(false);
@@ -7723,7 +7777,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     ensurePacsSwitchSources(pacsState.chart, fallbackEntry);
     try {
       const data = await apiFetch(`/api/pacs/list?chart=${encodeURIComponent(chart)}&an=${encodeURIComponent(an)}`);
-      if (!pacsOverlay.classList.contains('show')) return;
+      if (openSeq !== pacsState.openSeq || !pacsOverlay.classList.contains('show')) return;
       pacsState.allImages = data.images || [];
       pacsState.series = data.series || [];
       if (!pacsState.allImages.length) {
@@ -7747,6 +7801,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         selectPacsSeries('ALL');
       }
     } catch (err) {
+      if (openSeq !== pacsState.openSeq || !pacsOverlay.classList.contains('show')) return;
       pacsMsg.textContent = '查詢失敗：' + (err.message || '');
     }
   }
@@ -7983,6 +8038,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
     const modal = $('drugDetailModal'), title = $('drugDetailTitle'), sub = $('drugDetailSub'), body = $('drugDetailBody'), foot = $('drugDetailFoot');
     if (!modal) return;
+    const seq = ++detailModalSeq;
     title.textContent = it.name || it.code;
     sub.textContent = [it.code, it.group, it.price ? `自費 NT$ ${Number(it.price).toLocaleString()}${it.unit ? '/' + it.unit : ''}` : ''].filter(Boolean).join(' · ');
     foot.innerHTML = `<button type="button" class="syn-btn-full" id="btnCopyDetailCode">複製代碼 ${escapeHtml(it.code)}</button>`;
@@ -7992,6 +8048,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     modal.hidden = false;
     try {
       const res = await apiFetch(`/api/his/code-detail?code=${encodeURIComponent(it.code)}`);
+      if (seq !== detailModalSeq || modal.hidden) return;
       const d = res && res.detail;
       if (!d) throw new Error('查無產品詳細資料');
       title.textContent = d.name || it.name || d.code;
@@ -8025,6 +8082,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         ? `${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}<dl class="drug-kv">${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd style="white-space:pre-line;">${escapeHtml(String(v))}</dd>`).join('')}</dl>`
         : `${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}<div class="empty-state" style="border:none;">院內主檔無額外說明文字。</div>`;
     } catch (err) {
+      if (seq !== detailModalSeq || modal.hidden) return;
       body.innerHTML = `<div class="empty-state" style="border:none;">載入失敗：${escapeHtml(err.message)}</div>`;
     }
   }
@@ -8053,21 +8111,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         const badge = it.selfPay
           ? '<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);font-weight:600;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-fg);">自費</span>'
           : `<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);background:var(--tag-bg);color:var(--text-muted);">${escapeHtml(it.category || it.tc || '')}</span>`;
-        const grpBadge = it.group
-          ? `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:var(--r-full);font-size:11px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:600;">${escapeHtml(it.group)}</span>`
-          : '';
-        const aliasHtml = it.alias
-          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;line-height:1.35;word-break:break-word;">${escapeHtml(it.alias)}</div>`
-          : '';
         const priceTxt = it.price ? `NT$ ${Number(it.price).toLocaleString()}` : '—';
         return `<tr data-code-idx="${idx}" style="cursor:pointer;" title="點擊檢視產品詳情">` +
-          `<td data-copy-code="${escapeHtml(it.code)}" title="點擊複製代碼 ${escapeHtml(it.code)}" style="font-family:var(--mono);font-weight:700;white-space:nowrap;color:var(--accent);">${escapeHtml(it.code)}</td>` +
-          `<td><div>${escapeHtml(it.name)}${grpBadge}</div>${aliasHtml}</td>` +
+          `<td data-copy-code="${escapeHtml(it.code)}" title="點擊複製代碼 ${escapeHtml(it.code)}" style="font-family:var(--mono);font-weight:700;white-space:nowrap;color:var(--primary);">${escapeHtml(it.code)}</td>` +
+          `<td>${escapeHtml(it.name)}</td>` +
           `<td style="white-space:nowrap;">${badge}</td>` +
           `<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:${it.price ? '600' : '400'};">${priceTxt}</td>` +
         `</tr>`;
       }).join('');
-      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱／別稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
       codeContent.querySelectorAll('td[data-copy-code]').forEach(td => {
         td.addEventListener('click', e => {
           e.preventDefault();

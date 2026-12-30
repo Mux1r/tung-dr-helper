@@ -1496,7 +1496,14 @@ function Invoke-Api($Ctx, [string]$Route) {
                         $sr.Close()
                         return (ConvertFrom-Json -InputObject $json)
                     } finally { $resp.Close() }
-                } catch { $lastErr = $_.Exception.Message }
+                } catch {
+                    $webResp = $_.Exception.Response
+                    if ($webResp -and [int]$webResp.StatusCode -eq 404) {
+                        try { $webResp.Close() } catch {}
+                        return [ordered]@{ ok = $true; detail = $null }
+                    }
+                    $lastErr = $_.Exception.Message
+                }
             }
             throw "無法讀取產品詳細資訊（$lastErr）"
         }
