@@ -3180,6 +3180,33 @@ namespace OrClientTool
             public string Unit;
             public string Price;
             public bool SelfPay;
+            public string Group;
+            public string Alias;
+            public string SearchHaystack;
+            public string SearchCompact;
+        }
+
+        private static string CompactSearchKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new System.Text.StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char ch = s[i];
+                if (ch == '-' || ch == '_' || ch == ' ' || ch == '\t' || ch == '　' || ch == '/' || ch == '"' || ch == '\'' || ch == '(' || ch == ')' || ch == '（' || ch == '）')
+                    continue;
+                sb.Append(char.ToUpperInvariant(ch));
+            }
+            return sb.ToString();
+        }
+
+        private static void BuildSearchIndex(HisCodeItem it)
+        {
+            it.CodeUpper = (it.Code ?? "").ToUpperInvariant();
+            it.NameUpper = (it.Name ?? "").ToUpperInvariant();
+            string hay = string.Join(" ", new[] { it.Code ?? "", it.Name ?? "", it.Group ?? "", it.Alias ?? "" });
+            it.SearchHaystack = hay.ToUpperInvariant();
+            it.SearchCompact = CompactSearchKey(hay);
         }
 
         private static List<string> GetPcspcHosts()
@@ -3204,14 +3231,21 @@ namespace OrClientTool
                 {
                     var items = new List<HisCodeItem>(50000);
                     DateTime ts = File.GetLastWriteTime(path);
+                    bool isV2 = false;
                     using (var sr = new StreamReader(path, new System.Text.UTF8Encoding(false)))
                     {
                         string first = sr.ReadLine();
                         if (first == null) return false;
                         if (first.StartsWith("#cachedAt=", StringComparison.Ordinal))
                         {
+                            string headerRest = first.Substring(10).Trim();
+                            if (headerRest.IndexOf("#v2", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                isV2 = true;
+                                headerRest = headerRest.Replace("#v2", "").Trim();
+                            }
                             DateTime parsed;
-                            if (DateTime.TryParseExact(first.Substring(10).Trim(), "yyyy-MM-dd HH:mm:ss",
+                            if (DateTime.TryParseExact(headerRest, "yyyy-MM-dd HH:mm:ss",
                                 CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
                             {
                                 ts = parsed;
@@ -3223,26 +3257,27 @@ namespace OrClientTool
                             if (line.Length == 0) continue;
                             string[] p = line.Split('\t');
                             if (p.Length < 7) continue;
-                            string code = p[0];
-                            string name = p[1];
-                            items.Add(new HisCodeItem
+                            var it = new HisCodeItem
                             {
-                                Code = code,
-                                CodeUpper = code.ToUpperInvariant(),
-                                Name = name,
-                                NameUpper = name.ToUpperInvariant(),
+                                Code = p[0],
+                                Name = p[1],
                                 Tc = p[2],
                                 Kind = p[3],
                                 Unit = p[4],
                                 Price = p[5],
-                                SelfPay = p[6] == "1"
-                            });
+                                SelfPay = p[6] == "1",
+                                Group = p.Length >= 8 ? p[7] : "",
+                                Alias = p.Length >= 9 ? p[8] : ""
+                            };
+                            BuildSearchIndex(it);
+                            items.Add(it);
                         }
                     }
                     if (items.Count > 0)
                     {
                         _codeCache = items;
-                        _codeCacheAt = ts;
+                        // 舊版快取不含別稱欄位 → 設舊時間戳讓背景自動重整補齊別稱
+                        _codeCacheAt = isV2 ? ts : DateTime.MinValue;
                         return true;
                     }
                 }
@@ -3263,7 +3298,8 @@ namespace OrClientTool
                 using (var sw = new StreamWriter(tmp, false, new System.Text.UTF8Encoding(false), 65536))
                 {
                     sw.Write("#cachedAt=");
-                    sw.WriteLine(updatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    sw.Write(updatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    sw.WriteLine(" #v2");
                     for (int i = 0; i < items.Count; i++)
                     {
                         var it = items[i];
@@ -3273,7 +3309,9 @@ namespace OrClientTool
                         sw.Write(CleanTsvField(it.Kind)); sw.Write('\t');
                         sw.Write(CleanTsvField(it.Unit)); sw.Write('\t');
                         sw.Write(CleanTsvField(it.Price)); sw.Write('\t');
-                        sw.WriteLine(it.SelfPay ? "1" : "0");
+                        sw.Write(it.SelfPay ? "1" : "0"); sw.Write('\t');
+                        sw.Write(CleanTsvField(it.Group)); sw.Write('\t');
+                        sw.WriteLine(CleanTsvField(it.Alias));
                     }
                 }
                 File.Copy(tmp, path, true);
@@ -3300,6 +3338,79 @@ namespace OrClientTool
                                 "SELECT chg_cod, bai_amt FROM hispcd@sltpce::cgbai WHERE eff_dat <= today AND stp_dat >= today", 3);
                             var tSelf = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
                                 "SELECT DISTINCT itm_cod FROM stirgitm WHERE sts = \"A\"", 3);
+
+                            // 額外載入自費材料群組名、中文/英文/俗稱/廠牌/型號別稱與簡短備註，強化搜尋容易度
+                            var groupMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                            try
+                            {
+                                var tGrp = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                    "SELECT s.itm_cod, g.grp_nam FROM stirgitm s, stirgrp g WHERE s.grp_id = g.grp_id AND s.sts = \"A\"", 3);
+                                foreach (var r in tGrp.Rows)
+                                {
+                                    string c = Get(r, "itm_cod");
+                                    string gn = CleanHisVal(Get(r, "grp_nam"));
+                                    if (string.IsNullOrEmpty(c) || string.IsNullOrEmpty(gn)) continue;
+                                    string prev;
+                                    if (!groupMap.TryGetValue(c, out prev)) groupMap[c] = gn;
+                                    else if (prev.IndexOf(gn, StringComparison.OrdinalIgnoreCase) < 0 && prev.Length < 60)
+                                        groupMap[c] = prev + "、" + gn;
+                                }
+                            }
+                            catch { }
+
+                            var aliasPartsMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                            Action<string, string> addAlias = (cod, val) =>
+                            {
+                                string v = CleanHisVal(val);
+                                if (string.IsNullOrEmpty(cod) || string.IsNullOrEmpty(v)) return;
+                                v = Regex.Replace(v, @"\s+", " ").Trim();
+                                if (v.Length == 0 || v == "0") return;
+                                List<string> list;
+                                if (!aliasPartsMap.TryGetValue(cod, out list))
+                                {
+                                    list = new List<string>(4);
+                                    aliasPartsMap[cod] = list;
+                                }
+                                for (int k = 0; k < list.Count; k++)
+                                {
+                                    if (list[k].IndexOf(v, StringComparison.OrdinalIgnoreCase) >= 0) return;
+                                }
+                                list.Add(v);
+                            };
+                            try
+                            {
+                                var tNam = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                    "SELECT chg_cod, typ, nam FROM hispcd@sltpce::cgnam WHERE typ IN (\"CN\",\"SN\",\"BD\",\"MD\",\"EN\")", 3);
+                                // 優先排序：CN(中文仿單名) > SN(俗稱) > BD(廠牌) > MD(型號) > EN(英文全名)
+                                var namByType = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+                                foreach (var r in tNam.Rows)
+                                {
+                                    string c = Get(r, "chg_cod");
+                                    string tp = Get(r, "typ").ToUpperInvariant();
+                                    string nm = CleanHisVal(Get(r, "nam"));
+                                    if (string.IsNullOrEmpty(c) || string.IsNullOrEmpty(nm)) continue;
+                                    Dictionary<string, string> d;
+                                    if (!namByType.TryGetValue(c, out d)) { d = new Dictionary<string, string>(); namByType[c] = d; }
+                                    if (!d.ContainsKey(tp)) d[tp] = nm;
+                                }
+                                string[] ord = new[] { "CN", "SN", "BD", "MD", "EN" };
+                                foreach (var kv in namByType)
+                                {
+                                    for (int k = 0; k < ord.Length; k++)
+                                    {
+                                        string v;
+                                        if (kv.Value.TryGetValue(ord[k], out v)) addAlias(kv.Key, v);
+                                    }
+                                }
+                            }
+                            catch { }
+                            try
+                            {
+                                var tCmt = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                                    "SELECT item_cod, comment FROM hispcd@sltpce::cgcoment", 3);
+                                foreach (var r in tCmt.Rows) addAlias(Get(r, "item_cod"), Get(r, "comment"));
+                            }
+                            catch { }
 
                             var priceMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                             foreach (var r in tPrice.Rows)
@@ -3350,18 +3461,36 @@ namespace OrClientTool
                                              tc == "s" || tc == "S" || tc == "L");
                                 string kind = isSurgery ? "surgery" : (isDrug ? "drug" : (isMat ? "material" : "order"));
 
-                                items.Add(new HisCodeItem
+                                string grp = "";
+                                groupMap.TryGetValue(code, out grp);
+                                string alias = "";
+                                List<string> aList;
+                                if (aliasPartsMap.TryGetValue(code, out aList) && aList.Count > 0)
+                                {
+                                    var filtered = new List<string>(aList.Count);
+                                    for (int k = 0; k < aList.Count; k++)
+                                    {
+                                        if (!string.IsNullOrEmpty(name) && name.IndexOf(aList[k], StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                                        filtered.Add(aList[k]);
+                                    }
+                                    alias = string.Join(" · ", filtered);
+                                    if (alias.Length > 260) alias = alias.Substring(0, 260);
+                                }
+
+                                var item = new HisCodeItem
                                 {
                                     Code = code,
-                                    CodeUpper = code.ToUpperInvariant(),
                                     Name = name,
-                                    NameUpper = (name ?? "").ToUpperInvariant(),
                                     Tc = tc,
                                     Kind = kind,
                                     Unit = unit,
                                     Price = (price == "0") ? "" : (price ?? ""),
-                                    SelfPay = isSelf
-                                });
+                                    SelfPay = isSelf,
+                                    Group = grp ?? "",
+                                    Alias = alias
+                                };
+                                BuildSearchIndex(item);
+                                items.Add(item);
                             }
                             DateTime now = DateTime.Now;
                             lock (_codeCacheLock)
@@ -3457,7 +3586,12 @@ namespace OrClientTool
             if (limit <= 0 || limit > 200) limit = 60;
 
             string[] tokens = q.Split(new[] { ' ', '\t', '　' }, StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 0; i < tokens.Length; i++) tokens[i] = tokens[i].ToUpperInvariant();
+            string[] compactTokens = new string[tokens.Length];
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                tokens[i] = tokens[i].ToUpperInvariant();
+                compactTokens[i] = CompactSearchKey(tokens[i]);
+            }
             string qUp = q.ToUpperInvariant();
 
             var scored = new List<KeyValuePair<int, HisCodeItem>>();
@@ -3475,24 +3609,33 @@ namespace OrClientTool
                     continue;
                 }
 
+                string hay = it.SearchHaystack ?? (it.CodeUpper + " " + it.NameUpper);
+                string cmp = it.SearchCompact ?? "";
                 bool ok = true;
+                bool allInCodeOrName = true;
                 for (int i = 0; i < tokens.Length; i++)
                 {
                     string tk = tokens[i];
+                    string ctk = compactTokens[i];
+                    bool hit = hay.IndexOf(tk, StringComparison.Ordinal) >= 0 ||
+                               (ctk.Length >= 2 && cmp.IndexOf(ctk, StringComparison.Ordinal) >= 0);
+                    if (!hit) { ok = false; break; }
                     if (it.CodeUpper.IndexOf(tk, StringComparison.Ordinal) < 0 &&
                         it.NameUpper.IndexOf(tk, StringComparison.Ordinal) < 0)
                     {
-                        ok = false; break;
+                        allInCodeOrName = false;
                     }
                 }
                 if (!ok) continue;
 
-                int rank = 5;
+                int rank = 7;
                 if (it.CodeUpper == qUp) rank = 0;
                 else if (it.CodeUpper.StartsWith(qUp, StringComparison.Ordinal)) rank = 1;
                 else if (it.CodeUpper.IndexOf(qUp, StringComparison.Ordinal) >= 0) rank = 2;
-                else if (it.SelfPay) rank = 3;
-                else if (it.Tc == "U" || it.Tc == "A") rank = 4;
+                else if (allInCodeOrName && it.SelfPay) rank = 3;
+                else if (allInCodeOrName) rank = 4;
+                else if (it.SelfPay) rank = 5;
+                else if (it.Tc == "U" || it.Tc == "A") rank = 6;
 
                 scored.Add(new KeyValuePair<int, HisCodeItem>(rank, it));
             }
@@ -3509,15 +3652,20 @@ namespace OrClientTool
             for (int i = 0; i < take; i++)
             {
                 var it = scored[i].Value;
+                string aliasPreview = it.Alias ?? "";
+                if (aliasPreview.Length > 120) aliasPreview = aliasPreview.Substring(0, 120) + "…";
                 resItems.Add(new Dictionary<string, object>
                 {
                     { "code", it.Code },
                     { "name", it.Name },
                     { "tc", it.Tc },
+                    { "kind", it.Kind },
                     { "category", MapHisCodeCategory(it.Kind, it.SelfPay) },
                     { "unit", it.Unit },
                     { "price", it.Price },
-                    { "selfPay", it.SelfPay }
+                    { "selfPay", it.SelfPay },
+                    { "group", it.Group ?? "" },
+                    { "alias", aliasPreview }
                 });
             }
 
@@ -3533,6 +3681,267 @@ namespace OrClientTool
                 { "diskCached", !string.IsNullOrEmpty(HisCodeCachePath) && File.Exists(HisCodeCachePath) },
                 { "items", resItems }
             };
+        }
+
+        private static readonly object _codeDetailCacheLock = new object();
+        private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _codeDetailCache =
+            new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>(StringComparer.OrdinalIgnoreCase);
+
+        private static string CleanMaterialHtml(string raw)
+        {
+            string s = CleanHisVal(raw);
+            if (string.IsNullOrEmpty(s)) return "";
+            // 雙重編碼實體（例：&amp;#22625; → &#22625; → 填）
+            s = s.Replace("&amp;#", "&#");
+            s = Regex.Replace(s, @"&#(\d+);", m =>
+            {
+                int cp;
+                if (int.TryParse(m.Groups[1].Value, out cp) && cp > 0 && cp <= 0xFFFF)
+                    return ((char)cp).ToString();
+                return m.Value;
+            });
+            s = Regex.Replace(s, @"&#x([0-9A-Fa-f]+);", m =>
+            {
+                int cp;
+                if (int.TryParse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out cp) && cp > 0 && cp <= 0xFFFF)
+                    return ((char)cp).ToString();
+                return m.Value;
+            });
+            s = Regex.Replace(s, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase);
+            s = Regex.Replace(s, @"</(p|div|li|tr)>", "\n", RegexOptions.IgnoreCase);
+            s = Regex.Replace(s, @"<([^/>][^>]*)>", m =>
+            {
+                string tag = m.Groups[1].Value.Trim();
+                // 保留中文字段標籤（如 <用途>、<使用方法>）為可讀前綴
+                if (Regex.IsMatch(tag, @"^[\u4e00-\u9fff]+$")) return "\n【" + tag + "】";
+                return "";
+            });
+            s = Regex.Replace(s, @"</[^>]+>", "\n");
+            s = s.Replace("&nbsp;", " ").Replace("&amp;", "&").Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"");
+            s = Regex.Replace(s, @"\r\n?|\n", "\n");
+            s = Regex.Replace(s, @"[ \t]+\n", "\n");
+            s = Regex.Replace(s, @"\n{3,}", "\n\n");
+            return s.Trim();
+        }
+
+        /// <summary>
+        /// 點擊院內代碼／自費材料時即時查詢詳細資訊（別稱、廠牌型號、自費理由、健保給付規範、醫材衛教說明書），不下載檔案。
+        /// </summary>
+        public static Dictionary<string, object> QueryHisCodeDetail(string rawCode)
+        {
+            if (string.IsNullOrWhiteSpace(rawCode)) return null;
+            string code = Regex.Replace(rawCode.Trim(), @"[^A-Za-z0-9_\-#.]", "");
+            if (string.IsNullOrEmpty(code) || code.Length > 24) return null;
+
+            lock (_codeDetailCacheLock)
+            {
+                KeyValuePair<DateTime, Dictionary<string, object>> cached;
+                if (_codeDetailCache.TryGetValue(code, out cached) && (DateTime.UtcNow - cached.Key).TotalMinutes < 30)
+                    return cached.Value;
+            }
+
+            string srv = GetPcspcHosts()[0];
+            string esc = code.Replace("\"", "");
+            string name = "", tc = "", unit = "", price = "", nhiPrice = "", laubau = "";
+            bool found = false;
+            bool selfPay = false;
+
+            try
+            {
+                var tItem = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT FIRST 1 item_cod, nam, tc, sal_unit, laubau, cast(up_gen as char(16)) as up_gen, cast(up_lau as char(16)) as up_lau FROM hispcd@sltpce::cgsiupp WHERE item_cod = \"" + esc + "\"", 3);
+                if (tItem.Rows.Count > 0)
+                {
+                    found = true;
+                    var r = tItem.Rows[0];
+                    name = CleanHisVal(Get(r, "nam"));
+                    tc = CleanHisVal(Get(r, "tc"));
+                    unit = CleanHisVal(Get(r, "sal_unit"));
+                    laubau = CleanHisVal(Get(r, "laubau"));
+                    string upGenStr = TrimDecimal(Get(r, "up_gen"));
+                    string upLauStr = TrimDecimal(Get(r, "up_lau"));
+                    double upGen = 0, upLau = 0;
+                    double.TryParse(upGenStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upGen);
+                    double.TryParse(upLauStr, NumberStyles.Any, CultureInfo.InvariantCulture, out upLau);
+                    if (upGen > 0) price = upGenStr;
+                    if (upLau > 0) nhiPrice = upLauStr;
+                    selfPay = string.Equals(laubau, "B", StringComparison.OrdinalIgnoreCase) || (upGen > 0 && upLau <= 0);
+                }
+            }
+            catch { }
+
+            try
+            {
+                var tBai = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT FIRST 1 bai_amt FROM hispcd@sltpce::cgbai WHERE chg_cod = \"" + esc + "\" AND eff_dat <= today AND stp_dat >= today", 3);
+                if (tBai.Rows.Count > 0)
+                {
+                    string amt = TrimDecimal(Get(tBai.Rows[0], "bai_amt"));
+                    if (!string.IsNullOrEmpty(amt) && amt != "0") price = amt;
+                }
+            }
+            catch { }
+
+            var groups = new List<string>();
+            try
+            {
+                var tGrp = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT DISTINCT g.grp_nam FROM stirgitm s, stirgrp g WHERE s.grp_id = g.grp_id AND s.sts = \"A\" AND s.itm_cod = \"" + esc + "\"", 3);
+                foreach (var r in tGrp.Rows)
+                {
+                    string gn = CleanHisVal(Get(r, "grp_nam"));
+                    if (!string.IsNullOrEmpty(gn)) { groups.Add(gn); selfPay = true; found = true; }
+                }
+            }
+            catch { }
+
+            string chineseName = "", englishName = "", shortName = "", brand = "", model = "", origin = "";
+            try
+            {
+                var tNam = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT typ, nam FROM hispcd@sltpce::cgnam WHERE chg_cod = \"" + esc + "\" AND typ IN (\"CN\",\"EN\",\"SN\",\"BD\",\"MD\",\"M1\",\"N1\")", 3);
+                var origSet = new List<string>();
+                foreach (var r in tNam.Rows)
+                {
+                    string tp = Get(r, "typ").ToUpperInvariant();
+                    string v = CleanHisVal(Get(r, "nam"));
+                    if (string.IsNullOrEmpty(v)) continue;
+                    found = true;
+                    if (tp == "CN" && string.IsNullOrEmpty(chineseName)) chineseName = v;
+                    else if (tp == "EN" && string.IsNullOrEmpty(englishName)) englishName = v;
+                    else if (tp == "SN" && string.IsNullOrEmpty(shortName)) shortName = v;
+                    else if (tp == "BD" && string.IsNullOrEmpty(brand)) brand = v;
+                    else if (tp == "MD" && string.IsNullOrEmpty(model)) model = v;
+                    else if ((tp == "M1" || tp == "N1") && !origSet.Contains(v)) origSet.Add(v);
+                }
+                if (origSet.Count > 0) origin = string.Join(" / ", origSet);
+            }
+            catch { }
+
+            string comment = "";
+            try
+            {
+                var tCmt = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT comment FROM hispcd@sltpce::cgcoment WHERE item_cod = \"" + esc + "\"", 3);
+                var parts = new List<string>();
+                foreach (var r in tCmt.Rows)
+                {
+                    string v = CleanHisVal(Get(r, "comment"));
+                    if (!string.IsNullOrEmpty(v) && !parts.Contains(v)) parts.Add(v);
+                }
+                if (parts.Count > 0) { comment = string.Join("\n", parts); found = true; }
+            }
+            catch { }
+
+            string selfPayReason = "", nhiRule = "", changeNote = "", usageText = "";
+            try
+            {
+                var tTxt = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT typ, dsc FROM hispcd@sltpce::cgtxt WHERE chg_cod = \"" + esc + "\" AND typ IN (\"NS\",\"CM\",\"DD\",\"CD\")", 3);
+                foreach (var r in tTxt.Rows)
+                {
+                    string tp = Get(r, "typ").ToUpperInvariant();
+                    string v = CleanMaterialHtml(Get(r, "dsc"));
+                    if (string.IsNullOrEmpty(v)) continue;
+                    found = true;
+                    if (tp == "NS" && string.IsNullOrEmpty(selfPayReason)) selfPayReason = v;
+                    else if (tp == "CM" && string.IsNullOrEmpty(nhiRule)) nhiRule = v;
+                    else if (tp == "DD" && string.IsNullOrEmpty(changeNote)) changeNote = v;
+                    else if (tp == "CD" && string.IsNullOrEmpty(usageText)) usageText = v;
+                }
+            }
+            catch { }
+
+            string material = "", spec = "", purchaseNote = "";
+            try
+            {
+                var tM2 = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT FIRST 1 qlt_cmt, spc FROM hispcd@sltpce::mtdesc2 WHERE mt_cod = \"" + esc + "\"", 3);
+                if (tM2.Rows.Count > 0)
+                {
+                    material = CleanHisVal(Get(tM2.Rows[0], "qlt_cmt"));
+                    spec = CleanHisVal(Get(tM2.Rows[0], "spc"));
+                    if (!string.IsNullOrEmpty(material) || !string.IsNullOrEmpty(spec)) found = true;
+                }
+            }
+            catch { }
+            try
+            {
+                var tMn = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT nam FROM hispcd@sltpce::mtnam WHERE mt_cod = \"" + esc + "\" AND seq_no = \"C\"", 3);
+                var parts = new List<string>();
+                foreach (var r in tMn.Rows)
+                {
+                    string v = CleanHisVal(Get(r, "nam"));
+                    if (!string.IsNullOrEmpty(v) && !parts.Contains(v)) parts.Add(v);
+                }
+                if (parts.Count > 0) { purchaseNote = string.Join("\n", parts); found = true; }
+            }
+            catch { }
+
+            string manufacturer = "", features = "", usage = "", sideEffects = "", precautions = "", contraindications = "";
+            try
+            {
+                var tMat = GetTableWithSql(srv, PCSPC_CLSID, "dsp_aie",
+                    "SELECT FIRST 1 nam_c, nam_e, mod, spe, manu, pro_fea, use, s_eff, note, cont FROM stmedmat WHERE cod = \"" + esc + "\"", 3);
+                if (tMat.Rows.Count > 0)
+                {
+                    found = true;
+                    var r = tMat.Rows[0];
+                    if (string.IsNullOrEmpty(chineseName)) chineseName = CleanHisVal(Get(r, "nam_c"));
+                    if (string.IsNullOrEmpty(englishName)) englishName = CleanHisVal(Get(r, "nam_e"));
+                    if (string.IsNullOrEmpty(model)) model = CleanHisVal(Get(r, "mod"));
+                    if (string.IsNullOrEmpty(spec)) spec = CleanHisVal(Get(r, "spe"));
+                    manufacturer = CleanHisVal(Get(r, "manu"));
+                    features = CleanMaterialHtml(Get(r, "pro_fea"));
+                    usage = CleanMaterialHtml(Get(r, "use"));
+                    sideEffects = CleanMaterialHtml(Get(r, "s_eff"));
+                    precautions = CleanMaterialHtml(Get(r, "note"));
+                    contraindications = CleanMaterialHtml(Get(r, "cont"));
+                }
+            }
+            catch { }
+
+            if (!found) return null;
+            if (string.IsNullOrEmpty(usage) && !string.IsNullOrEmpty(usageText)) usage = usageText;
+
+            var detail = new Dictionary<string, object>
+            {
+                { "code", code },
+                { "name", name },
+                { "tc", tc },
+                { "unit", unit },
+                { "price", price },
+                { "nhiPrice", nhiPrice },
+                { "selfPay", selfPay },
+                { "group", string.Join("、", groups) },
+                { "chineseName", chineseName },
+                { "englishName", englishName },
+                { "shortName", shortName },
+                { "brand", brand },
+                { "model", model },
+                { "spec", spec },
+                { "material", material },
+                { "origin", origin },
+                { "manufacturer", manufacturer },
+                { "comment", comment },
+                { "selfPayReason", selfPayReason },
+                { "features", features },
+                { "usage", usage },
+                { "sideEffects", sideEffects },
+                { "precautions", precautions },
+                { "contraindications", contraindications },
+                { "nhiRule", nhiRule },
+                { "changeNote", changeNote },
+                { "purchaseNote", purchaseNote }
+            };
+
+            lock (_codeDetailCacheLock)
+            {
+                if (_codeDetailCache.Count > 400) _codeDetailCache.Clear();
+                _codeDetailCache[code] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, detail);
+            }
+            return detail;
         }
 
         private static string FormatHm(string rawHm)

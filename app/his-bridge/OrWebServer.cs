@@ -534,6 +534,12 @@ namespace OrClientTool
                             return;
                         }
 
+                        if (path.Equals("/api/his/code-detail", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleHisCodeDetail(ns, query, corsOrigin);
+                            return;
+                        }
+
                         if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleConsults(ns, query, corsOrigin);
@@ -3714,6 +3720,32 @@ namespace OrClientTool
             catch (Exception ex)
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleHisCodeDetail(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string code = q.ContainsKey("code") ? q["code"].Trim() : "";
+                if (string.IsNullOrEmpty(code))
+                {
+                    SendJson(ns, 400, new { ok = false, error = "缺少 code 參數" }, corsOrigin);
+                    return;
+                }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var detail = MoClient.QueryHisCodeDetail(code);
+                sw.Stop();
+                if (detail == null)
+                {
+                    SendJson(ns, 404, new { ok = false, error = "查無此代碼之詳細資訊" }, corsOrigin);
+                    return;
+                }
+                SendJson(ns, 200, new { ok = true, detail = detail, elapsedMs = sw.ElapsedMilliseconds }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { ok = false, error = ex.Message }, corsOrigin);
             }
         }
 

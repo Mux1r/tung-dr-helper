@@ -3446,7 +3446,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.37.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -6039,6 +6039,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.38.0',
+      date: '2026-12-30',
+      items: ['強化院內代碼／自費材料搜尋：納入自費功能群組名、中文仿單名、英文全名、俗稱、廠牌、型號與簡短備註，並支援忽略連字號／空白比對。', '點選代碼／自費材料列即時載入產品詳情（產品特性、自費理由與傳統品比較、使用方式、副作用、注意事項、健保給付規範），點代碼欄仍可一鍵複製。'],
+    },
+    {
       version: '1.37.0',
       date: '2026-12-30',
       items: ['整合院內 MO23 臨床照片／繪圖（病房、手術室、門診、急診）：時間軸病患列新增「照片」相簿入口，單次就醫展開區自動帶出當次「照片」分頁。', 'PACS 閱片器支援臨床照片模式並新增頂部快捷切換器與鍵盤 [ / ] 切換，不用關閉視窗即可於各筆影像檢查與照片相簿間對比。'],
@@ -7952,11 +7957,64 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   function syncCodeClear() {
     if (codeClear) codeClear.classList.toggle('show', codeInput.value.length > 0);
   }
+  async function openHisCodeDetailModal(it) {
+    if (!it || !it.code) return;
+    if (it.kind === 'drug' || it.category === '藥品') {
+      return openDrugDetailModal(it.code, it.name || it.code);
+    }
+    const modal = $('drugDetailModal'), title = $('drugDetailTitle'), sub = $('drugDetailSub'), body = $('drugDetailBody'), foot = $('drugDetailFoot');
+    if (!modal) return;
+    title.textContent = it.name || it.code;
+    sub.textContent = [it.code, it.group, it.price ? `自費 NT$ ${Number(it.price).toLocaleString()}${it.unit ? '/' + it.unit : ''}` : ''].filter(Boolean).join(' · ');
+    foot.innerHTML = `<button type="button" class="syn-btn-full" id="btnCopyDetailCode">複製代碼 ${escapeHtml(it.code)}</button>`;
+    const cpBtn = $('btnCopyDetailCode');
+    if (cpBtn) cpBtn.onclick = () => copyText(it.code, '代碼 ' + it.code);
+    body.innerHTML = `<div class="empty-state" style="border:none;">即時載入院內產品資訊中…</div>`;
+    modal.hidden = false;
+    try {
+      const res = await apiFetch(`/api/his/code-detail?code=${encodeURIComponent(it.code)}`);
+      const d = res && res.detail;
+      if (!d) throw new Error('查無產品詳細資料');
+      title.textContent = d.name || it.name || d.code;
+      const priceLabel = d.price ? `自費 NT$ ${Number(d.price).toLocaleString()}${d.unit ? ' / ' + d.unit : ''}` : '';
+      const nhiLabel = d.nhiPrice ? `健保 ${Number(d.nhiPrice).toLocaleString()}` : '';
+      sub.textContent = [d.code, d.group, priceLabel, nhiLabel].filter(Boolean).join(' · ');
+      const flags = [];
+      if (d.selfPay) flags.push(`<span class="tl-med-tag prn">自費</span>`);
+      if (d.group) flags.push(`<span class="tl-med-tag day">${escapeHtml(d.group)}</span>`);
+      if (d.brand) flags.push(`<span class="tl-med-tag day">${escapeHtml(d.brand)}</span>`);
+      if (d.model) flags.push(`<span class="tl-med-tag day">型號 ${escapeHtml(d.model)}</span>`);
+      if (d.origin) flags.push(`<span class="tl-med-tag day">${escapeHtml(d.origin)}</span>`);
+      const rows = [
+        ['中文仿單名', d.chineseName],
+        ['英文全名', d.englishName],
+        ['俗稱／別稱', d.shortName],
+        ['自費理由／替代比較', d.selfPayReason],
+        ['產品特性', d.features],
+        ['使用方式／用途', d.usage],
+        ['可能副作用', d.sideEffects],
+        ['注意事項', d.precautions],
+        ['禁忌症', d.contraindications],
+        ['臨床／申報備註', d.comment],
+        ['健保給付規範', d.nhiRule],
+        ['材質／規格', [d.material, d.spec].filter(Boolean).join(' · ')],
+        ['製造商', d.manufacturer],
+        ['異動／供貨備註', d.changeNote],
+        ['採購備註', d.purchaseNote]
+      ].filter(x => x[1]);
+      body.innerHTML = rows.length
+        ? `${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}<dl class="drug-kv">${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd style="white-space:pre-line;">${escapeHtml(String(v))}</dd>`).join('')}</dl>`
+        : `${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}<div class="empty-state" style="border:none;">院內主檔無額外說明文字。</div>`;
+    } catch (err) {
+      body.innerHTML = `<div class="empty-state" style="border:none;">載入失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+
   async function runCodeSearch(refresh) {
     const q = codeInput.value.trim();
     if (!q && codeFilter === 'all' && !refresh) {
       codeMeta.textContent = '';
-      codeContent.innerHTML = '<div class="empty-state" style="border:none;">輸入代碼或關鍵字查詢</div>';
+      codeContent.innerHTML = '<div class="empty-state" style="border:none;">輸入代碼、名稱、別稱、廠牌或自費關鍵字查詢</div>';
       return;
     }
     const seq = ++codeReqSeq;
@@ -7967,30 +8025,44 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const data = await apiFetch('/api/his/codes?' + qs.toString());
       if (seq !== codeReqSeq) return;
       const items = data.items || [];
-      codeMeta.textContent = `符合 ${data.matched} 筆${data.matched > items.length ? `，顯示前 ${items.length} 筆` : ''}`;
+      codeMeta.textContent = `符合 ${data.matched} 筆${data.matched > items.length ? `，顯示前 ${items.length} 筆` : ''} · 點代碼複製，點品項看詳情`;
       if (!items.length) {
         codeContent.innerHTML = '<div class="empty-state" style="border:none;">查無符合項目</div>';
         return;
       }
-      const rowsHtml = items.map(it => {
+      const rowsHtml = items.map((it, idx) => {
         const badge = it.selfPay
           ? '<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);font-weight:600;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-fg);">自費</span>'
           : `<span style="display:inline-block;padding:1px 7px;border-radius: var(--r-full);font-size: var(--fs-xs);background:var(--tag-bg);color:var(--text-muted);">${escapeHtml(it.category || it.tc || '')}</span>`;
+        const grpBadge = it.group
+          ? `<span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:var(--r-full);font-size:11px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:600;">${escapeHtml(it.group)}</span>`
+          : '';
+        const aliasHtml = it.alias
+          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;line-height:1.35;word-break:break-word;">${escapeHtml(it.alias)}</div>`
+          : '';
         const priceTxt = it.price ? `NT$ ${Number(it.price).toLocaleString()}` : '—';
-        return `<tr data-copy-code="${escapeHtml(it.code)}" style="cursor:pointer;" title="點擊複製代碼 ${escapeHtml(it.code)}">` +
-          `<td style="font-family:var(--mono);font-weight:700;white-space:nowrap;">${escapeHtml(it.code)}</td>` +
-          `<td>${escapeHtml(it.name)}</td>` +
+        return `<tr data-code-idx="${idx}" style="cursor:pointer;" title="點擊檢視產品詳情">` +
+          `<td data-copy-code="${escapeHtml(it.code)}" title="點擊複製代碼 ${escapeHtml(it.code)}" style="font-family:var(--mono);font-weight:700;white-space:nowrap;color:var(--accent);">${escapeHtml(it.code)}</td>` +
+          `<td><div>${escapeHtml(it.name)}${grpBadge}</div>${aliasHtml}</td>` +
           `<td style="white-space:nowrap;">${badge}</td>` +
           `<td style="white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:${it.price ? '600' : '400'};">${priceTxt}</td>` +
         `</tr>`;
       }).join('');
-      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
-      codeContent.querySelectorAll('tr[data-copy-code]').forEach(tr => {
+      codeContent.innerHTML = `<div class="table-wrap" style="margin-top:4px;"><table><thead><tr><th style="width:110px;">代碼</th><th>品項名稱／別稱</th><th style="width:82px;">類別</th><th style="width:100px;text-align:right;">自費金額</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+      codeContent.querySelectorAll('td[data-copy-code]').forEach(td => {
+        td.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          const c = td.dataset.copyCode;
+          copyText(c, '代碼 ' + c);
+        });
+      });
+      codeContent.querySelectorAll('tr[data-code-idx]').forEach(tr => {
         tr.setAttribute('role', 'button');
         tr.addEventListener('click', e => {
           e.preventDefault();
-          const c = tr.dataset.copyCode;
-          copyText(c, '代碼 ' + c);
+          const it = items[Number(tr.dataset.codeIdx)];
+          if (it) openHisCodeDetailModal(it);
         });
       });
     } catch (err) {

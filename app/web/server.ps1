@@ -1407,7 +1407,8 @@ function Invoke-Api($Ctx, [string]$Route) {
                             $codeKey = $kv.Key
                             if ($existingCodes.Contains($codeKey)) { continue }
                             $rowParts = $noteRows[$codeKey]
-                            $haystack = ($codeKey + ' ' + $kv.Value + ' ' + $(if ($rowParts) { $rowParts[1] } else { '' })).ToUpperInvariant()
+                            $extraTxt = if ($rowParts -and $rowParts.Length -ge 9) { $rowParts[7] + ' ' + $rowParts[8] } elseif ($rowParts -and $rowParts.Length -ge 8) { $rowParts[7] } else { '' }
+                            $haystack = ($codeKey + ' ' + $kv.Value + ' ' + $(if ($rowParts) { $rowParts[1] } else { '' }) + ' ' + $extraTxt).ToUpperInvariant()
                             $allMatch = $true
                             foreach ($tk in $tokens) {
                                 if ($haystack.IndexOf($tk, [StringComparison]::Ordinal) -lt 0) { $allMatch = $false; break }
@@ -1428,10 +1429,13 @@ function Invoke-Api($Ctx, [string]$Route) {
                                     code     = $rowParts[0]
                                     name     = $rowParts[1]
                                     tc       = $rowParts[2]
+                                    kind     = $kind
                                     category = $catLabel
                                     unit     = $rowParts[4]
                                     price    = $rowParts[5]
                                     selfPay  = $isSp
+                                    group    = if ($rowParts.Length -ge 8) { $rowParts[7] } else { '' }
+                                    alias    = if ($rowParts.Length -ge 9) { $rowParts[8] } else { '' }
                                 }
                             } elseif ($activeBase) {
                                 try {
@@ -1472,6 +1476,29 @@ function Invoke-Api($Ctx, [string]$Route) {
                 } catch {}
             }
             return $resultObj
+        }
+        'GET /api/his/code-detail' {
+            $cVal = Get-QueryParam $Ctx 'code'
+            if (-not $cVal) { throw '缺少 code 參數' }
+            $qs = "code=$([Uri]::EscapeDataString($cVal))"
+            $hosts = @('http://127.0.0.1:8080', 'https://wpb005.tail54a813.ts.net', 'https://wpb128.tail54a813.ts.net', 'https://wpb265.tail54a813.ts.net', 'https://wpi018.tail54a813.ts.net')
+            Wait-EmbeddedHisBridgeReady
+            $lastErr = ''
+            foreach ($base in $hosts) {
+                try {
+                    $req = [System.Net.HttpWebRequest]::Create("$base/api/his/code-detail?$qs")
+                    $req.Proxy = $null
+                    $req.Timeout = 12000
+                    $resp = $req.GetResponse()
+                    try {
+                        $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+                        $json = $sr.ReadToEnd()
+                        $sr.Close()
+                        return (ConvertFrom-Json -InputObject $json)
+                    } finally { $resp.Close() }
+                } catch { $lastErr = $_.Exception.Message }
+            }
+            throw "無法讀取產品詳細資訊（$lastErr）"
         }
         # ── MO00 住院醫師自動掛名 ──
         'GET /api/mo00/state' {
