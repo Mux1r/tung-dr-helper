@@ -2,7 +2,7 @@
 # 檢驗項目的名稱對照與分類（HIS Bridge 內建版的 MoClientCore.cs），以及入院記錄裡分類的排列。只用自編的項目名稱，不連院內系統
 . (Join-Path $PSScriptRoot '_common.ps1')
 $b = Join-Path $App 'his-bridge'
-Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions'
+Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions', 'System.Drawing'
 $mo = [OrClientTool.MoClient]
 $cat = $mo.GetMethod('ResolveLabCategory', [Reflection.BindingFlags]'Static,Public,NonPublic')
 

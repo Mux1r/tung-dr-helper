@@ -4174,5 +4174,135 @@ namespace OrClientTool
             catch { }
             return list;
         }
+
+        // ── MO23 臨床照片／繪圖（fmmrimgm + fmmrimgd）──
+
+        public static void MapMediaCategory(string typ1, string typ2, out string category, out string label)
+        {
+            string t2 = (typ2 ?? "").Trim().ToUpperInvariant();
+            string t1 = (typ1 ?? "").Trim().ToUpperInvariant();
+            if (t2 == "_FMORBE" || t1 == "_FMOR") { category = "or"; label = "手術室"; return; }
+            if (t2 == "_FMERPC" || t1 == "_FMER") { category = "er"; label = "急診拍照"; return; }
+            if (t2 == "_FMODPC" || t1 == "_FMOD") { category = "opd"; label = "門診拍照"; return; }
+            if (t2 == "_FMIMMO" || t1 == "_FMIM") { category = "opd"; label = "門診繪圖"; return; }
+            if (t2 == "_FMBMPC" || t2 == "_FMBMBB" || t1 == "_FMBM") { category = "ward"; label = "病房拍照"; return; }
+            category = "ward";
+            label = "臨床照片";
+        }
+
+        public static void FormatMediaDateTime(string raw, out string isoDate, out string takenAt)
+        {
+            isoDate = "";
+            takenAt = "";
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            string s = raw.Trim();
+            if (s.StartsWith("1900")) return;
+
+            // 支援西元 YYYY-MM-DD HH:mm(:ss)、YYYY/MM/DD HH:mm、YYYY-MM-DDTHH:mm、民國 YYY/MM/DD HH:mm
+            var m = Regex.Match(s, @"^(\d{2,4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2}))?");
+            if (m.Success)
+            {
+                int y = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (y < 1900) y += 1911;
+                int mo = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                int dy = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                isoDate = string.Format(CultureInfo.InvariantCulture, "{0:D4}-{1:D2}-{2:D2}", y, mo, dy);
+                if (m.Groups[4].Success && m.Groups[5].Success)
+                {
+                    int hh = int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture);
+                    int mm = int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture);
+                    takenAt = string.Format(CultureInfo.InvariantCulture, "{0} {1:D2}:{2:D2}", isoDate, hh, mm);
+                }
+                else
+                {
+                    takenAt = isoDate;
+                }
+                return;
+            }
+
+            // 純數字格式 YYYYMMDD[HHmm[ss]] 或 民國 YYYMMDD[HHmm]
+            string digits = Regex.Replace(s, @"\D", "");
+            if (digits.Length >= 8 && (digits.StartsWith("19") || digits.StartsWith("20")))
+            {
+                isoDate = digits.Substring(0, 4) + "-" + digits.Substring(4, 2) + "-" + digits.Substring(6, 2);
+                takenAt = digits.Length >= 12
+                    ? isoDate + " " + digits.Substring(8, 2) + ":" + digits.Substring(10, 2)
+                    : isoDate;
+                return;
+            }
+            if (digits.Length >= 7)
+            {
+                int y = int.Parse(digits.Substring(0, 3), CultureInfo.InvariantCulture) + 1911;
+                isoDate = string.Format(CultureInfo.InvariantCulture, "{0:D4}-{1}-{2}", y, digits.Substring(3, 2), digits.Substring(5, 2));
+                takenAt = digits.Length >= 11
+                    ? isoDate + " " + digits.Substring(7, 2) + ":" + digits.Substring(9, 2)
+                    : isoDate;
+                return;
+            }
+
+            isoDate = FormatIsoDate(s);
+            takenAt = isoDate;
+        }
+
+        public static List<Dictionary<string, object>> QueryPatientMedia(int chart)
+        {
+            var list = new List<Dictionary<string, object>>();
+            if (chart <= 0) return list;
+
+            string osSrv = FindWorkingOsServer();
+            string sql =
+                "SELECT FIRST 200 " +
+                "a.rec_no, a.chart, a.vsn, a.lnk_num, a.typ1, a.typ2, a.sav_loc, a.sed_tim, " +
+                "c.uno, c.seq_no " +
+                "FROM fmmrimgm a, fmmrimgd c " +
+                "WHERE a.chart = " + chart.ToString(CultureInfo.InvariantCulture) + " " +
+                "AND c.rec_no = a.rec_no " +
+                "AND a.sav_loc = \"1\" " +
+                "AND a.tsc NOT IN (\"L\",\"D\",\"S\",\"H\") " +
+                "AND c.tsc NOT IN (\"D\",\"L\") " +
+                "AND a.typ2 IN (\"_FMBMPC\",\"_FMBMBB\",\"_FMORBE\",\"_FMERPC\",\"_FMIMMO\",\"_FMODPC\") " +
+                "ORDER BY a.rec_no DESC, c.seq_no ASC";
+
+            var tbl = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in tbl.Rows)
+            {
+                string uno = CleanHisVal(Get(r, "uno"));
+                if (string.IsNullOrEmpty(uno) || seen.Contains(uno)) continue;
+                seen.Add(uno);
+
+                string typ1 = CleanHisVal(Get(r, "typ1"));
+                string typ2 = CleanHisVal(Get(r, "typ2"));
+                string category, categoryLabel;
+                MapMediaCategory(typ1, typ2, out category, out categoryLabel);
+
+                string isoDate, takenAt;
+                FormatMediaDateTime(Get(r, "sed_tim"), out isoDate, out takenAt);
+
+                long recNo = 0;
+                long.TryParse(CleanHisVal(Get(r, "rec_no")), out recNo);
+                int seqNo = 0;
+                int.TryParse(CleanHisVal(Get(r, "seq_no")), out seqNo);
+
+                string encUno = Uri.EscapeDataString(uno);
+                var item = new Dictionary<string, object>();
+                item["recNo"] = recNo;
+                item["vsn"] = CleanHisVal(Get(r, "vsn"));
+                string lnkNum = CleanHisVal(Get(r, "lnk_num"));
+                if (!string.IsNullOrEmpty(lnkNum)) item["lnkNum"] = lnkNum;
+                item["category"] = category;
+                item["categoryLabel"] = categoryLabel;
+                item["typ1"] = typ1;
+                item["typ2"] = typ2;
+                item["takenAt"] = takenAt;
+                item["date"] = isoDate;
+                item["uno"] = uno;
+                item["seqNo"] = seqNo;
+                item["thumbUrl"] = "/api/mo/media-file?uno=" + encUno + "&w=360";
+                item["imageUrl"] = "/api/mo/media-file?uno=" + encUno + "&w=1600";
+                list.Add(item);
+            }
+            return list;
+        }
     }
 }

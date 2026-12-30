@@ -75,7 +75,7 @@ try {
     $webSrvPath = Join-Path $PSScriptRoot 'OrWebServer.cs'
 
     if (-not ([System.Management.Automation.PSTypeName]'OrClientTool.OrWebServer').Type) {
-        Add-Type -Path @($corePath, $moCorePath, $gmrPath, $speechPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions')
+        Add-Type -Path @($corePath, $moCorePath, $gmrPath, $speechPath, $webSrvPath) -ReferencedAssemblies @('System.Xml', 'System.Web.Extensions', 'System.Drawing')
     }
 
     $webRoot = Join-Path $PSScriptRoot 'web'

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -456,6 +459,18 @@ namespace OrClientTool
                         if (path.Equals("/api/mo/allergies", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleMoAllergies(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/media", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoMedia(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/media-file", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoMediaFile(ns, query, corsOrigin);
                             return;
                         }
 
@@ -1078,6 +1093,229 @@ namespace OrClientTool
             {
                 SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
             }
+        }
+
+        private class MediaCacheEntry
+        {
+            public DateTime CachedAtUtc;
+            public string ContentType;
+            public byte[] Bytes;
+        }
+        private static readonly object _mediaCacheLock = new object();
+        private static readonly Dictionary<string, MediaCacheEntry> _mediaCache =
+            new Dictionary<string, MediaCacheEntry>(StringComparer.Ordinal);
+        private static readonly Queue<string> _mediaCacheOrder = new Queue<string>();
+
+        private void HandleMoMedia(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0;
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
+                if (chart <= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效病歷號 chart 或身分證字號 id_no" }, corsOrigin);
+                    return;
+                }
+                var items = MoClient.QueryPatientMedia(chart);
+                SendJson(ns, 200, new
+                {
+                    ok = true,
+                    chart = chart.ToString(CultureInfo.InvariantCulture),
+                    count = items.Count,
+                    items = items
+                }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = "臨床照片清單查詢失敗: " + ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleMoMediaFile(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string uno = q.ContainsKey("uno") ? (q["uno"] ?? "").Trim() : "";
+                if (string.IsNullOrEmpty(uno) || uno.Length > 256 || uno.IndexOfAny(new[] { '\r', '\n', ' ', '\t' }) >= 0)
+                {
+                    SendJson(ns, 400, new { error = "請提供有效的 uno 參數" }, corsOrigin);
+                    return;
+                }
+
+                int maxWidth = 0;
+                if (q.ContainsKey("w")) int.TryParse((q["w"] ?? "").Trim(), out maxWidth);
+                if (maxWidth < 0) maxWidth = 0;
+                if (maxWidth > 0 && maxWidth < 64) maxWidth = 64;
+                if (maxWidth > 2400) maxWidth = 2400;
+
+                string cacheKey = uno + "|" + maxWidth.ToString(CultureInfo.InvariantCulture);
+                MediaCacheEntry cached = null;
+                lock (_mediaCacheLock)
+                {
+                    MediaCacheEntry hit;
+                    if (_mediaCache.TryGetValue(cacheKey, out hit) && (DateTime.UtcNow - hit.CachedAtUtc).TotalMinutes < 10)
+                    {
+                        cached = hit;
+                    }
+                }
+                if (cached != null)
+                {
+                    SendResponse(ns, 200, "OK", cached.ContentType, cached.Bytes, corsOrigin, "private, max-age=3600");
+                    return;
+                }
+
+                string url = "http://tfshap.sltung.com.tw/TFS/service/gFile.php?q=" + Uri.EscapeDataString(uno);
+                var req = (HttpWebRequest)WebRequest.Create(url);
+                req.Proxy = null;
+                req.Timeout = 15000;
+                req.ReadWriteTimeout = 15000;
+
+                byte[] rawBytes;
+                string contentType;
+                using (var resp = req.GetResponse())
+                using (var rs = resp.GetResponseStream())
+                using (var ms = new MemoryStream())
+                {
+                    contentType = (resp.ContentType ?? "").Split(';')[0].Trim().ToLowerInvariant();
+                    if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        SendJson(ns, 502, new { error = "來源回傳非圖片格式：" + contentType }, corsOrigin);
+                        return;
+                    }
+                    rs.CopyTo(ms);
+                    rawBytes = ms.ToArray();
+                }
+
+                byte[] outBytes = rawBytes;
+                string outType = contentType;
+                if (maxWidth > 0)
+                {
+                    byte[] resized;
+                    if (TryResizeImageToJpeg(rawBytes, maxWidth, 85L, out resized))
+                    {
+                        outBytes = resized;
+                        outType = "image/jpeg";
+                    }
+                }
+
+                lock (_mediaCacheLock)
+                {
+                    if (!_mediaCache.ContainsKey(cacheKey)) _mediaCacheOrder.Enqueue(cacheKey);
+                    _mediaCache[cacheKey] = new MediaCacheEntry
+                    {
+                        CachedAtUtc = DateTime.UtcNow,
+                        ContentType = outType,
+                        Bytes = outBytes
+                    };
+                    while (_mediaCacheOrder.Count > 80)
+                    {
+                        string oldKey = _mediaCacheOrder.Dequeue();
+                        _mediaCache.Remove(oldKey);
+                    }
+                }
+
+                SendResponse(ns, 200, "OK", outType, outBytes, corsOrigin, "private, max-age=3600");
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 502, new { error = "臨床照片下載失敗: " + ex.Message }, corsOrigin);
+            }
+        }
+
+        private static bool TryResizeImageToJpeg(byte[] inputBytes, int maxWidth, long quality, out byte[] outputBytes)
+        {
+            outputBytes = null;
+            try
+            {
+                using (var inMs = new MemoryStream(inputBytes))
+                using (var src = Image.FromStream(inMs, true, true))
+                {
+                    ApplyExifOrientation(src);
+                    int srcW = src.Width;
+                    int srcH = src.Height;
+                    if (srcW <= 0 || srcH <= 0) return false;
+
+                    int dstW = srcW;
+                    int dstH = srcH;
+                    if (srcW > maxWidth)
+                    {
+                        dstW = maxWidth;
+                        dstH = Math.Max(1, (int)Math.Round((double)srcH * maxWidth / srcW));
+                    }
+
+                    using (var bmp = new Bitmap(dstW, dstH, PixelFormat.Format24bppRgb))
+                    {
+                        using (var g = Graphics.FromImage(bmp))
+                        {
+                            g.Clear(Color.White);
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            g.SmoothingMode = SmoothingMode.HighQuality;
+                            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                            g.CompositingQuality = CompositingQuality.HighQuality;
+                            g.DrawImage(src, 0, 0, dstW, dstH);
+                        }
+
+                        ImageCodecInfo jpegCodec = null;
+                        foreach (var codec in ImageCodecInfo.GetImageEncoders())
+                        {
+                            if (codec.MimeType == "image/jpeg") { jpegCodec = codec; break; }
+                        }
+
+                        using (var outMs = new MemoryStream())
+                        {
+                            if (jpegCodec != null)
+                            {
+                                using (var ep = new EncoderParameters(1))
+                                {
+                                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                                    bmp.Save(outMs, jpegCodec, ep);
+                                }
+                            }
+                            else
+                            {
+                                bmp.Save(outMs, ImageFormat.Jpeg);
+                            }
+                            outputBytes = outMs.ToArray();
+                            return outputBytes.Length > 0;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void ApplyExifOrientation(Image img)
+        {
+            try
+            {
+                const int ExifOrientationId = 0x0112;
+                if (Array.IndexOf(img.PropertyIdList, ExifOrientationId) < 0) return;
+                var prop = img.GetPropertyItem(ExifOrientationId);
+                if (prop == null || prop.Value == null || prop.Value.Length < 2) return;
+                int orientation = BitConverter.ToUInt16(prop.Value, 0);
+                RotateFlipType flip = RotateFlipType.RotateNoneFlipNone;
+                switch (orientation)
+                {
+                    case 2: flip = RotateFlipType.RotateNoneFlipX; break;
+                    case 3: flip = RotateFlipType.Rotate180FlipNone; break;
+                    case 4: flip = RotateFlipType.Rotate180FlipX; break;
+                    case 5: flip = RotateFlipType.Rotate90FlipX; break;
+                    case 6: flip = RotateFlipType.Rotate90FlipNone; break;
+                    case 7: flip = RotateFlipType.Rotate270FlipX; break;
+                    case 8: flip = RotateFlipType.Rotate270FlipNone; break;
+                }
+                if (flip != RotateFlipType.RotateNoneFlipNone)
+                {
+                    img.RotateFlip(flip);
+                    img.RemovePropertyItem(ExifOrientationId);
+                }
+            }
+            catch { }
         }
 
         private void HandleTimelineDetail(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
@@ -4733,7 +4971,7 @@ namespace OrClientTool
             SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
         }
 
-        private static void SendResponse(NetworkStream ns, int statusCode, string reason, string contentType, byte[] body, string corsOrigin)
+        private static void SendResponse(NetworkStream ns, int statusCode, string reason, string contentType, byte[] body, string corsOrigin, string cacheControl = null)
         {
             var sb = new StringBuilder();
             sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", statusCode, reason);
@@ -4747,7 +4985,10 @@ namespace OrClientTool
                 sb.Append("Access-Control-Allow-Private-Network: true\r\n");
                 sb.Append("Vary: Origin\r\n");
             }
-            sb.Append(contentType == "font/ttf" ? "Cache-Control: public, max-age=604800\r\n" : "Cache-Control: no-store\r\n");
+            string cc = !string.IsNullOrEmpty(cacheControl)
+                ? cacheControl
+                : (contentType == "font/ttf" ? "public, max-age=604800" : "no-store");
+            sb.AppendFormat("Cache-Control: {0}\r\n", cc);
             sb.Append("Connection: close\r\n\r\n");
             byte[] headerBytes = Encoding.ASCII.GetBytes(sb.ToString());
             ns.Write(headerBytes, 0, headerBytes.Length);

@@ -2340,6 +2340,22 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
   .tl-allergy-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-full); background: color-mix(in srgb, var(--emg-fg) 14%, transparent); color: var(--emg-fg); font-size: var(--fs-xs); font-weight: 600; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-media-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.14s, transform 0.12s; }
+  .tl-media-pill:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+  .tl-media-pill svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .media-gallery-modal { max-width: 720px; }
+  .media-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .media-filter-chip { height: 28px; padding: 0 11px; border-radius: var(--r-full); border: 1px solid var(--glass-line); background: var(--glass-in); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; transition: all 0.14s; }
+  .media-filter-chip.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+  .media-card { position: relative; border: 1px solid var(--glass-line); border-radius: 12px; overflow: hidden; background: var(--glass-in); padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; transition: transform 0.14s, border-color 0.14s; }
+  .media-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .media-thumb-box { width: 100%; aspect-ratio: 4 / 3; background: rgba(0, 0, 0, 0.18); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .media-thumb-box img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.2s; }
+  .media-thumb-box img.loaded { opacity: 1; }
+  .media-thumb-placeholder { font-size: 11px; color: var(--text-muted); }
+  .media-cat-badge { position: absolute; left: 6px; top: 6px; padding: 2px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(15, 23, 42, 0.72); color: #f8fafc; backdrop-filter: blur(4px); }
+  .media-card-meta { padding: 6px 8px; font-size: 11px; color: var(--text-muted); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl-med-row { cursor: pointer; transition: background-color 0.14s; border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
   .tl-med-row:hover { background: var(--glass-in); }
   .tl-med-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
@@ -3039,6 +3055,27 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .pacs-badge-ico svg, .pacs-ico { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   .pacs-title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pacs-switcher-wrap { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+  .pacs-switch-nav { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #e6edf5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+  .pacs-switch-nav:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+  .pacs-switch-nav:disabled { opacity: 0.28; cursor: default; }
+  .pacs-switch-btn { max-width: 100%; min-width: 0; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #f8fafc; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .pacs-switch-btn:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+  .pacs-switch-btn:disabled { cursor: default; border-color: transparent; background: transparent; padding-left: 2px; }
+  .pacs-switch-btn .pacs-caret { width: 13px; height: 13px; opacity: 0.72; flex-shrink: 0; }
+  .pacs-switch-btn:disabled .pacs-caret { display: none; }
+  .pacs-switch-menu { position: absolute; left: 0; top: calc(100% + 6px); width: min(360px, 86vw); max-height: 62vh; overflow-y: auto; z-index: 2300; background: #141d2b; border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 6px; box-shadow: 0 16px 40px rgba(0,0,0,0.55); }
+  .pacs-switch-menu[hidden] { display: none; }
+  .pacs-switch-sec { padding: 6px 8px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: #94a3b8; text-transform: uppercase; }
+  .pacs-switch-item { width: 100%; border: none; background: transparent; color: #e2e8f0; border-radius: 9px; padding: 8px 10px; font-size: 12.5px; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pacs-switch-item:hover { background: rgba(255,255,255,0.09); }
+  .pacs-switch-item.active { background: rgba(45,212,191,0.18); color: #5eead4; font-weight: 700; }
+  .pacs-switch-item-sub { font-size: 11px; color: #94a3b8; flex-shrink: 0; font-family: var(--mono); }
+  .pacs-photo-meta { font-size: 11.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.07); max-width: 240px; }
+  .pacs-photo-meta:empty { display: none; }
+  .pacs-overlay.mode-photo .pacs-dicom-only { display: none !important; }
+  .pacs-thumb.photo-thumb { width: 42px; height: 34px; padding: 0; overflow: hidden; border-radius: 6px; }
+  .pacs-thumb.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pacs-counter {
     min-width: 54px; text-align: center; flex-shrink: 0;
     padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.08);
@@ -3409,7 +3446,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.36.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.37.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3438,6 +3475,17 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     </div>
     <div class="syn-modal-body" id="drugDetailBody"></div>
     <div class="syn-modal-foot" id="drugDetailFoot"></div>
+  </div>
+</div>
+
+<div id="mediaGalleryModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="mediaGalleryTitle" hidden>
+  <div class="syn-modal-scrim" data-close-modal="mediaGalleryModal"></div>
+  <div class="syn-modal media-gallery-modal">
+    <div class="syn-modal-head">
+      <div><h3 id="mediaGalleryTitle">臨床照片</h3><small id="mediaGallerySub"></small></div>
+      <button class="icon-btn" type="button" data-close-modal="mediaGalleryModal" aria-label="關閉"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="syn-modal-body" id="mediaGalleryBody"></div>
   </div>
 </div>
 
@@ -3947,11 +3995,20 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   </div>
 </div>
 
-<div id="pacsOverlay" class="pacs-overlay" role="dialog" aria-modal="true" aria-label="PACS 影像閱片器">
+<div id="pacsOverlay" class="pacs-overlay" role="dialog" aria-modal="true" aria-label="PACS 影像與臨床照片閱覽器">
   <div class="pacs-bar">
     <div class="pacs-bar-left">
       <span class="pacs-badge-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-      <div id="pacsTitle" class="pacs-title">PACS 影像</div>
+      <div class="pacs-switcher-wrap" id="pacsSwitcherWrap">
+        <button id="pacsSwitchPrev" class="pacs-switch-nav" type="button" title="上一筆檢查／相簿 ([)" aria-label="上一筆檢查或相簿" disabled><svg class="pacs-ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <button id="pacsSwitchBtn" class="pacs-switch-btn" type="button" aria-haspopup="listbox" aria-expanded="false" disabled>
+          <span id="pacsTitle" class="pacs-title">PACS 影像</span>
+          <svg class="pacs-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="pacsSwitchNext" class="pacs-switch-nav" type="button" title="下一筆檢查／相簿 (])" aria-label="下一筆檢查或相簿" disabled><svg class="pacs-ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+        <div id="pacsSwitchMenu" class="pacs-switch-menu" role="listbox" hidden></div>
+      </div>
+      <span id="pacsPhotoMeta" class="pacs-photo-meta pacs-hide-sm"></span>
       <span id="pacsCounter" class="pacs-counter">—</span>
     </div>
     <div class="pacs-bar-right">
@@ -3990,13 +4047,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <button id="pacsZoomIn" class="pacs-sq-btn" style="width:24px;height:24px;" type="button" title="放大"><svg class="pacs-ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         <span id="pacsZoomVal" class="pacs-val">100%</span>
       </div>
-      <div class="pacs-pill">
+      <div class="pacs-pill pacs-dicom-only">
         <svg class="pacs-ico" style="color:#fcd34d;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <span style="flex-shrink:0;">亮度</span>
         <input id="pacsBri" type="range" min="40" max="200" value="100" style="accent-color:#fbbf24;" />
         <span id="pacsBriVal" class="pacs-val">100%</span>
       </div>
-      <div class="pacs-pill">
+      <div class="pacs-pill pacs-dicom-only">
         <svg class="pacs-ico" style="color:#7dd3fc;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg>
         <span style="flex-shrink:0;">對比</span>
         <input id="pacsCon" type="range" min="40" max="220" value="100" style="accent-color:#38bdf8;" />
@@ -4006,9 +4063,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <button id="pacsRotL" class="pacs-mini-btn" type="button" title="左轉 90°"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>左轉</button>
         <button id="pacsRotR" class="pacs-mini-btn" type="button" title="右轉 90°"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>右轉</button>
         <button id="pacsFlipH" class="pacs-mini-btn" type="button" title="水平翻轉"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg>翻轉</button>
-        <button id="pacsInvert" class="pacs-mini-btn" type="button" title="反相"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>反相</button>
+        <button id="pacsInvert" class="pacs-mini-btn pacs-dicom-only" type="button" title="反相"><svg class="pacs-ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>反相</button>
       </div>
-      <div class="pacs-preset-row">
+      <div class="pacs-preset-row pacs-dicom-only">
         <button class="pacs-mini-btn" type="button" data-pacs-preset="std">標準</button>
         <button class="pacs-mini-btn" type="button" data-pacs-preset="hi">高對比</button>
         <button class="pacs-mini-btn" type="button" data-pacs-preset="bright">偏亮</button>
@@ -5747,6 +5804,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     chart: '',
     patient: null,
     items: [],
+    media: [],
+    mediaCache: {},
     filters: new Set(['IPD', 'ER', 'OPD']),
     selectedId: '',
     listOpen: true,
@@ -5980,6 +6039,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.37.0',
+      date: '2026-12-30',
+      items: ['整合院內 MO23 臨床照片／繪圖（病房、手術室、門診、急診）：時間軸病患列新增「照片」相簿入口，單次就醫展開區自動帶出當次「照片」分頁。', 'PACS 閱片器支援臨床照片模式並新增頂部快捷切換器與鍵盤 [ / ] 切換，不用關閉視窗即可於各筆影像檢查與照片相簿間對比。'],
+    },
+    {
       version: '1.36.0',
       date: '2026-12-30',
       items: ['病歷查詢與住院用藥補齊院內藥品碼、精確途徑、PRN／STAT／自費標示與醫囑備註，點擊藥物即可彈出院內即時藥典詳情或一鍵開啟 Rixvia。', '病歷查詢抬頭新增院內病患藥物過敏史警訊顯示。'],
@@ -6177,7 +6241,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (pacsOverlay && pacsOverlay.classList.contains('show')) {
-      if (pacsSettingsPop && pacsSettingsPop.classList.contains('open')) setPacsSettingsOpen(false);
+      if ($('pacsSwitchMenu') && !$('pacsSwitchMenu').hidden) setPacsSwitchMenuOpen(false);
+      else if (pacsSettingsPop && pacsSettingsPop.classList.contains('open')) setPacsSettingsOpen(false);
       else closePacsViewer();
       return;
     }
@@ -6185,7 +6250,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       closeVisitPickerModal();
       return;
     }
-    const top = [tourOverlay, $('drugDetailModal'), $('installPickModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => el && !el.hidden);
+    const top = [tourOverlay, $('mediaGalleryModal'), $('drugDetailModal'), $('installPickModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => el && !el.hidden);
     if (top) top.hidden = true;
     else if (orDetailOverlay.classList.contains('open')) closeOrDetailModal();
     else if (!navMenu.hidden) setNavMenu(false);
@@ -6307,7 +6372,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           if (prefixes.some(p => k.startsWith(p))) delete tlState.histCache[k];
         });
       }
+      if (tlState.mediaCache) {
+        [ch, cacheKey, prevChart].filter(Boolean).forEach(k => delete tlState.mediaCache[k]);
+      }
     }
+    tlState.media = [];
     tlState.selectedId = '';
     tlState.mainTab = 'visits';
     tlState.activeTab = '';
@@ -6330,11 +6399,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       }
       tlState.items = data.items || [];
       tlState.allergies = data.allergies || [];
+      tlState.media = tlState.mediaCache[tlState.chart] || [];
       tlState.timelineCache[cacheKey] = { patient: tlState.patient, items: tlState.items, allergies: tlState.allergies };
       if (tlState.chart) tlState.timelineCache[tlState.chart] = tlState.timelineCache[cacheKey];
       renderTimelinePatientBar();
       renderMainTabs();
       renderMainSection(0);
+      loadPatientMedia(tlState.chart, force);
     } catch (err) {
       if (seq !== tlSeq) return;
       tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢失敗：${escapeHtml(err.message)}</div>`;
@@ -6343,17 +6414,152 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
   }
 
+  const mediaThumbBlobs = new Map();
+  const mediaThumbInflight = new Map();
+  async function loadMediaThumbBlob(url) {
+    if (!url) return '';
+    if (mediaThumbBlobs.has(url)) return mediaThumbBlobs.get(url);
+    if (mediaThumbInflight.has(url)) return mediaThumbInflight.get(url);
+    const p = (async () => {
+      const headers = {};
+      if (state.pin) headers['X-OR-PIN'] = state.pin;
+      const res = await fetch(url, { headers });
+      if (!res.ok) throw new Error('縮圖載入失敗');
+      const bUrl = URL.createObjectURL(await res.blob());
+      mediaThumbBlobs.set(url, bUrl);
+      return bUrl;
+    })();
+    mediaThumbInflight.set(url, p);
+    try { return await p; }
+    finally { mediaThumbInflight.delete(url); }
+  }
+  function hydrateMediaThumbs(root) {
+    if (!root) return;
+    root.querySelectorAll('img[data-media-src]').forEach(img => {
+      const url = img.dataset.mediaSrc;
+      if (!url || img.dataset.mediaBound === '1') return;
+      img.dataset.mediaBound = '1';
+      loadMediaThumbBlob(url).then(bUrl => {
+        if (!bUrl) return;
+        img.src = bUrl;
+        img.classList.add('loaded');
+        const ph = img.parentElement && img.parentElement.querySelector('.media-thumb-placeholder');
+        if (ph) ph.remove();
+      }).catch(() => {
+        const ph = img.parentElement && img.parentElement.querySelector('.media-thumb-placeholder');
+        if (ph) ph.textContent = '載入失敗';
+      });
+    });
+  }
+  const MEDIA_CAT_META = [
+    { key: 'all', label: '全部' },
+    { key: 'or', label: '手術室' },
+    { key: 'ward', label: '病房' },
+    { key: 'opd', label: '門診' },
+    { key: 'er', label: '急診' },
+  ];
+  async function loadPatientMedia(chart, force) {
+    if (!chart) return [];
+    if (!force && tlState.mediaCache[chart]) {
+      tlState.media = tlState.mediaCache[chart];
+      return tlState.media;
+    }
+    try {
+      const data = await apiFetch(`/api/mo/media?chart=${encodeURIComponent(chart)}`);
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      tlState.mediaCache[chart] = items;
+      if (tlState.chart === chart) {
+        tlState.media = items;
+        renderTimelinePatientBar();
+        if (tlState.mainTab === 'visits' && tlState.selectedId && tlState.detailCache[`${chart}:${tlState.selectedId}`]) {
+          renderTimelineLayout();
+        }
+        if (pacsOverlay && pacsOverlay.classList.contains('show')) {
+          refreshPacsSwitchList(chart);
+        }
+      }
+      return items;
+    } catch {
+      return tlState.mediaCache[chart] || [];
+    }
+  }
+  function getVisitMedia(it, allMedia) {
+    if (!it || !Array.isArray(allMedia) || allMedia.length === 0) return [];
+    const vsn = it.vsn ? String(it.vsn).trim() : '';
+    const start = it.date || '';
+    const today = new Date().toISOString().slice(0, 10);
+    const end = it.endDate || (it.isCurrent ? today : start);
+    return allMedia.filter(m => {
+      if (vsn && m.vsn && String(m.vsn).trim() === vsn) return true;
+      if (start && m.date) return m.date >= start && (!end || m.date <= end);
+      return false;
+    });
+  }
+  function renderMediaGridHtml(items, scopeKey) {
+    if (!items || items.length === 0) return `<div class="empty-state">無臨床照片</div>`;
+    return `<div class="media-grid">
+      ${items.map((m, i) => `
+        <button type="button" class="media-card" data-media-scope="${escapeHtml(scopeKey)}" data-media-idx="${i}">
+          <div class="media-thumb-box">
+            <img alt="${escapeHtml((m.categoryLabel || '臨床照片') + ' ' + (m.takenAt || m.date || ''))}" data-media-src="${escapeHtml(m.thumbUrl || m.imageUrl)}" />
+            <span class="media-thumb-placeholder">載入中…</span>
+            <span class="media-cat-badge">${escapeHtml(m.categoryLabel || '照片')}</span>
+          </div>
+          <div class="media-card-meta">${escapeHtml(m.takenAt || m.date || '—')}</div>
+        </button>`).join('')}
+    </div>`;
+  }
+  let activeGalleryCat = 'all';
+  function openMediaGalleryModal() {
+    const modal = $('mediaGalleryModal');
+    const title = $('mediaGalleryTitle');
+    const sub = $('mediaGallerySub');
+    const body = $('mediaGalleryBody');
+    const all = Array.isArray(tlState.media) ? tlState.media : [];
+    const pName = (tlState.patient && tlState.patient.name) || '';
+    title.textContent = pName ? `${pName} · 臨床照片` : '臨床照片';
+    sub.textContent = `共 ${all.length} 張（手術室／病房／門診／急診）`;
+    activeGalleryCat = 'all';
+    const renderBody = () => {
+      const counts = { all: all.length, or: 0, ward: 0, opd: 0, er: 0 };
+      all.forEach(m => { if (counts[m.category] !== undefined) counts[m.category]++; });
+      const filtered = activeGalleryCat === 'all' ? all : all.filter(m => m.category === activeGalleryCat);
+      const chips = MEDIA_CAT_META
+        .filter(c => c.key === 'all' || counts[c.key] > 0)
+        .map(c => `<button type="button" class="media-filter-chip ${activeGalleryCat === c.key ? 'active' : ''}" data-mg-cat="${c.key}">${c.label} ${counts[c.key]}</button>`)
+        .join('');
+      body.innerHTML = `<div class="media-filter-bar">${chips}</div>${renderMediaGridHtml(filtered, 'gallery')}`;
+      hydrateMediaThumbs(body);
+      body.querySelectorAll('[data-mg-cat]').forEach(btn => {
+        btn.addEventListener('click', () => { activeGalleryCat = btn.dataset.mgCat; renderBody(); });
+      });
+      body.querySelectorAll('[data-media-scope="gallery"]').forEach(card => {
+        card.addEventListener('click', () => {
+          const idx = Number(card.dataset.mediaIdx || 0);
+          const meta = MEDIA_CAT_META.find(c => c.key === activeGalleryCat);
+          const lbl = activeGalleryCat === 'all' ? `臨床照片（全部 ${filtered.length} 張）` : `臨床照片（${meta ? meta.label : ''} ${filtered.length} 張）`;
+          modal.hidden = true;
+          openPhotoViewer(tlState.chart, filtered, idx, lbl, `photo:${activeGalleryCat}`);
+        });
+      });
+    };
+    renderBody();
+    modal.hidden = false;
+  }
+
   function renderTimelinePatientBar() {
     const p = tlState.patient || {};
     const ageSex = [p.age, p.gender === 'Male' ? 'M' : (p.gender === 'Female' ? 'F' : '')].filter(Boolean).join('');
     const algs = Array.isArray(tlState.allergies) ? tlState.allergies : [];
     const algText = algs.map(a => a.name).filter(Boolean).join('、');
+    const mediaList = Array.isArray(tlState.media) ? tlState.media : [];
     $('tlPatientDiv').style.display = '';
     tlPatientBar.style.display = 'flex';
     tlPatientBar.innerHTML = `
       <span class="tl-patient-name copyable copy tap" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
       ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}
-      ${algText ? `<span class="tl-allergy-pill" title="藥物過敏史：${escapeHtml(algText)}">過敏：${escapeHtml(algText)}</span>` : ''}`;
+      ${algText ? `<span class="tl-allergy-pill" title="藥物過敏史：${escapeHtml(algText)}">過敏：${escapeHtml(algText)}</span>` : ''}
+      ${mediaList.length > 0 ? `<button type="button" class="tl-media-pill" id="btnTlMediaGallery" title="檢視跨就醫臨床照片"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>照片 ${mediaList.length}</button>` : ''}`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
       el.setAttribute('role', 'button');
@@ -6362,6 +6568,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         copyText(el.dataset.copy, el.dataset.label);
       });
     });
+    const mediaBtn = $('btnTlMediaGallery');
+    if (mediaBtn) mediaBtn.addEventListener('click', openMediaGalleryModal);
   }
 
   const MAIN_TABS = [
@@ -6650,6 +6858,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         openPacsViewer(tlState.chart, pacsBtn.dataset.pacsAn, pacsBtn.dataset.pacsTitle || 'PACS 影像');
         return;
       }
+      const mediaCard = e.target.closest('[data-media-scope="visit"]');
+      if (mediaCard) {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = Number(mediaCard.dataset.mediaIdx || 0);
+        openPhotoViewer(tlState.chart, visitMedia, idx, `本次就醫照片 (${visitMedia.length} 張)`, 'photo:visit');
+        return;
+      }
       const chip = e.target.closest('[data-exam-cat]');
       if (chip) {
         card.querySelectorAll('[data-exam-cat]').forEach(b => b.classList.toggle('active', b === chip));
@@ -6927,6 +7143,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (d.procedures && d.procedures.length > 0) {
       tabs.push({ key: 'procs', label: '處置', count: d.procedures.length, html: renderProcsContent(d.procedures) });
     }
+    const visitMedia = getVisitMedia(it, tlState.media);
+    if (visitMedia.length > 0) {
+      tabs.push({ key: 'photos', label: '照片', count: visitMedia.length, html: renderMediaGridHtml(visitMedia, 'visit') });
+    }
 
     if (tabs.length === 0) {
       tabs.push({ key: 'empty', label: '紀錄', count: 0, html: `<div class="empty-state">無臨床資料</div>` });
@@ -6966,8 +7186,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       tlState.activeTab = tabs[to].key;
       box.querySelectorAll('[data-tl-tab]').forEach((b, i) => b.classList.toggle('active', i === to));
       body.innerHTML = tabs[to].html;
+      hydrateMediaThumbs(body);
       turn(body, Math.sign(to - from));
     };
+    hydrateMediaThumbs(box);
     box.querySelectorAll('[data-tl-tab]').forEach((btn, idx) => {
       btn.addEventListener('click', () => switchTabByIndex(idx));
     });
@@ -7026,6 +7248,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         openPacsViewer(tlState.chart, pacsBtn.dataset.pacsAn, pacsBtn.dataset.pacsTitle || 'PACS 影像');
         return;
       }
+      const mediaCard = e.target.closest('[data-media-scope="visit"]');
+      if (mediaCard) {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = Number(mediaCard.dataset.mediaIdx || 0);
+        openPhotoViewer(tlState.chart, visitMedia, idx, `本次就醫照片 (${visitMedia.length} 張)`, 'photo:visit');
+        return;
+      }
       const chip = e.target.closest('[data-exam-cat]');
       if (!chip) return;
       box.querySelectorAll('[data-exam-cat]').forEach(b => b.classList.toggle('active', b === chip));
@@ -7037,8 +7267,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
   }
 
-  // ── PACS 內嵌閱片器（極簡底部拉條 + 收合式設定面板 + 手機雙指縮放/拖曳） ──
-  const pacsState = { allImages: [], series: [], activeSeries: '', images: [], idx: 0, zoom: 1, panX: 0, panY: 0, bri: 100, con: 100, rot: 0, flipH: false, invert: false, blobUrls: new Map(), inflight: new Map(), seq: 0, preloadGen: 0 };
+  // ── PACS 內嵌閱片器（同時支援 MO23 臨床照片模式 + 頂部快捷切換檢查／相簿） ──
+  const pacsState = {
+    mode: 'pacs', chart: '', switchList: [], activeSwitchId: '',
+    allImages: [], series: [], activeSeries: '', images: [], idx: 0,
+    zoom: 1, panX: 0, panY: 0, bri: 100, con: 100, rot: 0, flipH: false, invert: false,
+    blobUrls: new Map(), inflight: new Map(), seq: 0, preloadGen: 0
+  };
   const pacsOverlay = $('pacsOverlay');
   const pacsSeriesBar = $('pacsSeriesBar');
   const pacsStage = $('pacsStage');
@@ -7046,6 +7281,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   const pacsMsg = $('pacsMsg');
   const pacsLoading = $('pacsLoading');
   const pacsTitle = $('pacsTitle');
+  const pacsPhotoMeta = $('pacsPhotoMeta');
+  const pacsSwitchBtn = $('pacsSwitchBtn');
+  const pacsSwitchPrev = $('pacsSwitchPrev');
+  const pacsSwitchNext = $('pacsSwitchNext');
+  const pacsSwitchMenu = $('pacsSwitchMenu');
   const pacsCounter = $('pacsCounter');
   const pacsSlider = $('pacsSlider');
   const pacsThumbs = $('pacsThumbs');
@@ -7055,6 +7295,164 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   const pacsZoomReset = $('pacsZoomReset');
   const pacsSettingsPop = $('pacsSettingsPop');
   const pacsSettingsBtn = $('pacsSettingsBtn');
+
+  function setPacsSwitchMenuOpen(on) {
+    if (!pacsSwitchMenu) return;
+    pacsSwitchMenu.hidden = !on;
+    pacsSwitchBtn.setAttribute('aria-expanded', String(on));
+  }
+  function buildPacsSwitchList(chart) {
+    const entries = [];
+    const seenAn = new Set();
+    const addExam = (ex) => {
+      if (!ex) return;
+      const an = String(ex.ordNo || ex.id || '').replace(/^his-exm-/i, '').trim();
+      if (!an || seenAn.has(an)) return;
+      seenAn.add(an);
+      const dShort = ex.date ? shortDate(ex.date) : '';
+      entries.push({
+        id: 'pacs:' + an,
+        kind: 'pacs',
+        chart,
+        an,
+        label: [dShort, ex.name || 'PACS 影像'].filter(Boolean).join(' '),
+        sub: ex.date || '',
+        fullTitle: (ex.date ? ex.date + ' ' : '') + (ex.name || 'PACS 影像'),
+      });
+    };
+    if (tlState.histCache) {
+      Object.keys(tlState.histCache)
+        .filter(k => k.startsWith(`${chart}:exams:`))
+        .forEach(k => (tlState.histCache[k] || []).forEach(addExam));
+    }
+    if (tlState.detailCache) {
+      Object.keys(tlState.detailCache)
+        .filter(k => k.startsWith(`${chart}:`))
+        .forEach(k => ((tlState.detailCache[k] && tlState.detailCache[k].exams) || []).forEach(addExam));
+    }
+    entries.sort((a, b) => (b.sub || '').localeCompare(a.sub || ''));
+
+    const allMedia = (tlState.mediaCache && tlState.mediaCache[chart]) || (tlState.chart === chart ? tlState.media : []) || [];
+    if (allMedia.length > 0) {
+      entries.push({
+        id: 'photo:all',
+        kind: 'photo',
+        chart,
+        items: allMedia,
+        label: `臨床照片（全部 ${allMedia.length} 張）`,
+        sub: allMedia[0] && allMedia[0].date ? shortDate(allMedia[0].date) : '',
+      });
+      MEDIA_CAT_META.filter(c => c.key !== 'all').forEach(c => {
+        const subItems = allMedia.filter(m => m.category === c.key);
+        if (subItems.length > 0) {
+          entries.push({
+            id: 'photo:' + c.key,
+            kind: 'photo',
+            chart,
+            items: subItems,
+            label: `臨床照片（${c.label} ${subItems.length} 張）`,
+            sub: subItems[0] && subItems[0].date ? shortDate(subItems[0].date) : '',
+          });
+        }
+      });
+    }
+    return entries;
+  }
+  function renderPacsSwitchUI() {
+    const list = pacsState.switchList || [];
+    const curIdx = list.findIndex(x => x.id === pacsState.activeSwitchId);
+    const hasMulti = list.length > 1;
+    pacsSwitchBtn.disabled = list.length === 0;
+    pacsSwitchPrev.disabled = !hasMulti || curIdx <= 0;
+    pacsSwitchNext.disabled = !hasMulti || curIdx < 0 || curIdx >= list.length - 1;
+    if (!list.length) {
+      pacsSwitchMenu.innerHTML = '';
+      setPacsSwitchMenuOpen(false);
+      return;
+    }
+    const pacsEntries = list.filter(x => x.kind === 'pacs');
+    const photoEntries = list.filter(x => x.kind === 'photo');
+    let html = '';
+    if (pacsEntries.length) {
+      html += `<div class="pacs-switch-sec">影像檢查（PACS）</div>` + pacsEntries.map(x =>
+        `<button type="button" class="pacs-switch-item ${x.id === pacsState.activeSwitchId ? 'active' : ''}" data-switch-id="${escapeHtml(x.id)}">
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(x.label)}</span>
+          <span class="pacs-switch-item-sub">${escapeHtml(x.sub || '')}</span>
+        </button>`).join('');
+    }
+    if (photoEntries.length) {
+      html += `<div class="pacs-switch-sec">臨床照片（MO23）</div>` + photoEntries.map(x =>
+        `<button type="button" class="pacs-switch-item ${x.id === pacsState.activeSwitchId ? 'active' : ''}" data-switch-id="${escapeHtml(x.id)}">
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(x.label)}</span>
+          <span class="pacs-switch-item-sub">${escapeHtml(x.sub || '')}</span>
+        </button>`).join('');
+    }
+    pacsSwitchMenu.innerHTML = html;
+  }
+  function refreshPacsSwitchList(chart, currentFallback) {
+    const list = buildPacsSwitchList(chart);
+    if (currentFallback && !list.some(x => x.id === currentFallback.id)) {
+      list.unshift(currentFallback);
+    }
+    pacsState.switchList = list;
+    renderPacsSwitchUI();
+  }
+  async function ensurePacsSwitchSources(chart, currentFallback) {
+    refreshPacsSwitchList(chart, currentFallback);
+    if (!chart) return;
+    const tasks = [];
+    const hasExamHist = tlState.histCache && Object.keys(tlState.histCache).some(k => k.startsWith(`${chart}:exams:`));
+    if (!hasExamHist) {
+      tasks.push(apiFetch(`/api/timeline/history?chart=${encodeURIComponent(chart)}&kind=exams&days=365`).then(res => {
+        tlState.histCache = tlState.histCache || {};
+        tlState.histCache[`${chart}:exams:365`] = (res && res.items) || [];
+      }).catch(() => {}));
+    }
+    if (!tlState.mediaCache || !tlState.mediaCache[chart]) {
+      tasks.push(loadPatientMedia(chart, false));
+    }
+    if (tasks.length) {
+      await Promise.all(tasks);
+      if (pacsOverlay.classList.contains('show') && pacsState.chart === chart) {
+        refreshPacsSwitchList(chart, currentFallback);
+      }
+    }
+  }
+  function switchPacsEntry(entry) {
+    if (!entry) return;
+    setPacsSwitchMenuOpen(false);
+    if (entry.kind === 'photo') {
+      openPhotoViewer(entry.chart, entry.items || [], 0, entry.label, entry.id);
+    } else {
+      openPacsViewer(entry.chart, entry.an, entry.fullTitle || entry.label);
+    }
+  }
+  function stepPacsSwitch(delta) {
+    const list = pacsState.switchList || [];
+    if (list.length <= 1) return;
+    const curIdx = list.findIndex(x => x.id === pacsState.activeSwitchId);
+    if (curIdx < 0) return;
+    const nextIdx = curIdx + delta;
+    if (nextIdx < 0 || nextIdx >= list.length) return;
+    switchPacsEntry(list[nextIdx]);
+  }
+  pacsSwitchBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!pacsSwitchBtn.disabled) setPacsSwitchMenuOpen(pacsSwitchMenu.hidden);
+  });
+  pacsSwitchPrev.addEventListener('click', () => stepPacsSwitch(-1));
+  pacsSwitchNext.addEventListener('click', () => stepPacsSwitch(1));
+  pacsSwitchMenu.addEventListener('click', e => {
+    const btn = e.target.closest('[data-switch-id]');
+    if (!btn) return;
+    const entry = (pacsState.switchList || []).find(x => x.id === btn.dataset.switchId);
+    if (entry) switchPacsEntry(entry);
+  });
+  document.addEventListener('click', e => {
+    if (pacsSwitchMenu && !pacsSwitchMenu.hidden && !$('pacsSwitcherWrap').contains(e.target)) {
+      setPacsSwitchMenuOpen(false);
+    }
+  });
 
   function applyPacsTransform() {
     const sx = pacsState.flipH ? -pacsState.zoom : pacsState.zoom;
@@ -7097,7 +7495,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     pacsState.blobUrls.clear();
   }
   async function loadPacsBlob(url, rows) {
-    const full = url + (rows ? `&rows=${rows}` : '');
+    const full = (rows && pacsState.mode !== 'photo') ? (url + `&rows=${rows}`) : url;
     if (pacsState.blobUrls.has(full)) return pacsState.blobUrls.get(full);
     if (pacsState.inflight.has(full)) return pacsState.inflight.get(full);
     const p = (async () => {
@@ -7132,9 +7530,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           const targetIdx = order[cursor++];
           const item = list[targetIdx];
           if (!item) continue;
-          const full = item.imageUrl + '&rows=1024';
+          const rows = pacsState.mode === 'photo' ? 0 : 1024;
+          const full = rows ? (item.imageUrl + '&rows=1024') : item.imageUrl;
           if (pacsState.blobUrls.has(full)) continue;
-          try { await loadPacsBlob(item.imageUrl, 1024); } catch {}
+          try { await loadPacsBlob(item.imageUrl, rows); } catch {}
         }
       })();
     }
@@ -7156,10 +7555,17 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
     const seq = ++pacsState.seq;
     const item = pacsState.images[clamped];
-    const cached = pacsState.blobUrls.has(item.imageUrl + '&rows=1024');
+    if (pacsState.mode === 'photo') {
+      pacsPhotoMeta.textContent = [item.takenAt || item.date, item.categoryLabel].filter(Boolean).join(' · ');
+    } else {
+      pacsPhotoMeta.textContent = '';
+    }
+    const rows = pacsState.mode === 'photo' ? 0 : 1024;
+    const cacheKey = rows ? (item.imageUrl + '&rows=1024') : item.imageUrl;
+    const cached = pacsState.blobUrls.has(cacheKey);
     if (!cached) pacsLoading.classList.add('show');
     try {
-      const bUrl = await loadPacsBlob(item.imageUrl, 1024);
+      const bUrl = await loadPacsBlob(item.imageUrl, rows);
       if (seq !== pacsState.seq) return;
       pacsImg.src = bUrl;
       pacsImg.style.display = 'block';
@@ -7175,10 +7581,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
   function closePacsViewer() {
     setPacsSettingsOpen(false);
-    pacsOverlay.classList.remove('show');
+    setPacsSwitchMenuOpen(false);
+    pacsOverlay.classList.remove('show', 'mode-photo');
     pacsLoading.classList.remove('show');
     pacsState.seq++;
     pacsImg.src = '';
+    pacsPhotoMeta.textContent = '';
     clearPacsBlobs();
   }
   function selectPacsSeries(seriesId) {
@@ -7212,16 +7620,69 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
     showPacsSlice(0).then(() => startSeriesPreload(0));
   }
+  function openPhotoViewer(chart, items, startIdx, title, switchId) {
+    clearPacsBlobs();
+    setPacsSettingsOpen(false);
+    setPacsSwitchMenuOpen(false);
+    const list = Array.isArray(items) ? items : [];
+    pacsState.mode = 'photo';
+    pacsState.chart = chart || tlState.chart || '';
+    pacsState.activeSwitchId = switchId || 'photo:all';
+    pacsState.allImages = list;
+    pacsState.series = [];
+    pacsState.activeSeries = 'ALL';
+    pacsState.images = list;
+    pacsState.idx = Math.max(0, Math.min(list.length - 1, startIdx || 0));
+    resetPacsView();
+    pacsOverlay.classList.add('show', 'mode-photo');
+    pacsTitle.textContent = title || `臨床照片 (${list.length} 張)`;
+    pacsSeriesBar.innerHTML = '';
+    pacsSeriesBar.classList.remove('show');
+    pacsSlider.min = '0';
+    pacsSlider.max = String(Math.max(0, list.length - 1));
+    pacsSlider.value = String(pacsState.idx);
+    pacsSlider.disabled = list.length <= 1;
+    $('pacsOpenRaw').disabled = list.length === 0;
+    if (list.length > 1 && list.length <= 40) {
+      pacsThumbs.innerHTML = list.map((im, idx) =>
+        `<button type="button" class="pacs-thumb photo-thumb" data-pidx="${idx}" title="${escapeHtml((im.takenAt || im.date || '') + ' ' + (im.categoryLabel || ''))}"><img alt="" data-media-src="${escapeHtml(im.thumbUrl || im.imageUrl)}" /></button>`
+      ).join('');
+      hydrateMediaThumbs(pacsThumbs);
+      pacsThumbs.querySelectorAll('.pacs-thumb').forEach(btn => {
+        btn.addEventListener('click', () => showPacsSlice(Number(btn.dataset.pidx)));
+      });
+    } else {
+      pacsThumbs.innerHTML = '';
+    }
+    const fallbackEntry = { id: pacsState.activeSwitchId, kind: 'photo', chart: pacsState.chart, items: list, label: pacsTitle.textContent, sub: list[0] && list[0].date ? shortDate(list[0].date) : '' };
+    ensurePacsSwitchSources(pacsState.chart, fallbackEntry);
+    if (!list.length) {
+      pacsCounter.textContent = '0 / 0';
+      pacsImg.style.display = 'none';
+      pacsMsg.style.display = 'block';
+      pacsMsg.textContent = '無臨床照片';
+      return;
+    }
+    pacsImg.style.display = 'none';
+    pacsMsg.style.display = 'none';
+    showPacsSlice(pacsState.idx).then(() => startSeriesPreload(pacsState.idx));
+  }
   async function openPacsViewer(chart, an, title) {
     clearPacsBlobs();
     setPacsSettingsOpen(false);
+    setPacsSwitchMenuOpen(false);
+    pacsState.mode = 'pacs';
+    pacsState.chart = chart || tlState.chart || '';
+    pacsState.activeSwitchId = 'pacs:' + String(an || '').trim();
     pacsState.allImages = [];
     pacsState.series = [];
     pacsState.activeSeries = '';
     pacsState.images = [];
     pacsState.idx = 0;
     resetPacsView();
+    pacsOverlay.classList.remove('mode-photo');
     pacsTitle.textContent = title || 'PACS 影像';
+    pacsPhotoMeta.textContent = '';
     pacsCounter.textContent = '—';
     pacsImg.style.display = 'none';
     pacsMsg.style.display = 'block';
@@ -7234,6 +7695,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('pacsPrevFoot').disabled = true; $('pacsNextFoot').disabled = true;
     $('pacsOpenRaw').disabled = true;
     pacsOverlay.classList.add('show');
+    const fallbackEntry = { id: pacsState.activeSwitchId, kind: 'pacs', chart: pacsState.chart, an, label: pacsTitle.textContent, fullTitle: pacsTitle.textContent, sub: '' };
+    ensurePacsSwitchSources(pacsState.chart, fallbackEntry);
     try {
       const data = await apiFetch(`/api/pacs/list?chart=${encodeURIComponent(chart)}&an=${encodeURIComponent(an)}`);
       if (!pacsOverlay.classList.contains('show')) return;
@@ -7319,7 +7782,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const item = pacsState.images[pacsState.idx];
     if (!item) return;
     try {
-      const bUrl = await loadPacsBlob(item.imageUrl, 1536);
+      const rawUrl = pacsState.mode === 'photo' && item.uno
+        ? `/api/mo/media-file?uno=${encodeURIComponent(item.uno)}`
+        : item.imageUrl;
+      const bUrl = await loadPacsBlob(rawUrl, pacsState.mode === 'photo' ? 0 : 1536);
       window.open(bUrl, '_blank', 'noopener');
     } catch (err) { showToast(err.message); }
   });
@@ -7403,6 +7869,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }, { passive: false });
   document.addEventListener('keydown', e => {
     if (!pacsOverlay.classList.contains('show')) return;
+    if (e.key === '[' || (e.shiftKey && e.key === 'ArrowLeft')) { e.preventDefault(); stepPacsSwitch(-1); return; }
+    if (e.key === ']' || (e.shiftKey && e.key === 'ArrowRight')) { e.preventDefault(); stepPacsSwitch(1); return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); showPacsSlice(pacsState.idx - 1); }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); showPacsSlice(pacsState.idx + 1); }
   });

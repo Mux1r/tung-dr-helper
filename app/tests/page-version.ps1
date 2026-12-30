@@ -2,7 +2,7 @@
 # 網頁版本端點 /api/page-version（HIS Bridge 內建版）。只開本機暫時連接埠、用自編網頁，不連院內系統
 . (Join-Path $PSScriptRoot '_common.ps1')
 $b = Join-Path $App 'his-bridge'
-Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions'
+Add-Type -Path @('OrClientCore.cs', 'MoClientCore.cs', 'GmrClient.cs', 'SpeechLabClient.cs', 'OrWebServer.cs' | ForEach-Object { Join-Path $b $_ }) -ReferencedAssemblies 'System.Xml', 'System.Web.Extensions', 'System.Drawing'
 $ws = [AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { try { $_.GetTypes() } catch { } } | Where-Object { $_.Name -eq 'OrWebServer' } | Select-Object -First 1
 $flags = [Reflection.BindingFlags]'Instance,NonPublic'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('tdh-page-' + [Guid]::NewGuid().ToString('N'))
