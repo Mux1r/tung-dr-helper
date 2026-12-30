@@ -447,6 +447,18 @@ namespace OrClientTool
                             return;
                         }
 
+                        if (path.Equals("/api/mo/drug", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoDrug(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/mo/allergies", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleMoAllergies(ns, query, corsOrigin);
+                            return;
+                        }
+
                         if (path.Equals("/api/patient/lookup", StringComparison.OrdinalIgnoreCase))
                         {
                             HandlePatientLookup(ns, query, corsOrigin);
@@ -855,7 +867,7 @@ namespace OrClientTool
                 catch { }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo);
+                var detail = MoClient.QueryPatientDetail(_moServer, chart, vsn, idNo, _doctorNameMap);
                 if (!string.IsNullOrEmpty(patientName)) detail["patientName"] = patientName;
                 if (string.IsNullOrWhiteSpace((detail["diagnosis"] ?? "").ToString()) && !string.IsNullOrWhiteSpace(fallbackDx))
                 {
@@ -1012,9 +1024,55 @@ namespace OrClientTool
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var res = MoClient.QueryPatientTimeline(_moServer, chart, limit, _doctorNameMap, _divisionNameMap);
+                res["allergies"] = MoClient.QueryPatientAllergies(chart, idNo);
                 sw.Stop();
                 res["elapsedMs"] = sw.ElapsedMilliseconds;
                 SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleMoDrug(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string code = q.ContainsKey("code") ? (q["code"] ?? "").Trim() : "";
+                if (string.IsNullOrEmpty(code))
+                {
+                    SendJson(ns, 400, new { error = "請提供藥品碼 code" }, corsOrigin);
+                    return;
+                }
+                var drug = MoClient.QueryDrugDetail(code);
+                if (drug == null)
+                {
+                    SendJson(ns, 404, new { error = "查無此院內藥品：" + code }, corsOrigin);
+                    return;
+                }
+                SendJson(ns, 200, new { ok = true, drug = drug }, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleMoAllergies(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                int chart = 0;
+                string idNo;
+                ResolveChartFromQuery(q, out chart, out idNo);
+                if (chart == 0 && string.IsNullOrEmpty(idNo))
+                {
+                    SendJson(ns, 400, new { error = "請提供病歷號 chart 或身分證字號 id_no" }, corsOrigin);
+                    return;
+                }
+                var allergies = MoClient.QueryPatientAllergies(chart, idNo);
+                SendJson(ns, 200, new { ok = true, count = allergies.Count, allergies = allergies }, corsOrigin);
             }
             catch (Exception ex)
             {

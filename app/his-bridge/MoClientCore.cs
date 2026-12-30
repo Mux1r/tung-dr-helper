@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
 
 namespace OrClientTool
@@ -1226,7 +1227,7 @@ namespace OrClientTool
             return list;
         }
 
-        public static Dictionary<string, object> QueryPatientDetail(string moServer, int chart, int vsn, string idNo)
+        public static Dictionary<string, object> QueryPatientDetail(string moServer, int chart, int vsn, string idNo, Dictionary<string, string> doctorNameMap = null)
         {
             var result = new Dictionary<string, object>();
 
@@ -1251,22 +1252,21 @@ namespace OrClientTool
                     foreach (var r in tDug.Rows)
                     {
                         if (Get(r, "tsc") != "1") continue;
-                        string mapNo = Get(r, "map_no");
-                        string route = (mapNo == "9510") ? "PO" : (mapNo == "9515" ? "IV" : (mapNo == "9530" ? "Topical" : ""));
                         string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
                         var med = new Dictionary<string, object>();
                         med["id"] = "his-med-" + Get(r, "ord_no") + "-" + Get(r, "chg_cod");
                         med["name"] = Get(r, "nam");
                         med["dose"] = dose;
                         med["frequency"] = Get(r, "usg");
-                        med["route"] = route;
                         med["startDate"] = FormatIsoDate(Get(r, "pre_dat"));
+                        EnrichMedFields(med, r, doctorNameMap);
                         meds.Add(med);
                     }
                 }
                 catch { }
             }
             result["medications"] = meds;
+            result["allergies"] = QueryPatientAllergies(chart, idNo);
 
             // 3. Lab Tests (CBC + BIO + SER + BLD/Coag + URI + Stool within 90 days)
             string rptSrv = FindWorkingRptServer(moServer);
@@ -1712,7 +1712,6 @@ namespace OrClientTool
                             {
                                 string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
                                 string usg = Get(r, "usg");
-                                string route = Get(r, "itm1");
                                 string key = nam + "|" + usg;
                                 if (seenMeds.Contains(key)) continue;
                                 seenMeds.Add(key);
@@ -1720,8 +1719,7 @@ namespace OrClientTool
                                 m["name"] = nam;
                                 if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
                                 if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
-                                if (!string.IsNullOrEmpty(route)) m["route"] = route;
-                                if (!string.IsNullOrEmpty(adv)) m["note"] = adv;
+                                EnrichMedFields(m, r, null);
                                 meds.Add(m);
                             }
                             else
@@ -2312,7 +2310,6 @@ namespace OrClientTool
                         {
                             string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
                             string usg = Get(r, "usg");
-                            string route = Get(r, "itm1");
                             string preDat = FormatIsoDate(Get(r, "pre_dat"));
                             string key = nam + "|" + usg;
                             if (seenMeds.Contains(key)) continue;
@@ -2321,9 +2318,8 @@ namespace OrClientTool
                             m["name"] = nam;
                             if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
                             if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
-                            if (!string.IsNullOrEmpty(route)) m["route"] = route;
                             if (!string.IsNullOrEmpty(preDat)) m["date"] = preDat;
-                            if (!string.IsNullOrEmpty(adv)) m["note"] = adv;
+                            EnrichMedFields(m, r, null);
                             meds.Add(m);
                         }
                         else
@@ -3921,6 +3917,262 @@ namespace OrClientTool
                 { "queriedAt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
                 { "items", items }
             };
+        }
+
+        // ── 醫囑用藥擴充欄位、院內即時藥典詳情與病患藥物過敏史 ──
+
+        private static readonly object _drugCacheLock = new object();
+        private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _drugCache =
+            new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly Dictionary<string, string> _acPcMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "A", "飯前服用" }, { "P", "飯後服用" }, { "E", "隨餐服用" }
+        };
+
+        private static readonly Dictionary<string, string> _eatTypMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "8", "小於八歲避免使用" },
+            { "A", "不可與含酒精之飲料併用" },
+            { "B", "勿併用葡萄柚紅麴燕麥" },
+            { "C", "避免與咖啡或茶併服" },
+            { "D", "勿併用西洋菜" },
+            { "E", "勿併用五味子" },
+            { "F", "避免與高含鐵量食物併服" },
+            { "G", "不可與葡萄柚汁併服" },
+            { "H", "勿併用含鈣鎂鐵" },
+            { "I", "孕婦禁用" },
+            { "J", "請溶於冷開水或果汁中服用" },
+            { "K", "勿併用蔓越莓" },
+            { "L", "勿併用含鈣食物飲料" },
+            { "M", "不可與牛奶、果汁、礦泉水併用" },
+            { "N", "勿併用含酒葡萄柚" },
+            { "O", "勿併用柳橙飲料" },
+            { "P", "孕婦、重症肌無力者禁用" },
+            { "R", "孕婦及腎機能不全者禁用" },
+            { "T", "勿併用含酪胺酸" },
+            { "W", "併服大量開水" }
+        };
+
+        private static void EnrichMedFields(Dictionary<string, object> med, Dictionary<string, string> r, Dictionary<string, string> doctorNameMap)
+        {
+            string code = Get(r, "chg_cod");
+            if (!string.IsNullOrEmpty(code)) med["code"] = code;
+
+            string mapNo = Get(r, "map_no");
+            string route = Get(r, "itm1");
+            if (string.IsNullOrEmpty(route))
+                route = (mapNo == "9510") ? "PO" : (mapNo == "9515" ? "IV" : (mapNo == "9530" ? "Topical" : ""));
+            if (!string.IsNullOrEmpty(route)) med["route"] = route;
+
+            string adv = Get(r, "adv");
+            if (!string.IsNullOrEmpty(adv)) med["note"] = adv;
+
+            string usg = Get(r, "usg");
+            string usgUp = usg.ToUpperInvariant();
+            string orderType = "regular";
+            if (usgUp.Contains("PRN")) orderType = "prn";
+            else if (usgUp.Contains("STAT") || usgUp == "ST" || usgUp.StartsWith("ST ") || usgUp.EndsWith(" ST")) orderType = "stat";
+            else if (mapNo == "9520" || adv.Contains("出院") || adv.Contains("帶藥")) orderType = "discharge";
+            med["orderType"] = orderType;
+
+            int daysVal = 0;
+            string itm2 = Get(r, "itm2");
+            if (int.TryParse(itm2, out daysVal) && daysVal > 0 && daysVal <= 365) med["days"] = daysVal;
+
+            double nhiQty = 0, slfQty = 0;
+            double.TryParse(Get(r, "nhi_qty"), NumberStyles.Any, CultureInfo.InvariantCulture, out nhiQty);
+            double.TryParse(Get(r, "slf_qty"), NumberStyles.Any, CultureInfo.InvariantCulture, out slfQty);
+            double totalQty = nhiQty + slfQty;
+            if (totalQty > 0) med["qty"] = Math.Round(totalQty, 2);
+            if (slfQty > 0) med["selfPay"] = true;
+
+            string ordMan = Get(r, "ord_man");
+            if (!string.IsNullOrEmpty(ordMan))
+            {
+                string docName = (doctorNameMap != null && doctorNameMap.ContainsKey(ordMan)) ? doctorNameMap[ordMan] : ordMan;
+                if (!string.IsNullOrEmpty(docName)) med["prescriber"] = docName;
+            }
+
+            string nrsDat = FormatIsoDate(Get(r, "nrs_dat"));
+            if (!string.IsNullOrEmpty(nrsDat))
+            {
+                string nrsHm = Get(r, "nrs_hm");
+                if (nrsHm.Length == 4) nrsHm = nrsHm.Substring(0, 2) + ":" + nrsHm.Substring(2, 2);
+                med["lastGivenAt"] = string.IsNullOrEmpty(nrsHm) ? nrsDat : (nrsDat + " " + nrsHm);
+            }
+
+            string ctl = Get(r, "ctl_dug");
+            if (ctl == "1" || ctl == "2" || ctl == "3" || ctl == "4") med["controlled"] = ctl;
+        }
+
+        private static string CleanHisVal(string v)
+        {
+            if (string.IsNullOrWhiteSpace(v)) return "";
+            string s = v.Trim();
+            return s == "*" ? "" : s;
+        }
+
+        public static Dictionary<string, object> QueryDrugDetail(string drugCode)
+        {
+            if (string.IsNullOrWhiteSpace(drugCode)) return null;
+            string code = Regex.Replace(drugCode.Trim(), @"[^A-Za-z0-9_\-]", "");
+            if (string.IsNullOrEmpty(code) || code.Length > 20) return null;
+
+            lock (_drugCacheLock)
+            {
+                KeyValuePair<DateTime, Dictionary<string, object>> cached;
+                if (_drugCache.TryGetValue(code, out cached) && (DateTime.UtcNow - cached.Key).TotalMinutes < 30)
+                    return cached.Value;
+            }
+
+            string osSrv = FindWorkingOsServer();
+            var tDesc = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                "SELECT FIRST 1 drug_cod, tc, nam, content, sale_unit, dose_unit, use_typ, ac_pc, eat_typ_1, eat_typ_2, notice, ap_safe_typ, hgh_alt, cln_way, sub_cod " +
+                "FROM dgdesc WHERE drug_cod = \"" + code + "\"", 7);
+            if (tDesc.Rows.Count == 0) return null;
+
+            var d = tDesc.Rows[0];
+            string tc = CleanHisVal(Get(d, "tc")).ToUpperInvariant();
+            string status = tc == "D" ? "discontinued" : (tc == "S" ? "suspended" : (tc == "A" ? "archived" : "active"));
+            string nam = CleanHisVal(Get(d, "nam"));
+
+            string brandName = nam, chineseName = "", genericName = "";
+            try
+            {
+                var tNam = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "SELECT seq_no, nam FROM dgnam WHERE drug_cod = \"" + code + "\" ORDER BY seq_no", 7);
+                foreach (var r in tNam.Rows)
+                {
+                    string seq = CleanHisVal(Get(r, "seq_no")).ToUpperInvariant();
+                    string v = CleanHisVal(Get(r, "nam"));
+                    if (string.IsNullOrEmpty(v)) continue;
+                    if (seq == "0") brandName = v;
+                    else if (seq == "C" && string.IsNullOrEmpty(chineseName)) chineseName = v;
+                    else if (seq == "S" && string.IsNullOrEmpty(genericName)) genericName = v;
+                }
+            }
+            catch { }
+
+            string atcCode = "", indication = CleanHisVal(Get(d, "cln_way"));
+            try
+            {
+                var tFom = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "SELECT typ, seq_no, description FROM dgfomula WHERE drug_cod = \"" + code + "\" AND tsc = \"1\" ORDER BY typ, seq_no", 7);
+                var atcParts = new List<string>();
+                var indParts = new List<string>();
+                foreach (var r in tFom.Rows)
+                {
+                    string typ = CleanHisVal(Get(r, "typ")).ToUpperInvariant();
+                    string desc = CleanHisVal(Get(r, "description"));
+                    if (string.IsNullOrEmpty(desc)) continue;
+                    if (typ == "A") atcParts.Add(desc);
+                    else if (typ == "1") indParts.Add(desc);
+                }
+                if (atcParts.Count > 0) atcCode = string.Join("", atcParts).Trim().ToUpperInvariant();
+                if (indParts.Count > 0 && string.IsNullOrEmpty(indication)) indication = string.Join(" ", indParts).Trim();
+            }
+            catch { }
+
+            string maxDailyDose = "";
+            bool tdmRequired = false;
+            var renalDosing = new Dictionary<string, string>();
+            try
+            {
+                var tDbd = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "SELECT typ, val FROM dgdbd3 WHERE drg_cod = \"" + code + "\"", 7);
+                foreach (var r in tDbd.Rows)
+                {
+                    string typ = CleanHisVal(Get(r, "typ")).ToUpperInvariant();
+                    string val = CleanHisVal(Get(r, "val"));
+                    if (string.IsNullOrEmpty(typ)) continue;
+                    if (typ == "DM" && !string.IsNullOrEmpty(val)) maxDailyDose = val;
+                    else if (typ == "TD") tdmRequired = true;
+                    else if (Regex.IsMatch(typ, @"^H[1-9A-D]$") && !string.IsNullOrEmpty(val)) renalDosing[typ] = val;
+                }
+            }
+            catch { }
+
+            var dosageParts = new List<string>();
+            string acpcKey = CleanHisVal(Get(d, "ac_pc")).ToUpperInvariant();
+            if (_acPcMap.ContainsKey(acpcKey)) dosageParts.Add(_acPcMap[acpcKey]);
+            foreach (string ek in new[] { CleanHisVal(Get(d, "eat_typ_1")).ToUpperInvariant(), CleanHisVal(Get(d, "eat_typ_2")).ToUpperInvariant() })
+            {
+                if (_eatTypMap.ContainsKey(ek) && !dosageParts.Contains(_eatTypMap[ek]))
+                    dosageParts.Add(_eatTypMap[ek]);
+            }
+
+            string controlled = "";
+            var ctlMatch = Regex.Match(nam, @"\[管([1-4])\]|\(([1-4])級\)");
+            if (ctlMatch.Success) controlled = !string.IsNullOrEmpty(ctlMatch.Groups[1].Value) ? ctlMatch.Groups[1].Value : ctlMatch.Groups[2].Value;
+
+            var detail = new Dictionary<string, object>();
+            detail["code"] = code;
+            detail["status"] = status;
+            detail["tc"] = tc;
+            detail["brandName"] = brandName;
+            if (!string.IsNullOrEmpty(chineseName)) detail["chineseName"] = chineseName;
+            if (!string.IsNullOrEmpty(genericName)) detail["genericName"] = genericName;
+            string content = CleanHisVal(Get(d, "content"));
+            if (!string.IsNullOrEmpty(content)) detail["content"] = content;
+            string doseUnit = CleanHisVal(Get(d, "dose_unit"));
+            if (!string.IsNullOrEmpty(doseUnit)) detail["doseUnit"] = doseUnit;
+            string saleUnit = CleanHisVal(Get(d, "sale_unit"));
+            if (!string.IsNullOrEmpty(saleUnit)) detail["saleUnit"] = saleUnit;
+            if (!string.IsNullOrEmpty(atcCode)) detail["atcCode"] = atcCode;
+            if (!string.IsNullOrEmpty(indication)) detail["indication"] = indication;
+            if (dosageParts.Count > 0) detail["dosage"] = string.Join("；", dosageParts);
+            string preg = CleanHisVal(Get(d, "ap_safe_typ"));
+            if (!string.IsNullOrEmpty(preg)) detail["pregnancy"] = preg;
+            if (CleanHisVal(Get(d, "hgh_alt")).Equals("Y", StringComparison.OrdinalIgnoreCase)) detail["highAlert"] = true;
+            if (!string.IsNullOrEmpty(controlled)) detail["controlled"] = controlled;
+            if (!string.IsNullOrEmpty(maxDailyDose)) detail["maxDailyDose"] = maxDailyDose;
+            if (tdmRequired) detail["tdmRequired"] = true;
+            if (renalDosing.Count > 0) detail["renalDosing"] = renalDosing;
+            string subCod = CleanHisVal(Get(d, "sub_cod"));
+            if (!string.IsNullOrEmpty(subCod)) detail["subCode"] = subCod;
+
+            lock (_drugCacheLock)
+            {
+                _drugCache[code] = new KeyValuePair<DateTime, Dictionary<string, object>>(DateTime.UtcNow, detail);
+            }
+            return detail;
+        }
+
+        public static List<Dictionary<string, object>> QueryPatientAllergies(int chart, string idNo)
+        {
+            var list = new List<Dictionary<string, object>>();
+            try
+            {
+                string cleanId = string.IsNullOrWhiteSpace(idNo) ? "" : Regex.Replace(idNo.Trim().ToUpperInvariant(), @"[^A-Z0-9]", "");
+                if (string.IsNullOrEmpty(cleanId) && chart != 0)
+                {
+                    var basic = QueryPatientBasicInfo(chart);
+                    if (basic.ContainsKey("idNo") && basic["idNo"] != null)
+                        cleanId = Regex.Replace(basic["idNo"].ToString().Trim().ToUpperInvariant(), @"[^A-Z0-9]", "");
+                }
+                if (string.IsNullOrEmpty(cleanId)) return list;
+
+                string osSrv = FindWorkingOsServer();
+                var tAlg = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                    "SELECT alg_nam, typ, crt_dat FROM hccalgh WHERE id_no = \"" + cleanId + "\" ORDER BY crt_dat DESC", 7);
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in tAlg.Rows)
+                {
+                    string name = CleanHisVal(Get(r, "alg_nam"));
+                    if (string.IsNullOrEmpty(name) || seen.Contains(name)) continue;
+                    seen.Add(name);
+                    var item = new Dictionary<string, object>();
+                    item["name"] = name;
+                    string typ = CleanHisVal(Get(r, "typ"));
+                    if (!string.IsNullOrEmpty(typ)) item["type"] = typ;
+                    string dt = FormatIsoDate(Get(r, "crt_dat"));
+                    if (!string.IsNullOrEmpty(dt)) item["date"] = dt;
+                    list.Add(item);
+                }
+            }
+            catch { }
+            return list;
         }
     }
 }

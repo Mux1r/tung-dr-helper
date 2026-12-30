@@ -2339,6 +2339,20 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     cursor: pointer;
   }
   .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+  .tl-allergy-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-full); background: color-mix(in srgb, var(--emg-fg) 14%, transparent); color: var(--emg-fg); font-size: var(--fs-xs); font-weight: 600; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-med-row { cursor: pointer; transition: background-color 0.14s; border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
+  .tl-med-row:hover { background: var(--glass-in); }
+  .tl-med-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+  .tl-med-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-full); font-size: 11px; font-weight: 600; background: var(--tag-bg); color: var(--text-muted); }
+  .tl-med-tag.day { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-family: var(--mono); }
+  .tl-med-tag.prn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn-fg); }
+  .tl-med-tag.stat { background: color-mix(in srgb, var(--emg-fg) 14%, transparent); color: var(--emg-fg); }
+  .tl-med-tag.self { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn-fg); }
+  .tl-med-note { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+  .drug-kv { display: grid; grid-template-columns: 74px 1fr; gap: 6px 10px; font-size: var(--fs-sm); line-height: 1.5; }
+  .drug-kv dt { color: var(--text-muted); font-weight: 500; }
+  .drug-kv dd { margin: 0; color: var(--text); word-break: break-word; }
+  .drug-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .syn-modal-wrap { position: fixed; inset: 0; z-index: 180; display: flex; align-items: flex-start; justify-content: center; padding: calc(env(safe-area-inset-top) + 8vh) 16px 24px; }
   .syn-modal-scrim { position: absolute; inset: 0; background: var(--scrim); }
   .syn-modal {
@@ -3395,7 +3409,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.35.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.36.0</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3414,6 +3428,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <div class="syn-modal-foot"><button id="feedbackSend" class="syn-btn-full" type="submit">送出</button></div>
   </div>
 </form>
+
+<div id="drugDetailModal" class="syn-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="drugDetailTitle" hidden>
+  <div class="syn-modal-scrim" data-close-modal="drugDetailModal"></div>
+  <div class="syn-modal">
+    <div class="syn-modal-head">
+      <div><h3 id="drugDetailTitle">院內藥品詳情</h3><small id="drugDetailSub"></small></div>
+      <button class="icon-btn" type="button" data-close-modal="drugDetailModal" aria-label="關閉"><svg class="lucide-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="syn-modal-body" id="drugDetailBody"></div>
+    <div class="syn-modal-foot" id="drugDetailFoot"></div>
+  </div>
+</div>
 
 <div id="updatePill" class="update-pill" role="status" aria-live="polite" hidden>
   <span>有新版本</span>
@@ -5954,6 +5980,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '1.36.0',
+      date: '2026-12-30',
+      items: ['病歷查詢與住院用藥補齊院內藥品碼、精確途徑、PRN／STAT／自費標示與醫囑備註，點擊藥物即可彈出院內即時藥典詳情或一鍵開啟 Rixvia。', '病歷查詢抬頭新增院內病患藥物過敏史警訊顯示。'],
+    },
+    {
       version: '1.35.0',
       date: '2026-12-30',
       items: ['新增電腦版手術清單預設列表顯示與列表／卡片切換功能，並優化手術卡片與詳情排版。'],
@@ -6154,7 +6185,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       closeVisitPickerModal();
       return;
     }
-    const top = [tourOverlay, $('installPickModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => el && !el.hidden);
+    const top = [tourOverlay, $('drugDetailModal'), $('installPickModal'), $('installGuideModal'), $('changelogModal'), $('feedbackModal')].find(el => el && !el.hidden);
     if (top) top.hidden = true;
     else if (orDetailOverlay.classList.contains('open')) closeOrDetailModal();
     else if (!navMenu.hidden) setNavMenu(false);
@@ -6298,7 +6329,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         if (isIdQuery) { tlChartInput.value = tlState.chart; syncTlClear(); }
       }
       tlState.items = data.items || [];
-      tlState.timelineCache[cacheKey] = { patient: tlState.patient, items: tlState.items };
+      tlState.allergies = data.allergies || [];
+      tlState.timelineCache[cacheKey] = { patient: tlState.patient, items: tlState.items, allergies: tlState.allergies };
       if (tlState.chart) tlState.timelineCache[tlState.chart] = tlState.timelineCache[cacheKey];
       renderTimelinePatientBar();
       renderMainTabs();
@@ -6314,11 +6346,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   function renderTimelinePatientBar() {
     const p = tlState.patient || {};
     const ageSex = [p.age, p.gender === 'Male' ? 'M' : (p.gender === 'Female' ? 'F' : '')].filter(Boolean).join('');
+    const algs = Array.isArray(tlState.allergies) ? tlState.allergies : [];
+    const algText = algs.map(a => a.name).filter(Boolean).join('、');
     $('tlPatientDiv').style.display = '';
     tlPatientBar.style.display = 'flex';
     tlPatientBar.innerHTML = `
       <span class="tl-patient-name copyable copy tap" data-copy="${escapeHtml(p.name || '')}" data-label="姓名">${escapeHtml(p.name || '病患')}</span>
-      ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}`;
+      ${ageSex ? `<span class="tl-patient-meta">${escapeHtml(ageSex)}</span>` : ''}
+      ${algText ? `<span class="tl-allergy-pill" title="藥物過敏史：${escapeHtml(algText)}">過敏：${escapeHtml(algText)}</span>` : ''}`;
 
     tlPatientBar.querySelectorAll('[data-copy]').forEach(el => {
       el.setAttribute('role', 'button');
@@ -6731,16 +6766,92 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }).join('');
   }
 
+  function calcMedDay(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return 0;
+    const d0 = new Date(dateStr + 'T00:00:00');
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.floor((today - d0) / 86400000) + 1;
+    return (diff >= 1 && diff <= 120) ? diff : 0;
+  }
+
   function renderMedsContent(meds) {
     if (!meds || meds.length === 0) return `<div class="empty-state">無用藥紀錄</div>`;
     return `<div class="tl-row-list">
-      ${meds.map(m => `
-        <div class="tl-row">
-          <span class="tl-row-name">${escapeHtml(m.name)}</span>
-          <span class="tl-row-sig">${escapeHtml([m.dose, m.frequency, m.route].filter(Boolean).join(' · '))}${m.note ? ' — ' + escapeHtml(m.note) : ''}</span>
-        </div>`).join('')}
+      ${meds.map(m => {
+        const dayN = calcMedDay(m.startDate || m.date);
+        const tags = [];
+        if (dayN > 0 && (m.startDate || m.orderType === 'regular')) tags.push(`<span class="tl-med-tag day">D${dayN}</span>`);
+        if (m.orderType === 'prn') tags.push(`<span class="tl-med-tag prn">PRN</span>`);
+        else if (m.orderType === 'stat') tags.push(`<span class="tl-med-tag stat">STAT</span>`);
+        else if (m.orderType === 'discharge') tags.push(`<span class="tl-med-tag">出院帶藥</span>`);
+        if (m.selfPay) tags.push(`<span class="tl-med-tag self">自費</span>`);
+        if (m.controlled) tags.push(`<span class="tl-med-tag stat">管${escapeHtml(m.controlled)}</span>`);
+        const sigParts = [m.dose, m.frequency, m.route];
+        if (m.days) sigParts.push(`${m.days}天`);
+        if (m.qty) sigParts.push(`共${m.qty}`);
+        const sig = sigParts.filter(Boolean).join(' · ');
+        return `
+        <div class="tl-row tl-med-row" role="button" tabindex="0" data-drug-code="${escapeHtml(m.code || '')}" data-drug-name="${escapeHtml(m.name || '')}">
+          <div style="min-width:0;flex:1;">
+            <div class="tl-med-head">
+              <span class="tl-row-name">${escapeHtml(m.name)}</span>
+              ${tags.join('')}
+            </div>
+            ${m.note ? `<div class="tl-med-note">${escapeHtml(m.note)}</div>` : ''}
+          </div>
+          <span class="tl-row-sig">${escapeHtml(sig)}</span>
+        </div>`;
+      }).join('')}
     </div>`;
   }
+
+  async function openDrugDetailModal(code, name) {
+    const modal = $('drugDetailModal'), title = $('drugDetailTitle'), sub = $('drugDetailSub'), body = $('drugDetailBody'), foot = $('drugDetailFoot');
+    if (!modal) return;
+    title.textContent = name || code || '院內藥品詳情';
+    sub.textContent = code ? `院內碼 ${code}` : '';
+    const rixUrl = `https://mux1r.github.io/rixvia/?q=${encodeURIComponent(code || name || '')}`;
+    foot.innerHTML = `<a class="syn-btn-full" href="${rixUrl}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;">在 Rixvia 開啟完整藥典</a>`;
+    if (!code) {
+      body.innerHTML = `<div class="empty-state" style="border:none;">此筆醫囑無院內藥品碼，可直接至 Rixvia 查詢。</div>`;
+      modal.hidden = false;
+      return;
+    }
+    body.innerHTML = `<div class="empty-state" style="border:none;">查詢院內藥典中…</div>`;
+    modal.hidden = false;
+    try {
+      const res = await apiFetch(`/api/mo/drug?code=${encodeURIComponent(code)}`);
+      const d = res && res.drug;
+      if (!d) throw new Error('查無資料');
+      title.textContent = d.brandName || name || code;
+      sub.textContent = [d.code, d.chineseName, d.atcCode].filter(Boolean).join(' · ');
+      const flags = [];
+      if (d.status && d.status !== 'active') flags.push(`<span class="tl-med-tag stat">${d.status === 'discontinued' ? '已停用' : '暫停'}</span>`);
+      if (d.highAlert) flags.push(`<span class="tl-med-tag stat">高警訊</span>`);
+      if (d.controlled) flags.push(`<span class="tl-med-tag stat">管制 ${escapeHtml(d.controlled)} 級</span>`);
+      if (d.pregnancy) flags.push(`<span class="tl-med-tag prn">孕婦分級 ${escapeHtml(d.pregnancy)}</span>`);
+      if (d.tdmRequired) flags.push(`<span class="tl-med-tag day">需監測血中濃度 (TDM)</span>`);
+      const rows = [
+        ['成分學名', d.genericName],
+        ['規格含量', d.content],
+        ['適應症', d.indication],
+        ['服法警語', d.dosage],
+        ['日最大量', d.maxDailyDose ? `${d.maxDailyDose} ${d.doseUnit || ''}`.trim() : ''],
+        ['腎功能調整', d.renalDosing ? Object.entries(d.renalDosing).map(([k, v]) => `${k}: ${v}`).join(' · ') : ''],
+        ['替代藥品碼', d.subCode]
+      ].filter(x => x[1]);
+      body.innerHTML = `
+        ${flags.length ? `<div class="drug-flags">${flags.join('')}</div>` : ''}
+        <dl class="drug-kv">${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd>`).join('')}</dl>`;
+    } catch (err) {
+      body.innerHTML = `<div class="empty-state" style="border:none;">查無院內藥典資料（${escapeHtml(err.message)}），可點擊下方於 Rixvia 查詢。</div>`;
+    }
+  }
+  tlContent.addEventListener('click', e => {
+    const row = e.target.closest('.tl-med-row');
+    if (row) openDrugDetailModal(row.dataset.drugCode || '', row.dataset.drugName || '');
+  });
 
   function renderProcsContent(procs) {
     if (!procs || procs.length === 0) return `<div class="empty-state">無其他處置</div>`;
