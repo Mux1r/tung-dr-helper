@@ -45,12 +45,12 @@ function Get-Mo00DefaultConfig([string]$AppDir) {
         } catch { Write-ServerLog "讀不到 $rosterPath，改用程式內建的名單：$($_.Exception.Message)" }
     }
     return [ordered]@{
-        rosterVersion = '2026.12'
+        rosterVersion = '2027.01'
         vsGroups = @(
-            [ordered]@{ id = 'G1'; label = '蔡青劭 / 高永銘'; doctors = @('蔡青劭', '高永銘'); assignedR = '潘昌佑' },
-            [ordered]@{ id = 'G2'; label = '張紘䪸 / 朱繡棟'; doctors = @('張紘䪸', '張紘', '張紘民', '朱繡棟'); assignedR = '林孟鈞' },
+            [ordered]@{ id = 'G1'; label = '蔡青劭 / 高永銘'; doctors = @('蔡青劭', '高永銘'); assignedR = '林挺申' },
+            [ordered]@{ id = 'G2'; label = '張紘䪸 / 朱繡棟'; doctors = @('張紘䪸', '張紘', '張紘民', '朱繡棟'); assignedR = '潘昌佑' },
             [ordered]@{ id = 'G3'; label = '陳忠雄 / 江榮山 / 柯敏正'; doctors = @('陳忠雄', '江榮山', '柯敏正'); assignedR = '黃梓宸' },
-            [ordered]@{ id = 'G4'; label = '陳世偉 / 黎瓊柱'; doctors = @('陳世偉', '黎瓊柱'); assignedR = '林挺申' }
+            [ordered]@{ id = 'G4'; label = '陳世偉 / 黎瓊柱'; doctors = @('陳世偉', '黎瓊柱'); assignedR = '林孟鈞' }
         )
         residents = @(
             [ordered]@{ rank = 'R1'; name = '潘昌佑'; priority = $true;  minCount = 7; maxCount = 10; enabled = $true },
