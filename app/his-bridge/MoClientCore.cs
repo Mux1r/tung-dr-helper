@@ -4757,5 +4757,310 @@ namespace OrClientTool
             }
             return list;
         }
+
+        // ── 病房與床位查詢（bmbed + bmptbd） ──
+
+        private static int ExtractWardFloor(string ward)
+        {
+            if (string.IsNullOrEmpty(ward)) return 0;
+            int i = 0;
+            while (i < ward.Length && char.IsDigit(ward[i])) i++;
+            if (i == 0) return 0;
+            int fl = 0;
+            int.TryParse(ward.Substring(0, i), out fl);
+            return fl;
+        }
+
+        private static string SanitizeWardCode(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in raw.Trim().ToUpperInvariant())
+            {
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) sb.Append(c);
+                if (sb.Length >= 8) break;
+            }
+            return sb.ToString();
+        }
+
+        private static int CompareNatural(string a, string b)
+        {
+            a = a ?? "";
+            b = b ?? "";
+            int ia = 0, ib = 0;
+            while (ia < a.Length && ib < b.Length)
+            {
+                if (char.IsDigit(a[ia]) && char.IsDigit(b[ib]))
+                {
+                    long na = 0, nb = 0;
+                    while (ia < a.Length && char.IsDigit(a[ia])) { na = na * 10 + (a[ia] - '0'); ia++; }
+                    while (ib < b.Length && char.IsDigit(b[ib])) { nb = nb * 10 + (b[ib] - '0'); ib++; }
+                    if (na != nb) return na.CompareTo(nb);
+                }
+                else
+                {
+                    int cmp = char.ToUpperInvariant(a[ia]).CompareTo(char.ToUpperInvariant(b[ib]));
+                    if (cmp != 0) return cmp;
+                    ia++; ib++;
+                }
+            }
+            return (a.Length - ia).CompareTo(b.Length - ib);
+        }
+
+        public static Dictionary<string, object> QueryWardsSummary()
+        {
+            string osSrv = FindWorkingOsServer("");
+            string sql =
+                "SELECT ward, count(*) AS total," +
+                " sum(CASE WHEN chart > 0 THEN 1 ELSE 0 END) AS occupied," +
+                " sum(CASE WHEN sts = 'N' THEN 1 ELSE 0 END) AS vacant" +
+                " FROM bmbed GROUP BY ward ORDER BY ward";
+            var tbl = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+
+            var wards = new List<Dictionary<string, object>>();
+            int totalOccupied = 0;
+            int totalVacant = 0;
+            foreach (var r in tbl.Rows)
+            {
+                string ward = CleanHisVal(Get(r, "ward")).ToUpperInvariant();
+                if (string.IsNullOrEmpty(ward)) continue;
+                int total = 0, occupied = 0, vacant = 0;
+                double dTmp;
+                if (double.TryParse(CleanHisVal(Get(r, "total")), NumberStyles.Any, CultureInfo.InvariantCulture, out dTmp)) total = (int)Math.Round(dTmp);
+                if (double.TryParse(CleanHisVal(Get(r, "occupied")), NumberStyles.Any, CultureInfo.InvariantCulture, out dTmp)) occupied = (int)Math.Round(dTmp);
+                if (double.TryParse(CleanHisVal(Get(r, "vacant")), NumberStyles.Any, CultureInfo.InvariantCulture, out dTmp)) vacant = (int)Math.Round(dTmp);
+
+                int floor = ExtractWardFloor(ward);
+                // 略過無住院病患的非樓層代碼（如 OPD/ER/NH/BI/DW 等）與已停用空樓層
+                if (occupied == 0 && (floor == 0 || vacant == 0)) continue;
+                if (occupied == 0 && (ward == "2F" || ward == "3R" || ward == "5D" || ward == "5F")) continue;
+
+                totalOccupied += occupied;
+                totalVacant += vacant;
+
+                var w = new Dictionary<string, object>();
+                w["ward"] = ward;
+                w["floor"] = floor;
+                w["floorLabel"] = floor > 0 ? (floor.ToString(CultureInfo.InvariantCulture) + "F") : "其他";
+                w["total"] = total;
+                w["occupied"] = occupied;
+                w["vacant"] = vacant;
+                wards.Add(w);
+            }
+
+            wards.Sort((a, b) =>
+            {
+                int fa = Convert.ToInt32(a["floor"]);
+                int fb = Convert.ToInt32(b["floor"]);
+                int ga = fa > 0 ? fa : 999;
+                int gb = fb > 0 ? fb : 999;
+                if (ga != gb) return ga.CompareTo(gb);
+                return CompareNatural((string)a["ward"], (string)b["ward"]);
+            });
+
+            var res = new Dictionary<string, object>();
+            res["wards"] = wards;
+            res["totalOccupied"] = totalOccupied;
+            res["totalVacant"] = totalVacant;
+            return res;
+        }
+
+        public static List<Dictionary<string, object>> QueryWardBeds(
+            string wardFilter,
+            string floorFilter,
+            string searchQuery,
+            bool includeEmpty,
+            Dictionary<string, string> doctorNameMap,
+            Dictionary<string, string> divisionNameMap)
+        {
+            string osSrv = FindWorkingOsServer("");
+            string cleanWard = SanitizeWardCode(wardFilter);
+            string cleanFloor = (floorFilter ?? "").Trim().ToLowerInvariant();
+            string q = (searchQuery ?? "").Trim();
+            int floorNum = 0;
+            bool isOtherFloor = (cleanFloor == "other" || cleanFloor == "0");
+            if (!isOtherFloor && !string.IsNullOrEmpty(cleanFloor))
+            {
+                string digits = cleanFloor.EndsWith("f") ? cleanFloor.Substring(0, cleanFloor.Length - 1) : cleanFloor;
+                int.TryParse(digits, out floorNum);
+            }
+
+            var where = new List<string>();
+            if (!string.IsNullOrEmpty(cleanWard))
+            {
+                where.Add("b.ward = '" + cleanWard + "'");
+                if (!includeEmpty || !string.IsNullOrEmpty(q))
+                    where.Add("b.chart > 0");
+                else
+                    where.Add("b.sts IN ('I','A','N')");
+            }
+            else if (floorNum > 0)
+            {
+                where.Add("b.ward LIKE '" + floorNum.ToString(CultureInfo.InvariantCulture) + "%'");
+                if (!includeEmpty || !string.IsNullOrEmpty(q))
+                    where.Add("b.chart > 0");
+                else
+                    where.Add("b.sts IN ('I','A','N')");
+            }
+            else
+            {
+                where.Add("b.chart > 0");
+            }
+
+            string sql =
+                "SELECT b.ward, b.room, b.bed, b.sts, b.class, b.isolat, b.chart, b.acc_no," +
+                " b.nam, b.sex, b.born_yy," +
+                " p.division, p.a_dr1, p.admit_dat, p.diag1, p.diag2, p.diag3, p.visit_no," +
+                " m.born_mmdd, m.id_no" +
+                " FROM bmbed b, outer bmptbd p, outer mrpbd1 m" +
+                " WHERE " + string.Join(" AND ", where.ToArray()) +
+                " AND p.acc_no = b.acc_no" +
+                " AND m.chart = b.chart" +
+                " ORDER BY b.ward, b.room, b.bed";
+
+            var tbl = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
+
+            // 批次補查缺漏的主治醫師姓名
+            var missingDrs = new HashSet<string>();
+            foreach (var r in tbl.Rows)
+            {
+                string dr1 = CleanHisVal(Get(r, "a_dr1"));
+                if (IsValidDrCode(dr1) && (doctorNameMap == null || !doctorNameMap.ContainsKey(dr1)))
+                    missingDrs.Add(dr1);
+            }
+            if (missingDrs.Count > 0 && doctorNameMap != null)
+            {
+                try
+                {
+                    var qList = new List<string>();
+                    foreach (var dc in missingDrs) qList.Add("'" + dc + "'");
+                    var tEmp = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                        "SELECT emp_no, emp_nam FROM psepbdat WHERE emp_no IN (" + string.Join(",", qList.ToArray()) + ")", 7);
+                    foreach (var er in tEmp.Rows)
+                    {
+                        string eno = CleanHisVal(Get(er, "emp_no"));
+                        string enam = CleanHisVal(Get(er, "emp_nam"));
+                        if (!string.IsNullOrEmpty(eno) && !string.IsNullOrEmpty(enam))
+                            doctorNameMap[eno] = enam;
+                    }
+                }
+                catch { }
+            }
+
+            string qNorm = q.ToUpperInvariant();
+            string qCompact = qNorm.Replace("-", "").Replace(" ", "");
+            var list = new List<Dictionary<string, object>>();
+
+            foreach (var r in tbl.Rows)
+            {
+                string ward = CleanHisVal(Get(r, "ward")).ToUpperInvariant();
+                int fl = ExtractWardFloor(ward);
+                if (floorNum > 0 && fl != floorNum) continue;
+                if (isOtherFloor && fl != 0) continue;
+
+                string room = CleanHisVal(Get(r, "room"));
+                string bed = CleanHisVal(Get(r, "bed"));
+                string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+                string sts = CleanHisVal(Get(r, "sts")).ToUpperInvariant();
+                string bedClass = CleanHisVal(Get(r, "class"));
+                string isolat = CleanHisVal(Get(r, "isolat")).ToUpperInvariant();
+
+                int chartInt = 0;
+                int.TryParse(CleanHisVal(Get(r, "chart")), out chartInt);
+                bool occupied = chartInt > 0;
+                string chartStr = occupied ? chartInt.ToString(CultureInfo.InvariantCulture) : "";
+
+                string name = occupied ? CleanHisVal(Get(r, "nam")) : "";
+                string sexRaw = CleanHisVal(Get(r, "sex"));
+                string gender = (sexRaw == "1") ? "M" : (sexRaw == "2" ? "F" : "");
+                int age = occupied ? CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd")) : -1;
+                string idNo = occupied ? CleanHisVal(Get(r, "id_no")).ToUpperInvariant() : "";
+
+                string divCode = CleanHisVal(Get(r, "division"));
+                string divName = "";
+                if (!string.IsNullOrEmpty(divCode) && divisionNameMap != null && divisionNameMap.ContainsKey(divCode))
+                    divName = divisionNameMap[divCode];
+
+                string dr1 = CleanHisVal(Get(r, "a_dr1"));
+                string drName = "";
+                if (!string.IsNullOrEmpty(dr1) && doctorNameMap != null && doctorNameMap.ContainsKey(dr1))
+                    drName = doctorNameMap[dr1];
+
+                string admitDate = occupied ? FormatIsoDate(Get(r, "admit_dat")) : "";
+                int admitDays = 0;
+                if (!string.IsNullOrEmpty(admitDate))
+                {
+                    DateTime admDt;
+                    if (DateTime.TryParseExact(admitDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out admDt))
+                        admitDays = Math.Max(1, (DateTime.Today - admDt.Date).Days + 1);
+                }
+
+                var diags = new List<string>();
+                if (occupied)
+                {
+                    foreach (var dk in new[] { "diag1", "diag2", "diag3" })
+                    {
+                        var dv = CleanHisVal(Get(r, dk));
+                        if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
+                    }
+                }
+                string diagnosis = diags.Count > 0 ? string.Join("；", TranslateIcd10Items(diags)) : "";
+
+                if (!string.IsNullOrEmpty(qNorm))
+                {
+                    string bedCompact = bedNumber.ToUpperInvariant().Replace("-", "").Replace(" ", "");
+                    bool hit =
+                        bedNumber.ToUpperInvariant().Contains(qNorm) ||
+                        bedCompact.Contains(qCompact) ||
+                        ward.Contains(qNorm) ||
+                        chartStr.Contains(qNorm) ||
+                        (!string.IsNullOrEmpty(name) && name.ToUpperInvariant().Contains(qNorm)) ||
+                        (!string.IsNullOrEmpty(idNo) && idNo.Contains(qNorm)) ||
+                        (!string.IsNullOrEmpty(drName) && drName.ToUpperInvariant().Contains(qNorm)) ||
+                        (!string.IsNullOrEmpty(divName) && divName.ToUpperInvariant().Contains(qNorm));
+                    if (!hit) continue;
+                }
+
+                var item = new Dictionary<string, object>();
+                item["ward"] = ward;
+                item["floor"] = fl;
+                item["floorLabel"] = fl > 0 ? (fl.ToString(CultureInfo.InvariantCulture) + "F") : "其他";
+                item["room"] = room;
+                item["bed"] = bed;
+                item["bedNumber"] = bedNumber;
+                item["sts"] = sts;
+                item["occupied"] = occupied;
+                item["bedClass"] = bedClass;
+                item["isolat"] = isolat == "Y";
+                item["chartNumber"] = chartStr;
+                item["name"] = name;
+                item["gender"] = gender;
+                item["age"] = age >= 0 ? (object)age : null;
+                item["idNo"] = idNo;
+                item["division"] = divCode;
+                item["divisionName"] = divName;
+                item["doctorCode"] = dr1;
+                item["doctorName"] = drName;
+                item["admissionDate"] = admitDate;
+                item["admitDays"] = admitDays;
+                item["diagnosis"] = diagnosis;
+                item["icd10Codes"] = string.Join("；", diags);
+                list.Add(item);
+            }
+
+            list.Sort((a, b) =>
+            {
+                int fa = Convert.ToInt32(a["floor"]);
+                int fb = Convert.ToInt32(b["floor"]);
+                int ga = fa > 0 ? fa : 999;
+                int gb = fb > 0 ? fb : 999;
+                if (ga != gb) return ga.CompareTo(gb);
+                int cw = CompareNatural((string)a["ward"], (string)b["ward"]);
+                if (cw != 0) return cw;
+                return CompareNatural((string)a["bedNumber"], (string)b["bedNumber"]);
+            });
+
+            return list;
+        }
     }
 }

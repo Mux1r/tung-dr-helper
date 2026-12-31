@@ -329,6 +329,12 @@ namespace OrClientTool
                                 SendJson(ns, 403, new { error = "此功能未開放給目前身分使用" }, corsOrigin);
                                 return;
                             }
+                            if ((path.Equals("/api/wards", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/ward-beds", StringComparison.OrdinalIgnoreCase))
+                                && !IsFeatureEnabledForRole(requestRole, "wards"))
+                            {
+                                SendJson(ns, 403, new { error = "此功能未開放給目前身分使用" }, corsOrigin);
+                                return;
+                            }
                         }
 
                         if (path.Equals("/fonts/hospital-eudc.ttf", StringComparison.OrdinalIgnoreCase))
@@ -543,6 +549,18 @@ namespace OrClientTool
                         if (path.Equals("/api/consults", StringComparison.OrdinalIgnoreCase))
                         {
                             HandleConsults(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/wards", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleWards(ns, query, corsOrigin);
+                            return;
+                        }
+
+                        if (path.Equals("/api/ward-beds", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HandleWardBeds(ns, query, corsOrigin);
                             return;
                         }
 
@@ -3365,6 +3383,7 @@ namespace OrClientTool
         private static readonly string[][] RoleFeatureCatalog = new string[][]
         {
             new[] { "or",       "手術清單",       "syn",     "1", "1" },
+            new[] { "wards",    "病房床位",       "syn",     "1", "1" },
             new[] { "timeline", "病歷查詢／PACS", "syn",     "1", "1" },
             new[] { "codes",    "代碼查詢",       "syn",     "1", "1" },
             new[] { "consults", "ENT 會診",       "syn",     "0", "1" },
@@ -3785,6 +3804,62 @@ namespace OrClientTool
                 sw.Stop();
                 res["elapsedMs"] = sw.ElapsedMilliseconds;
                 SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleWards(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var res = MoClient.QueryWardsSummary();
+                sw.Stop();
+                res["elapsedMs"] = sw.ElapsedMilliseconds;
+                SendJson(ns, 200, res, corsOrigin);
+            }
+            catch (Exception ex)
+            {
+                SendJson(ns, 500, new { error = ex.Message }, corsOrigin);
+            }
+        }
+
+        private void HandleWardBeds(NetworkStream ns, Dictionary<string, string> q, string corsOrigin)
+        {
+            try
+            {
+                string ward = q.ContainsKey("ward") ? q["ward"].Trim() : "";
+                string floor = q.ContainsKey("floor") ? q["floor"].Trim() : "";
+                string search = q.ContainsKey("q") ? q["q"].Trim() : "";
+                bool includeEmpty = q.ContainsKey("includeEmpty") && (q["includeEmpty"] == "1" || q["includeEmpty"].Equals("true", StringComparison.OrdinalIgnoreCase));
+
+                if (string.IsNullOrEmpty(ward) && string.IsNullOrEmpty(floor) && string.IsNullOrEmpty(search))
+                {
+                    SendJson(ns, 400, new { error = "請選擇樓層／病房或輸入查詢條件" }, corsOrigin);
+                    return;
+                }
+
+                if (_doctorNameMap == null || _divisionNameMap == null)
+                {
+                    try { GetOrBuildMetaJson(); } catch { }
+                }
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var beds = MoClient.QueryWardBeds(ward, floor, search, includeEmpty, _doctorNameMap, _divisionNameMap);
+                sw.Stop();
+
+                SendJson(ns, 200, new
+                {
+                    ward = ward,
+                    floor = floor,
+                    query = search,
+                    count = beds.Count,
+                    elapsedMs = sw.ElapsedMilliseconds,
+                    beds = beds
+                }, corsOrigin);
             }
             catch (Exception ex)
             {
