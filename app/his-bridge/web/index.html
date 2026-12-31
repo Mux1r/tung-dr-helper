@@ -3471,7 +3471,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.4</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.5</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3842,7 +3842,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           <button class="chip" data-cst="all" type="button">全部</button>
         </div>
         <div class="quick-chips" id="conDayChips">
-          <button class="chip" data-cdays="1" type="button" disabled>今天</button>
+          <button class="chip" data-cdays="1" type="button" title="當班：08:00 ～ 隔日 08:00">當班</button>
           <button class="chip active" data-cdays="3" type="button">3 天</button>
           <button class="chip" data-cdays="7" type="button">7 天</button>
         </div>
@@ -6065,6 +6065,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.38.5',
+      date: '2026-12-31',
+      items: ['值班會診與值班 R 統一以「當天 08:00 ～ 隔天 08:00」計算（00:00–07:59 維持前一日值班與會診清單），並開放「當班」快速篩選。'],
+    },
     {
       version: '1.38.4',
       date: '2026-12-31',
@@ -8652,13 +8657,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
 
   // ── ENT 即時會診看板（直連 MO 源頭 modsc + motxt + dspConDct + ofdofs） ──
-  // 待看至少涵蓋近 3 天，避免漏看前幾日未回覆的會診；已回覆／全部預設今天
+  // 待看預設涵蓋近 3 天，避免漏看前幾日未回覆的會診；已回覆／全部預設當班（08:00 ～ 隔日 08:00）
   var conStatus = 'pending', conPendingDays = 3, conOtherDays = 1, conReqSeq = 0;
   function syncConDayChips() {
     const pending = conStatus === 'pending', cur = pending ? conPendingDays : conOtherDays;
     $('conDayChips').querySelectorAll('[data-cdays]').forEach(b => {
       const n = Number(b.dataset.cdays);
-      b.disabled = pending && n < 3;
+      b.disabled = false;
       b.classList.toggle('active', n === cur);
     });
   }
@@ -8742,16 +8747,26 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (seq !== conReqSeq) return; // 已切換篩選，捨棄舊回應
       setDuty($('conOnCallBadge'), '值班 VS', d.onCallDoctor);
       setDuty($('conOnCallRBadge'), '值班 R', d.onCallResident);
+      const dutyChip = $('conDayChips') && $('conDayChips').querySelector('[data-cdays="1"]');
+      if (dutyChip && d.dutyStart && d.dutyEnd) {
+        const fmt = s => String(s).replace(/^\d{4}-/, '').replace('-', '/');
+        dutyChip.title = `當班：${fmt(d.dutyStart)} ～ ${fmt(d.dutyEnd)}`;
+      }
+      if ($('conOnCallRBadge') && d.dutyStart && d.dutyEnd) {
+        const fmt = s => String(s).replace(/^\d{4}-/, '').replace('-', '/');
+        $('conOnCallRBadge').title = `值班時段：${fmt(d.dutyStart)} ～ ${fmt(d.dutyEnd)}`;
+      }
       const items = d.items || [];
       if (!items.length) {
         render(`<div class="empty-state">${status === 'pending' ? '無待看會診' : '無會診紀錄'}</div>`);
         return;
       }
+      const multiDays = new Set(items.map(it => String(it.orderDate || ''))).size > 1;
       let lastDay = '';
       render(`<div class="or-list">${items.map((it, i) => {
         const v = consultView(it);
         const [day, time] = v.when.split(' ');
-        const divider = days > 1 && day !== lastDay ? `<div class="shift-divider">${escapeHtml(day)}</div>` : '';
+        const divider = (days > 1 || multiDays) && day !== lastDay ? `<div class="shift-divider">${escapeHtml(day)}</div>` : '';
         lastDay = day;
         return divider + `<div class="or-row tap ${it.isUrgent ? 'con-urgent' : ''}" data-con-idx="${i}" role="button">` +
           `<div class="patient-line con-id">` +

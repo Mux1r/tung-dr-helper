@@ -3989,12 +3989,41 @@ namespace OrClientTool
         private static DateTime _onCallRCacheAt = DateTime.MinValue;
         private static Dictionary<string, object> _onCallRCache = null;
 
+        /// <summary>值班日以每日 08:00 切班（當天 08:00 ～ 隔天 08:00）：00:00–07:59 仍屬前一天的值班日。</summary>
+        public static DateTime GetDutyDate(DateTime now)
+        {
+            return now.AddHours(-8).Date;
+        }
+
+        /// <summary>判斷會診開單時間是否落在指定值班日區間 [dutyDate 08:00, dutyDate+1 08:00)。</summary>
+        public static bool IsWithinDutyWindow(string ordDate, string ordTime, DateTime dutyDate)
+        {
+            if (string.IsNullOrWhiteSpace(ordDate)) return false;
+            DateTime d;
+            if (!DateTime.TryParseExact(ordDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+                return false;
+
+            DateTime start = dutyDate.Date.AddHours(8);
+            DateTime end = dutyDate.Date.AddDays(1).AddHours(8);
+
+            if (string.IsNullOrWhiteSpace(ordTime))
+                return d.Date == dutyDate.Date;
+
+            TimeSpan ts;
+            if (!TimeSpan.TryParseExact(ordTime.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out ts))
+                return d.Date == dutyDate.Date;
+
+            DateTime dt = d.Date.Add(ts);
+            return dt >= start && dt < end;
+        }
+
         private static Dictionary<string, object> GetTodayOnCallResident(int divCode)
         {
             if (divCode != 330)
                 return new Dictionary<string, object> { { "code", 0 }, { "name", "" } };
 
-            string todayKey = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            DateTime dutyDate = GetDutyDate(DateTime.Now);
+            string todayKey = dutyDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             lock (_onCallRLock)
             {
                 if (_onCallRCache != null && _onCallRDate == todayKey && (DateTime.Now - _onCallRCacheAt).TotalMinutes < 30)
@@ -4004,8 +4033,8 @@ namespace OrClientTool
             var res = new Dictionary<string, object> { { "code", 0 }, { "name", "" } };
             try
             {
-                string d1 = DateTime.Today.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
-                string d2 = DateTime.Today.AddDays(1).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string d1 = dutyDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+                string d2 = dutyDate.AddDays(1).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
                 string ids = string.Join(",", EntResidents.Keys);
                 string sql = string.Format(CultureInfo.InvariantCulture,
                     "select emp_no, dat, sft from ofdofs where emp_no in ({0}) and dat >= \"{1}\" and dat <= \"{2}\"",
@@ -4013,8 +4042,8 @@ namespace OrClientTool
 
                 var todaySft = new Dictionary<int, string>();
                 var nextSft = new Dictionary<int, string>();
-                string isoToday = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                string isoNext = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string isoToday = dutyDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string isoNext = dutyDate.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
                 foreach (string srv in OfcServers)
                 {
@@ -4111,8 +4140,10 @@ namespace OrClientTool
             catch { }
 
             // 2. 查詢全科會診主檔 modsc (map_no = 8000 + divCode) + moitm + motxt
+            // 值班日以 08:00 ～ 隔天 08:00 計算：days=1 表示本班（dutyDate 08:00 ~ dutyDate+1 08:00）
             int mapNo = 8000 + divCode;
-            DateTime fromDate = DateTime.Today.AddDays(-(days - 1));
+            DateTime dutyDate = GetDutyDate(DateTime.Now);
+            DateTime fromDate = dutyDate.AddDays(-(days - 1));
             string fromStr = fromDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
 
             string sql =
@@ -4233,6 +4264,9 @@ namespace OrClientTool
                 int rptMan = 0; int.TryParse(Get(r, "rpt_man"), out rptMan);
                 string tsc = Get(r, "tsc");
                 if (string.Equals(tsc, "D", StringComparison.OrdinalIgnoreCase)) continue; // 排除已取消（DC）會診
+                string ordDate = FormatYmd8(Get(r, "ord_dat"));
+                string ordTime = FormatHm(Get(r, "ord_hm"));
+                if (days == 1 && !IsWithinDutyWindow(ordDate, ordTime, dutyDate)) continue;
                 string exeDatRaw = Get(r, "exe_dat");
                 bool isPending = (tsc != "7") && (string.IsNullOrEmpty(exeDatRaw) || exeDatRaw == "29991231" || rptMan == 0);
                 if (isPending) pendingTotal++;
@@ -4261,8 +4295,6 @@ namespace OrClientTool
 
                 string bed = (!string.IsNullOrEmpty(chart) && bedMap.ContainsKey(chart)) ? bedMap[chart] : "";
                 bool isEr = (fromDiv == 0) || bed.StartsWith("EPD", StringComparison.OrdinalIgnoreCase);
-                string ordDate = FormatYmd8(Get(r, "ord_dat"));
-                string ordTime = FormatHm(Get(r, "ord_hm"));
                 string exeDate = FormatYmd8(exeDatRaw);
                 string exeTime = FormatHm(Get(r, "exe_hm"));
                 string usg = Get(r, "usg");
@@ -4325,6 +4357,9 @@ namespace OrClientTool
                 { "ok", true },
                 { "division", divCode },
                 { "days", days },
+                { "dutyDate", dutyDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+                { "dutyStart", dutyDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " 08:00" },
+                { "dutyEnd", dutyDate.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " 08:00" },
                 { "status", stFlt },
                 { "onCallDoctor", new Dictionary<string, object> { { "code", onCallCode }, { "name", onCallName } } },
                 { "onCallResident", GetTodayOnCallResident(divCode) },
