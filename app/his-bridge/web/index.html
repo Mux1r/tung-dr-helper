@@ -2315,35 +2315,54 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .install-banner-close { width: 28px; height: 28px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
   .install-banner-close svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 
+  @keyframes syn-island-in {
+    0% { opacity: 0; transform: translate(-50%, -22px) scale(0.72); }
+    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  }
+  @keyframes syn-island-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+    50% { box-shadow: 0 0 0 6px rgba(56, 189, 248, 0); }
+  }
   .update-pill {
     position: fixed;
-    right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    z-index: 160;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translate(-50%, 0);
+    z-index: 9999;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 8px 6px 14px;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+    padding: 7px 8px 7px 14px;
     border-radius: 999px;
-    background: var(--glass-modal);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    border: 0.5px solid var(--glass-line);
-    box-shadow: var(--shadow-lg);
-    color: var(--text);
-    font-size: var(--fs-sm);
+    background: rgba(15, 20, 28, 0.94);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border: 1px solid rgba(136, 202, 221, 0.36);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    color: #f8fafc;
+    font-size: var(--fs-md);
     font-weight: 600;
+    animation: syn-island-in 0.42s cubic-bezier(0.22, 1.28, 0.36, 1) both;
   }
   .update-pill[hidden] { display: none; }
+  .update-pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #38bdf8;
+    flex-shrink: 0;
+    animation: syn-island-pulse 2s ease-in-out infinite;
+  }
   .update-pill-btn {
-    height: 28px;
-    padding: 0 12px;
+    height: 30px;
+    padding: 0 14px;
     border: none;
     border-radius: 999px;
-    background: var(--primary);
-    color: var(--on-primary);
+    background: var(--main);
+    color: #ffffff;
     font: inherit;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
@@ -2354,14 +2373,17 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 26px;
     border: none;
     border-radius: 999px;
-    background: transparent;
-    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(248, 250, 252, 0.78);
     display: grid;
     place-items: center;
     cursor: pointer;
     flex-shrink: 0;
   }
   .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+  @media (prefers-reduced-motion: reduce) {
+    .update-pill, .update-pill-dot { animation: none; }
+  }
   .tl-allergy-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--emg-fg) 26%, transparent); background: color-mix(in srgb, var(--emg-fg) 13%, transparent); color: var(--emg-fg); font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; min-width: 0; max-width: 100%; cursor: pointer; text-align: left; transition: background-color 0.14s; }
   .tl-allergy-pill:hover { background: color-mix(in srgb, var(--emg-fg) 20%, transparent); }
   .tl-allergy-pill svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
@@ -3569,7 +3591,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v2.0.1</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v2.0.2</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -3613,8 +3635,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 </div>
 
 <div id="updatePill" class="update-pill" role="status" aria-live="polite" hidden>
+  <span class="update-pill-dot" aria-hidden="true"></span>
   <span>有新版本</span>
-  <button id="btnUpdateNow" class="update-pill-btn" type="button">更新</button>
+  <button id="btnUpdateNow" class="update-pill-btn" type="button">立即更新</button>
   <button id="btnUpdateDismiss" class="update-pill-close" type="button" aria-label="關閉更新提示"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </div>
 
@@ -6197,6 +6220,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.2',
+      date: '2027-01-01',
+      items: [
+        '更新提示膠囊升級為頂部中央動態島風格，跳出更顯眼。',
+      ],
+    },
     {
       version: '2.0.1',
       date: '2027-01-01',
