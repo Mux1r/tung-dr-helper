@@ -4807,7 +4807,9 @@ namespace OrClientTool
             return (a.Length - ia).CompareTo(b.Length - ib);
         }
 
-        public static Dictionary<string, object> QueryWardsSummary()
+        public static Dictionary<string, object> QueryWardsSummary(
+            Dictionary<string, string> doctorNameMap = null,
+            Dictionary<string, string> divisionNameMap = null)
         {
             string osSrv = FindWorkingOsServer("");
             string sql =
@@ -4858,8 +4860,103 @@ namespace OrClientTool
                 return CompareNatural((string)a["ward"], (string)b["ward"]);
             });
 
+            // 同時彙整目前在床病患的科別與主治醫師清單（供下拉選單使用）
+            var divisions = new List<Dictionary<string, object>>();
+            var doctors = new List<Dictionary<string, object>>();
+            try
+            {
+                string sqlMeta =
+                    "SELECT p.division, p.a_dr1" +
+                    " FROM bmbed b, bmptbd p" +
+                    " WHERE b.chart > 0 AND p.acc_no = b.acc_no";
+                var tMeta = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sqlMeta, 7);
+
+                var divCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var drCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var drDivMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var missingDrs = new HashSet<string>();
+
+                foreach (var r in tMeta.Rows)
+                {
+                    string dv = CleanHisVal(Get(r, "division"));
+                    string dr = CleanHisVal(Get(r, "a_dr1"));
+                    if (!string.IsNullOrEmpty(dv))
+                    {
+                        int c; divCounts.TryGetValue(dv, out c); divCounts[dv] = c + 1;
+                    }
+                    if (IsValidDrCode(dr))
+                    {
+                        int c; drCounts.TryGetValue(dr, out c); drCounts[dr] = c + 1;
+                        if (!string.IsNullOrEmpty(dv) && !drDivMap.ContainsKey(dr)) drDivMap[dr] = dv;
+                        if (doctorNameMap == null || !doctorNameMap.ContainsKey(dr)) missingDrs.Add(dr);
+                    }
+                }
+
+                if (missingDrs.Count > 0 && doctorNameMap != null)
+                {
+                    try
+                    {
+                        var qList = new List<string>();
+                        foreach (var dc in missingDrs) qList.Add("'" + dc + "'");
+                        var tEmp = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect",
+                            "SELECT emp_no, emp_nam FROM psepbdat WHERE emp_no IN (" + string.Join(",", qList.ToArray()) + ")", 7);
+                        foreach (var er in tEmp.Rows)
+                        {
+                            string eno = CleanHisVal(Get(er, "emp_no"));
+                            string enam = CleanHisVal(Get(er, "emp_nam"));
+                            if (!string.IsNullOrEmpty(eno) && !string.IsNullOrEmpty(enam))
+                                doctorNameMap[eno] = enam;
+                        }
+                    }
+                    catch { }
+                }
+
+                foreach (var kv in divCounts)
+                {
+                    string dname = (divisionNameMap != null && divisionNameMap.ContainsKey(kv.Key)) ? divisionNameMap[kv.Key] : kv.Key;
+                    divisions.Add(new Dictionary<string, object>
+                    {
+                        { "code", kv.Key },
+                        { "name", dname },
+                        { "count", kv.Value }
+                    });
+                }
+                divisions.Sort((a, b) =>
+                {
+                    int ca = Convert.ToInt32(a["count"]);
+                    int cb = Convert.ToInt32(b["count"]);
+                    if (ca != cb) return cb.CompareTo(ca);
+                    return CompareNatural((string)a["code"], (string)b["code"]);
+                });
+
+                foreach (var kv in drCounts)
+                {
+                    string nm = (doctorNameMap != null && doctorNameMap.ContainsKey(kv.Key)) ? doctorNameMap[kv.Key] : kv.Key;
+                    string dv = drDivMap.ContainsKey(kv.Key) ? drDivMap[kv.Key] : "";
+                    string dname = (!string.IsNullOrEmpty(dv) && divisionNameMap != null && divisionNameMap.ContainsKey(dv)) ? divisionNameMap[dv] : dv;
+                    doctors.Add(new Dictionary<string, object>
+                    {
+                        { "code", kv.Key },
+                        { "name", nm },
+                        { "division", dv },
+                        { "divisionName", dname },
+                        { "count", kv.Value }
+                    });
+                }
+                doctors.Sort((a, b) =>
+                {
+                    int ca = Convert.ToInt32(a["count"]);
+                    int cb = Convert.ToInt32(b["count"]);
+                    if (ca != cb) return cb.CompareTo(ca);
+                    return string.Compare((string)a["name"], (string)b["name"], StringComparison.Ordinal);
+                });
+            }
+            catch { }
+
             var res = new Dictionary<string, object>();
             res["wards"] = wards;
+            res["divisions"] = divisions;
+            res["doctors"] = doctors;
             res["totalOccupied"] = totalOccupied;
             res["totalVacant"] = totalVacant;
             return res;
@@ -4868,6 +4965,8 @@ namespace OrClientTool
         public static List<Dictionary<string, object>> QueryWardBeds(
             string wardFilter,
             string floorFilter,
+            string divFilter,
+            string drFilter,
             string searchQuery,
             bool includeEmpty,
             Dictionary<string, string> doctorNameMap,
@@ -4876,6 +4975,8 @@ namespace OrClientTool
             string osSrv = FindWorkingOsServer("");
             string cleanWard = SanitizeWardCode(wardFilter);
             string cleanFloor = (floorFilter ?? "").Trim().ToLowerInvariant();
+            string cleanDiv = SanitizeWardCode(divFilter);
+            string cleanDr = SanitizeWardCode(drFilter);
             string q = (searchQuery ?? "").Trim();
             int floorNum = 0;
             bool isOtherFloor = (cleanFloor == "other" || cleanFloor == "0");
@@ -4907,12 +5008,18 @@ namespace OrClientTool
                 where.Add("b.chart > 0");
             }
 
+            if (!string.IsNullOrEmpty(cleanDiv))
+                where.Add("p.division = '" + cleanDiv + "'");
+            if (!string.IsNullOrEmpty(cleanDr))
+                where.Add("(p.a_dr1 = '" + cleanDr + "' OR p.a_dr2 = '" + cleanDr + "' OR p.a_dr3 = '" + cleanDr + "' OR p.a_dr4 = '" + cleanDr + "')");
+
+            string pJoin = (!string.IsNullOrEmpty(cleanDiv) || !string.IsNullOrEmpty(cleanDr)) ? "bmptbd p" : "outer bmptbd p";
             string sql =
                 "SELECT b.ward, b.room, b.bed, b.sts, b.class, b.isolat, b.chart, b.acc_no," +
                 " b.nam, b.sex, b.born_yy," +
                 " p.division, p.a_dr1, p.admit_dat, p.diag1, p.diag2, p.diag3, p.visit_no," +
                 " m.born_mmdd, m.id_no" +
-                " FROM bmbed b, outer bmptbd p, outer mrpbd1 m" +
+                " FROM bmbed b, " + pJoin + ", outer mrpbd1 m" +
                 " WHERE " + string.Join(" AND ", where.ToArray()) +
                 " AND p.acc_no = b.acc_no" +
                 " AND m.chart = b.chart" +

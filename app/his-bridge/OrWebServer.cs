@@ -330,7 +330,7 @@ namespace OrClientTool
                                 return;
                             }
                             if ((path.Equals("/api/wards", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/ward-beds", StringComparison.OrdinalIgnoreCase))
-                                && !IsFeatureEnabledForRole(requestRole, "wards"))
+                                && !IsFeatureEnabledForRole(requestRole, "timeline"))
                             {
                                 SendJson(ns, 403, new { error = "此功能未開放給目前身分使用" }, corsOrigin);
                                 return;
@@ -3383,7 +3383,6 @@ namespace OrClientTool
         private static readonly string[][] RoleFeatureCatalog = new string[][]
         {
             new[] { "or",       "手術清單",       "syn",     "1", "1" },
-            new[] { "wards",    "病房床位",       "syn",     "1", "1" },
             new[] { "timeline", "病歷查詢／PACS", "syn",     "1", "1" },
             new[] { "codes",    "代碼查詢",       "syn",     "1", "1" },
             new[] { "consults", "ENT 會診",       "syn",     "0", "1" },
@@ -3815,8 +3814,12 @@ namespace OrClientTool
         {
             try
             {
+                if (_doctorNameMap == null || _divisionNameMap == null)
+                {
+                    try { GetOrBuildMetaJson(); } catch { }
+                }
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var res = MoClient.QueryWardsSummary();
+                var res = MoClient.QueryWardsSummary(_doctorNameMap, _divisionNameMap);
                 sw.Stop();
                 res["elapsedMs"] = sw.ElapsedMilliseconds;
                 SendJson(ns, 200, res, corsOrigin);
@@ -3833,12 +3836,14 @@ namespace OrClientTool
             {
                 string ward = q.ContainsKey("ward") ? q["ward"].Trim() : "";
                 string floor = q.ContainsKey("floor") ? q["floor"].Trim() : "";
+                string div = q.ContainsKey("div") ? q["div"].Trim() : "";
+                string dr = q.ContainsKey("dr") ? q["dr"].Trim() : "";
                 string search = q.ContainsKey("q") ? q["q"].Trim() : "";
                 bool includeEmpty = q.ContainsKey("includeEmpty") && (q["includeEmpty"] == "1" || q["includeEmpty"].Equals("true", StringComparison.OrdinalIgnoreCase));
 
-                if (string.IsNullOrEmpty(ward) && string.IsNullOrEmpty(floor) && string.IsNullOrEmpty(search))
+                if (string.IsNullOrEmpty(ward) && string.IsNullOrEmpty(floor) && string.IsNullOrEmpty(div) && string.IsNullOrEmpty(dr) && string.IsNullOrEmpty(search))
                 {
-                    SendJson(ns, 400, new { error = "請選擇樓層／病房或輸入查詢條件" }, corsOrigin);
+                    SendJson(ns, 400, new { error = "請選擇查詢條件" }, corsOrigin);
                     return;
                 }
 
@@ -3848,13 +3853,15 @@ namespace OrClientTool
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var beds = MoClient.QueryWardBeds(ward, floor, search, includeEmpty, _doctorNameMap, _divisionNameMap);
+                var beds = MoClient.QueryWardBeds(ward, floor, div, dr, search, includeEmpty, _doctorNameMap, _divisionNameMap);
                 sw.Stop();
 
                 SendJson(ns, 200, new
                 {
                     ward = ward,
                     floor = floor,
+                    div = div,
+                    dr = dr,
                     query = search,
                     count = beds.Count,
                     elapsedMs = sw.ElapsedMilliseconds,
