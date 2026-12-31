@@ -252,7 +252,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   :root:is(.dark, [data-theme="dark"]) .brand-name b { background-image: linear-gradient(90deg, #e6e9ec, #8fbdf0 40%, #6fd6d6); }
   .brand-name i { position: relative; display: inline-block; line-height: 1; font-style: normal; background: linear-gradient(#e5b759 0.32em, #1b6988 0); -webkit-background-clip: text; background-clip: text; }
   :root:is(.dark, [data-theme="dark"]) .brand-name i { background-image: linear-gradient(#f5dc9e 0.32em, #80cae3 0); }
-  .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: none; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer; }
+  .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: none; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer; flex-shrink: 0; }
   /* 功能切換：細框膠囊按鈕，不鋪底色 */
   .nav-wrap { position: relative; display: flex; align-items: center; margin-left: 8px; }
   .nav-pill, .bar-back { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: none; border-radius: var(--r-md); background: transparent; color: var(--text); font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }
@@ -964,6 +964,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     border: 2px solid color-mix(in srgb, currentColor 32%, transparent);
     border-top-color: currentColor;
     border-radius: 50%;
+    flex-shrink: 0;
     animation: busy 0.7s linear infinite;
   }
   .btn-primary:disabled { opacity: 0.85; cursor: wait; }
@@ -1179,6 +1180,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     border-radius: 50%;
     background: currentColor;
     display: inline-block;
+    flex-shrink: 0;
     animation: pulse 1.8s ease-in-out infinite;
   }
   @keyframes pulse {
@@ -1284,17 +1286,18 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     align-items: center;
   }
   .or-row .or-status-slot {
-    width: 96px;
     min-width: 96px;
+    width: auto;
     height: 22px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
   }
   .or-row .or-status-slot .badge {
-    width: 96px;
+    min-width: 96px;
+    width: auto;
     height: 22px;
-    padding: 0 6px;
+    padding: 0 7px;
     justify-content: center;
   }
   .or-row .or-status-slot .badge:is(.b-rec, .b-open, .b-done, .b-can) {
@@ -1725,6 +1728,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 8px;
     border-radius: 50%;
     background: var(--ok);
+    flex-shrink: 0;
   }
   .live-sync-pill.syncing .sync-dot {
     background: var(--warn);
@@ -2342,6 +2346,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-size: var(--fs-xs);
     font-weight: 700;
     cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .update-pill-close {
     width: 26px;
@@ -2353,6 +2359,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     display: grid;
     place-items: center;
     cursor: pointer;
+    flex-shrink: 0;
   }
   .update-pill-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
   .tl-allergy-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--emg-fg) 26%, transparent); background: color-mix(in srgb, var(--emg-fg) 13%, transparent); color: var(--emg-fg); font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; min-width: 0; max-width: 100%; cursor: pointer; text-align: left; transition: background-color 0.14s; }
@@ -3139,6 +3146,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .pacs-spin {
     width: 15px; height: 15px; border-radius: 50%;
     border: 2px solid rgba(45,212,191,0.28); border-top-color: #2dd4bf;
+    flex-shrink: 0;
     animation: pacsSpin 0.7s linear infinite;
   }
   @keyframes pacsSpin { to { transform: rotate(360deg); } }
@@ -3471,7 +3479,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
-    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.5</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
+    <div class="about"><span><span class="brand-name">Syn<b>aph<i>i</i>s</b></span> 查詢</span><button id="appVersion" class="app-ver" type="button" title="檢視叢集版本與狀態">v1.38.6</button><button id="btnForgetPin" class="app-ver" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -6065,6 +6073,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '1.38.6',
+      date: '2026-12-31',
+      items: ['修正手術清單狀態欄圓點（.live-dot）在較長狀態文字與時間並列時被左右擠壓變形的問題，並同步補齊連線燈、載入圈與圓形按鈕的防壓縮保護。'],
+    },
     {
       version: '1.38.5',
       date: '2026-12-31',
