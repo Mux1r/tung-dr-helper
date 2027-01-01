@@ -707,7 +707,6 @@ function Test-CdpExtensionInstalled {
 
 function Open-Thing([string]$What) {
     switch ($What) {   # 只開這幾個固定的東西，網頁不能叫伺服器開任意網址或程式
-        'cdp'      { Start-Process 'https://cdp.sltung.com.tw/' }
         'mail'     { Start-Process 'https://ms3.sltung.com.tw/' }   # 登入 CDP 收驗證碼
         'extension' {   # 一般 Chrome 開啟安裝教學
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
@@ -716,13 +715,13 @@ function Open-Thing([string]$What) {
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
             Start-Process $chrome "`"$guide`""
         }
-        'cdp-profile' {   # 醫院用：直接用已安裝擴充功能的獨立 Chrome 開啟職涯作業系統
+        { $_ -in 'cdp', 'cdp-profile' } {   # 作業專用的獨立 Chrome（已裝擴充功能）走 EIP 進職涯作業系統，免帳密；轉址由 extension\cdp-login.js 做
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $prof = Join-Path $Dir 'data\chrome-cdp'
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
-            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://cdp.sltung.com.tw/`""
+            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://eip.sltung.com.tw/EIP/#synaphis-cdp`""
         }
         'extension-folder' {   # 打開檔案總管並直接選取 extension 資料夾，方便使用者拖曳進 chrome://extensions 安裝
             $extDir = Join-Path $Dir 'extension'

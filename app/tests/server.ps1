@@ -112,5 +112,13 @@ $RosterTried = $false; Clear-Log; $u = Wait-Roster
 Check '背景更新成功就換新名單，不留失敗紀錄' ($u.name -eq '新名字' -and -not (Get-Log)) "$(Json $u) $(Get-Log)"
 [IO.File]::WriteAllText($roster, '{壞掉'); $RosterById = $null; Clear-Log; $null = Get-CurrentUser
 Check '名單檔壞掉會留紀錄' ((Get-Log) -match '讀取員工名單失敗') (Get-Log)
+# 開職涯作業系統：作業專用的 Chrome ＋ EIP 入口（免帳密）；網址裡不可以有登入憑證
+$script:Started = @(); function Start-Process { $script:Started += , @($args) }
+foreach ($w in "cdp", "cdp-profile") {
+    $script:Started = @(); $e = try { Open-Thing $w; "" } catch { $_.Exception.Message }; $a = "$($script:Started | ForEach-Object { $_ })"
+    Check "開 CDP（$w）：專用 Chrome 走 EIP" (-not $e -and $a.Contains("$Dir\data\chrome-cdp") -and $a.Contains("https://eip.sltung.com.tw/EIP/#synaphis-cdp")) "$e $a"
+    Check "開 CDP（$w）：參數沒有憑證" ($a -notmatch "(?i)sid=") "有 sid"
+}
+Remove-Item Function:\Start-Process
 Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 Complete-Test

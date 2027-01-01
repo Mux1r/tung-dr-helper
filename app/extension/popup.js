@@ -19,6 +19,14 @@ panel.addEventListener('click', function () {
 Array.prototype.forEach.call(document.querySelectorAll('[data-url]'), function (b) {
   b.addEventListener('click', function () { chrome.tabs.create({ url: b.dataset.url }); window.close(); });
 });
+// 職涯系統：院內從 EIP 免帳密進去；院外連不到 EIP（3 秒）就開職涯作業系統自己登入
+document.getElementById('cdpSite').addEventListener('click', function () {
+  this.disabled = true;
+  var open = function (url) { chrome.tabs.create({ url: url }); window.close(); };
+  fetch('https://eip.sltung.com.tw/EIP/', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3000) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); open('https://eip.sltung.com.tw/EIP/#synaphis-cdp'); })
+    .catch(function () { open('https://cdp.sltung.com.tw/'); });
+});
 
 var syncBtn = document.getElementById('syncRoster'), syncTxt = document.getElementById('syncRosterText');
 if (syncBtn) {

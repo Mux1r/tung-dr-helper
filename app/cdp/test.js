@@ -75,4 +75,13 @@ assert.strictEqual(rec1.mismatches.length, 2);
 assert.strictEqual(rec1.mismatches[0].field, '病歷號');
 assert.strictEqual(rec1.mismatches[1].field, '性別');
 
+// 從 EIP 免帳密進職涯作業系統：只認院內雲端硬碟連結的 sid
+global.__CDP_LOGIN_TEST__ = true; global.window.__CDP_LOGIN_TEST__ = true;
+new Function(fs.readFileSync(__dirname + '/../extension/cdp-login.js', 'utf8'))();
+const login = global.window.__CDP_LOGIN_TEST__, fakeSid = 'a1b2'.repeat(10);
+assert.strictEqual(login.findSid(['http://drive.sltung.com.tw/nclogin.php?sid=' + fakeSid]), fakeSid);
+assert.strictEqual(login.findSid(['https://example.com/nclogin.php?sid=' + fakeSid, 'x', 'http://drive.sltung.com.tw/nclogin.php?sid=']), '');
+assert.strictEqual(login.entryUrl(fakeSid), 'https://tias.sltung.com.tw/VUE/UCLA/?apiSID=' + fakeSid);
+assert.strictEqual(login.entryUrl(''), 'https://tias.sltung.com.tw/VUE/UCLA/');
+
 console.log('ok');

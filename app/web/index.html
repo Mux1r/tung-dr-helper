@@ -2720,7 +2720,7 @@ function renderCdpState() {
   $('#cdpReinstall').hidden = !ok;
   $('#cdpExt').dataset.open = ok ? 'cdp-profile' : 'extension-profile';
   $('#cdpExtLbl').textContent = ok ? '開啟職涯作業系統' : '安裝';
-  $('#cdpMainHint').textContent = ok ? '已安裝完成，直接開啟專用 Chrome 進入職涯作業系統' : '直接開啟免登入 Chrome 進行安裝';
+  $('#cdpMainHint').textContent = ok ? '已安裝完成。用專用 Chrome 從 EIP 自動登入，再點「學習護照」' : '直接開啟免登入 Chrome 進行安裝';
 }
 function renderSettings() {
   renderCdpState();
