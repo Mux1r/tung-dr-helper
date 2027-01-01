@@ -19,13 +19,10 @@ panel.addEventListener('click', function () {
 Array.prototype.forEach.call(document.querySelectorAll('[data-url]'), function (b) {
   b.addEventListener('click', function () { chrome.tabs.create({ url: b.dataset.url }); window.close(); });
 });
-// 職涯系統：院內從 EIP 免帳密進去；院外連不到 EIP（3 秒）就開職涯作業系統自己登入
+// 職涯系統：開職涯作業系統入口。免帳密（沿用 PMENU 本次登入的 apiSID）是童童醫師助手「開啟職涯作業系統」
+// 按鈕在做的；這裡直接開入口，Chrome 這個設定檔已有登入就直接進，否則自己輸入帳密。
 document.getElementById('cdpSite').addEventListener('click', function () {
-  this.disabled = true;
-  var open = function (url) { chrome.tabs.create({ url: url }); window.close(); };
-  fetch('https://eip.sltung.com.tw/EIP/', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3000) })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); open('https://eip.sltung.com.tw/EIP/#synaphis-cdp'); })
-    .catch(function () { open('https://cdp.sltung.com.tw/'); });
+  chrome.tabs.create({ url: 'https://tias.sltung.com.tw/VUE/UCLA/#tdh-passport' }); window.close();
 });
 
 var syncBtn = document.getElementById('syncRoster'), syncTxt = document.getElementById('syncRosterText');

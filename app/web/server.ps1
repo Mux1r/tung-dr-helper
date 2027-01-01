@@ -420,6 +420,7 @@ public class PmenuBtnForm : System.Windows.Forms.Form {
 . (Join-Path $Dir 'lib\default-files.ps1')
 . (Join-Path $Dir 'lib\genlab.ps1')
 . (Join-Path $Dir 'lib\mo00-assign.ps1')
+. (Join-Path $Dir 'lib\cdp-entry.ps1')
 $Utf8 = New-Object Text.UTF8Encoding $false
 $AppVersion = ([regex]"AppVersion = '([\d.]+)'").Match([IO.File]::ReadAllText((Join-Path $Dir '童童醫師助手.ps1'))).Groups[1].Value
 
@@ -715,13 +716,13 @@ function Open-Thing([string]$What) {
             $guide = ([Uri](Join-Path $Dir 'extension\install.html')).AbsoluteUri
             Start-Process $chrome "`"$guide`""
         }
-        { $_ -in 'cdp', 'cdp-profile' } {   # 作業專用的獨立 Chrome（已裝擴充功能）走 EIP 進職涯作業系統，免帳密；轉址由 extension\cdp-login.js 做
+        { $_ -in 'cdp', 'cdp-profile' } {   # 作業專用的獨立 Chrome（已裝擴充功能）開職涯作業系統；沿用 PMENU 本次登入的 apiSID 免帳密，見 lib\cdp-entry.ps1
             $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                         "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $chrome) { throw '找不到 Chrome' }
             $prof = Join-Path $Dir 'data\chrome-cdp'
             if (-not (Test-Path $prof)) { New-Item -ItemType Directory -Force $prof | Out-Null }
-            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"https://eip.sltung.com.tw/EIP/#synaphis-cdp`""
+            Start-Process $chrome "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check `"$(Get-CdpEntryUrl)`""
         }
         'extension-folder' {   # 打開檔案總管並直接選取 extension 資料夾，方便使用者拖曳進 chrome://extensions 安裝
             $extDir = Join-Path $Dir 'extension'

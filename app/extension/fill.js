@@ -9,6 +9,18 @@ function cdpFill(mode) {
   var TEACHER_RANK = '主治醫師'; // 他指定：教師職級一律主治醫師
 
   // ---------- 純函式（test.js 會測） ----------
+  // 記住的病人內容：最後一次修改超過 2 小時就不再帶入（夠填完同一位病人的紀錄表和 mini-CEX）
+  function liveSes(ses, now) {
+    var age = ses && ses.t ? now - ses.t : -1;
+    return age >= 0 && age < 2 * 3600 * 1000 ? ses : null;
+  }
+  // 換了登入帳號：「已填過」和預覽裡的修改是上一個人的，不沿用；病人資訊和 JSON 留著
+  function switchOwner(ses, who) {
+    var out = {}; Object.keys(ses).forEach(function (k) { out[k] = ses[k]; });
+    if (ses.who && ses.who !== who) { out.filled = {}; out.edits = {}; }
+    out.who = who;
+    return out;
+  }
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase(); }
 
   // 從一組選項文字中找出要的那個：先完全相同，再開頭相同，再包含
@@ -202,7 +214,10 @@ function cdpFill(mode) {
     return v === undefined && f.dflt === 'today' ? today() : v;
   }
 
-  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, stripGmrTags: stripGmrTags, extractPatientFacts: extractPatientFacts, reconcileWithSource: reconcileWithSource, patientDoubt: patientDoubt, forms: forms, today: today, valueFor: valueFor }; return; }
+  if (window.__CDP_FILL_TEST__) { window.__CDP_FILL_TEST__ = { pickOption: pickOption, parseJson: parseJson, stripGmrTags: stripGmrTags, extractPatientFacts: extractPatientFacts, reconcileWithSource: reconcileWithSource, patientDoubt: patientDoubt, liveSes: liveSes, switchOwner: switchOwner, forms: forms, today: today, valueFor: valueFor }; return; }
+
+  // 過期的病人內容：打開網站任何一頁就刪掉，不用等到打開表單
+  try { if (localStorage.getItem('cdpFill.session') && !liveSes(JSON.parse(localStorage.getItem('cdpFill.session')), Date.now())) localStorage.removeItem('cdpFill.session'); } catch (e) { /* 讀不到就算了 */ }
 
   // ---------- 導師名單：存在擴充功能裡（bridge.js → background.js） ----------
   var EIP_URL = 'https://eip.sltung.com.tw/EIP/pmenu.php?gofunc=TEMS0001';
@@ -1199,7 +1214,7 @@ function cdpFill(mode) {
 
   var $ = function (s) { return box.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(box.querySelectorAll(s)); };
-  var closed = false, cur = 1, edits = {}, res = [], filled = {}, src = '', asked = '', sameOk = '', seq = 0;   // src：現在這份 JSON 是用哪段病人資訊產生的；asked：上次複製提示詞時的病人資訊；sameOk：使用者確認過是同一位的病人資訊；seq：重置就加一，之前問的 AI 回覆不再收
+  var closed = false, cur = 1, edits = {}, res = [], filled = {}, src = '', asked = '', sameOk = '', who = '', seq = 0;   // who：填寫者員編； src：現在這份 JSON 是用哪段病人資訊產生的；asked：上次複製提示詞時的病人資訊；sameOk：使用者確認過是同一位的病人資訊；seq：重置就加一，之前問的 AI 回覆不再收
   // filled：這位病人已按過「填入」的表單 { rec: 時間, cex: 時間 }
   var formKey = kind === 'cex' ? 'cex' : 'rec', formName = kind === 'cex' ? 'mini-CEX' : '教學指導紀錄表';
   // 同一位病人每種表單只能填一份：這種表單已經填過，頁面又是空白的 → 紅色提醒；頁面已有內容（暫存過、還沒送出的那一份）→ 綠色說明
@@ -1253,6 +1268,12 @@ function cdpFill(mode) {
     var infoEl = $('[data-auto-info]');
     if (infoEl) infoEl.textContent = '已依填寫者「' + prof.name + '」自動判定：' + [prof.dept, prof.title].filter(Boolean).join(' · ');
     if (changed) { saveCfg(cfg); if (cur === 3) preview(); }
+    if (prof.id && prof.id !== who) {
+      var was = who, s = switchOwner({ who: who, filled: filled, edits: edits }, prof.id);
+      who = s.who; filled = s.filled; edits = s.edits;
+      try { var o = loadSes(); if (o) localStorage.setItem(SES, JSON.stringify(switchOwner(o, who))); } catch (e) { /* 存不了就算了；這裡不更新時間，免得一直開表單就一直不過期 */ }
+      if (was) { dupCheck(); if (cur === 3) preview(); }
+    }
   });
 
   // 院內 AI：每次動態透過 /upload_his_data 建立獨立的 his_data_id 呼叫 GMR，不需設定空白網址
@@ -1345,11 +1366,11 @@ function cdpFill(mode) {
   }
 
   // ---------- 第 2 步：JSON ----------
-  // 病人資訊、JSON、預覽裡的修改都留著（同一個網站的表單共用，不管有沒有送出），直到按「重置」
+  // 病人資訊、JSON、預覽裡的修改都留著（同一個網站的表單共用，不管有沒有送出），直到按「換病人」或 2 小時沒動
   // 填完紀錄表打開 mini-CEX（或反過來），面板直接停在預覽
   var SES = 'cdpFill.session';
-  function loadSes() { try { return JSON.parse(localStorage.getItem(SES)) || null; } catch (e) { return null; } }
-  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits, filled: filled, src: src, asked: asked, sameOk: sameOk })); } catch (e) { /* 存不了就算了 */ } }
+  function loadSes() { try { return liveSes(JSON.parse(localStorage.getItem(SES)), Date.now()); } catch (e) { return null; } }
+  function saveSes() { try { localStorage.setItem(SES, JSON.stringify({ t: Date.now(), input: $('[data-in]').value, json: $('[data-j]').value, edits: edits, filled: filled, src: src, asked: asked, sameOk: sameOk, who: who })); } catch (e) { /* 存不了就算了 */ } }
   function clearSes() { try { localStorage.removeItem(SES); localStorage.removeItem('cdpFill.last'); } catch (e) { /* 舊版的也一起清 */ } }
   // from：這份 JSON 是用哪段病人資訊產生的；換了病人，「已填過」的紀錄也要重新算
   function setSrc(from) {
@@ -1415,10 +1436,10 @@ function cdpFill(mode) {
   });
 
   updateAi();
-  // 還原上次的內容（到按「重置」為止都留著）
+  // 還原上次的內容（到按「換病人」或 2 小時沒動為止）
   var ses = loadSes();
   if (ses) {
-    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {}; filled = ses.filled || {}; src = ses.src || ''; asked = ses.asked || ''; sameOk = ses.sameOk || '';
+    $('[data-in]').value = ses.input || ''; $('[data-j]').value = ses.json || ''; edits = ses.edits || {}; filled = ses.filled || {}; src = ses.src || ''; asked = ses.asked || ''; sameOk = ses.sameOk || ''; who = ses.who || who;
     var okJson = false; try { parseJson(ses.json); okJson = true; } catch (e) { /* 沒有或不完整 */ }
     if (okJson) { done(1, true, '已帶入'); done(2, true, '已帶入'); }
     go(okJson ? 3 : ses.json ? 2 : 1); dupCheck();

@@ -3,7 +3,7 @@
 # 擴充功能直接讀頁面上的題目和選項；這頁只放步驟說明、連結和安裝說明。
 $script:pgCdp = New-Page '作業填寫' $Icon.Doc $null
 
-$script:CdpSiteUrl = 'https://eip.sltung.com.tw/EIP/#synaphis-cdp'   # 走 EIP 免帳密，由 extension\cdp-login.js 轉到職涯作業系統
+# 進入網址（含免帳密 apiSID）由 lib\cdp-entry.ps1 的 Get-CdpEntryUrl 在點擊時決定
 $script:CdpMailUrl = 'https://ms3.sltung.com.tw/'   # 登入 CDP 收驗證碼
 
 # 一個步驟一張卡：左邊大號數字、標題、說明，需要的話右邊放按鈕
@@ -19,14 +19,15 @@ $st1 = New-CdpStep 1 72 '安裝擴充功能（只要做一次）' '打開安裝�
 $btnCdpBm = New-Btn $st1 '安裝擴充功能' 534 26 140 32 $Icon.Download -Accent
 $btnCdpBm.Add_Click({ Start-Process (Join-Path $Dir 'extension\install.html') })
 
-$st2 = New-CdpStep 2 164 '打開要填的表單' '到職涯作業系統打開待辦裡的表單，等頁面載完。從 EIP 自動登入，點「學習護照」。' 316
+$st2 = New-CdpStep 2 164 '打開要填的表單' '到職涯作業系統打開待辦裡的表單，等頁面載完。會自動登入並進入「學習護照」。' 316
 $btnCdpSite = New-Btn $st2 '職涯作業系統' 388 26 140 32 $Icon.Globe -Accent
 $btnCdpMail = New-Btn $st2 '院內信箱' 534 26 140 32 $Icon.Mail
-$btnCdpSite.Add_Click({   # 用作業專用的 Chrome（擴充功能裝在這裡）
+$btnCdpSite.Add_Click({   # 用作業專用的 Chrome（擴充功能裝在這裡）；沿用 PMENU 本次登入的 apiSID 免帳密
+    $url = Get-CdpEntryUrl
     $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
                 "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($chrome) { Start-Process $chrome "--user-data-dir=`"$(Join-Path $Dir 'data\chrome-cdp')`" --no-first-run --no-default-browser-check `"$CdpSiteUrl`"" }
-    else { Start-Process 'https://tias.sltung.com.tw/VUE/UCLA/' }
+    if ($chrome) { Start-Process $chrome "--user-data-dir=`"$(Join-Path $Dir 'data\chrome-cdp')`" --no-first-run --no-default-browser-check `"$url`"" }
+    else { Start-Process $url }
 })
 $btnCdpMail.Add_Click({ Start-Process $CdpMailUrl })
 

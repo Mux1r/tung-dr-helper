@@ -1,47 +1,47 @@
 # 交接：作業填寫免帳密進職涯作業系統（CDP）
 
-更新：2027-01-01，版本 3.44.0（commit b48951b，已推送）。**3.44.0 有 bug，還沒修。**
+更新：2027-01-02，版本 3.45.0。免帳密進 UCLA 使用者已確認可用；3.45.0 請使用者試過後回覆「可以了」，沒有逐項回報。
 
-## 要修的問題
+## 3.44.0 的 bug 與正解
 
-按「開啟職涯作業系統」後停在 EIP 首頁一直重整，進不了 UCLA（使用者實際使用時發生）。
+- **現象**：按「開啟職涯作業系統」停在頁面一直重整，進不了 UCLA。
+- **真因**：3.44.0 想從 EIP 首頁「雲端硬碟」連結撈 `sid`，但那個連結填 `sid` 的伺服器程式被註解掉了，`sid` 永遠是空的（`ext6` 的 `href` 只到 `nclogin.php?sid=`）。舊碼把空的當成「還沒載完」就一直重整。跟 EIP 快慢無關。
+- **按鈕真正的開法**：PMENU 登入時 `uclogin` 用帳密向 `eip.sltung.com.tw/EIP/gows.php?wtag=evt.sso.login` 換到本次登入的 apiSID，寫在 `C:\temp\getLoginEipApiSID_uclogin.txt` 的 `val`。綠色 LEARNING 按鈕就是拿這份現成的 apiSID 開 `tias.sltung.com.tw/VUE/UCLA/?apiSID=…`。
+- **正解**：助手沿用這份 apiSID 直接開 UCLA，不再碰 EIP 撈 sid。整套 EIP 轉址（`cdp-login.js`）已刪除。
 
-- 位置：`app/extension/cdp-login.js` 的 `look()`。頁面載完 1.5 秒沒抓到連結就 `location.replace` 重整 EIP，最多重複 20 秒。
-- 推測是 EIP 較慢時一直被重整打斷；慢在哪一步還沒確認。
-- 開發時冷啟動測兩次都約 4 秒成功，所以沒測出來。
+## 改了哪些檔
 
-## 使用者的要求
+- 新增 `app/lib/cdp-entry.ps1`：`Get-CdpEntryUrl` 讀 `C:\temp\getLoginEipApiSID_uclogin.txt` 的 `val`，回 `UCLA/?apiSID=…`；讀不到回純入口。只讀 `val`，不碰同檔的帳密欄位；apiSID 不存檔、不寫紀錄。
+- `app/web/server.ps1`（`Open-Thing` 的 `cdp` / `cdp-profile`）和 `app/modules/40-cdp.ps1`（桌面版按鈕）改用 `Get-CdpEntryUrl`。`app/童童醫師助手.ps1`、`server.ps1` 都 dot-source 這個 lib。
+- `app/extension/`：刪掉 `cdp-login.js` 與 manifest 的對應 content script；`background.js` 維持原狀（3.44.0 試過的 `worker.js` 改名已還原）。popup 的「職涯系統」開不帶 apiSID 的 UCLA。
+- 版本 3.45.0（`app/童童醫師助手.ps1` 與 `manifest.json` 一致）。
 
-- 不要輸入帳密。
-- 不要模擬點擊 PMENU 的按鈕，要照按鈕本身的開法。
-- 一定要用作業專用的 Chrome（`app/data/chrome-cdp`，擴充功能裝在這裡）。
-- 希望直接開 UCLA，不要經過 EIP 首頁。
+## 3.45.0 新增
 
-## 已確認的事
+- `app/extension/passport.js`：UCLA 網址帶 `#tdh-passport` 時自動按「學習護照」，在同一個分頁送出登入表單（原按鈕會開新分頁，非使用者親手按會被 Chrome 擋）。助手和擴充功能選單開的網址都帶這個標記。
+- 面板記住的病人內容（`cdpFill.session`）：最後一次修改超過 2 小時就刪掉（`liveSes`）。原本只有按「換病人」才清。
+- 換帳號（`switchOwner`）：「已填過」和預覽裡的修改不沿用，病人資訊和 JSON 留著。帳號用表單上的填寫者對導師名單，沒下載名單就認不出來。「已填過」只是提醒，不會鎖「填入」。
+- CDP 伺服器本身會不會擋同一位病人重複送出，沒有查證。
 
-- PMENU 右下角綠色 LEARNING 按鈕，功能代號是 `UCLA`，入口是 `https://tias.sltung.com.tw/VUE/UCLA/?apiSID=<登入憑證>`。
-- 直接開 `/VUE/UCLA/`、不帶 `apiSID`，會轉到 `/VUE/UCLA/login` 要帳密。網頁程式裡沒看到它會記住登入。
-- 登入頁和登入後的頁面標題都是「快速連結」，測試時要看網址是不是 `/login`，不能只看標題。
-- EIP（`https://eip.sltung.com.tw/EIP/`）在作業 Chrome 裡會自動登入。首頁上方「雲端硬碟」連結（`drive.sltung.com.tw/nclogin.php?sid=`）的 `sid` 可以當 `apiSID` 用，已實測能登入。
-- EIP 第一次進入會用 META REFRESH 轉址：第一頁的 `URL=` 是空的，接著是 `./?toModule=8&`。剛開 Chrome 的第一次，載完的頁面沒有那條連結，再載入一次才有。
-- `EIP/pmenu.php?gofunc=UCLA` 沒有用，只會出現空白底圖。
-- 「快速連結」頁點「學習護照」會開新分頁，把 token 送到 `cdp.sltung.com.tw/login/erp_sso_login`。這一步到填寫面板出現，還沒實測。
+## 實測
 
-## 建議改法（已向使用者提出，還沒動工）
+- 自動按「學習護照」、2 小時期限、換帳號：用假頁面和假資料在無頭 Chrome 驗過。
 
-1. `app/web/server.ps1` 的 `Open-Thing`（`cdp`、`cdp-profile`）和 `app/modules/40-cdp.ps1` 直接開 `https://tias.sltung.com.tw/VUE/UCLA/`。
-2. 擴充功能加 tias 的權限和 content script。落在 `/login` 時，請 `background.js` 在背景向 EIP 拿 `sid`，再轉到 `?apiSID=`。這是 Vue 單頁程式，進 `/login` 不一定會重新載入頁面，要留意網址變化。
-3. 背景抓取可參考 `background.js` 的 `fetchEipRoster`（會跟著 META REFRESH 走）。要處理第一頁 `URL=` 是空的情況。
-4. 每次開啟只試一次，要有逾時。拿不到就停在登入頁並顯示原因，不可以重試迴圈。
-5. `sid` 不存檔、不寫紀錄、不放進程式啟動參數。
-6. 拿掉 `#synaphis-cdp` 的 EIP 轉址，`popup.js` 的「職涯系統」一起改（院外連不到 EIP 時照舊開 CDP）。
+- 在作業專用 Chrome（`app/data/chrome-cdp`）用 PMENU 現成的 apiSID 開 UCLA：落在 `/VUE/UCLA/`（不是 `/login`）、畫面有渲染 → **可免帳密登入**。（用無頭 Chrome 驗證，沒有顯示憑證內容。）
+- 還**沒有個別確認**：換帳號後面板的提醒、換 PMENU 使用者後 apiSID 會不會更新、apiSID 過期時會不會乖乖退到純入口。
 
-## 測試
+## 注意：apiSID 會出現在 Chrome 的啟動參數
 
-- 冷啟動多測幾次，也要測 EIP 很慢、拿不到 `sid` 的情況；最後點「學習護照」確認面板會出現。
-- `app/tests/server.ps1` 和 `app/cdp/test.js` 的新測試是照 3.44.0 的做法寫的，要跟著改。
-- `app/tests/run.ps1`：`consult-duty` 有 3 項跨年日期不過，3.44.0 之前就有。`cdp`、`web` 需要 Node.js，原本那台沒有：`cdp` 改用 Chrome 無頭模式跑過，`web` 沒跑。
-- 擴充功能選單的「職涯系統」和舊版視窗的按鈕，3.44.0 改了但沒實際按過。
-- 改完要升版號，`app/童童醫師助手.ps1` 和 `app/extension/manifest.json` 兩處一致。
+沿用 PMENU 的開法，apiSID 接在開啟網址上，會出現在 Chrome 的命令列（本機其他程序看得到）。PMENU 本身也是這樣開的；這是短效的 SSO 憑證。若要更嚴，可改成開純入口後由擴充功能向本機伺服器（帶通關碼）要 apiSID 再轉址，但擴充功能要能連到助手，會牽動「擴充功能可單獨給同事用」的設計。
 
-修好後這個檔案可以刪掉。
+## 使用者的要求（都已滿足）
+
+- 不輸入帳密、照按鈕本身的開法、用作業專用 Chrome、直接開 UCLA。
+
+## 測試與待辦
+
+- `app/tests/server.ps1` 已加：開 CDP 會帶 apiSID、不帶帳密、拿不到就開純入口、apiSID 不寫進紀錄。
+- `app/tests/run.ps1` 既有的 `consult-duty`（跨年日期 3 項）與 `syntax`（`launcher/build-exe.ps1` 換行 1 項）不過，與本次無關。`consult-duty` 是測試用 `ToString('yyyy-MM-dd')` 比對，WPI018 的 Windows 用民國曆會印成 `115-12-30`；值班日本身沒算錯。`cdp`、`web` 需 Node.js，WPI018 沒有：`cdp` 用 Chrome 無頭模式跑過，`web` 沒跑。
+- **改完程式要重啟正在跑的助手**，按鈕才會用到新網址（這是 3.44.0 當下「看起來沒修好」的原因：舊服務還在跑）。
+
+人工確認沒問題後，這個檔案可以刪掉。

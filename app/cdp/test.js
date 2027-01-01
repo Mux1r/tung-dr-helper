@@ -4,7 +4,7 @@ const src = fs.readFileSync(__dirname + '/../extension/fill.js', 'utf8');
 global.window = { __CDP_FILL_TEST__: true };
 new Function(src)();
 window.__cdpFill();
-const { pickOption, parseJson, stripGmrTags, extractPatientFacts, reconcileWithSource, patientDoubt, forms, today, valueFor } = window.__CDP_FILL_TEST__;
+const { pickOption, parseJson, stripGmrTags, extractPatientFacts, reconcileWithSource, patientDoubt, liveSes, switchOwner, forms, today, valueFor } = window.__CDP_FILL_TEST__;
 
 const kind = ['教學門診(請填寫: 病例個案數___人/教學地點:____診間)', '住診教學(請填寫: 病床號____/手術室:____)', '專科教學(請填寫: ______會議室)'];
 assert.strictEqual(pickOption(kind, '住診教學'), 1);
@@ -75,13 +75,17 @@ assert.strictEqual(rec1.mismatches.length, 2);
 assert.strictEqual(rec1.mismatches[0].field, '病歷號');
 assert.strictEqual(rec1.mismatches[1].field, '性別');
 
-// 從 EIP 免帳密進職涯作業系統：只認院內雲端硬碟連結的 sid
-global.__CDP_LOGIN_TEST__ = true; global.window.__CDP_LOGIN_TEST__ = true;
-new Function(fs.readFileSync(__dirname + '/../extension/cdp-login.js', 'utf8'))();
-const login = global.window.__CDP_LOGIN_TEST__, fakeSid = 'a1b2'.repeat(10);
-assert.strictEqual(login.findSid(['http://drive.sltung.com.tw/nclogin.php?sid=' + fakeSid]), fakeSid);
-assert.strictEqual(login.findSid(['https://example.com/nclogin.php?sid=' + fakeSid, 'x', 'http://drive.sltung.com.tw/nclogin.php?sid=']), '');
-assert.strictEqual(login.entryUrl(fakeSid), 'https://tias.sltung.com.tw/VUE/UCLA/?apiSID=' + fakeSid);
-assert.strictEqual(login.entryUrl(''), 'https://tias.sltung.com.tw/VUE/UCLA/');
+// 記住的病人內容：2 小時沒動就不再帶入
+const H = 3600e3, now = 100 * H;
+assert.strictEqual(liveSes({ t: now - 1.9 * H, json: 'x' }, now).json, 'x');
+assert.strictEqual(liveSes({ t: now - 2.1 * H }, now), null);
+assert.strictEqual(liveSes({ json: 'x' }, now), null, '沒有時間的舊資料不帶入');
+assert.strictEqual(liveSes({ t: now + 5 * H }, now), null, '電腦時間往回調過');
+assert.strictEqual(liveSes(null, now), null);
+// 換帳號填同一位病人：「已填過」和預覽裡的修改不沿用，病人資訊和 JSON 留著
+const sA = { who: '10001', input: 'i', json: 'j', filled: { rec: 1 }, edits: { a: 1 } };
+assert.deepStrictEqual(switchOwner(sA, '10002'), { who: '10002', input: 'i', json: 'j', filled: {}, edits: {} });
+assert.deepStrictEqual(switchOwner(sA, '10001'), sA);
+assert.deepStrictEqual(switchOwner({ filled: { rec: 1 }, edits: {} }, '10001'), { who: '10001', filled: { rec: 1 }, edits: {} }, '還不知道是誰的：只補上帳號');
 
 console.log('ok');
