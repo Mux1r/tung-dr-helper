@@ -2327,8 +2327,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
   }
   @keyframes syn-island-radar {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
-    50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 65%, transparent); }
+    50% { box-shadow: 0 0 0 5px transparent; }
   }
   .update-pill {
     position: relative;
@@ -2339,11 +2339,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 32px;
     padding: 0 4px 0 10px;
     border-radius: 999px;
-    background: rgba(52, 211, 153, 0.16);
+    background: color-mix(in srgb, var(--acc) 17%, transparent);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(52, 211, 153, 0.42);
-    box-shadow: 0 4px 16px -4px rgba(16, 185, 129, 0.25);
+    border: 1px solid color-mix(in srgb, var(--acc) 44%, transparent);
+    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--acc) 26%, transparent);
     color: var(--text);
     font-size: var(--fs-xs);
     font-weight: 700;
@@ -2364,7 +2364,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     width: 7px;
     height: 7px;
     border-radius: 999px;
-    background: #34d399;
+    background: var(--acc);
     flex-shrink: 0;
     animation: syn-island-radar 2s ease-in-out infinite;
   }
@@ -6238,6 +6238,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.4',
+      date: '2027-01-01',
+      items: ['頂部更新膠囊改為 Synaphis 青藍主色（--acc）配色。'],
+    },
     {
       version: '2.0.3',
       date: '2027-01-01',
