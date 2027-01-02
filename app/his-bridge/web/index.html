@@ -253,14 +253,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .brand-name i { position: relative; display: inline-block; line-height: 1; font-style: normal; background: linear-gradient(#e5b759 0.32em, #1b6988 0); -webkit-background-clip: text; background-clip: text; }
   :root:is(.dark, [data-theme="dark"]) .brand-name i { background-image: linear-gradient(#f5dc9e 0.32em, #80cae3 0); }
   .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: none; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer; flex-shrink: 0; }
-  /* 功能切換：細框膠囊按鈕，不鋪底色 */
-  .nav-wrap { position: relative; display: flex; align-items: center; margin-left: 8px; }
+  /* 功能切換：細框膠囊按鈕，不鋪底色（置中於頂部列，與動態島更新膠囊共用正中央位置） */
+  .nav-wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; z-index: 2; }
   .nav-pill, .bar-back { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: none; border-radius: var(--r-md); background: transparent; color: var(--text); font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }
   .nav-pill { height: 32px; gap: 6px; padding: 0 8px 0 10px; border: 1px solid var(--btn-line); border-radius: 999px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
   .nav-pill[aria-expanded="true"] { border-color: currentColor; }
   .bar-back { gap: 4px; padding-left: 4px; }
   .topbar .nav-pill .chev-icon { width: 14px; height: 14px; }
-  .nav-menu { position: absolute; top: calc(100% + 12px); left: 0; min-width: 184px; max-height: 70vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; padding: 6px; border-radius: 22px; }
+  .nav-menu { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); min-width: 184px; max-height: 70vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; padding: 6px; border-radius: 22px; }
   .nav-menu::-webkit-scrollbar { display: none; }
   .nav-item { width: 100%; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--text-2); font-size: var(--fs-md); text-align: left; cursor: pointer; }
   .nav-item svg { color: var(--fc, var(--primary)); }
@@ -3445,11 +3445,12 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-weight: 700; text-align: center; cursor: pointer;
   }
   .wb-floor-btn.active { background: var(--primary-tint); border-color: var(--primary-border); color: var(--primary); }
-  .wb-floor-wards { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .wb-floor-wards { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
   .wb-ward-pill {
-    display: flex; align-items: center; justify-content: space-between; gap: 4px;
-    padding: 5px 8px; border-radius: var(--r-md); border: 1px solid var(--glass-line);
+    flex: 1 1 64px; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 5px 9px; border-radius: var(--r-md); border: 1px solid var(--glass-line);
     background: var(--glass-in); color: var(--text); font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+    white-space: nowrap;
   }
   .wb-ward-pill .wb-wp-cnt { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 500; color: var(--text-muted); }
   .wb-ward-pill.selected {
@@ -3475,17 +3476,21 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .wb-vitas-row:last-child, .wb-vitas-row.before-sep { border-bottom: none; }
   .wb-vitas-row.vacant { opacity: 0.52; cursor: default; }
-  .wb-v-bed {
-    flex: 0 0 64px; padding: 3px 6px; border-radius: var(--r-sm); text-align: center;
-    font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.03em;
-    background: var(--primary-soft); color: var(--primary);
-    border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent); white-space: nowrap;
+  .wb-v-left {
+    flex: 0 0 68px; display: flex; flex-direction: column; align-items: center; gap: 3px;
   }
-  .wb-v-bed.iso { background: var(--emg-bg); color: var(--emg-fg); border-color: color-mix(in srgb, var(--emg-fg) 35%, transparent); }
+  .wb-v-bed {
+    width: 100%; padding: 2px 6px; border-radius: var(--r-full); text-align: center;
+    font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.03em;
+    background: transparent; color: var(--primary);
+    border: 1px solid color-mix(in srgb, var(--primary) 52%, transparent); white-space: nowrap;
+  }
+  .wb-v-bed.iso { background: transparent; color: var(--emg-fg); border-color: color-mix(in srgb, var(--emg-fg) 65%, transparent); }
   .wb-v-bed.vacant { background: transparent; color: var(--text-muted); border: 1px dashed var(--border-strong); }
-  .wb-v-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .wb-v-chart { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.2; text-align: center; }
+  .wb-v-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 1px; }
   .wb-v-line1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap; }
-  .wb-v-name { font-size: var(--fs-xl); font-weight: 700; color: var(--text); flex-shrink: 0; }
+  .wb-v-name { font-size: var(--fs-xl); font-weight: 500; color: var(--text); flex-shrink: 0; }
   .wb-v-name.is-m { color: #2b5b84; }
   .wb-v-name.is-f { color: #9e475c; }
   [data-theme="dark"] .wb-v-name.is-m { color: #8cbce0; }
@@ -3495,9 +3500,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .wb-v-dr { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
   .wb-v-dr-div { font-size: var(--fs-xs); color: var(--text-muted); margin-right: 4px; }
   .wb-v-days { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600; color: var(--primary); white-space: nowrap; }
-  .wb-v-line2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .wb-v-dx { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wb-v-chart { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); flex-shrink: 0; margin-left: auto; }
+  .wb-v-dx { font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wb-back-bar {
     display: flex; align-items: center; gap: 8px;
     margin-bottom: 8px;
@@ -6328,6 +6331,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.15',
+      date: '2027-01-02',
+      items: [
+        '頂部功能選單與動態島更新膠囊改為置中於頁首正中央。',
+        '床號樓層選單去重樓層數字（左側顯示樓層一次、右側只列區段代碼與在床數，3 區單列排開）。',
+        '住院病患清單改為左側中空膠囊床號＋下方病歷號、右側診斷延伸滿寬、姓名改細緻中粗且移除英文性別字元。',
+      ],
+    },
     {
       version: '2.0.14',
       date: '2027-01-02',
@@ -9419,6 +9431,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           `<div class="wb-opt-row"><span>全院搜尋「${escapeHtml(q)}」</span><span class="wb-opt-sub">床號 / 姓名 / 病歷號</span></div>` +
         `</div>`;
       }
+      const shortWardLabel = (w, floor, totalInFloor) => {
+        if (floor > 0 && w.ward.startsWith(String(floor))) {
+          const rest = w.ward.slice(String(floor).length);
+          if (!rest || rest === 'F') return totalInFloor === 1 ? '全區' : '主區';
+          return rest;
+        }
+        return w.ward;
+      };
       let floorCount = 0;
       for (const g of wbState.floorGroups) {
         const matchedWards = g.wards.filter(w => !ql || w.ward.toLowerCase().includes(ql) || g.label.toLowerCase().includes(ql));
@@ -9430,9 +9450,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           `<div class="wb-floor-wards">` +
             matchedWards.map(w => {
               const on = selectedWards.has(w.ward);
-              return `<button type="button" class="wb-ward-pill ${on ? 'selected' : ''}" data-wb-ward="${escapeHtml(w.ward)}">` +
-                `<span>${escapeHtml(w.ward)}</span>` +
-                `<span class="wb-wp-cnt">${w.occupied}/${w.total}</span>` +
+              const lbl = shortWardLabel(w, w.floor, g.wards.length);
+              return `<button type="button" class="wb-ward-pill ${on ? 'selected' : ''}" data-wb-ward="${escapeHtml(w.ward)}" title="${escapeHtml(w.ward)}">` +
+                `<span>${escapeHtml(lbl)}</span>` +
+                `<span class="wb-wp-cnt">${w.occupied}</span>` +
               `</button>`;
             }).join('') +
           `</div>` +
@@ -9743,22 +9764,25 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         if (!b.occupied) {
           const cls = bedClassLabel(b.bedClass);
           return sep + `<div class="wb-vitas-row vacant ${beforeSep ? 'before-sep' : ''}">` +
-            `<span class="wb-v-bed vacant">${escapeHtml(b.bedNumber || '—')}</span>` +
+            `<div class="wb-v-left"><span class="wb-v-bed vacant">${escapeHtml(b.bedNumber || '—')}</span></div>` +
             `<div class="wb-v-body">` +
               `<div class="wb-v-line1">` +
-                `<span class="wb-v-name" style="font-weight:500;color:var(--text-muted);">空床</span>` +
+                `<span class="wb-v-name" style="color:var(--text-muted);">空床</span>` +
                 `<span class="wb-v-right"><span class="wb-v-age">${escapeHtml(cls || '可收治')}</span></span>` +
               `</div>` +
             `</div>` +
           `</div>`;
         }
         const gCls = b.gender === 'M' ? 'is-m' : (b.gender === 'F' ? 'is-f' : '');
-        const ageTxt = b.age != null ? `${b.age}${b.gender ? ' ' + b.gender : ''}` : (b.gender || '');
+        const ageTxt = b.age != null ? String(b.age) : '';
         const divTxt = b.divisionName || b.division || '';
         const drTxt = b.doctorName || b.doctorCode || '';
         const daysTxt = b.admitDays ? `D${b.admitDays}` : (b.admissionDate ? formatShortDate(b.admissionDate) : '');
         return sep + `<div class="wb-vitas-row tap ${beforeSep ? 'before-sep' : ''}" data-wb-idx="${i}" role="button">` +
-          `<span class="wb-v-bed ${b.isolat ? 'iso' : ''}" title="${b.isolat ? '隔離' : ''}">${escapeHtml(b.bedNumber || '—')}</span>` +
+          `<div class="wb-v-left">` +
+            `<span class="wb-v-bed ${b.isolat ? 'iso' : ''}" title="${b.isolat ? '隔離' : ''}">${escapeHtml(b.bedNumber || '—')}</span>` +
+            (b.chartNumber ? `<span class="wb-v-chart">${escapeHtml(b.chartNumber)}</span>` : '') +
+          `</div>` +
           `<div class="wb-v-body">` +
             `<div class="wb-v-line1">` +
               `<span class="wb-v-name ${gCls}">${escapeHtml(b.name || '—')}</span>` +
@@ -9768,10 +9792,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
                 (daysTxt ? `<span class="wb-v-days">${escapeHtml(daysTxt)}</span>` : '') +
               `</span>` +
             `</div>` +
-            `<div class="wb-v-line2">` +
-              `<span class="wb-v-dx">${escapeHtml(b.diagnosis || '—')}</span>` +
-              `<span class="wb-v-chart">${escapeHtml(b.chartNumber || '')}</span>` +
-            `</div>` +
+            `<div class="wb-v-dx">${escapeHtml(b.diagnosis || '—')}</div>` +
           `</div>` +
         `</div>`;
       }).join('')}</div>`;
