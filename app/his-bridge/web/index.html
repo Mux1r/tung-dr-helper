@@ -2328,7 +2328,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
   }
   @keyframes syn-island-radar {
-    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 65%, transparent); }
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 65%, transparent); }
     50% { box-shadow: 0 0 0 5px transparent; }
   }
   .update-pill {
@@ -2340,11 +2340,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     height: 32px;
     padding: 0 4px 0 10px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--acc) 17%, transparent);
+    background: color-mix(in srgb, var(--primary) 18%, transparent);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    border: 1px solid color-mix(in srgb, var(--acc) 44%, transparent);
-    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--acc) 26%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--primary) 30%, transparent);
     color: var(--text);
     font-size: var(--fs-xs);
     font-weight: 700;
@@ -2365,7 +2365,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     width: 7px;
     height: 7px;
     border-radius: 999px;
-    background: var(--acc);
+    background: var(--primary);
     flex-shrink: 0;
     animation: syn-island-radar 2s ease-in-out infinite;
   }
@@ -6242,6 +6242,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.8',
+      date: '2027-01-02',
+      items: ['修正頂部更新膠囊誤用 #splash 區域變數（--acc）導致邊框、底色與脈衝圓點隱形的問題，改為全域主色變數 --primary。'],
+    },
     {
       version: '2.0.7',
       date: '2027-01-02',
