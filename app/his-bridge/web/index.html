@@ -3427,9 +3427,10 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--font-sans); font-size: var(--fs-sm);
   }
 
-  /* ── 病歷查詢：病歷 / 床號 / 科別主治（3 欄，沿用 .seg-tabs 與 .unified-search-bar） ── */
-  .tl-mode-tabs { margin: 2px 0 10px; }
-  .tl-mode-tabs .seg-btn { white-space: nowrap; }
+  /* ── 病歷查詢：病歷 / 床號 / 科別主治（3 欄，完全沿用 .search-panel + .seg-tabs + .unified-search-bar） ── */
+  #tlModeTabs .seg-btn { white-space: nowrap; }
+  #tlChartSearch { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  #tlWardSearch { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
   #wbPickerArrow { pointer-events: auto; cursor: pointer; width: 26px; height: 26px; right: 4px; border-radius: 50%; }
   #wbPickerClear { right: 32px; }
   #spModeTabs { grid-template-columns: repeat(2, 1fr); }
@@ -3932,77 +3933,78 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 </main>
 
     <main id="viewTimeline" class="container view-pane">
-      <div class="tl-shell">
-        <div class="seg-tabs tl-mode-tabs" id="tlModeTabs">
+      <section class="search-panel">
+        <div class="seg-tabs" id="tlModeTabs">
           <button class="seg-btn active" data-tlmode="chart" type="button">病歷 / 身分證</button>
           <button class="seg-btn" data-tlmode="bed" type="button">床號</button>
           <button class="seg-btn" data-tlmode="divdr" type="button">科別 / 主治</button>
         </div>
 
-        <div id="tlChartPanel">
+        <div id="tlChartSearch">
           <div id="wbBackBar" class="wb-back-bar" hidden>
             <button id="btnWbBackList" class="wb-back-btn" type="button"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span id="wbBackLabel">返回清單</span></button>
           </div>
-          <section class="tl-topbar">
-            <div class="unified-search-bar tl-search-bar">
-              <div class="tl-chart-wrap">
-                <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證" />
-                <button id="tlChartClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
-              </div>
-              <span id="tlPatientDiv" class="ub-divider" style="display:none;"></span>
-              <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
-              <button id="btnTlQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+          <div class="unified-search-bar">
+            <div class="tl-chart-wrap">
+              <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證" />
+              <button id="tlChartClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
             </div>
-            <div id="tlPatientExtras" class="tl-patient-extras" style="display:none;"></div>
-          </section>
-          <nav id="tlMainTabs" class="tl-main-tabs" style="display:none;" role="tablist" aria-label="病歷分頁"></nav>
-
-          <div id="tlContent">
-            <div class="empty-state" style="border:none;">輸入病歷號或身分證字號查詢</div>
+            <span id="tlPatientDiv" class="ub-divider" style="display:none;"></span>
+            <div id="tlPatientBar" class="tl-patient-inline" style="display:none;"></div>
+            <button id="btnTlQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
+          <div id="tlPatientExtras" class="tl-patient-extras" style="display:none;"></div>
         </div>
 
-        <div id="tlWardPanel" hidden>
-          <section class="tl-topbar">
-            <div class="unified-search-bar">
-              <div id="wbSearchFields" class="search-fields one-col">
-                <div class="combo-wrap" id="wbPickerWrap">
-                  <input id="wbPickerInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="輸入床號 / 姓名，或點右側選病房…" />
-                  <span id="wbPickerArrow" class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
-                  <button id="wbPickerClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
-                  <div id="wbPickerMenu" class="combo-menu">
-                    <div id="wbPickerSearchWrap" class="combo-search-wrap">
-                      <input id="wbPickerSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋或輸入關鍵字…" />
-                      <button id="wbPickerSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
-                    </div>
-                    <div id="wbPickerList" class="combo-list"></div>
+        <div id="tlWardSearch" hidden>
+          <div class="unified-search-bar">
+            <div id="wbSearchFields" class="search-fields one-col">
+              <div class="combo-wrap" id="wbPickerWrap">
+                <input id="wbPickerInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="輸入床號 / 姓名，或選病房…" />
+                <span id="wbPickerArrow" class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                <button id="wbPickerClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+                <div id="wbPickerMenu" class="combo-menu">
+                  <div id="wbPickerSearchWrap" class="combo-search-wrap">
+                    <input id="wbPickerSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋科別代碼或名稱…" />
+                    <button id="wbPickerSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
                   </div>
-                </div>
-
-                <span id="wbUbDiv" class="ub-divider" style="display:none;"></span>
-
-                <div class="combo-wrap" id="wbDrWrap" style="display:none;">
-                  <input id="wbDrInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" value="全部醫師" />
-                  <span class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
-                  <div id="wbDrMenu" class="combo-menu align-right">
-                    <div class="combo-search-wrap">
-                      <input id="wbDrSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋醫師姓名或代碼…" />
-                      <button id="wbDrSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
-                    </div>
-                    <div id="wbDrList" class="combo-list"></div>
-                  </div>
+                  <div id="wbPickerList" class="combo-list"></div>
                 </div>
               </div>
 
-              <button id="btnWbQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+              <span id="wbUbDiv" class="ub-divider" style="display:none;"></span>
+
+              <div class="combo-wrap" id="wbDrWrap" style="display:none;">
+                <input id="wbDrInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" value="全部醫師" />
+                <span class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                <div id="wbDrMenu" class="combo-menu align-right">
+                  <div class="combo-search-wrap">
+                    <input id="wbDrSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋醫師姓名或代碼…" />
+                    <button id="wbDrSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
+                  </div>
+                  <div id="wbDrList" class="combo-list"></div>
+                </div>
+              </div>
             </div>
-          </section>
+
+            <button id="btnWbQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+          </div>
           <div class="wb-meta-bar">
             <div id="wbMeta" class="wb-meta"></div>
             <button id="wbShowEmpty" type="button" class="chip" aria-pressed="false" style="display:none;">含空床</button>
           </div>
-          <div id="wbList"><div class="empty-state">請從上方下拉選單選擇查詢條件</div></div>
         </div>
+      </section>
+
+      <div id="tlChartPanel" class="tl-shell">
+        <nav id="tlMainTabs" class="tl-main-tabs" style="display:none;" role="tablist" aria-label="病歷分頁"></nav>
+        <div id="tlContent">
+          <div class="empty-state" style="border:none;">輸入病歷號或身分證字號查詢</div>
+        </div>
+      </div>
+
+      <div id="tlWardPanel" hidden>
+        <div id="wbList"><div class="empty-state">直接輸入床號／姓名搜尋，或點下拉選樓層與病房</div></div>
       </div>
     </main>
 
@@ -6264,6 +6266,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.13',
+      date: '2027-01-02',
+      items: [
+        '病歷查詢將分頁列與搜尋列移出外框卡片，改與手術清單完全相同的無框 .search-panel 結構，徹底消除下拉選單裁切與雙重外框問題。',
+      ],
+    },
     {
       version: '2.0.12',
       date: '2027-01-02',
@@ -9166,6 +9175,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       });
     }
     const isChart = mode === 'chart';
+    if ($('tlChartSearch')) $('tlChartSearch').hidden = !isChart;
+    if ($('tlWardSearch')) $('tlWardSearch').hidden = isChart;
     if ($('tlChartPanel')) $('tlChartPanel').hidden = !isChart;
     if ($('tlWardPanel')) $('tlWardPanel').hidden = isChart;
     if ($('wbBackBar')) {
