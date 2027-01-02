@@ -2451,15 +2451,25 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .media-filter-chip.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
   .media-card { position: relative; border: 1px solid var(--glass-line); border-radius: 12px; overflow: hidden; background: var(--glass-in); padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; transition: transform 0.14s, border-color 0.14s; }
-  .media-card:hover { border-color: var(--primary); transform: translateY(-1px); }
   .media-thumb-box { width: 100%; aspect-ratio: 4 / 3; background: rgba(0, 0, 0, 0.18); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
   .media-thumb-box img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.2s; }
   .media-thumb-box img.loaded { opacity: 1; }
   .media-thumb-placeholder { font-size: 11px; color: var(--text-muted); }
   .media-cat-badge { position: absolute; left: 6px; top: 6px; padding: 2px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(15, 23, 42, 0.72); color: #f8fafc; backdrop-filter: blur(4px); }
   .media-card-meta { padding: 6px 8px; font-size: 11px; color: var(--text-muted); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tl-med-row { cursor: pointer; transition: background-color 0.14s; border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
-  .tl-med-row:hover { background: var(--glass-in); }
+  .tl-med-row { cursor: pointer; transition: background-color 0.14s; border-radius: 0; padding: 8px 0; margin: 0; }
+  @media (hover: hover) and (pointer: fine) {
+    .media-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .tl-med-row:hover { background: var(--glass-in); }
+    .update-pill-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+    .tl-allergy-pill:hover { background: color-mix(in srgb, var(--emg-fg) 20%, transparent); }
+    .tl-media-pill:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+    .tl-exam-cats button:hover { background: var(--surface-2); }
+    .tl-hist-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tl-scope-pick:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+    .tl-main-tab:hover { color: var(--text); background: var(--surface-2); }
+    .wb-vitas-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  }
   .tl-med-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
   .tl-med-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-full); font-size: 11px; font-weight: 600; background: var(--tag-bg); color: var(--text-muted); }
   .tl-med-tag.day { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-family: var(--mono); }
@@ -2634,6 +2644,44 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     border-radius: var(--r-lg);
     overflow: visible;
   }
+  #tlChartPanel.tl-shell {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow-x: clip;
+  }
+  .tl-dc-fold {
+    margin-top: 12px;
+    border-top: 1px dashed var(--border);
+    padding-top: 6px;
+  }
+  .tl-dc-fold > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    user-select: none;
+  }
+  .tl-dc-fold > summary::-webkit-details-marker { display: none; }
+  .tl-dc-fold > summary::after {
+    content: "⌄";
+    font-size: 12px;
+    line-height: 1;
+    transition: transform 0.16s;
+  }
+  .tl-dc-fold[open] > summary::after { transform: rotate(180deg); }
+  .tl-dc-fold .tl-row-list { margin-top: 6px; opacity: 0.65; }
+  .tl-med-tag.dc {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text-muted);
+  }
   .tl-topbar {
     display: flex;
     flex-wrap: wrap;
@@ -2743,14 +2791,19 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     color: var(--gold);
   }
 
-  /* Collapsible visit picker — distinct recessed drawer visually separated from detail card */
+  /* Frameless inline visit list (no outer card box) */
   .tl-picker-wrap {
-    margin: 10px 12px 14px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    overflow: hidden;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
   }
+  #tlInlinePicker .tl-modal-filters {
+    background: transparent;
+    padding: 10px 4px 8px;
+  }
+  #tlInlinePicker .tl-item { padding: 10px 4px; }
   .tl-picker-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 8px 14px;
@@ -2857,14 +2910,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     flex: 1;
   }
 
-  /* Selected Visit View — distinct elevated content card */
+  /* Selected Visit View — frameless flat canvas */
   .tl-detail-shell {
-    margin: 10px 12px 16px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-    overflow: hidden;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
   }
   .tl-detail-head {
     display: flex;
@@ -3006,23 +3059,103 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .tl-list-ul li { margin-bottom: 3px; }
 
-  /* 檢驗：一類一張表，橫的是項目、直的是日期（和 Vitas 一樣） */
+  /* 檢驗：一類一張表，橫的是項目、直的是日期（第一欄固定無色差，同日多筆垂直分行） */
   .tl-lab-scroll { overflow-x: auto; margin-bottom: 14px; }
   .tl-lab-scroll:last-child { margin-bottom: 0; }
-  .tl-lab-table { width: auto; font-size: var(--fs-sm); }
-  .tl-lab-table th, .tl-lab-table td { padding: 6px 12px; border-bottom: 1px solid var(--border); background: none; white-space: nowrap; text-align: left; cursor: default; }
+  .tl-lab-table { width: auto; font-size: var(--fs-sm); border-collapse: separate; border-spacing: 0; }
+  .tl-lab-table th, .tl-lab-table td { padding: 6px 12px; border-bottom: 1px solid var(--border); background: none; white-space: nowrap; text-align: left; cursor: default; vertical-align: top; }
   .tl-lab-table th { min-width: 64px; font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0; color: var(--text); }
-  .tl-lab-table th:first-child, .tl-lab-table td:first-child { position: sticky; left: 0; min-width: 72px; padding-left: 0; background: var(--surface); font-weight: 600; color: var(--text-muted); }
+  .tl-lab-table th:first-child, .tl-lab-table td:first-child { position: sticky; left: 0; z-index: 2; min-width: 72px; padding-left: 0; padding-right: 12px; background: var(--bg); font-weight: 600; color: var(--text-muted); }
+  .tl-lab-table th:first-child::after, .tl-lab-table td:first-child::after {
+    content: ""; position: absolute; top: 0; bottom: 0; right: -18px; width: 18px;
+    pointer-events: none; background: linear-gradient(to right, var(--bg), transparent);
+  }
   .tl-lab-table td:first-child { font-family: var(--mono); font-weight: 400; }
-  .tl-lab-val { font-family: var(--mono); font-weight: 500; color: var(--text); }
-  .tl-lab-val + .tl-lab-val { margin-left: 8px; }
+  .tl-lab-stack { display: inline-flex; flex-direction: column; gap: 3px; line-height: 1.3; }
+  .tl-lab-val { font-family: var(--mono); font-weight: 500; color: var(--text); display: inline-flex; align-items: baseline; gap: 4px; }
+  .tl-lab-stack .tl-lab-val + .tl-lab-val { padding-top: 2px; border-top: 1px dotted color-mix(in srgb, var(--border-strong) 75%, transparent); }
   .tl-lab-val.abn-h { font-weight: 700; color: var(--emg-fg); }
   .tl-lab-val.abn-l { font-weight: 700; color: var(--primary); }
   .tl-lab-val.none { color: var(--text-muted); opacity: 0.6; }
 
+  /* 問題清單 vs 手術紀錄明顯分段 + 術式/日期為主排版 */
+  .tl-sec + .tl-sec { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .tl-sec-title { display: inline-flex; align-items: center; gap: 6px; }
+  .tl-sec-title svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tl-surg-item { display: flex; flex-direction: column; gap: 3px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .tl-surg-item:first-child { padding-top: 2px; }
+  .tl-surg-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .tl-surg-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .tl-surg-date { flex-shrink: 0; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--primary); }
+  .tl-surg-proc { flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text); line-height: 1.45; }
+  .tl-surg-sub { font-size: var(--fs-xs); color: var(--text-muted); padding-left: 0; }
+
+  /* 生命徵象（Vitas 極簡最新雙列＋互動網格趨勢圖＋抗生素／退燒冰枕點線） */
+  .vt-vitas-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .vt-vitas-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+  .vt-vitas-time { font-family: var(--mono); font-size: 10px; color: var(--text-muted); opacity: 0.8; }
+  .vt-vitas-box { padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .vt-vitas-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .vt-vitas-row + .vt-vitas-row { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+  .vt-cell { min-width: 0; }
+  .vt-cell-lbl { display: flex; align-items: baseline; gap: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); line-height: 1.1; margin-bottom: 2px; white-space: nowrap; }
+  .vt-cell-sub { font-family: var(--mono); font-size: 9px; font-weight: 500; opacity: 0.85; }
+  .vt-cell-sub.warn { color: var(--emg-fg); opacity: 1; }
+  .vt-cell-val { font-family: var(--mono); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.25; white-space: nowrap; }
+  .vt-cell-val.empty { color: var(--text-muted); opacity: 0.4; font-weight: 400; }
+  .vt-cell-val.warn { color: var(--emg-fg); }
+  .vt-cell-val.accent { color: var(--primary); }
+  .vt-chart-block { margin-bottom: 16px; }
+  .vt-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .vt-chart-title { font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); letter-spacing: 0.04em; }
+  .vt-legend { display: inline-flex; align-items: center; gap: 9px; font-size: 10.5px; color: var(--text-muted); flex-wrap: wrap; }
+  .vt-leg-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 3px; vertical-align: middle; }
+  .vt-leg-dash { width: 10px; height: 0; border-top: 1.5px dotted currentColor; display: inline-block; margin-right: 3px; vertical-align: middle; }
+  .vt-svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: manipulation; }
+  .vt-hit { cursor: pointer; }
+  .vt-inspect {
+    margin-top: 6px; padding: 7px 10px; border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    font-size: 11.5px; color: var(--text-2); line-height: 1.5;
+  }
+  .vt-inspect-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .vt-inspect-ev { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .vt-ev-tag {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px;
+    border-radius: var(--r-full); font-size: 11px; font-weight: 500;
+  }
+  .vt-ev-tag.anti { background: color-mix(in srgb, #6366f1 14%, transparent); color: #818cf8; }
+  [data-theme="light"] .vt-ev-tag.anti { color: #4338ca; }
+  .vt-ev-tag.cool { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn-fg); }
+  .vt-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .vt-toggles { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .vt-toggles .chip[aria-pressed] { font-size: 11px; padding: 3px 9px 3px 7px; }
+  .vt-charts-grid { display: flex; flex-direction: column; gap: 16px; }
+  @media (min-width: 768px) {
+    .vt-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+  }
+  .vt-chart-block { margin-bottom: 0; max-width: 560px; }
+  .vt-ev-tag.cool { background: color-mix(in srgb, #38bdf8 18%, transparent); color: #0284c7; }
+  [data-theme="dark"] .vt-ev-tag.cool { color: #7dd3fc; }
+  .vt-io-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); max-width: 560px; }
+  .vt-io-row { display: grid; grid-template-columns: 46px 1fr 64px; align-items: center; gap: 8px; padding: 6px 6px; margin: 0 -6px; border-radius: 8px; font-family: var(--mono); font-size: 11px; width: calc(100% + 12px); border: none; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+  .vt-io-row.open { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .vt-io-bars { display: flex; flex-direction: column; gap: 3px; }
+  .vt-io-bar { height: 7px; border-radius: 4px; min-width: 2px; transition: width 0.25s; }
+  .vt-io-bar.in { background: var(--primary); }
+  .vt-io-bar.out { background: var(--warn); }
+  .vt-io-net { text-align: right; font-weight: 600; color: var(--text-2); }
+  .vt-io-detail { margin: 2px 0 8px 48px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); font-size: 11.5px; display: flex; flex-direction: column; gap: 4px; }
+  .vt-io-dline { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--text-2); }
+  .vt-io-dir { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; margin-right: 5px; }
+  .vt-io-dir.in { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); }
+  .vt-io-dir.out { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn-fg); }
+  .vt-tube-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+  .vt-tube-row:last-child { border-bottom: none; }
+  .vt-tube-kind { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; background: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary); margin-right: 6px; flex-shrink: 0; }
+
   .tl-exam-cats { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; }
   .tl-exam-cats button { padding: 4px 10px; border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); cursor: pointer; }
-  .tl-exam-cats button:hover { background: var(--surface-2); }
   .tl-exam-cats button.active { background: var(--primary-tint); color: var(--primary); }
   .tl-exam-item { padding: 6px 0; border-bottom: 1px solid var(--border); }
   .tl-exam-item:last-child { border-bottom: none; }
@@ -3136,13 +3269,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   /* ── PACS 影像閱片器 ── */
   .pacs-open-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 3px 9px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0; border-radius: 999px;
     border: 1px solid rgba(46, 158, 143, 0.35);
     background: rgba(46, 158, 143, 0.10);
-    color: var(--primary); font-size: 11.5px; font-weight: 700;
-    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    color: var(--primary);
+    cursor: pointer; flex-shrink: 0;
   }
+  .pacs-open-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pacs-open-btn:hover { background: rgba(46, 158, 143, 0.2); }
   .pacs-overlay {
     position: fixed; inset: 0; z-index: 2200;
@@ -3337,28 +3471,91 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .tl-hist-btn:hover { border-color: var(--primary); color: var(--primary); }
   .tl-hist-btn.active { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); }
-  /* ── 病歷查詢頂層五大分頁 & Vitas 風格切換紀錄彈窗 ── */
+  /* ── 病歷查詢統一單排分頁＋頂部明顯切換列（方案 A） ── */
+  .tl-scope-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 0 4px;
+  }
+  .tl-scope-pick {
+    flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+    border: 1px solid var(--border); background: var(--surface);
+    padding: 7px 11px; border-radius: 12px; text-align: left; cursor: pointer;
+    font: inherit; color: inherit; transition: border-color 0.14s, background-color 0.14s;
+  }
+  .tl-scope-pick-top {
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+  }
+  .tl-scope-title {
+    font-size: var(--fs-md); font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tl-scope-hint {
+    margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 600; color: var(--primary);
+  }
+  .tl-scope-chev {
+    width: 14px; height: 14px; flex-shrink: 0; color: var(--primary);
+    stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .tl-scope-sub {
+    font-size: var(--fs-xs); color: var(--text-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tl-scope-seg {
+    flex-shrink: 0; display: inline-flex; align-items: center; padding: 3px;
+    border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+  }
+  .tl-scope-btn {
+    border: none; background: transparent; color: var(--text-muted);
+    padding: 6px 10px; border-radius: 9px; font-size: var(--fs-xs);
+    font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: background-color 0.16s, color 0.16s;
+  }
+  .tl-scope-btn.active {
+    background: var(--primary-tint); color: var(--primary); font-weight: 700;
+  }
   .tl-main-tabs {
     display: flex; align-items: center; gap: 4px; overflow-x: auto;
-    padding: 8px 12px 0; border-bottom: 1px solid var(--border);
+    padding: 4px; margin: 6px 0 4px;
+    border-radius: 12px; background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
     scrollbar-width: none;
   }
   .tl-main-tabs::-webkit-scrollbar { display: none; }
+  .tl-main-tabs.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+  .tl-main-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px); mask-image: linear-gradient(to right, transparent, #000 26px); }
+  .tl-main-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); }
   .tl-main-tab {
-    position: relative; padding: 8px 14px; border: none; background: transparent;
-    color: var(--text-muted); font-size: var(--fs-md); font-weight: 700;
-    cursor: pointer; white-space: nowrap; flex-shrink: 0; border-radius: 10px 10px 0 0;
+    position: relative; display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 11px; border: none; background: transparent;
+    color: var(--text-2); font-size: var(--fs-sm); font-weight: 600;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0; border-radius: 8px;
+    transition: background-color 0.14s, color 0.14s;
   }
-  .tl-main-tab:hover { color: var(--text); background: var(--surface-2); }
-  .tl-main-tab.active { color: var(--primary); }
-  .tl-main-tab.active::after {
-    content: ""; position: absolute; left: 10px; right: 10px; bottom: 0;
-    height: 2.5px; border-radius: 2px; background: var(--primary);
+  .tl-main-tab svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; opacity: 0.78; }
+  .tl-main-tab.active svg { opacity: 1; }
+  .tl-main-tab.icon-only { padding: 7px 10px; }
+  .tl-main-tab.active {
+    background: var(--primary-tint); color: var(--primary); font-weight: 700;
   }
+  .tl-ov-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tl-ov-tag {
+    display: inline-flex; align-items: center; padding: 3px 9px; border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2);
+    font-size: var(--fs-sm); font-weight: 500;
+  }
+  .tl-ov-tag.warn { background: color-mix(in srgb, var(--emg-fg) 14%, transparent); color: var(--emg-fg); font-weight: 600; }
+  .tl-ov-sublist { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-sm); color: var(--text-2); }
+  .tl-ov-row { display: flex; align-items: baseline; gap: 8px; }
+  .tl-ov-date { flex-shrink: 0; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); width: 76px; }
+  #tlDetailEl.tl-detail-shell {
+    border: none; border-radius: 0; margin: 0; background: transparent; box-shadow: none;
+  }
+  .tl-single-body { padding: 14px 4px 18px; }
   .tl-panel-card {
-    margin: 12px 12px 18px; padding: 14px 16px;
-    border-radius: 14px; border: 1px solid var(--border);
-    background: var(--surface); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    margin: 0; padding: 14px 4px 18px;
+    border-radius: 0; border: none;
+    background: transparent; box-shadow: none;
   }
   .tl-med-group { padding: 10px 0; border-bottom: 1px solid var(--border); }
   .tl-med-group:first-child { padding-top: 0; }
@@ -3490,12 +3687,12 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     background: var(--primary-tint); border-color: var(--primary); color: var(--primary);
   }
   .wb-ward-pill.selected .wb-wp-cnt { color: var(--primary); }
-  /* Vitas 風格扁平細分隔線住院清單 */
+  /* Vitas 風格扁平無外框住院清單＋同房微細線／換房滿版分隔線 */
   .wb-vitas-shell {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden;
+    background: transparent; border: none; border-radius: 0; overflow: visible;
   }
   .wb-vitas-sep {
-    display: flex; align-items: center; gap: 10px; padding: 10px 14px 4px;
+    display: flex; align-items: center; gap: 10px; padding: 12px 4px 4px;
   }
   .wb-vitas-sep::before, .wb-vitas-sep::after {
     content: ""; height: 1px; flex: 1; background: var(--border);
@@ -3504,37 +3701,77 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted);
   }
   .wb-vitas-row {
-    display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer;
+    position: relative; display: flex; flex-direction: column; gap: 5px; padding: 11px 6px; cursor: pointer;
     border-bottom: 1px solid var(--border); transition: background-color 0.14s;
   }
-  .wb-vitas-row:last-child, .wb-vitas-row.before-sep { border-bottom: none; }
-  .wb-vitas-row.vacant { opacity: 0.52; cursor: default; }
-  .wb-v-left {
-    flex: 0 0 74px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  .wb-vitas-row.same-room { border-bottom: none; }
+  .wb-vitas-row.same-room::after {
+    content: ""; position: absolute; left: 18px; right: 6px; bottom: 0; height: 1px;
+    background: color-mix(in srgb, var(--border) 55%, transparent);
   }
+  .wb-vitas-row.diff-room {
+    border-bottom: 1px solid var(--border-strong); padding-bottom: 13px; margin-bottom: 2px;
+  }
+  .wb-vitas-row:last-child, .wb-vitas-row.before-sep { border-bottom: none; margin-bottom: 0; }
+  .wb-vitas-row:last-child::after, .wb-vitas-row.before-sep::after { display: none; }
+  .wb-vitas-row.vacant { opacity: 0.52; cursor: default; }
+  .wb-v-line1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .wb-v-bed {
+    flex: 0 0 74px;
     font-family: var(--room-font); font-size: 18px; font-weight: 700;
-    font-variant-numeric: lining-nums tabular-nums; line-height: 1.05; letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums tabular-nums; line-height: 1.05; letter-spacing: 0.04em;
     color: var(--text); white-space: nowrap;
   }
   .wb-v-bed.iso { color: var(--emg-fg); }
   .wb-v-bed.vacant { color: var(--text-muted); font-weight: 500; }
-  .wb-v-chart { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.2; }
-  .wb-v-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .wb-v-line1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap; }
   .wb-v-name { font-size: var(--fs-xl); font-weight: 500; color: var(--text); flex-shrink: 0; }
   .wb-v-name.is-m { color: #2b5b84; }
   .wb-v-name.is-f { color: #9e475c; }
   [data-theme="dark"] .wb-v-name.is-m { color: #8cbce0; }
   [data-theme="dark"] .wb-v-name.is-f { color: #dca0ae; }
   .wb-v-age { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); flex-shrink: 0; }
+  .wb-v-chart { font-family: var(--mono); font-size: var(--fs-xs); color: color-mix(in srgb, var(--text-muted) 72%, transparent); flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wb-v-right { margin-left: auto; display: inline-flex; align-items: baseline; gap: 5px; flex-shrink: 0; }
   .wb-v-dr { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
   .wb-v-dr-div { font-size: var(--fs-xs); color: var(--text-muted); }
   .wb-v-dr-name { font-size: var(--fs-sm); font-weight: 500; color: var(--text); }
   .wb-v-dx { font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 電腦版（>= 768px）：住院病患改為單行清爽清單列 */
+  @media (min-width: 768px) {
+    .wb-vitas-row {
+      display: grid; grid-template-columns: 78px 72px 34px 76px minmax(180px, 1fr) auto;
+      align-items: baseline; gap: 10px; padding: 9px 10px;
+    }
+    .wb-v-line1 { display: contents; }
+    .wb-v-bed { flex: none; font-size: 16px; }
+    .wb-v-name { font-size: var(--fs-md); }
+    .wb-v-right { grid-column: 6; margin-left: 0; }
+    .wb-v-dx { grid-column: 5; grid-row: 1; font-size: var(--fs-sm); }
+    .wb-vitas-row.vacant .wb-v-name { grid-column: 2 / 5; }
+  }
   .wb-floor-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
   .wb-floor-chk { font-size: var(--fs-xs); color: var(--primary); font-weight: 700; width: 14px; display: inline-block; text-align: center; }
+  .wb-ward-sublist { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 10px 8px 26px; }
+  .wb-ward-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+    border-radius: var(--r-full); border: none;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text-2); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600;
+    cursor: pointer; transition: background-color 0.14s, color 0.14s;
+  }
+  .wb-ward-chip.selected { background: var(--primary-tint); color: var(--primary); }
+  .wb-ward-chip small { font-weight: 400; opacity: 0.72; }
+  .wb-live-suggest { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px 2px; }
+  .wb-live-item {
+    display: grid; grid-template-columns: 70px 64px minmax(0, 1fr); align-items: baseline; gap: 8px; width: 100%;
+    padding: 7px 10px; border: none; border-radius: 10px;
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+    color: var(--text); text-align: left; cursor: pointer; font: inherit;
+    transition: background-color 0.14s;
+  }
+  .wb-live-bed { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wb-live-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wb-live-dx { font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .wb-back-bar {
     display: flex; align-items: center; gap: 8px;
     margin-bottom: 8px;
@@ -3719,6 +3956,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       </div>
     </div>
     <div class="tiles">
+      <button id="btnSettingsPin" class="tile tile-slim" style="--c:var(--tone-teal)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span><span class="tile-text"><b>存取 PIN</b><small id="settingsPinSub">設定或變更</small></span></button>
       <button id="btnChangelog" class="tile tile-slim" style="--c:var(--tone-violet)" type="button"><span class="tile-ico"><svg class="lucide-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span><span class="tile-text"><b>更新紀錄</b></span></button>
       <button id="btnFeedback" class="tile tile-slim" style="--c:var(--tone-rose)" type="button"><span class="tile-ico"><svg viewBox="0 0 24 24"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M18 15.28c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"/><path d="M20 22v.01"/></svg></span><span class="tile-text"><b>意見回報</b></span></button>
     </div>
@@ -4041,9 +4279,6 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         </div>
 
         <div id="tlChartSearch">
-          <div id="wbBackBar" class="wb-back-bar" hidden>
-            <button id="btnWbBackList" class="wb-back-btn" type="button"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span id="wbBackLabel">返回清單</span></button>
-          </div>
           <div class="unified-search-bar">
             <div class="tl-chart-wrap">
               <input id="tlChartInput" class="input-box" type="text" autocomplete="off" placeholder="病歷號／身分證" />
@@ -4093,6 +4328,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
             <button id="btnWbQuery" class="btn-primary btn-main btn-query-icon" type="button" aria-label="查詢" title="查詢"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           </div>
+          <div id="wbLiveSuggest" class="wb-live-suggest" hidden></div>
           <div class="wb-meta-bar">
             <div id="wbMeta" class="wb-meta"></div>
             <button id="wbShowEmpty" type="button" class="chip" aria-pressed="false" style="display:none;">含空床</button>
@@ -4101,6 +4337,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       </section>
 
       <div id="tlChartPanel" class="tl-shell">
+        <div id="tlScopeBar" class="tl-scope-bar" style="display:none;"></div>
         <nav id="tlMainTabs" class="tl-main-tabs" style="display:none;" role="tablist" aria-label="病歷分頁"></nav>
         <div id="tlContent">
           <div class="empty-state" style="border:none;">輸入病歷號或身分證字號查詢</div>
@@ -4938,6 +5175,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     localStorage.removeItem('or_pin');
     if (pin) (keep ? localStorage : sessionStorage).setItem('or_pin', pin);
     $('btnForgetPin').hidden = !pin;
+    if ($('settingsPinSub')) $('settingsPinSub').textContent = pin ? '已設定' : '設定或變更';
   }
 
   // API
@@ -5038,7 +5276,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     } finally { btn.disabled = false; }
   }
   $('btnForgetPin').hidden = !state.pin;
+  if ($('settingsPinSub')) $('settingsPinSub').textContent = state.pin ? '已設定' : '設定或變更';
   $('btnForgetPin').addEventListener('click', () => { savePin(''); location.reload(); });
+  if ($('btnSettingsPin')) {
+    $('btnSettingsPin').addEventListener('click', () => {
+      setSettings(false);
+      $('pinError').textContent = '';
+      $('pinInput').value = '';
+      $('pinOverlay').classList.add('show');
+      playMark($('pinOverlay').querySelector('.brand-mark'));
+      $('pinInput').focus();
+    });
+  }
   $('pinUnlock').addEventListener('submit', e => { e.preventDefault(); submitPin(); });
   // iPhone 要碰過畫面才肯跳鍵盤，所以點哪裡都算點輸入框
   $('pinOverlay').addEventListener('click', e => { if (!e.target.closest('button, label')) $('pinInput').focus(); });
@@ -5927,7 +6176,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const tlBtn = $('dmOpenTlBtn');
     if (tlBtn) tlBtn.addEventListener('click', () => {
       closeOrDetailModal();
-      openTimelineForChart(r.chart);
+      openTimelineForChart(r.chart, { autoOpenLatest: true });
     });
     const cpBtn = $('dmCopyBtn');
     if (cpBtn) cpBtn.addEventListener('click', () => {
@@ -6807,7 +7056,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     tlChartInput.blur();
     syncTlClear();
     switchView('timeline', { skipFocus: true });
-    runTimelineQuery(false);
+    runTimelineQuery(false, !!opts.autoOpenLatest);
   }
 
   function syncTlClear() {
@@ -6825,7 +7074,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   $('btnTlQuery').addEventListener('click', () => runTimelineQuery(true));
 
   let tlSeq = 0; // 後來又查了別的，就捨棄舊回應
-  async function runTimelineQuery(force = false) {
+  async function runTimelineQuery(force = false, autoOpenLatest = false) {
     const ch = tlChartInput.value.trim();
     if (!ch) { showToast('請輸入病歷號或身分證字號'); tlChartInput.focus(); return; }
     tlChartInput.blur();
@@ -6840,14 +7089,21 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       tlState.chart = resolvedChart;
       tlState.patient = cached.patient || { chartNumber: resolvedChart };
       tlState.items = cached.items || [];
+      tlState.allergies = cached.allergies || [];
       if (!sameChart) {
         tlState.filters = new Set(['IPD', 'ER', 'OPD']);
         tlState.selectedId = '';
+        tlState.scope = 'all';
         tlState.mainTab = 'visits';
         tlState.activeTab = '';
       }
       if (isIdQuery && tlState.chart) { tlChartInput.value = tlState.chart; syncTlClear(); }
       renderTimelinePatientBar();
+      if (autoOpenLatest && tlState.items.length > 0) {
+        const target = tlState.items.find(x => x.isCurrent) || tlState.items[0];
+        openVisit(target, 0);
+        return;
+      }
       renderMainTabs();
       renderMainSection(0);
       return;
@@ -6873,11 +7129,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
     tlState.media = [];
     tlState.selectedId = '';
+    tlState.scope = 'all';
     tlState.mainTab = 'visits';
     tlState.activeTab = '';
     tlPatientBar.style.display = 'none';
     if (tlPatientExtras) { tlPatientExtras.style.display = 'none'; tlPatientExtras.innerHTML = ''; }
     $('tlPatientDiv').style.display = 'none';
+    if ($('tlScopeBar')) $('tlScopeBar').style.display = 'none';
     $('tlMainTabs').style.display = 'none';
     $('btnTlQuery').classList.add('loading');
     tlContent.classList.remove('stale');
@@ -6899,9 +7157,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       tlState.timelineCache[cacheKey] = { patient: tlState.patient, items: tlState.items, allergies: tlState.allergies };
       if (tlState.chart) tlState.timelineCache[tlState.chart] = tlState.timelineCache[cacheKey];
       renderTimelinePatientBar();
-      renderMainTabs();
-      renderMainSection(0);
       loadPatientMedia(tlState.chart, force);
+      $('btnTlQuery').classList.remove('loading');
+      if (autoOpenLatest && tlState.items.length > 0) {
+        const target = tlState.items.find(x => x.isCurrent) || tlState.items[0];
+        await openVisit(target, 0);
+      } else {
+        renderMainTabs();
+        renderMainSection(0);
+      }
     } catch (err) {
       if (seq !== tlSeq) return;
       tlContent.innerHTML = `<div class="empty-state" style="border:none;">查詢失敗：${escapeHtml(err.message)}</div>`;
@@ -6979,8 +7243,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (tlState.chart === chart) {
         tlState.media = items;
         renderTimelinePatientBar();
-        if (tlState.mainTab === 'visits' && tlState.selectedId && tlState.detailCache[`${chart}:${tlState.selectedId}`]) {
+        if (tlState.scope === 'visit' && tlState.selectedId && tlState.detailCache[`${chart}:${tlState.selectedId}`]) {
           renderTimelineLayout();
+        } else if (tlState.scope === 'all') {
+          renderMainTabs();
         }
         if (pacsOverlay && pacsOverlay.classList.contains('show')) {
           refreshPacsSwitchList(chart);
@@ -7076,16 +7342,17 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
 
     if (tlPatientExtras) {
-      if (algText || mediaList.length > 0) {
+      const showBack = Boolean(wbState && wbState.returnMode);
+      if (showBack || algText) {
         tlPatientExtras.style.display = 'flex';
         const algPrefix = algs.length > 1 ? `過敏 (${algs.length})：` : '過敏：';
         tlPatientExtras.innerHTML = `
-          ${algText ? `<button type="button" class="tl-allergy-pill" id="btnTlAllergies" title="藥物過敏史：${escapeHtml(algText)}"><svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="tl-allergy-text">${algPrefix}${escapeHtml(algText)}</span></button>` : ''}
-          ${mediaList.length > 0 ? `<button type="button" class="tl-media-pill" id="btnTlMediaGallery" title="檢視跨就醫臨床照片"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>照片 ${mediaList.length}</button>` : ''}`;
+          ${showBack ? `<button id="btnWbBackList" class="wb-back-btn" type="button"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>返回 ${escapeHtml(wbState.returnLabel || '清單')}</span></button>` : ''}
+          ${algText ? `<button type="button" class="tl-allergy-pill" id="btnTlAllergies" title="藥物過敏史：${escapeHtml(algText)}"><svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="tl-allergy-text">${algPrefix}${escapeHtml(algText)}</span></button>` : ''}`;
+        const backBtn = $('btnWbBackList');
+        if (backBtn) backBtn.addEventListener('click', () => { if (wbState.returnMode) setTlMode(wbState.returnMode); });
         const algBtn = $('btnTlAllergies');
         if (algBtn) algBtn.addEventListener('click', openAllergiesModal);
-        const mediaBtn = $('btnTlMediaGallery');
-        if (mediaBtn) mediaBtn.addEventListener('click', openMediaGalleryModal);
       } else {
         tlPatientExtras.style.display = 'none';
         tlPatientExtras.innerHTML = '';
@@ -7110,31 +7377,164 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     modal.hidden = false;
   }
 
+  const TAB_ICONS = {
+    visits: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>',
+    summary: '<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+    so: '<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+    vitals: '<svg viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>',
+    labs: '<svg viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>',
+    exams: '<svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg>',
+    meds: '<svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>',
+    procs: '<svg viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',
+    surgeries: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>',
+    photos: '<svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+    empty: '<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/></svg>'
+  };
   const MAIN_TABS = [
     { key: 'visits', label: '就醫紀錄' },
     { key: 'exams', label: '檢查' },
     { key: 'labs', label: '檢驗' },
     { key: 'surgeries', label: '手術' },
-    { key: 'meds', label: '用藥' }
+    { key: 'meds', label: '用藥' },
+    { key: 'photos', label: '照片', iconOnly: true }
   ];
-  function renderMainTabs() {
+  function syncMainTabsFade() {
+    const nav = $('tlMainTabs');
+    if (!nav) return;
+    const canScroll = nav.scrollWidth > nav.clientWidth + 4;
+    nav.classList.toggle('fade-l', canScroll && nav.scrollLeft > 4);
+    nav.classList.toggle('fade-r', canScroll && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+  }
+  function centerActiveMainTab() {
+    const nav = $('tlMainTabs');
+    if (!nav) return;
+    const act = nav.querySelector('.tl-main-tab.active');
+    if (act && nav.scrollWidth > nav.clientWidth + 4) {
+      const targetLeft = Math.max(0, act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
+      try { nav.scrollTo({ left: targetLeft, behavior: 'smooth' }); } catch (_) { nav.scrollLeft = targetLeft; }
+    }
+    requestAnimationFrame(syncMainTabsFade);
+  }
+  if ($('tlMainTabs')) {
+    $('tlMainTabs').addEventListener('scroll', syncMainTabsFade, { passive: true });
+    window.addEventListener('resize', syncMainTabsFade, { passive: true });
+  }
+  function renderScopeBar() {
+    const bar = $('tlScopeBar');
+    if (!bar) return;
+    const list = tlState.items || [];
+    if (!list.length) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    const isVisit = tlState.scope === 'visit' && Boolean(tlState.selectedId);
+    const it = isVisit ? list.find(x => x.id === tlState.selectedId) : null;
+    let leftHtml = '';
+    if (it) {
+      const typeCls = it.type === 'IPD' ? 'ipd' : (it.type === 'ER' ? 'er' : 'opd');
+      const typeText = it.type === 'IPD' ? '住院' : (it.type === 'ER' ? '急診' : '門診');
+      const sameYr = it.date && it.endDate && it.date.slice(0, 4) === it.endDate.slice(0, 4);
+      const dateRange = it.type === 'IPD'
+        ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (sameYr ? it.endDate.slice(5) : (it.endDate || ''))}`
+        : (it.date || '');
+      const metaLine = [it.dept, it.doctor, it.bed].filter(Boolean).join(' · ');
+      leftHtml = `
+        <button type="button" class="tl-scope-pick" id="btnTlScopePick" title="切換其他就醫紀錄">
+          <span class="tl-scope-pick-top">
+            <span class="tl-badge ${typeCls}">${typeText}</span>
+            <span class="tl-scope-title">${escapeHtml(dateRange)}</span>
+            <span class="tl-scope-hint">切換<svg class="tl-scope-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+          </span>
+          ${metaLine ? `<span class="tl-scope-sub">${escapeHtml(metaLine)}</span>` : ''}
+        </button>`;
+    } else {
+      leftHtml = `
+        <button type="button" class="tl-scope-pick" id="btnTlScopePick" title="選擇單次就醫紀錄">
+          <span class="tl-scope-pick-top">
+            <span class="tl-scope-title">全部歷程</span>
+            <span class="tl-scope-sub">共 ${list.length} 筆</span>
+            <span class="tl-scope-hint">選紀錄<svg class="tl-scope-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+          </span>
+        </button>`;
+    }
+    bar.innerHTML = `
+      ${leftHtml}
+      <div class="tl-scope-seg" role="group" aria-label="檢視範圍">
+        <button type="button" class="tl-scope-btn ${isVisit ? 'active' : ''}" data-tl-scope="visit">單次</button>
+        <button type="button" class="tl-scope-btn ${!isVisit ? 'active' : ''}" data-tl-scope="all">全部</button>
+      </div>`;
+    const pickBtn = $('btnTlScopePick');
+    if (pickBtn) pickBtn.addEventListener('click', openVisitPickerModal);
+    bar.querySelectorAll('[data-tl-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextScope = btn.dataset.tlScope;
+        if (nextScope === (isVisit ? 'visit' : 'all')) return;
+        if (nextScope === 'all') {
+          tlState.scope = 'all';
+          const carry = (tlState.activeTab === 'labs' || tlState.activeTab === 'exams' || tlState.activeTab === 'meds')
+            ? tlState.activeTab : 'visits';
+          tlState.mainTab = carry;
+          renderMainTabs();
+          renderMainSection(1);
+        } else {
+          const target = list.find(x => x.id === tlState.selectedId) || list[0];
+          if (!target) return;
+          const carryTab = (tlState.mainTab === 'labs' || tlState.mainTab === 'exams' || tlState.mainTab === 'meds')
+            ? tlState.mainTab : '';
+          openVisit(target, -1, carryTab);
+        }
+      });
+    });
+  }
+
+  function renderMainTabs(visitTabs, onVisitTabClick) {
+    renderScopeBar();
     const nav = $('tlMainTabs');
     nav.style.display = 'flex';
+    if (tlState.scope === 'visit' && Array.isArray(visitTabs)) {
+      const cur = tlState.activeTab || (visitTabs[0] && visitTabs[0].key) || '';
+      nav.innerHTML = visitTabs.map(t => {
+        const ico = TAB_ICONS[t.key] || '';
+        const iconOnly = Boolean(t.iconOnly || t.key === 'photos');
+        return `<button type="button" class="tl-main-tab ${iconOnly ? 'icon-only' : ''} ${t.key === cur ? 'active' : ''}" data-visit-tab="${t.key}" aria-label="${escapeHtml(t.label)}" title="${escapeHtml(t.label)}">` +
+          ico +
+          (iconOnly ? '' : `<span>${escapeHtml(t.label)}</span>`) +
+        `</button>`;
+      }).join('');
+      nav.querySelectorAll('[data-visit-tab]').forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          if (typeof onVisitTabClick === 'function') onVisitTabClick(idx);
+          centerActiveMainTab();
+        });
+      });
+      centerActiveMainTab();
+      return;
+    }
     const cur = tlState.mainTab || 'visits';
-    nav.innerHTML = MAIN_TABS.map(t =>
-      `<button type="button" class="tl-main-tab ${t.key === cur ? 'active' : ''}" data-main-tab="${t.key}">${t.label}</button>`
-    ).join('');
+    const hasMedia = Array.isArray(tlState.media) && tlState.media.length > 0;
+    const visibleTabs = MAIN_TABS.filter(t => t.key !== 'photos' || hasMedia);
+    nav.innerHTML = visibleTabs.map(t => {
+      const ico = TAB_ICONS[t.key] || '';
+      return `<button type="button" class="tl-main-tab ${t.iconOnly ? 'icon-only' : ''} ${t.key === cur ? 'active' : ''}" data-main-tab="${t.key}" aria-label="${escapeHtml(t.label)}" title="${escapeHtml(t.label)}">` +
+        ico +
+        (t.iconOnly ? '' : `<span>${escapeHtml(t.label)}</span>`) +
+      `</button>`;
+    }).join('');
     nav.querySelectorAll('[data-main-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         const next = btn.dataset.mainTab;
-        if (next === tlState.mainTab) return;
-        const fromIdx = MAIN_TABS.findIndex(x => x.key === tlState.mainTab);
-        const toIdx = MAIN_TABS.findIndex(x => x.key === next);
+        if (next === 'photos') {
+          openMediaGalleryModal();
+          return;
+        }
+        if (next === tlState.mainTab && tlState.scope === 'all') return;
+        const fromIdx = visibleTabs.findIndex(x => x.key === tlState.mainTab);
+        const toIdx = visibleTabs.findIndex(x => x.key === next);
+        tlState.scope = 'all';
         tlState.mainTab = next;
         renderMainTabs();
         renderMainSection(Math.sign(toIdx - fromIdx));
       });
     });
+    centerActiveMainTab();
   }
 
   function toggleVisitFilter(type) {
@@ -7293,6 +7693,21 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   async function renderMainSection(dir = 0) {
     tlContent.classList.remove('stale');
+    if (tlState.scope === 'visit' && tlState.selectedId) {
+      const list = tlState.items || [];
+      const selected = list.find(x => x.id === tlState.selectedId);
+      if (selected) {
+        const key = `${tlState.chart}:${selected.id}`;
+        if (tlState.detailCache[key]) {
+          renderTimelineLayout();
+          if (dir) turn(tlContent, dir);
+        } else {
+          await openVisit(selected, dir);
+        }
+        return;
+      }
+      tlState.scope = 'all';
+    }
     const tab = tlState.mainTab || 'visits';
     if (tab === 'visits') {
       const list = tlState.items || [];
@@ -7300,24 +7715,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         tlContent.innerHTML = `<div class="empty-state" style="margin-top:12px;">查無就醫紀錄</div>`;
         return;
       }
-      // 尚未選取任一筆時，直接列出清單供選擇（不自動預載就醫詳情，省下等待時間）
-      if (!tlState.selectedId) {
-        renderInitialVisitPicker(dir);
-        return;
-      }
-      const selected = list.find(x => x.id === tlState.selectedId);
-      if (!selected) {
-        tlState.selectedId = '';
-        renderInitialVisitPicker(dir);
-        return;
-      }
-      const key = `${tlState.chart}:${selected.id}`;
-      if (tlState.detailCache[key]) {
-        renderTimelineLayout();
-        if (dir) turn(tlContent, dir);
-      } else {
-        await openVisit(selected, dir);
-      }
+      renderInitialVisitPicker(dir);
       return;
     }
 
@@ -7417,7 +7815,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
 
   // 選一筆看內容：等資料的時候舊的先變淡，到了才換
-  async function openVisit(it, dir) {
+  async function openVisit(it, dir, preferTab = '') {
     const seq = ++tlSeq, key = `${tlState.chart}:${it.id}`;
     tlContent.classList.add('stale');
     try {
@@ -7431,7 +7829,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         end: it.endDate || ''
       }));
       if (seq !== tlSeq) return;
-      Object.assign(tlState, { selectedId: it.id, activeTab: '', listOpen: false, labHistDays: 0, examHistDays: 0 });
+      Object.assign(tlState, { scope: 'visit', mainTab: 'visits', selectedId: it.id, activeTab: preferTab || '', listOpen: false, labHistDays: 0, examHistDays: 0 });
       renderTimelineLayout();
       slideY($('tlDetailEl') || tlContent, -1);
     } catch (err) {
@@ -7486,7 +7884,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       items.forEach(l => { const k = labDate(l) + '|' + l.name; at.set(k, [...(at.get(k) || []), l]); });
       return `<div class="tl-lab-scroll"><table class="tl-lab-table">
         <thead><tr><th>${escapeHtml(cat)}</th>${names.map(n => `<th>${escapeHtml(n)}</th>`).join('')}</tr></thead>
-        <tbody>${dates.map(d => `<tr><td>${escapeHtml(sameYear ? shortDate(d) : d)}</td>${names.map(n => `<td>${(at.get(d + '|' + n) || []).map(cell).join('') || '<span class="tl-lab-val none">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${dates.map(d => `<tr><td>${escapeHtml(sameYear ? shortDate(d) : d)}</td>${names.map(n => {
+          const vals = at.get(d + '|' + n) || [];
+          if (!vals.length) return `<td><span class="tl-lab-val none">—</span></td>`;
+          if (vals.length === 1) return `<td>${cell(vals[0])}</td>`;
+          return `<td><div class="tl-lab-stack">${vals.map(cell).join('')}</div></td>`;
+        }).join('')}</tr>`).join('')}</tbody>
       </table></div>`;
     }).join('');
   }
@@ -7509,7 +7912,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     return chips + all.map(ex => {
       const an = String(ex.ordNo || ex.id || '').replace(/^his-exm-/i, '');
       const pacsBtn = an
-        ? `<button type="button" class="pacs-open-btn" data-pacs-an="${escapeHtml(an)}" data-pacs-title="${escapeHtml((ex.date ? ex.date + ' ' : '') + ex.name)}">影像</button>`
+        ? `<button type="button" class="pacs-open-btn" data-pacs-an="${escapeHtml(an)}" data-pacs-title="${escapeHtml((ex.date ? ex.date + ' ' : '') + ex.name)}" aria-label="檢視影像" title="檢視影像">${TAB_ICONS.photos}</button>`
         : '';
       const head = `<time>${escapeHtml(sameYear ? shortDate(ex.date || '') : ex.date || '')}</time><span class="tl-exam-name">${escapeHtml(ex.name)}</span>${ex.status === 'resulted' ? '' : '<span class="pending">待報告</span>'}${pacsBtn}`;
       const cat = examCategory(ex.name);
@@ -7528,24 +7931,50 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     return (diff >= 1 && diff <= 120) ? diff : 0;
   }
 
-  function renderMedsContent(meds) {
+  function todayIsoLocal() {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  }
+
+  function isOrderStopped(o, today) {
+    if (!o) return false;
+    if (o.active === false) return true;
+    const stopStr = (o.endDate || o.lastGivenAt || '').trim();
+    if (stopStr && !stopStr.startsWith('2999')) {
+      const d = stopStr.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today) return true;
+    }
+    if (o.orderType === 'stat' && o.date && o.date !== today) return true;
+    return false;
+  }
+
+  function renderMedsContent(meds, opts = {}) {
     if (!meds || meds.length === 0) return `<div class="empty-state">無用藥紀錄</div>`;
-    return `<div class="tl-row-list">
-      ${meds.map(m => {
-        const dayN = calcMedDay(m.startDate || m.date);
-        const tags = [];
-        if (dayN > 0 && (m.startDate || m.orderType === 'regular')) tags.push(`<span class="tl-med-tag day">D${dayN}</span>`);
-        if (m.orderType === 'prn') tags.push(`<span class="tl-med-tag prn">PRN</span>`);
-        else if (m.orderType === 'stat') tags.push(`<span class="tl-med-tag stat">STAT</span>`);
-        else if (m.orderType === 'discharge') tags.push(`<span class="tl-med-tag">出院帶藥</span>`);
-        if (m.selfPay) tags.push(`<span class="tl-med-tag self">自費</span>`);
-        if (m.controlled) tags.push(`<span class="tl-med-tag stat">管${escapeHtml(m.controlled)}</span>`);
-        const sigParts = [m.dose, m.frequency, m.route];
+    const today = todayIsoLocal();
+    const hasStopSignal = meds.some(m => typeof m.active === 'boolean' || Boolean(m.endDate) || Boolean(m.lastGivenAt) || m.orderType === 'stat');
+    const splitByStatus = Boolean(opts.splitActive && hasStopSignal);
+
+    const renderMedRow = (m, isDcView) => {
+      const dayN = !isDcView ? calcMedDay(m.startDate || m.date) : 0;
+      const tags = [];
+      if (isDcView && isOrderStopped(m, today)) tags.push(`<span class="tl-med-tag dc">DC</span>`);
+      if (dayN > 0 && (m.startDate || m.orderType === 'regular')) tags.push(`<span class="tl-med-tag day">D${dayN}</span>`);
+      if (m.orderType === 'prn') tags.push(`<span class="tl-med-tag prn">PRN</span>`);
+      else if (m.orderType === 'stat') tags.push(`<span class="tl-med-tag stat">STAT</span>`);
+      else if (m.orderType === 'discharge') tags.push(`<span class="tl-med-tag">出院帶藥</span>`);
+      if (m.selfPay) tags.push(`<span class="tl-med-tag self">自費</span>`);
+      if (m.controlled) tags.push(`<span class="tl-med-tag stat">管${escapeHtml(m.controlled)}</span>`);
+      const sigParts = [m.dose, m.frequency, m.route];
+      if (isDcView) {
+        const st = (m.endDate || (m.lastGivenAt && !m.lastGivenAt.startsWith('2999') ? m.lastGivenAt.slice(0, 10) : '') || m.date || '');
+        if (st) sigParts.push(shortDate(st));
+      } else {
         if (m.days) sigParts.push(`${m.days}天`);
         if (m.qty) sigParts.push(`共${m.qty}`);
-        const sig = sigParts.filter(Boolean).join(' · ');
-        return `
-        <div class="tl-row tl-med-row" role="button" tabindex="0" data-drug-code="${escapeHtml(m.code || '')}" data-drug-name="${escapeHtml(m.name || '')}">
+      }
+      const sig = sigParts.filter(Boolean).join(' · ');
+      return `
+        <div class="tl-row tl-med-row" role="button" tabindex="0" data-drug-code="${escapeHtml(m.code || '')}" data-drug-name="${escapeHtml(m.name || '')}" data-last-given="${escapeHtml(m.lastGivenAt && !m.lastGivenAt.startsWith('2999') ? m.lastGivenAt : '')}">
           <div style="min-width:0;flex:1;">
             <div class="tl-med-head">
               <span class="tl-row-name">${escapeHtml(m.name)}</span>
@@ -7555,8 +7984,28 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           </div>
           <span class="tl-row-sig">${escapeHtml(sig)}</span>
         </div>`;
-      }).join('')}
-    </div>`;
+    };
+
+    if (!splitByStatus) {
+      return `<div class="tl-row-list">${meds.map(m => renderMedRow(m, false)).join('')}</div>`;
+    }
+
+    const activeList = [];
+    const inactiveList = [];
+    for (const m of meds) {
+      if (!isOrderStopped(m, today)) activeList.push(m);
+      else inactiveList.push(m);
+    }
+    const orderRank = m => (m.orderType === 'regular' ? 0 : (m.orderType === 'prn' ? 1 : 2));
+    activeList.sort((a, b) => orderRank(a) - orderRank(b));
+
+    let html = activeList.length > 0
+      ? `<div class="tl-row-list">${activeList.map(m => renderMedRow(m, false)).join('')}</div>`
+      : `<div class="empty-state">目前無進行中用藥</div>`;
+    if (inactiveList.length > 0) {
+      html += `<details class="tl-dc-fold"><summary>已停用 / 非當日單次 (${inactiveList.length})</summary><div class="tl-row-list">${inactiveList.map(m => renderMedRow(m, true)).join('')}</div></details>`;
+    }
+    return html;
   }
 
   let detailModalSeq = 0;
@@ -7610,15 +8059,651 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (row) openDrugDetailModal(row.dataset.drugCode || '', row.dataset.drugName || '');
   });
 
-  function renderProcsContent(procs) {
+  function renderProcsContent(procs, opts = {}) {
     if (!procs || procs.length === 0) return `<div class="empty-state">無其他處置</div>`;
-    return `<div class="tl-row-list">
-      ${procs.map(p => `
-        <div class="tl-row">
-          <span class="tl-row-name">${escapeHtml(p.name)}</span>
-          ${p.note ? `<span class="tl-row-sig">${escapeHtml(p.note)}</span>` : ''}
-        </div>`).join('')}
-    </div>`;
+    const today = todayIsoLocal();
+    const hasStopSignal = procs.some(p => typeof p.active === 'boolean' || Boolean(p.endDate));
+    const splitByStatus = Boolean(opts.splitActive && hasStopSignal);
+    const renderProcRow = (p, isDc) => `
+      <div class="tl-row">
+        <span class="tl-row-name">${escapeHtml(p.name)}${isDc && isOrderStopped(p, today) ? ' <span class="tl-med-tag dc">已結束</span>' : ''}</span>
+        ${(p.note || (isDc && (p.endDate || p.date))) ? `<span class="tl-row-sig">${escapeHtml([p.note, isDc && (p.endDate || p.date) ? shortDate(p.endDate || p.date) : ''].filter(Boolean).join(' · '))}</span>` : ''}
+      </div>`;
+    if (!splitByStatus) {
+      return `<div class="tl-row-list">${procs.map(p => renderProcRow(p, false)).join('')}</div>`;
+    }
+    const activeList = procs.filter(p => !isOrderStopped(p, today));
+    const inactiveList = procs.filter(p => isOrderStopped(p, today));
+    let html = activeList.length > 0
+      ? `<div class="tl-row-list">${activeList.map(p => renderProcRow(p, false)).join('')}</div>`
+      : `<div class="empty-state">目前無進行中醫囑</div>`;
+    if (inactiveList.length > 0) {
+      html += `<details class="tl-dc-fold"><summary>已停用 / 已執行完畢 (${inactiveList.length})</summary><div class="tl-row-list">${inactiveList.map(p => renderProcRow(p, true)).join('')}</div></details>`;
+    }
+    return html;
+  }
+
+  const TUBE_KIND_RULES = [
+    [/\b(cvc|central\s*venous|double\s*lumen|hickman)\b/i, 'CVC'],
+    [/\bpicc\b/i, 'PICC'],
+    [/port-?a/i, 'Port-A'],
+    [/\b(a-?line|arterial\s*line)\b/i, 'A-Line'],
+    [/\b(iv\s*lock|iv\s*cath|peripheral\s*iv|iv\b)|靜脈留置|靜脈導管|留置針/i, 'IV'],
+    [/foley|導尿|urinary\s*cath/i, 'Foley'],
+    [/\bng\b|nasogastric|鼻胃管|dobhoff/i, 'NG'],
+    [/tracheo|氣切/i, 'Trach'],
+    [/\bett\b|endotrach|氣管內管/i, 'ETT'],
+    [/chest\s*tube|胸管/i, 'Chest'],
+    [/\bpcn\b|pig-?tail|引流|drain|hemovac|j-?p|jackson/i, 'Drain'],
+    [/管路|catheter/i, '管路']
+  ];
+  function detectTubeKind(txt) {
+    for (const [re, label] of TUBE_KIND_RULES) if (re.test(txt)) return label;
+    return '';
+  }
+  const ANTI_RE = /\b(cefazolin|cefuroxime|ceftriaxone|ceftazidime|cefepime|cefotaxime|cefmetazole|flomoxef|flumarin|piperacillin|tazocin|tazobactam|ampicillin|sulbactam|unasyn|amoxicillin|augmentin|curam|meropenem|mepem|ertapenem|invanz|imipenem|doripenem|vancomycin|teicoplanin|targocid|linezolid|daptomycin|levofloxacin|cravit|ciprofloxacin|ciproxin|moxifloxacin|avelox|metronidazole|flagyl|clindamycin|azithromycin|zithromax|clarithromycin|doxycycline|minocycline|tigecycline|gentamicin|amikacin|colistin|baktar|sulfamethoxazole|trimethoprim|brosym|rocephin|maxipime|tavanic|keflex|cephalexin|oxacillin|penicillin)\b/i;
+  const COOL_RE = /\b(acetaminophen|paracetamol|panadol|scanol|tinten|paramol|depain|aceta|ibuprofen|diclofenac|voren|ketorolac|naproxen|indomethacin|mefenamic|celecoxib|etoricoxib)\b|冰枕|ice\s*pillow|冷敷|退燒|降溫/i;
+  const ANTI_COLORS = ['#6366f1', '#14b8a6', '#a855f7', '#f97316', '#ec4899', '#10b981'];
+
+  function tsToMs(ts) {
+    if (!ts) return NaN;
+    const norm = ts.length === 10 ? ts + 'T12:00:00' : ts.replace(' ', 'T');
+    return Date.parse(norm);
+  }
+
+  function extractAntiSpans(meds, fallbackEndDay) {
+    const today = todayIsoLocal();
+    const map = new Map();
+    for (const m of (meds || [])) {
+      const txt = `${m.name || ''} ${m.note || ''}`;
+      if (!ANTI_RE.test(txt)) continue;
+      const startDay = m.startDate || m.date || '';
+      if (!startDay) continue;
+      const lg = (m.lastGivenAt && !m.lastGivenAt.startsWith('2999')) ? m.lastGivenAt.slice(0, 10) : '';
+      const stopped = isOrderStopped(m, today);
+      let endDay = m.endDate || lg || '';
+      if (!endDay) {
+        if (!stopped) endDay = today;
+        else if (m.days && m.days > 1) {
+          const d0 = new Date(startDay + 'T00:00:00');
+          d0.setDate(d0.getDate() + m.days - 1);
+          endDay = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+        } else {
+          endDay = fallbackEndDay || startDay;
+        }
+      }
+      if (endDay < startDay) endDay = startDay;
+      const key = m.name.trim();
+      const prev = map.get(key);
+      if (!prev) {
+        map.set(key, { name: key, startDay, endDay, active: !stopped });
+      } else {
+        if (startDay < prev.startDay) prev.startDay = startDay;
+        if (endDay > prev.endDay) prev.endDay = endDay;
+        if (!stopped) prev.active = true;
+      }
+    }
+    return Array.from(map.values()).map((sp, i) => Object.assign(sp, { color: ANTI_COLORS[i % ANTI_COLORS.length] }));
+  }
+
+  function extractCoolDots(meds, procs) {
+    const byDay = new Map();
+    const push = (day, time, name) => {
+      if (!day || day.startsWith('2999')) return;
+      const key = day + (time ? ' ' + time : '');
+      if (!byDay.has(key)) byDay.set(key, { t: time ? `${day} ${time}` : `${day} 12:00`, day, names: [] });
+      const obj = byDay.get(key);
+      if (!obj.names.includes(name)) obj.names.push(name);
+    };
+    for (const m of (meds || [])) {
+      if (!COOL_RE.test(`${m.name || ''} ${m.note || ''}`)) continue;
+      const validLg = m.lastGivenAt && !m.lastGivenAt.startsWith('2999') ? m.lastGivenAt : '';
+      const dt = validLg ? validLg.slice(0, 10) : (m.startDate || m.date || '');
+      const hm = (validLg && validLg.length >= 16) ? validLg.slice(11, 16) : '';
+      push(dt, hm, m.name);
+    }
+    for (const p of (procs || [])) {
+      if (!COOL_RE.test(`${p.name || ''} ${p.note || ''}`)) continue;
+      push(p.date || '', '', p.name);
+    }
+    return Array.from(byDay.values());
+  }
+
+  function buildTimeLineChartSvg(points, seriesDefs, opts = {}) {
+    const {
+      refLineY = null,
+      antiSpans = [],
+      coolDots = [],
+      showAnti = false,
+      showCool = false,
+      selectedKey = '',
+      chartId = ''
+    } = opts;
+
+    const validPts = points.filter(p => Number.isFinite(p._ms));
+    if (!validPts.length) return '';
+    const allVals = [];
+    for (const s of seriesDefs) for (const p of validPts) { const v = p[s.field]; if (v != null && Number.isFinite(v)) allVals.push(v); }
+    if (refLineY != null) allVals.push(refLineY);
+    if (!allVals.length) return '';
+
+    let minV = Math.min(...allVals), maxV = Math.max(...allVals);
+    if (maxV - minV < 1) { minV -= 1; maxV += 1; }
+    const padV = (maxV - minV) * 0.14;
+    minV -= padV; maxV += padV;
+
+    const visAnti = showAnti ? antiSpans : [];
+    const visCool = showCool ? coolDots : [];
+    const selectedAntiIdx = selectedKey.startsWith('anti:') ? Number(selectedKey.slice(5)) : -1;
+    const antiRowH = i => (i === selectedAntiIdx ? 18 : 8);
+    const antiH = visAnti.length ? visAnti.reduce((sum, _, i) => sum + antiRowH(i), 6) : 0;
+
+    const W = 340, pL = 32, pR = 14, pT = 14, plotH = 92, axisY = pT + plotH, H = axisY + antiH + 20;
+    const plotW = W - pL - pR;
+
+    const minMs = Math.min(...validPts.map(p => p._ms));
+    const maxMs = Math.max(...validPts.map(p => p._ms));
+    const spanMs = Math.max(3600000, maxMs - minMs);
+    const xAtMs = ms => validPts.length <= 1 ? (pL + plotW / 2) : (pL + Math.max(0, Math.min(1, (ms - minMs) / spanMs)) * plotW);
+    const yAt = v => pT + (1 - (v - minV) / (maxV - minV)) * plotH;
+    const fmtY = v => (Math.abs(v) >= 20 ? Math.round(v) : v.toFixed(1));
+
+    const daySet = Array.from(new Set(validPts.map(p => p.t.slice(0, 10)))).sort();
+
+    let svg = `<svg class="vt-svg" data-vt-chart="${chartId}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+    // 水平細網格
+    for (let g = 0; g <= 3; g++) {
+      const gy = pT + (g / 3) * plotH;
+      const gv = maxV - (g / 3) * (maxV - minV);
+      svg += `<line x1="${pL}" y1="${gy.toFixed(1)}" x2="${W - pR}" y2="${gy.toFixed(1)}" stroke="var(--border)" stroke-width="${g === 3 ? 1 : 0.65}" opacity="${g === 3 ? 0.9 : 0.45}"/>`;
+      if (g === 0 || g === 1 || g === 3) {
+        svg += `<text x="${pL - 5}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="8.5" fill="var(--text-muted)" font-family="var(--mono)">${fmtY(gv)}</text>`;
+      }
+    }
+    // 垂直細網格（依日期）
+    const step = daySet.length > 6 ? Math.ceil(daySet.length / 5) : 1;
+    daySet.forEach((d, i) => {
+      const gx = xAtMs(tsToMs(d + ' 12:00'));
+      svg += `<line x1="${gx.toFixed(1)}" y1="${pT}" x2="${gx.toFixed(1)}" y2="${axisY}" stroke="var(--border)" stroke-width="0.6" opacity="0.35"/>`;
+      if (i === 0 || i === daySet.length - 1 || i % step === 0) {
+        svg += `<text x="${gx.toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="8.5" fill="var(--text-muted)" font-family="var(--mono)">${escapeHtml(shortDate(d))}</text>`;
+      }
+    });
+    // 38°C 發燒參考虛線
+    if (refLineY != null) {
+      const ry = yAt(refLineY);
+      svg += `<line x1="${pL}" y1="${ry.toFixed(1)}" x2="${W - pR}" y2="${ry.toFixed(1)}" stroke="var(--emg-fg)" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.55"/>`;
+      svg += `<text x="${W - pR}" y="${(ry - 3).toFixed(1)}" text-anchor="end" font-size="8" fill="var(--emg-fg)" font-family="var(--mono)">${refLineY}°</text>`;
+    }
+
+    // 冰枕 / 退燒：直接疊加在體溫圖最上方（僅淺藍圓點，無單獨虛線軌）
+    if (visCool.length) {
+      const topDotY = pT + 2;
+      visCool.forEach((cd, i) => {
+        const cx = xAtMs(tsToMs(cd.t));
+        const key = 'cool:' + i;
+        const isSel = selectedKey === key;
+        if (isSel) svg += `<circle cx="${cx.toFixed(1)}" cy="${topDotY}" r="6" fill="#7dd3fc" opacity="0.35"/>`;
+        svg += `<circle class="vt-hit" data-vt-pick="${key}" cx="${cx.toFixed(1)}" cy="${topDotY}" r="${isSel ? 3.8 : 3}" fill="#7dd3fc" stroke="#0284c7" stroke-width="0.8"/>`;
+      });
+    }
+
+    // 折線與每一次量測資料點
+    for (const s of seriesDefs) {
+      const pts = validPts.filter(p => p[s.field] != null && Number.isFinite(p[s.field]));
+      if (pts.length > 1) {
+        svg += `<polyline fill="none" stroke="${s.color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p => `${xAtMs(p._ms).toFixed(1)},${yAt(p[s.field]).toFixed(1)}`).join(' ')}"/>`;
+      }
+      pts.forEach(p => {
+        const px = xAtMs(p._ms), py = yAt(p[s.field]);
+        const isSel = selectedKey === ('pt:' + p.t);
+        if (isSel) {
+          svg += `<line x1="${px.toFixed(1)}" y1="${pT}" x2="${px.toFixed(1)}" y2="${axisY}" stroke="var(--primary)" stroke-width="1" opacity="0.75"/>`;
+          svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5.5" fill="${s.color}" opacity="0.22"/>`;
+        }
+        svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isSel ? 3.5 : (pts.length > 18 ? 2 : 2.6)}" fill="${s.color}"/>`;
+      });
+    }
+
+    // 資料點透明觸控熱區（避開最上方冰枕圓點列）
+    validPts.forEach((p, idx) => {
+      const px = xAtMs(p._ms);
+      const prevX = idx > 0 ? xAtMs(validPts[idx - 1]._ms) : pL;
+      const nextX = idx < validPts.length - 1 ? xAtMs(validPts[idx + 1]._ms) : W - pR;
+      const left = idx === 0 ? pL : (prevX + px) / 2;
+      const right = idx === validPts.length - 1 ? W - pR : (px + nextX) / 2;
+      const w = Math.max(8, right - left);
+      svg += `<rect class="vt-hit" data-vt-pick="${escapeHtml('pt:' + p.t)}" x="${left.toFixed(1)}" y="${pT + 8}" width="${w.toFixed(1)}" height="${plotH - 8}" fill="transparent"/>`;
+    });
+
+    // 體溫圖下方：細抗生素橫條（不同藥不同色；點一下名稱直接顯示在線條上＋頭尾顯示時間）
+    let curY = axisY + 6;
+    if (visAnti.length) {
+      visAnti.forEach((sp, i) => {
+        const x1 = xAtMs(tsToMs(sp.startDay + ' 00:00'));
+        const x2 = xAtMs(tsToMs(sp.endDay + ' 23:59'));
+        const bw = Math.max(12, x2 - x1);
+        const key = 'anti:' + i;
+        const isSel = selectedKey === key;
+        if (isSel) {
+          const midX = Math.max(pL + 36, Math.min(W - pR - 36, x1 + bw / 2));
+          const shortName = sp.name.length > 24 ? sp.name.slice(0, 23) + '…' : sp.name;
+          svg += `<text x="${midX.toFixed(1)}" y="${(curY + 7).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${sp.color}">${escapeHtml(shortName)}</text>`;
+          curY += 10;
+        }
+        const barY = curY;
+        // 寬透明點擊區讓細線好點
+        svg += `<rect class="vt-hit" data-vt-pick="${key}" x="${(x1 - 4).toFixed(1)}" y="${barY - 3}" width="${(bw + 8).toFixed(1)}" height="10" fill="transparent"/>`;
+        svg += `<rect class="vt-hit" data-vt-pick="${key}" x="${x1.toFixed(1)}" y="${barY}" width="${bw.toFixed(1)}" height="3.4" rx="1.7" fill="${sp.color}" opacity="${isSel ? 1 : 0.82}"/>`;
+        if (isSel) {
+          const sLbl = shortDate(sp.startDay);
+          const eLbl = sp.active ? '今' : shortDate(sp.endDay);
+          const leftAnchor = x1 > pL + 28 ? 'end' : 'start';
+          const leftX = leftAnchor === 'end' ? (x1 - 3) : x1;
+          const rightAnchor = (x1 + bw) < W - pR - 26 ? 'start' : 'end';
+          const rightX = rightAnchor === 'start' ? (x1 + bw + 3) : (x1 + bw);
+          svg += `<text x="${leftX.toFixed(1)}" y="${(barY + 4).toFixed(1)}" text-anchor="${leftAnchor}" font-size="7.8" font-family="var(--mono)" fill="${sp.color}">${escapeHtml(sLbl)}</text>`;
+          svg += `<text x="${rightX.toFixed(1)}" y="${(barY + 4).toFixed(1)}" text-anchor="${rightAnchor}" font-size="7.8" font-family="var(--mono)" fill="${sp.color}">${escapeHtml(eLbl)}</text>`;
+        }
+        curY += 8;
+      });
+    }
+
+    svg += `</svg>`;
+    return svg;
+  }
+
+  function parseO2Compact(rawStr) {
+    const raw = (rawStr || '').trim();
+    if (!raw) return { label: 'O2', val: '', ra: false };
+    if (/^(room\s*air|ra)$/i.test(raw)) return { label: 'O2', val: 'RA', ra: true };
+    const cleaned = raw.replace(/\(\s*%?\s*\)/g, '').trim();
+    const fm = cleaned.match(/(\d+(?:\.\d+)?)\s*(?:L\/min|LPM|L)\b/i);
+    if (fm) return { label: cleaned.replace(fm[0], '').replace(/\s+/g, ' ').trim() || 'O2', val: `${fm[1]}L`, ra: false };
+    const pm = cleaned.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (pm) return { label: cleaned.replace(pm[0], '').replace(/\s+/g, ' ').trim() || 'O2', val: `${pm[1]}%`, ra: false };
+    return { label: raw, val: '', ra: false };
+  }
+
+  function renderVitalsContent(nursing, procs, meds) {
+    if (!nursing) return `<div class="empty-state">載入生命徵象中…</div>`;
+    if (tlState.vtShowAnti === undefined) tlState.vtShowAnti = true;
+    if (tlState.vtShowCool === undefined) tlState.vtShowCool = true;
+    if (tlState.vtShowIo === undefined) tlState.vtShowIo = false;
+
+    const byDate = nursing.byDate || {};
+    const days = Object.keys(byDate).sort().slice(-14);
+    const num = v => { const n = Number(v); return Number.isFinite(n) && v !== '' && v != null ? n : null; };
+    const latestDay = days.length ? days[days.length - 1] : '';
+    const latest = latestDay ? byDate[latestDay] : nursing;
+
+    // 建構逐次量測資料點（優先使用後端 nursing.points，尚未更新節點則退回 byDate）
+    const rawPoints = Array.isArray(nursing.points) && nursing.points.length
+      ? nursing.points.map(p => ({
+          t: p.t || '',
+          _ms: tsToMs(p.t || ''),
+          bt: num(p.bt), hr: num(p.hr), rr: num(p.rr),
+          sbp: num(p.sbp), dbp: num(p.dbp), spo2: num(p.spo2)
+        }))
+      : days.map(d => ({
+          t: d + (byDate[d].vitalTime ? ' ' + byDate[d].vitalTime : ' 12:00'),
+          _ms: tsToMs(d + (byDate[d].vitalTime ? ' ' + byDate[d].vitalTime : ' 12:00')),
+          bt: num(byDate[d].btMax || byDate[d].bt),
+          hr: num(byDate[d].hr), rr: num(byDate[d].rr),
+          sbp: num(byDate[d].sbp), dbp: num(byDate[d].dbp), spo2: num(byDate[d].spo2)
+        }));
+
+    // 1. Vitas 風格極簡最新生命徵象 & I/O 雙列（加上總 Output）
+    const btVal = latest.bt || nursing.bt || '';
+    const btMax = latest.btMax || nursing.btMax24h || '';
+    const hrVal = latest.hr || nursing.hr || '';
+    const rrVal = latest.rr || nursing.rr || '';
+    const sbpVal = latest.sbp || nursing.sbp || '';
+    const dbpVal = latest.dbp || nursing.dbp || '';
+    const spo2Val = latest.spo2 || nursing.spo2 || '';
+    const o2 = parseO2Compact(latest.o2Device || nursing.o2Device || nursing.o2Flow || '');
+    const drainMl = num(latest.drainTotalMl) || 0;
+    const painVal = latest.pain || nursing.pain || '';
+    const urineMl = num(latest.urineMl) || num(nursing.urineMl) || 0;
+    const intakeMl = num(latest.intakeMl) || num(nursing.intakeMl) || 0;
+    const outputMl = num(latest.outputMl) || num(nursing.outputMl) || (urineMl + drainMl);
+    const stoolVal = latest.stool || nursing.stool || '';
+    const hasRow2 = Boolean(intakeMl > 0 || outputMl > 0 || drainMl > 0 || painVal || stoolVal);
+    const hasAnyLatest = Boolean(btVal || hrVal || rrVal || sbpVal || spo2Val || hasRow2);
+
+    let html = '';
+    if (hasAnyLatest) {
+      const btHigh = Number(btVal) >= 38 || Number(btMax) >= 38;
+      const spo2Low = spo2Val && Number(spo2Val) < 92;
+      html += `<div class="vt-vitas-box">` +
+        `<div class="vt-vitas-head"><span class="vt-vitas-cap">Vitals &amp; I/O</span><span class="vt-vitas-time">${escapeHtml(nursing.vitalTime || latest.vitalTime || (latestDay ? shortDate(latestDay) : ''))}</span></div>` +
+        `<div class="vt-vitas-row">` +
+          `<div class="vt-cell"><div class="vt-cell-lbl"><span>BT</span>${Number(btMax) >= 38 ? `<span class="vt-cell-sub warn">↑${escapeHtml(btMax)}</span>` : ''}</div><div class="vt-cell-val ${!btVal ? 'empty' : (btHigh ? 'warn' : '')}">${btVal ? escapeHtml(btVal) + '°' : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">HR</div><div class="vt-cell-val ${!hrVal ? 'empty' : ''}">${hrVal ? escapeHtml(hrVal) : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">RR</div><div class="vt-cell-val ${!rrVal ? 'empty' : ''}">${rrVal ? escapeHtml(rrVal) : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">BP</div><div class="vt-cell-val ${!sbpVal ? 'empty' : ''}">${sbpVal ? escapeHtml(sbpVal + (dbpVal ? '/' + dbpVal : '')) : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">SpO2</div><div class="vt-cell-val ${!spo2Val ? 'empty' : (spo2Low ? 'warn' : '')}">${spo2Val ? escapeHtml(spo2Val) + '%' : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">${escapeHtml(o2.label)}</div><div class="vt-cell-val ${!o2.val ? 'empty' : (o2.ra ? '' : 'accent')}">${o2.val ? escapeHtml(o2.val) : '—'}</div></div>` +
+        `</div>` +
+        (hasRow2 ? `<div class="vt-vitas-row">` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">Intake</div><div class="vt-cell-val ${intakeMl > 0 ? '' : 'empty'}">${intakeMl > 0 ? `${Math.round(intakeMl)}` : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl"><span>Output</span>${urineMl > 0 && outputMl !== urineMl ? `<span class="vt-cell-sub">U:${Math.round(urineMl)}</span>` : ''}</div><div class="vt-cell-val ${outputMl > 0 ? '' : 'empty'}">${outputMl > 0 ? `${Math.round(outputMl)}` : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">Drain</div><div class="vt-cell-val ${drainMl > 0 ? 'accent' : 'empty'}">${drainMl > 0 ? `${Math.round(drainMl)}` : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">Pain</div><div class="vt-cell-val ${painVal ? '' : 'empty'}">${painVal ? escapeHtml(painVal) : '—'}</div></div>` +
+          `<div class="vt-cell"><div class="vt-cell-lbl">Stool</div><div class="vt-cell-val ${stoolVal ? '' : 'empty'}">${stoolVal ? escapeHtml(stoolVal) : '—'}</div></div>` +
+        `</div>` : '') +
+      `</div>`;
+    }
+
+    // 2. 右上角圖層開關列：抗生素 / 冰枕退燒 / I/O
+    const antiSpans = extractAntiSpans(meds, latestDay);
+    const coolDots = extractCoolDots(meds, procs);
+    const ioDays = days.filter(d => num(byDate[d].intakeMl) || num(byDate[d].outputMl) || num(byDate[d].urineMl) || num(byDate[d].drainTotalMl)).slice(-7).reverse();
+    const hasBt = rawPoints.some(p => p.bt != null);
+    const hasBpHr = rawPoints.some(p => p.sbp != null || p.hr != null);
+
+    if (hasBt || hasBpHr || ioDays.length) {
+      html += `<div class="vt-toolbar"><span class="vt-chart-title">趨勢圖表</span><div class="vt-toggles">` +
+        `<button type="button" class="chip" data-vt-toggle="anti" aria-pressed="${tlState.vtShowAnti ? 'true' : 'false'}">抗生素</button>` +
+        `<button type="button" class="chip" data-vt-toggle="cool" aria-pressed="${tlState.vtShowCool ? 'true' : 'false'}">冰枕/退燒</button>` +
+        `<button type="button" class="chip" data-vt-toggle="io" aria-pressed="${tlState.vtShowIo ? 'true' : 'false'}">I/O</button>` +
+      `</div></div>`;
+    }
+
+    // 檢視點選明細（點擊任意量測點 / 抗生素橫條 / 冰枕淺藍點）
+    const selKey = tlState.vtSelectedKey || '';
+    const buildInspectBox = () => {
+      if (!selKey) return '';
+      if (selKey.startsWith('pt:')) {
+        const ts = selKey.slice(3);
+        const pt = rawPoints.find(p => p.t === ts);
+        if (!pt) return '';
+        const parts = [];
+        if (pt.bt != null) parts.push(`BT ${pt.bt}°`);
+        if (pt.hr != null) parts.push(`HR ${pt.hr}`);
+        if (pt.sbp != null) parts.push(`BP ${pt.sbp}${pt.dbp != null ? '/' + pt.dbp : ''}`);
+        if (pt.rr != null) parts.push(`RR ${pt.rr}`);
+        if (pt.spo2 != null) parts.push(`SpO2 ${pt.spo2}%`);
+        const lbl = ts.length >= 16 ? `${shortDate(ts.slice(0, 10))} ${ts.slice(11, 16)}` : shortDate(ts);
+        return `<div class="vt-inspect"><div class="vt-inspect-top"><span>${escapeHtml(lbl)}</span><span>${escapeHtml(parts.join(' · ') || '—')}</span></div></div>`;
+      }
+      if (selKey.startsWith('anti:')) {
+        return '';
+      }
+      if (selKey.startsWith('cool:')) {
+        const cd = coolDots[Number(selKey.slice(5))];
+        if (!cd) return '';
+        return `<div class="vt-inspect"><div class="vt-inspect-top"><span>${escapeHtml(shortDate(cd.day))}</span><span style="color:#38bdf8;">冰枕 / 退燒</span></div><div class="vt-inspect-ev">${cd.names.map(n => `<span class="vt-ev-tag cool">${escapeHtml(n)}</span>`).join('')}</div></div>`;
+      }
+      return '';
+    };
+
+    if (hasBt || hasBpHr) {
+      html += `<div class="vt-charts-grid">`;
+      if (hasBt) {
+        html += `<div class="vt-chart-block"><div class="vt-chart-head"><span class="vt-chart-title">體溫 (°C)</span><span class="vt-legend">${rawPoints.filter(p => p.bt != null).length} 筆</span></div>` +
+          buildTimeLineChartSvg(rawPoints, [{ field: 'bt', color: 'var(--emg-fg)' }], {
+            refLineY: 38, antiSpans, coolDots,
+            showAnti: tlState.vtShowAnti, showCool: tlState.vtShowCool,
+            selectedKey: selKey, chartId: 'bt'
+          }) + `</div>`;
+      }
+      if (hasBpHr) {
+        const sDefs = [];
+        const leg = [];
+        if (rawPoints.some(p => p.sbp != null)) { sDefs.push({ field: 'sbp', color: 'var(--primary)' }); leg.push(`<span><i class="vt-leg-dot" style="background:var(--primary)"></i>SBP</span>`); }
+        if (rawPoints.some(p => p.dbp != null)) { sDefs.push({ field: 'dbp', color: '#6b9bd2' }); leg.push(`<span><i class="vt-leg-dot" style="background:#6b9bd2"></i>DBP</span>`); }
+        if (rawPoints.some(p => p.hr != null)) { sDefs.push({ field: 'hr', color: 'var(--warn)' }); leg.push(`<span><i class="vt-leg-dot" style="background:var(--warn)"></i>HR</span>`); }
+        html += `<div class="vt-chart-block"><div class="vt-chart-head"><span class="vt-chart-title">血壓 / 心跳</span><span class="vt-legend">${leg.join('')}</span></div>` +
+          buildTimeLineChartSvg(rawPoints, sDefs, { selectedKey: selKey, chartId: 'bphr' }) + `</div>`;
+      }
+      html += `</div>`;
+      html += buildInspectBox();
+    }
+
+    // 3. I/O 面板（點右上 I/O 按鈕才顯示；點擊任一天長條展開細項）
+    if (tlState.vtShowIo) {
+      html += `<div class="vt-io-panel">`;
+      if (!ioDays.length) {
+        html += `<div class="empty-state" style="padding:18px 0;">本次就醫尚無護理 I/O 紀錄</div>`;
+      } else {
+        const maxIo = Math.max(1000, ...ioDays.map(d => Math.max(num(byDate[d].intakeMl) || 0, num(byDate[d].outputMl) || ((num(byDate[d].urineMl) || 0) + (num(byDate[d].drainTotalMl) || 0)))));
+        html += `<div class="vt-chart-head"><span class="vt-chart-title">每日 I / O (mL) · 點長條看細項</span><span class="vt-legend"><span><i class="vt-leg-dot" style="background:var(--primary)"></i>In</span><span><i class="vt-leg-dot" style="background:var(--warn)"></i>Out</span></span></div>`;
+        html += ioDays.map(d => {
+          const dObj = byDate[d];
+          const inp = Math.round(num(dObj.intakeMl) || 0);
+          const out = Math.round(num(dObj.outputMl) || ((num(dObj.urineMl) || 0) + (num(dObj.drainTotalMl) || 0)));
+          const net = inp - out;
+          const wIn = Math.min(100, Math.round((inp / maxIo) * 100));
+          const wOut = Math.min(100, Math.round((out / maxIo) * 100));
+          const isOpen = tlState.vtIoOpenDay === d;
+          let detailHtml = '';
+          if (isOpen) {
+            const entries = Array.isArray(dObj.ioEntries) ? dObj.ioEntries : [];
+            if (entries.length) {
+              // 依 dir + label 彙整或條列細項
+              detailHtml = `<div class="vt-io-detail">${entries.map(e =>
+                `<div class="vt-io-dline"><span><span class="vt-io-dir ${e.dir === 'I' ? 'in' : 'out'}">${e.dir}</span>${escapeHtml(e.label || e.cls || '')}${e.time ? ` <small style="opacity:0.65">${escapeHtml(e.time)}</small>` : ''}</span><span class="tl-row-sig">${Math.round(e.ml)} mL</span></div>`
+              ).join('')}</div>`;
+            } else {
+              const fb = [];
+              if (inp > 0) fb.push(`<div class="vt-io-dline"><span><span class="vt-io-dir in">I</span>Intake 合計</span><span class="tl-row-sig">${inp} mL</span></div>`);
+              if (num(dObj.urineMl) > 0) fb.push(`<div class="vt-io-dline"><span><span class="vt-io-dir out">O</span>Urine</span><span class="tl-row-sig">${Math.round(dObj.urineMl)} mL</span></div>`);
+              if (num(dObj.drainTotalMl) > 0) fb.push(`<div class="vt-io-dline"><span><span class="vt-io-dir out">O</span>Drain 引流</span><span class="tl-row-sig">${Math.round(dObj.drainTotalMl)} mL</span></div>`);
+              detailHtml = `<div class="vt-io-detail">${fb.join('') || '<div class="vt-io-dline">無細項資料</div>'}</div>`;
+            }
+          }
+          return `<button type="button" class="vt-io-row ${isOpen ? 'open' : ''}" data-vt-io-day="${escapeHtml(d)}"><span>${escapeHtml(shortDate(d))}</span><div class="vt-io-bars"><div class="vt-io-bar in" style="width:${wIn}%"></div><div class="vt-io-bar out" style="width:${wOut}%"></div></div><span class="vt-io-net">${net >= 0 ? '+' : ''}${net}</span></button>${detailHtml}`;
+        }).join('');
+      }
+      html += `</div>`;
+    }
+
+    // 4. 管路紀錄（IV / Foley / NG / CVC / Drain 等放置時間與種類）
+    const tubeRows = [];
+    const seenT = new Set();
+    for (const nt of (Array.isArray(nursing.tubes) ? nursing.tubes : [])) {
+      const kind = detectTubeKind(`${nt.name || ''} ${nt.detail || ''}`) || '管路';
+      const placed = nt.placedAt || '';
+      const key = `${kind}|${nt.name}|${placed.slice(0, 10)}`;
+      if (seenT.has(key)) continue;
+      seenT.add(key);
+      tubeRows.push({ kind, name: nt.name || kind, detail: nt.detail || '', placedAt: placed, active: true });
+    }
+    for (const p of (procs || [])) {
+      const kind = detectTubeKind(`${p.name || ''} ${p.note || ''}`);
+      if (!kind) continue;
+      const placed = p.date || '';
+      const key = `${kind}|${p.name}|${placed}`;
+      if (seenT.has(key)) continue;
+      seenT.add(key);
+      tubeRows.push({ kind, name: p.name, detail: p.note || '', placedAt: placed, active: p.active !== false });
+    }
+    if (tubeRows.length) {
+      tubeRows.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+      html += `<div class="tl-sec"><div class="tl-sec-title">管路紀錄</div>` +
+        tubeRows.map(t => {
+          const dayN = t.active && t.placedAt ? calcMedDay(t.placedAt.slice(0, 10)) : 0;
+          const timeLbl = t.placedAt ? (t.placedAt.length >= 16 ? `${shortDate(t.placedAt.slice(0, 10))} ${t.placedAt.slice(11, 16)}` : shortDate(t.placedAt)) : '';
+          const meta = [timeLbl ? `置放 ${timeLbl}` : '', dayN > 0 ? `D${dayN}` : '', t.detail].filter(Boolean).join(' · ');
+          return `<div class="vt-tube-row"><span style="color:var(--text);min-width:0;"><span class="vt-tube-kind">${escapeHtml(t.kind)}</span>${escapeHtml(t.name)}${!t.active ? ' <span class="tl-med-tag dc">已拔除/DC</span>' : ''}</span><span class="tl-row-sig">${escapeHtml(meta || '—')}</span></div>`;
+        }).join('') +
+      `</div>`;
+    }
+
+    if (!html) return `<div class="empty-state">本次就醫尚無生命徵象、I/O 或管路紀錄</div>`;
+    return html;
+  }
+
+  function bindVitalsChartClicks(bodyEl, nursing, procs, meds) {
+    if (!bodyEl) return;
+    const rerender = () => {
+      bodyEl.innerHTML = renderVitalsContent(nursing, procs, meds);
+      bindVitalsChartClicks(bodyEl, nursing, procs, meds);
+    };
+    bodyEl.querySelectorAll('[data-vt-toggle]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const k = btn.dataset.vtToggle;
+        if (k === 'anti') tlState.vtShowAnti = !tlState.vtShowAnti;
+        else if (k === 'cool') tlState.vtShowCool = !tlState.vtShowCool;
+        else if (k === 'io') tlState.vtShowIo = !tlState.vtShowIo;
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vt-pick]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const key = el.dataset.vtPick;
+        tlState.vtSelectedKey = (tlState.vtSelectedKey === key) ? '' : key;
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vt-io-day]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const d = btn.dataset.vtIoDay;
+        tlState.vtIoOpenDay = (tlState.vtIoOpenDay === d) ? '' : d;
+        rerender();
+      });
+    });
+  }
+
+  async function ensureVisitVitals(it, procs, meds, bodyEl) {
+    tlState.vitalsCache = tlState.vitalsCache || {};
+    const vKey = `${tlState.chart}:${it.vsn || it.id}`;
+    if (tlState.vitalsCache[vKey]) {
+      if (bodyEl) {
+        bodyEl.innerHTML = renderVitalsContent(tlState.vitalsCache[vKey], procs, meds);
+        bindVitalsChartClicks(bodyEl, tlState.vitalsCache[vKey], procs, meds);
+      }
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/np/vitals?' + new URLSearchParams({ chart: tlState.chart, vsn: String(it.vsn || 0) }));
+      const nursing = (res && res.nursing) ? res.nursing : {};
+      tlState.vitalsCache[vKey] = nursing;
+      if (tlState.activeTab === 'vitals' && bodyEl) {
+        bodyEl.innerHTML = renderVitalsContent(nursing, procs, meds);
+        bindVitalsChartClicks(bodyEl, nursing, procs, meds);
+      }
+    } catch (err) {
+      if (tlState.activeTab === 'vitals' && bodyEl) {
+        bodyEl.innerHTML = `<div class="empty-state">讀取生命徵象失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
+
+  function formatRocEntry(raw) {
+    const s = String(raw || '').replace(/[\r\n]+/g, ' · ').trim();
+    const m = s.match(/^(\d{7})\s+(.+)$/);
+    if (!m) return { date: '', text: s };
+    if (m[1].startsWith('999')) return { date: '', text: m[2] };
+    const yr = Number(m[1].slice(0, 3)) + 1911;
+    const dt = `${yr}-${m[1].slice(3, 5)}-${m[1].slice(5, 7)}`;
+    return { date: dt, text: m[2] };
+  }
+
+  function renderOverviewHtml(it, d, adm) {
+    const probs = (d.problems && d.problems.length > 0) ? d.problems : (it.problems || []);
+    const surgs = d.surgeries || [];
+    const drugAlgs = Array.isArray(tlState.allergies) ? tlState.allergies.filter(a => a && a.name && !/^(na|nka|無|none)$/i.test(String(a.name).trim())) : [];
+    const npAlgs = (adm && Array.isArray(adm.allergies)) ? adm.allergies.filter(x => x && x !== '無' && x !== '其他') : [];
+    const pastHx = (adm && Array.isArray(adm.pastHistory)) ? adm.pastHistory.filter(x => x && x !== '無' && x !== '其他') : [];
+    const pastOps = (adm && Array.isArray(adm.pastSurgeries)) ? adm.pastSurgeries.slice(0, 6) : [];
+    const pastAdms = (adm && Array.isArray(adm.pastAdmissions)) ? adm.pastAdmissions.slice(0, 5) : [];
+    const habits = (adm && Array.isArray(adm.habits)) ? adm.habits.filter(x => x && x !== '無') : [];
+    const caregivers = (adm && Array.isArray(adm.caregivers)) ? adm.caregivers.filter(Boolean) : [];
+    const langs = (adm && Array.isArray(adm.languages)) ? adm.languages.filter(Boolean) : [];
+
+    let html = '';
+    if (probs.length > 0) {
+      html += `<div class="tl-sec"><div class="tl-sec-title">${TAB_ICONS.summary}<span>問題清單</span></div><ol class="tl-list-ul">${probs.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol></div>`;
+    } else if (d.subjective || d.objective) {
+      let soHtml = '';
+      if (d.subjective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Subjective (S)</div><div class="tl-soap-text">${escapeHtml(d.subjective)}</div></div>`;
+      if (d.subjective && d.objective) soHtml += `<div class="tl-soap-divider"></div>`;
+      if (d.objective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Objective (O)</div><div class="tl-soap-text">${escapeHtml(d.objective)}</div></div>`;
+      html += soHtml;
+    }
+
+    // 過敏史
+    const allAlgs = [
+      ...drugAlgs.map(a => a.name + (a.reaction ? ` (${a.reaction})` : '')),
+      ...npAlgs.filter(x => !drugAlgs.some(a => a.name === x))
+    ];
+    html += `<div class="tl-sec"><div class="tl-sec-title"><span>過敏史</span></div>` +
+      (allAlgs.length
+        ? `<div class="tl-ov-tags">${allAlgs.map(x => `<span class="tl-ov-tag warn">${escapeHtml(x)}</span>`).join('')}</div>`
+        : `<div class="tl-ov-sublist"><span style="color:var(--text-muted);">無紀錄 (NKA)</span></div>`) +
+    `</div>`;
+
+    // 手術紀錄（本次 OR + 既往手術）
+    if (surgs.length > 0 || pastOps.length > 0) {
+      html += `<div class="tl-sec"><div class="tl-sec-title">${TAB_ICONS.surgeries}<span>手術紀錄</span></div>`;
+      if (surgs.length > 0) {
+        html += surgs.map(s => `
+          <div class="tl-surg-item">
+            <div class="tl-surg-top">
+              <span class="tl-surg-date">${escapeHtml(s.opDate || '—')}</span>
+              <span class="tl-surg-proc">${escapeHtml(s.opProcedure || '—')}</span>
+            </div>
+            <span class="tl-surg-sub">${escapeHtml([s.surgeon, s.room ? `房 ${s.room}` : '', s.time, s.status].filter(Boolean).join(' · '))}</span>
+          </div>`).join('');
+      }
+      if (pastOps.length > 0) {
+        html += `<div class="tl-ov-sublist" style="margin-top:${surgs.length ? '8px' : '2px'};">${pastOps.map(raw => {
+          const e = formatRocEntry(raw);
+          return `<div class="tl-ov-row">${e.date ? `<span class="tl-ov-date">${escapeHtml(e.date)}</span>` : ''}<span>${escapeHtml(e.text)}</span></div>`;
+        }).join('')}</div>`;
+      }
+      html += `</div>`;
+    }
+
+    // 過去病史 + 既往住院（從護理入院評估取得）
+    if (adm === undefined) {
+      html += `<div class="tl-sec" data-ov-adm="loading"><div class="tl-sec-title"><span>過去病史</span></div><div class="tl-ov-sublist"><span style="color:var(--text-muted);">載入護理評估中…</span></div></div>`;
+    } else {
+      if (pastHx.length > 0 || pastAdms.length > 0) {
+        html += `<div class="tl-sec"><div class="tl-sec-title"><span>過去病史</span></div>`;
+        if (pastHx.length > 0) {
+          html += `<div class="tl-ov-tags" style="margin-bottom:${pastAdms.length ? '8px' : '0'};">${pastHx.map(x => `<span class="tl-ov-tag">${escapeHtml(x)}</span>`).join('')}</div>`;
+        }
+        if (pastAdms.length > 0) {
+          html += `<div class="tl-ov-sublist">${pastAdms.map(raw => {
+            const e = formatRocEntry(raw);
+            return `<div class="tl-ov-row">${e.date ? `<span class="tl-ov-date">${escapeHtml(e.date)}</span>` : ''}<span>${escapeHtml(e.text)}</span></div>`;
+          }).join('')}</div>`;
+        }
+        html += `</div>`;
+      }
+      // 個人史與照護（菸酒檳榔、照護者、語言、居住）
+      const social = [];
+      if (habits.length) social.push(`習慣：${habits.join(' / ')}`);
+      if (caregivers.length) social.push(`照護：${caregivers.join('、')}`);
+      if (adm && adm.residence) social.push(adm.residence);
+      if (langs.length) social.push(`語言：${langs.join('、')}`);
+      if (social.length) {
+        html += `<div class="tl-sec"><div class="tl-sec-title"><span>個人史與照護</span></div><div class="tl-ov-tags">${social.map(x => `<span class="tl-ov-tag">${escapeHtml(x)}</span>`).join('')}</div></div>`;
+      }
+    }
+
+    return html || `<div class="empty-state">無總覽資料</div>`;
+  }
+
+  async function ensureOverviewAssessment(it, d, bodyEl) {
+    tlState.admCache = tlState.admCache || {};
+    const aKey = `${tlState.chart}:${it.vsn || 0}`;
+    if (tlState.admCache[aKey] !== undefined) return;
+    try {
+      const res = await apiFetch('/api/np/admission-assessment?' + new URLSearchParams({ chart: tlState.chart, vsn: String(it.vsn || 0) }));
+      tlState.admCache[aKey] = res || {};
+    } catch (_) {
+      tlState.admCache[aKey] = {};
+    }
+    if (tlState.activeTab === 'summary' && bodyEl) {
+      bodyEl.innerHTML = renderOverviewHtml(it, d, tlState.admCache[aKey]);
+    }
   }
 
   function renderTimelineDetail(it, d) {
@@ -7633,33 +8718,16 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       ? `${it.date || ''} ~ ${it.isCurrent ? '住院中' : (sameYr ? it.endDate.slice(5) : (it.endDate || ''))}`
       : (it.date || '');
 
-    // Build tabs dynamically (ENT-list style: SO in its own tab, only show tabs with data)
+    // Build tabs dynamically — first tab is unified 總覽
     const tabs = [];
-    if (it.type === 'IPD') {
-      const probs = (d.problems && d.problems.length > 0) ? d.problems : (it.problems || []);
-      const surgs = d.surgeries || [];
-      if (probs.length > 0 || surgs.length > 0) {
-        let sumHtml = '';
-        if (probs.length > 0) {
-          sumHtml += `<div class="tl-sec"><div class="tl-sec-title">問題清單</div><ol class="tl-list-ul">${probs.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol></div>`;
-        }
-        if (surgs.length > 0) {
-          sumHtml += `<div class="tl-sec"><div class="tl-sec-title">手術紀錄 (OR)</div><div class="tl-row-list">${surgs.map(s => `
-            <div class="tl-row">
-              <div><span class="badge b-room" style="margin-right:6px;">${escapeHtml(s.room || 'OR')}</span><span class="tl-row-name">${escapeHtml(s.opProcedure || '—')}</span></div>
-              <span class="tl-row-sig">${escapeHtml([s.opDate, s.time, s.surgeon, s.status].filter(Boolean).join(' · '))}</span>
-            </div>`).join('')}</div></div>`;
-        }
-        tabs.push({ key: 'summary', label: '問題與手術', count: probs.length + surgs.length, html: sumHtml });
-      }
-    } else {
-      if (d.subjective || d.objective) {
-        let soHtml = '';
-        if (d.subjective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Subjective (S)</div><div class="tl-soap-text">${escapeHtml(d.subjective)}</div></div>`;
-        if (d.subjective && d.objective) soHtml += `<div class="tl-soap-divider"></div>`;
-        if (d.objective) soHtml += `<div class="tl-sec"><div class="tl-sec-title">Objective (O)</div><div class="tl-soap-text">${escapeHtml(d.objective)}</div></div>`;
-        tabs.push({ key: 'so', label: 'S / O', count: 0, html: soHtml });
-      }
+    const aKey = `${tlState.chart}:${it.vsn || 0}`;
+    const cachedAdm = tlState.admCache ? tlState.admCache[aKey] : undefined;
+    tabs.push({ key: 'summary', label: '總覽', count: 0, html: renderOverviewHtml(it, d, cachedAdm) });
+
+    if (it.type === 'IPD' || it.type === 'ER') {
+      const vKey = `${tlState.chart}:${it.vsn || it.id}`;
+      const cachedV = tlState.vitalsCache && tlState.vitalsCache[vKey];
+      tabs.push({ key: 'vitals', label: '生命徵象', count: 0, html: renderVitalsContent(cachedV || null, d.procedures || [], d.medications || []) });
     }
 
     const histBar = (kind, activeDays) => `
@@ -7679,14 +8747,21 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     tabs.push({ key: 'exams', label: '檢查', count: examItems.length, html: renderExamsContent(examItems) + histBar('exams', examDays) });
 
     if (d.medications && d.medications.length > 0) {
-      tabs.push({ key: 'meds', label: '用藥', count: d.medications.length, html: renderMedsContent(d.medications) });
+      const today = todayIsoLocal();
+      const splitM = Boolean(it.isCurrent && d.medications.some(m => m.active === true));
+      const activeMedCnt = splitM
+        ? d.medications.filter(m => m.active === true && !(m.orderType === 'stat' && m.date && m.date !== today)).length
+        : d.medications.length;
+      tabs.push({ key: 'meds', label: '用藥', count: activeMedCnt, html: renderMedsContent(d.medications, { splitActive: it.isCurrent }) });
     }
     if (d.procedures && d.procedures.length > 0) {
-      tabs.push({ key: 'procs', label: '處置', count: d.procedures.length, html: renderProcsContent(d.procedures) });
+      const splitP = Boolean(it.isCurrent && d.procedures.some(p => p.active === true));
+      const activeProcCnt = splitP ? d.procedures.filter(p => p.active === true).length : d.procedures.length;
+      tabs.push({ key: 'procs', label: '處置', count: activeProcCnt, html: renderProcsContent(d.procedures, { splitActive: it.isCurrent }) });
     }
     const visitMedia = getVisitMedia(it, tlState.media);
     if (visitMedia.length > 0) {
-      tabs.push({ key: 'photos', label: '照片', count: visitMedia.length, html: renderMediaGridHtml(visitMedia, 'visit') });
+      tabs.push({ key: 'photos', label: '照片', iconOnly: true, count: visitMedia.length, html: renderMediaGridHtml(visitMedia, 'visit') });
     }
 
     if (tabs.length === 0) {
@@ -7697,43 +8772,24 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
     const activeTabObj = tabs.find(t => t.key === tlState.activeTab) || tabs[0];
 
-    const metaLine = [it.dept, it.doctor, it.bed].filter(Boolean).join(' · ');
-    box.innerHTML = `
-      <div class="tl-detail-head">
-        <div class="tl-head-row1">
-          <span class="tl-badge ${typeCls}">${typeText}</span>
-          <span class="tl-head-date">${escapeHtml(dateRange)}</span>
-        </div>
-        <div class="tl-head-row2">
-          <span class="tl-head-meta">${escapeHtml(metaLine)}</span>
-          <div class="tl-head-actions">
-            <button class="tl-nav-btn" id="btnTlToggleList" type="button">切換紀錄 (${(tlState.items || []).length})</button>
-          </div>
-        </div>
-      </div>
-      <div class="tl-tab-bar">
-        ${tabs.map(t => `
-          <button class="tl-tab-btn ${t.key === activeTabObj.key ? 'active' : ''}" data-tl-tab="${t.key}" type="button">
-            <span>${t.label}</span>
-            ${t.count > 0 ? `<span class="tl-tab-cnt">${t.count}</span>` : ''}
-          </button>`).join('')}
-      </div>
-      <div class="tl-tab-body">${activeTabObj.html}</div>`;
+    box.innerHTML = `<div class="tl-tab-body tl-single-body">${activeTabObj.html}</div>`;
 
     const switchTabByIndex = (to) => {
       const from = tabs.findIndex(t => t.key === tlState.activeTab);
       if (to < 0 || to >= tabs.length || to === from) return;
       const body = box.querySelector('.tl-tab-body');
       tlState.activeTab = tabs[to].key;
-      box.querySelectorAll('[data-tl-tab]').forEach((b, i) => b.classList.toggle('active', i === to));
+      $('tlMainTabs').querySelectorAll('[data-visit-tab]').forEach((b, i) => b.classList.toggle('active', i === to));
       body.innerHTML = tabs[to].html;
+      if (tabs[to].key === 'vitals') ensureVisitVitals(it, d.procedures || [], d.medications || [], body);
+      if (tabs[to].key === 'summary') ensureOverviewAssessment(it, d, body);
       hydrateMediaThumbs(body);
       turn(body, Math.sign(to - from));
     };
+    renderMainTabs(tabs, switchTabByIndex);
+    if (activeTabObj.key === 'vitals') ensureVisitVitals(it, d.procedures || [], d.medications || [], box.querySelector('.tl-tab-body'));
+    if (activeTabObj.key === 'summary') ensureOverviewAssessment(it, d, box.querySelector('.tl-tab-body'));
     hydrateMediaThumbs(box);
-    box.querySelectorAll('[data-tl-tab]').forEach((btn, idx) => {
-      btn.addEventListener('click', () => switchTabByIndex(idx));
-    });
     // 手機左右滑動切換分頁（略過可橫向捲動的檢驗表格）
     const tabBody = box.querySelector('.tl-tab-body');
     let swX = 0, swY = 0, swSkip = false;
@@ -9160,7 +10216,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('conDmClose').addEventListener('click', closeOrDetailModal);
     if ($('conDmTimeline')) $('conDmTimeline').addEventListener('click', () => {
       closeOrDetailModal();
-      openTimelineForChart(it.chart);
+      openTimelineForChart(it.chart, { autoOpenLatest: true });
     });
     orDetailModal.scrollTop = 0;
     orDetailOverlay.classList.add('open');
@@ -9276,7 +10332,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     showEmpty: false,
     // 各模式記住的選取狀態
     sel: {
-      floors: [], // ['8', '9', ...]
+      wards: [],  // ['14A', '14B', ...]（支援多選，支援整層全選或 A/B 分區）
       room: '',   // 房號 / 床號 / 病歷關鍵字
       div: null,  // { value, label } (null = 全部科別)
       dr: null,   // { value, label } (null = 全部醫師)
@@ -9285,6 +10341,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     returnMode: '',
     returnLabel: '',
     reqSeq: 0,
+    liveSeq: 0,
+    liveTimer: null,
     beds: [],
   };
 
@@ -9338,23 +10396,24 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if ($('wbShowEmpty')) $('wbShowEmpty').style.display = (mode === 'bed') ? '' : 'none';
       const inp = $('wbPickerInput');
       if (inp) {
-        inp.readOnly = true;
-        inp.inputMode = 'none';
-        inp.classList.add('picker-mode');
+        inp.readOnly = isDivDr;
+        inp.inputMode = isDivDr ? 'none' : 'text';
+        inp.classList.toggle('picker-mode', isDivDr);
       }
       if ($('wbPickerSearchWrap')) $('wbPickerSearchWrap').style.display = isDivDr ? '' : 'none';
+      if ($('wbLiveSuggest')) { $('wbLiveSuggest').hidden = true; $('wbLiveSuggest').innerHTML = ''; }
       syncWbPickerDisplay();
       ensureWardsMeta().then(() => {
         syncWbPickerDisplay();
         const hasSel = mode === 'bed'
-          ? Boolean(wbState.sel.floors.length || wbState.sel.room)
+          ? Boolean(wbState.sel.wards.length || wbState.sel.room)
           : Boolean(wbState.sel.div || wbState.sel.dr);
         if (hasSel) {
           refreshWardBeds(false);
         } else {
           if ($('wbMeta')) $('wbMeta').textContent = '';
           if ($('wbList')) {
-            const hint = mode === 'bed' ? '選擇樓層，或直接輸入房號／床號查詢'
+            const hint = mode === 'bed' ? '輸入或選樓層／病房（如 14A、14B），或在右側直接打床號即時搜尋'
               : '請選擇科別或主治醫師';
             $('wbList').innerHTML = `<div class="empty-state">${hint}</div>`;
           }
@@ -9395,15 +10454,29 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       wbState.floorGroups = Array.from(map.values());
       wbState.loaded = true;
 
-      // 恢復上次選過的樓層（支援多選陣列）
-      if (!wbState.sel.floors.length) {
-        let savedFloors = [];
+      // 恢復上次選過的病房（支援多選陣列，含 A/B 分區）
+      if (!wbState.sel.wards.length) {
+        let savedWards = [];
         try {
-          const raw = localStorage.getItem('synaphis_last_floors');
-          if (raw) savedFloors = JSON.parse(raw);
+          const raw = localStorage.getItem('synaphis_last_wards');
+          if (raw) savedWards = JSON.parse(raw);
         } catch {}
-        if (Array.isArray(savedFloors) && savedFloors.length) {
-          wbState.sel.floors = savedFloors.filter(k => wbState.floorGroups.some(g => g.key === k));
+        if (!Array.isArray(savedWards) || !savedWards.length) {
+          try {
+            const rawFl = localStorage.getItem('synaphis_last_floors');
+            if (rawFl) {
+              const fls = JSON.parse(rawFl);
+              if (Array.isArray(fls)) {
+                for (const k of fls) {
+                  const g = wbState.floorGroups.find(x => x.key === k);
+                  if (g) savedWards.push(...g.wards.map(w => w.ward));
+                }
+              }
+            }
+          } catch {}
+        }
+        if (Array.isArray(savedWards) && savedWards.length) {
+          wbState.sel.wards = savedWards.filter(code => wbState.wards.some(w => w.ward === code));
         }
       }
     } catch (err) {
@@ -9414,20 +10487,30 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
   }
 
+  function summarizeSelectedWards(wardCodes) {
+    if (!wardCodes || !wardCodes.length) return '';
+    const set = new Set(wardCodes);
+    const parts = [];
+    for (const g of wbState.floorGroups) {
+      const hit = g.wards.filter(w => set.has(w.ward));
+      if (!hit.length) continue;
+      if (hit.length === g.wards.length && g.wards.length > 1) parts.push(g.label);
+      else parts.push(...hit.map(w => w.ward));
+    }
+    return parts.join(', ');
+  }
+
   function syncWbPickerDisplay() {
     const inp = $('wbPickerInput'), drInp = $('wbDrInput'), roomInp = $('wbRoomInput'), roomClr = $('wbRoomClear');
     if (!inp) return;
     const mode = wbState.mode;
     if (mode === 'bed') {
-      const floorLabels = wbState.sel.floors.map(k => {
-        const g = wbState.floorGroups.find(x => x.key === k);
-        return g ? g.label : (k === 'other' ? '其他' : `${k}F`);
-      });
-      inp.value = floorLabels.join(', ');
-      inp.placeholder = '全部樓層';
+      const wardLabel = summarizeSelectedWards(wbState.sel.wards);
+      if (document.activeElement !== inp) inp.value = wardLabel;
+      inp.placeholder = '樓層 / 病房';
       if (roomInp && document.activeElement !== roomInp) roomInp.value = wbState.sel.room || '';
       if (roomClr) roomClr.classList.toggle('show', Boolean((wbState.sel.room || '').trim()));
-      wbState.selectedLabel = [floorLabels.join(', '), wbState.sel.room].filter(Boolean).join(' · ') || '床號';
+      wbState.selectedLabel = [wardLabel, wbState.sel.room].filter(Boolean).join(' · ') || '床號';
     } else if (mode === 'divdr') {
       const d = wbState.sel.div, dr = wbState.sel.dr;
       inp.value = d ? d.label : '';
@@ -9483,50 +10566,71 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const items = [];
 
     if (mode === 'bed') {
-      const selectedFloors = new Set(wbState.sel.floors);
+      const selectedWards = new Set(wbState.sel.wards);
       let html = '';
-      if (selectedFloors.size > 0) {
-        html += `<div class="combo-item tap" data-wb-floor-clear="1">` +
-          `<div class="wb-floor-opt"><span>全部樓層（清除）</span><span class="wb-opt-sub">已選 ${selectedFloors.size} 層</span></div>` +
+      if (selectedWards.size > 0 && !ql) {
+        html += `<div class="combo-item tap" data-wb-ward-clear="1">` +
+          `<div class="wb-floor-opt"><span>全部樓層（清除）</span><span class="wb-opt-sub">已選 ${selectedWards.size} 區</span></div>` +
         `</div>`;
       }
       for (const g of wbState.floorGroups) {
-        const on = selectedFloors.has(g.key);
-        html += `<div class="combo-item tap ${on ? 'selected' : ''}" data-wb-floor="${escapeHtml(g.key)}">` +
-          `<div class="wb-floor-opt">` +
-            `<span><span class="wb-floor-chk">${on ? '✓' : ''}</span>${escapeHtml(g.label)}</span>` +
-            `<span class="wb-opt-sub">${g.occupied} 床</span>` +
+        const floorHit = !ql || g.label.toLowerCase().includes(ql) || g.key.toLowerCase() === ql;
+        const matchedWards = floorHit
+          ? g.wards
+          : g.wards.filter(w => w.ward.toLowerCase().includes(ql));
+        if (!matchedWards.length) continue;
+        const allOn = g.wards.every(w => selectedWards.has(w.ward));
+        if (g.wards.length === 1) {
+          const w = g.wards[0];
+          const on = selectedWards.has(w.ward);
+          html += `<div class="combo-item tap ${on ? 'selected' : ''}" data-wb-ward="${escapeHtml(w.ward)}">` +
+            `<div class="wb-floor-opt">` +
+              `<span><span class="wb-floor-chk">${on ? '✓' : ''}</span>${escapeHtml(w.ward)}</span>` +
+              `<span class="wb-opt-sub">${w.occupied} 床</span>` +
+            `</div>` +
+          `</div>`;
+        } else {
+          html += `<div class="combo-item tap ${allOn ? 'selected' : ''}" data-wb-floor="${escapeHtml(g.key)}">` +
+            `<div class="wb-floor-opt">` +
+              `<span><span class="wb-floor-chk">${allOn ? '✓' : ''}</span>${escapeHtml(g.label)} 全層</span>` +
+              `<span class="wb-opt-sub">${g.occupied} 床</span>` +
+            `</div>` +
           `</div>` +
-        `</div>`;
+          `<div class="wb-ward-sublist">${matchedWards.map(w => {
+            const on = selectedWards.has(w.ward);
+            return `<button type="button" class="wb-ward-chip ${on ? 'selected' : ''}" data-wb-ward="${escapeHtml(w.ward)}">${escapeHtml(w.ward)} <small>${w.occupied}</small></button>`;
+          }).join('')}</div>`;
+        }
       }
       if (!html) {
-        listEl.innerHTML = '<div class="combo-empty">無樓層資料</div>';
+        listEl.innerHTML = '<div class="combo-empty">無符合樓層或病房</div>';
         return;
       }
       listEl.innerHTML = html;
 
-      const applyFloors = (nextSet) => {
-        const ordered = wbState.floorGroups.map(g => g.key).filter(k => nextSet.has(k));
-        wbState.sel.floors = ordered;
+      const applyWards = (nextSet) => {
+        const ordered = wbState.wards.map(w => w.ward).filter(code => nextSet.has(code));
+        wbState.sel.wards = ordered;
         try {
-          if (ordered.length) localStorage.setItem('synaphis_last_floors', JSON.stringify(ordered));
-          else localStorage.removeItem('synaphis_last_floors');
+          if (ordered.length) localStorage.setItem('synaphis_last_wards', JSON.stringify(ordered));
+          else localStorage.removeItem('synaphis_last_wards');
         } catch {}
+        if ($('wbPickerInput')) $('wbPickerInput').value = summarizeSelectedWards(ordered);
         syncWbPickerDisplay();
-        renderWbPickerList('');
+        renderWbPickerList(ql ? filterText : '');
         if (ordered.length || wbState.sel.room) {
           refreshWardBeds(false);
         } else {
           if ($('wbMeta')) $('wbMeta').textContent = '';
-          if ($('wbList')) $('wbList').innerHTML = '<div class="empty-state">選擇樓層，或直接輸入房號／床號查詢</div>';
+          if ($('wbList')) $('wbList').innerHTML = '<div class="empty-state">輸入或選樓層／病房（如 14A、14B），或在右側直接打床號即時搜尋</div>';
         }
       };
 
-      const clrBtn = listEl.querySelector('[data-wb-floor-clear]');
+      const clrBtn = listEl.querySelector('[data-wb-ward-clear]');
       if (clrBtn) {
         clrBtn.addEventListener('click', e => {
           e.stopPropagation();
-          applyFloors(new Set());
+          applyWards(new Set());
           closeWbPickerMenu();
         });
       }
@@ -9534,10 +10638,22 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       listEl.querySelectorAll('[data-wb-floor]').forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
-          const key = btn.dataset.wbFloor;
-          const next = new Set(wbState.sel.floors);
-          if (next.has(key)) next.delete(key); else next.add(key);
-          applyFloors(next);
+          const g = wbState.floorGroups.find(x => x.key === btn.dataset.wbFloor);
+          if (!g) return;
+          const next = new Set(wbState.sel.wards);
+          const allOn = g.wards.every(w => next.has(w.ward));
+          for (const w of g.wards) { if (allOn) next.delete(w.ward); else next.add(w.ward); }
+          applyWards(next);
+        });
+      });
+
+      listEl.querySelectorAll('[data-wb-ward]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const code = btn.dataset.wbWard;
+          const next = new Set(wbState.sel.wards);
+          if (next.has(code)) next.delete(code); else next.add(code);
+          applyWards(next);
         });
       });
       return;
@@ -9734,11 +10850,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     const showEmpty = mode === 'bed' && Boolean(wbState.showEmpty);
     let urls = [];
     if (mode === 'bed') {
-      const floors = wbState.sel.floors;
+      const wards = wbState.sel.wards;
       const roomQ = (wbState.sel.room || '').trim();
-      if (floors.length) {
-        urls = floors.map(fl => {
-          const p = new URLSearchParams({ floor: fl });
+      if (wards.length) {
+        urls = wards.map(w => {
+          const p = new URLSearchParams({ ward: w });
           if (roomQ) p.set('q', roomQ);
           if (showEmpty) p.set('includeEmpty', '1');
           return '/api/ward-beds?' + p.toString();
@@ -9782,20 +10898,20 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       }
 
       // Vitas 風格：單一無框細分隔線表面＋置中病房分隔線＋左側手術房號字體床號
-      const showWardSep = new Set(beds.map(b => b.ward)).size > 1 || (mode === 'bed' && wbState.sel.floors.length > 0);
+      const showWardSep = new Set(beds.map(b => b.ward)).size > 1 || (mode === 'bed' && wbState.sel.wards.length > 0);
       listEl.innerHTML = `<div class="wb-vitas-shell">${beds.map((b, i) => {
         const isNewWard = showWardSep && (i === 0 || b.ward !== beds[i - 1].ward);
         const beforeSep = showWardSep && i < beds.length - 1 && b.ward !== beds[i + 1].ward;
+        const nextInWard = i < beds.length - 1 && b.ward === beds[i + 1].ward ? beds[i + 1] : null;
+        const roomCls = nextInWard ? (b.room && nextInWard.room && b.room === nextInWard.room ? 'same-room' : 'diff-room') : '';
         const sep = isNewWard ? `<div class="wb-vitas-sep"><span>${escapeHtml(b.ward || '其他')}</span></div>` : '';
         if (!b.occupied) {
           const cls = bedClassLabel(b.bedClass);
-          return sep + `<div class="wb-vitas-row vacant ${beforeSep ? 'before-sep' : ''}">` +
-            `<div class="wb-v-left"><span class="wb-v-bed vacant">${escapeHtml(b.bedNumber || '—')}</span></div>` +
-            `<div class="wb-v-body">` +
-              `<div class="wb-v-line1">` +
-                `<span class="wb-v-name" style="color:var(--text-muted);">空床</span>` +
-                `<span class="wb-v-right"><span class="wb-v-age">${escapeHtml(cls || '可收治')}</span></span>` +
-              `</div>` +
+          return sep + `<div class="wb-vitas-row vacant ${roomCls} ${beforeSep ? 'before-sep' : ''}">` +
+            `<div class="wb-v-line1">` +
+              `<span class="wb-v-bed vacant">${escapeHtml(b.bedNumber || '—')}</span>` +
+              `<span class="wb-v-name" style="color:var(--text-muted);">空床</span>` +
+              `<span class="wb-v-right"><span class="wb-v-age">${escapeHtml(cls || '可收治')}</span></span>` +
             `</div>` +
           `</div>`;
         }
@@ -9803,26 +10919,27 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         const ageTxt = b.age != null ? String(b.age) : '';
         const divTxt = b.divisionName || b.division || '';
         const drTxt = b.doctorName || b.doctorCode || '';
-        return sep + `<div class="wb-vitas-row tap ${beforeSep ? 'before-sep' : ''}" data-wb-idx="${i}" role="button">` +
-          `<div class="wb-v-left">` +
+        return sep + `<div class="wb-vitas-row tap ${roomCls} ${beforeSep ? 'before-sep' : ''}" data-wb-idx="${i}" role="button">` +
+          `<div class="wb-v-line1">` +
             `<span class="wb-v-bed ${b.isolat ? 'iso' : ''}" title="${b.isolat ? '隔離' : ''}">${escapeHtml(b.bedNumber || '—')}</span>` +
+            `<span class="wb-v-name ${gCls}">${escapeHtml(b.name || '—')}</span>` +
+            (ageTxt ? `<span class="wb-v-age">${escapeHtml(ageTxt)}</span>` : '') +
             (b.chartNumber ? `<span class="wb-v-chart">${escapeHtml(b.chartNumber)}</span>` : '') +
+            `<span class="wb-v-right">` +
+              `<span class="wb-v-dr">${divTxt ? `<span class="wb-v-dr-div">${escapeHtml(divTxt)}</span>` : ''}<span class="wb-v-dr-name">${escapeHtml(drTxt || '—')}</span></span>` +
+            `</span>` +
           `</div>` +
-          `<div class="wb-v-body">` +
-            `<div class="wb-v-line1">` +
-              `<span class="wb-v-name ${gCls}">${escapeHtml(b.name || '—')}</span>` +
-              (ageTxt ? `<span class="wb-v-age">${escapeHtml(ageTxt)}</span>` : '') +
-              `<span class="wb-v-right">` +
-                `<span class="wb-v-dr">${divTxt ? `<span class="wb-v-dr-div">${escapeHtml(divTxt)}</span>` : ''}<span class="wb-v-dr-name">${escapeHtml(drTxt || '—')}</span></span>` +
-              `</span>` +
-            `</div>` +
-            `<div class="wb-v-dx">${escapeHtml(b.diagnosis || '—')}</div>` +
-          `</div>` +
+          `<div class="wb-v-dx">${escapeHtml(b.diagnosis || '—')}</div>` +
         `</div>`;
       }).join('')}</div>`;
 
       listEl.querySelectorAll('[data-wb-idx]').forEach(row => {
-        row.addEventListener('click', () => openWardBedDetail(beds[Number(row.dataset.wbIdx)]));
+        row.addEventListener('click', () => {
+          const pt = beds[Number(row.dataset.wbIdx)];
+          if (pt && pt.occupied && pt.chartNumber) {
+            openTimelineForChart(pt.chartNumber, { fromList: true, autoOpenLatest: true });
+          }
+        });
       });
     } catch (err) {
       if (seq !== wbState.reqSeq) return;
@@ -9842,16 +10959,100 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (wbState.returnMode) setTlMode(wbState.returnMode);
     });
   }
+  function clearWbLiveSuggest() {
+    if (wbState.liveTimer) { clearTimeout(wbState.liveTimer); wbState.liveTimer = null; }
+    const box = $('wbLiveSuggest');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+
+  function renderWbLiveSuggest(list, qRaw) {
+    const box = $('wbLiveSuggest');
+    if (!box) return;
+    const qUp = (qRaw || '').trim().toUpperCase().replace(/[-\s]/g, '');
+    const occ = (list || []).filter(b => b && b.occupied && b.chartNumber);
+    if (!occ.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const rank = b => {
+      const bn = String(b.bedNumber || '').toUpperCase().replace(/[-\s]/g, '');
+      if (bn === qUp) return 0;
+      if (bn.startsWith(qUp)) return 1;
+      if (bn.includes(qUp)) return 2;
+      return 3;
+    };
+    const top = [...occ].sort((a, b) => rank(a) - rank(b)).slice(0, 6);
+    box.innerHTML = top.map((b, i) =>
+      `<button type="button" class="wb-live-item tap" data-live-idx="${i}">` +
+        `<span class="wb-live-bed">${escapeHtml(b.bedNumber || '—')}</span>` +
+        `<span class="wb-live-name">${escapeHtml(b.name || '—')}</span>` +
+        `<span class="wb-live-dx">${escapeHtml(b.diagnosis || '—')}</span>` +
+      `</button>`
+    ).join('');
+    box.hidden = false;
+    box.querySelectorAll('[data-live-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pt = top[Number(btn.dataset.liveIdx)];
+        clearWbLiveSuggest();
+        if ($('wbRoomInput')) $('wbRoomInput').blur();
+        if (pt && pt.chartNumber) {
+          openTimelineForChart(pt.chartNumber, { fromList: true, autoOpenLatest: true });
+        }
+      });
+    });
+  }
+
+  function scheduleWbLiveBedSuggest(qRaw) {
+    if (wbState.liveTimer) { clearTimeout(wbState.liveTimer); wbState.liveTimer = null; }
+    const q = (qRaw || '').trim();
+    if (q.length < 2) { clearWbLiveSuggest(); return; }
+    const qUp = q.toUpperCase().replace(/[-\s]/g, '');
+    // 若已載入病房清單，先 0ms 本地即時篩選
+    if (wbState.sel.wards.length > 0 && Array.isArray(wbState.beds) && wbState.beds.length > 0) {
+      const localHits = wbState.beds.filter(b => {
+        if (!b.occupied) return false;
+        const bn = String(b.bedNumber || '').toUpperCase().replace(/[-\s]/g, '');
+        return bn.includes(qUp) || String(b.name || '').toUpperCase().includes(qUp) || String(b.chartNumber || '').includes(qUp);
+      });
+      if (localHits.length) {
+        renderWbLiveSuggest(localHits, q);
+        return;
+      }
+    }
+    const seq = ++wbState.liveSeq;
+    wbState.liveTimer = setTimeout(async () => {
+      try {
+        const d = await apiFetch('/api/ward-beds?' + new URLSearchParams({ q }).toString());
+        if (seq !== wbState.liveSeq || wbState.mode !== 'bed') return;
+        renderWbLiveSuggest(Array.isArray(d.beds) ? d.beds : [], q);
+      } catch (_) {}
+    }, 180);
+  }
+
   function runWbBedQuery() {
     closeWbPickerMenu();
     closeWbDrMenu();
+    clearWbLiveSuggest();
     const roomInp = $('wbRoomInput');
     if (roomInp) {
       wbState.sel.room = roomInp.value.trim();
       roomInp.blur();
     }
+    const pickInp = $('wbPickerInput');
+    if (pickInp && wbState.mode === 'bed') {
+      const typed = pickInp.value.trim();
+      const curSummary = summarizeSelectedWards(wbState.sel.wards);
+      if (typed && typed !== curSummary) {
+        const tl = typed.toLowerCase();
+        const exactW = wbState.wards.find(w => w.ward.toLowerCase() === tl);
+        const exactFl = wbState.floorGroups.find(g => g.key.toLowerCase() === tl || g.label.toLowerCase() === tl);
+        if (exactW) wbState.sel.wards = [exactW.ward];
+        else if (exactFl) wbState.sel.wards = exactFl.wards.map(w => w.ward);
+        try {
+          if (wbState.sel.wards.length) localStorage.setItem('synaphis_last_wards', JSON.stringify(wbState.sel.wards));
+        } catch {}
+      }
+      pickInp.blur();
+    }
     syncWbPickerDisplay();
-    if (wbState.sel.floors.length || wbState.sel.room) {
+    if (wbState.sel.wards.length || wbState.sel.room) {
       refreshWardBeds(false);
     } else {
       openWbPickerMenu('');
@@ -9862,8 +11063,35 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     $('wbPickerInput').addEventListener('click', e => {
       e.stopPropagation();
       const menu = $('wbPickerMenu');
-      if (menu && menu.classList.contains('open')) closeWbPickerMenu();
-      else openWbPickerMenu('');
+      if (wbState.mode === 'divdr') {
+        if (menu && menu.classList.contains('open')) closeWbPickerMenu();
+        else openWbPickerMenu('');
+      } else {
+        const curSummary = summarizeSelectedWards(wbState.sel.wards);
+        const v = $('wbPickerInput').value.trim();
+        openWbPickerMenu(v === curSummary ? '' : v);
+        if (v && v === curSummary) $('wbPickerInput').select();
+      }
+    });
+    $('wbPickerInput').addEventListener('input', () => {
+      if (wbState.mode !== 'bed') return;
+      const v = $('wbPickerInput').value.trim();
+      if (!v) {
+        wbState.sel.wards = [];
+        try { localStorage.removeItem('synaphis_last_wards'); } catch {}
+      }
+      openWbPickerMenu(v);
+    });
+    $('wbPickerInput').addEventListener('keydown', e => {
+      if (wbState.mode !== 'bed') return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runWbBedQuery();
+      } else if (e.key === 'Escape') {
+        closeWbPickerMenu();
+        syncWbPickerDisplay();
+        $('wbPickerInput').blur();
+      }
     });
   }
   if ($('wbPickerArrow')) {
@@ -9877,11 +11105,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   if ($('wbRoomInput')) {
     $('wbRoomInput').addEventListener('focus', () => {
       closeWbPickerMenu();
+      const v = $('wbRoomInput').value.trim();
+      if (v.length >= 2) scheduleWbLiveBedSuggest(v);
     });
     $('wbRoomInput').addEventListener('input', () => {
       const v = $('wbRoomInput').value;
       wbState.sel.room = v.trim();
       if ($('wbRoomClear')) $('wbRoomClear').classList.toggle('show', Boolean(wbState.sel.room));
+      scheduleWbLiveBedSuggest(v);
     });
     $('wbRoomInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -9889,6 +11120,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         runWbBedQuery();
       } else if (e.key === 'Escape') {
         closeWbPickerMenu();
+        clearWbLiveSuggest();
         $('wbRoomInput').blur();
       }
     });
@@ -9899,11 +11131,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       wbState.sel.room = '';
       if ($('wbRoomInput')) $('wbRoomInput').value = '';
       $('wbRoomClear').classList.remove('show');
-      if (wbState.sel.floors.length) {
+      clearWbLiveSuggest();
+      if (wbState.sel.wards.length) {
         refreshWardBeds(false);
       } else {
         if ($('wbMeta')) $('wbMeta').textContent = '';
-        if ($('wbList')) $('wbList').innerHTML = '<div class="empty-state">選擇樓層，或直接輸入房號／床號查詢</div>';
+        if ($('wbList')) $('wbList').innerHTML = '<div class="empty-state">輸入或選樓層／病房（如 14A、14B），或在右側直接打床號即時搜尋</div>';
       }
       if ($('wbRoomInput')) $('wbRoomInput').focus();
     });

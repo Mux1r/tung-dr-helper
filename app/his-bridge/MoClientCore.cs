@@ -204,6 +204,18 @@ namespace OrClientTool
 
             // Per-day map: YYYY-MM-DD -> daily vitals / drain / I&O
             var byDate = new Dictionary<string, Dictionary<string, object>>();
+            // Per-timestamp map: YYYY-MM-DD HH:mm -> individual measurement point for high-res charts
+            var pointMap = new Dictionary<string, Dictionary<string, object>>();
+            Func<string, Dictionary<string, object>> getPoint = (ts) =>
+            {
+                Dictionary<string, object> pt;
+                if (!pointMap.TryGetValue(ts, out pt))
+                {
+                    pt = new Dictionary<string, object> { { "t", ts } };
+                    pointMap[ts] = pt;
+                }
+                return pt;
+            };
             var dayLatestTprTim = new Dictionary<string, string>();
             var dayLatestBpTim = new Dictionary<string, string>();
             var dayLatestSpTim = new Dictionary<string, string>();
@@ -243,6 +255,13 @@ namespace OrClientTool
                     string tempStr = TrimDecimal(Get(r, "temperature"));
                     string hrStr = TrimDecimal(Get(r, "heartrate"));
                     string rrStr = TrimDecimal(Get(r, "respirator"));
+                    if (tim.Length >= 10 && ((!string.IsNullOrEmpty(tempStr) && tempStr != "0") || (!string.IsNullOrEmpty(hrStr) && hrStr != "0") || (!string.IsNullOrEmpty(rrStr) && rrStr != "0")))
+                    {
+                        var pt = getPoint(tim);
+                        if (!string.IsNullOrEmpty(tempStr) && tempStr != "0") pt["bt"] = tempStr;
+                        if (!string.IsNullOrEmpty(hrStr) && hrStr != "0") pt["hr"] = hrStr;
+                        if (!string.IsNullOrEmpty(rrStr) && rrStr != "0") pt["rr"] = rrStr;
+                    }
                     double tVal;
                     DateTime dt;
                     if (double.TryParse(tempStr, NumberStyles.Any, CultureInfo.InvariantCulture, out tVal) && tVal > 30 && tVal < 45)
@@ -302,6 +321,10 @@ namespace OrClientTool
                     string dbp = TrimDecimal(Get(r, "diastolic"));
                     if (string.IsNullOrEmpty(sbp) || sbp == "0") continue;
 
+                    var bpPt = getPoint(tim);
+                    bpPt["sbp"] = sbp;
+                    if (!string.IsNullOrEmpty(dbp) && dbp != "0") bpPt["dbp"] = dbp;
+
                     string prevDayTim = dayLatestBpTim.ContainsKey(day) ? dayLatestBpTim[day] : "";
                     if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
                     {
@@ -323,7 +346,9 @@ namespace OrClientTool
             }
             catch { }
 
-            // 3. SpO2 & O2 device
+            // 3. SpO2 & O2 device (+ nursing catheter/tube records if present in dspNpsvrByVsn)
+            var nursingTubes = new List<Dictionary<string, object>>();
+            var seenTubeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 object[] pSp = new object[]
@@ -336,32 +361,52 @@ namespace OrClientTool
                 string latestSpTim = "";
                 foreach (var r in tSp.Rows)
                 {
-                    string itm = Get(r, "itm_nam");
-                    if (itm.IndexOf("SpO2", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string itm = Get(r, "itm_nam").Trim();
                     string tim = FormatNpTime(Get(r, "rec_tim"));
-                    if (tim.Length < 10) continue;
-                    string day = tim.Substring(0, 10);
                     string val = TrimDecimal(Get(r, "val"));
-                    if (string.IsNullOrEmpty(val)) continue;
                     string o2 = Get(r, "lng_dsc").Trim();
+                    if (itm.IndexOf("SpO2", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        if (tim.Length < 10 || string.IsNullOrEmpty(val)) continue;
+                        string day = tim.Substring(0, 10);
+                        getPoint(tim)["spo2"] = val;
 
-                    string prevDayTim = dayLatestSpTim.ContainsKey(day) ? dayLatestSpTim[day] : "";
-                    if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
-                    {
-                        dayLatestSpTim[day] = tim;
-                        var dObj = getDay(day);
-                        dObj["spo2"] = val;
-                        if (!string.IsNullOrEmpty(o2)) dObj["o2Device"] = o2;
+                        string prevDayTim = dayLatestSpTim.ContainsKey(day) ? dayLatestSpTim[day] : "";
+                        if (string.Compare(tim, prevDayTim, StringComparison.Ordinal) >= 0)
+                        {
+                            dayLatestSpTim[day] = tim;
+                            var dObj = getDay(day);
+                            dObj["spo2"] = val;
+                            if (!string.IsNullOrEmpty(o2)) dObj["o2Device"] = o2;
+                        }
+                        if (string.Compare(tim, latestSpTim, StringComparison.Ordinal) >= 0)
+                        {
+                            latestSpTim = tim;
+                            res["spo2"] = val;
+                            if (!string.IsNullOrEmpty(o2)) res["o2Device"] = o2;
+                        }
+                        continue;
                     }
-                    if (string.Compare(tim, latestSpTim, StringComparison.Ordinal) >= 0)
+                    // Capture catheter / line / tube records logged in nursing special items
+                    string combined = itm + " " + o2 + " " + val;
+                    if (!string.IsNullOrEmpty(itm) && System.Text.RegularExpressions.Regex.IsMatch(combined, @"(foley|catheter|導尿|ng\b|鼻胃管|cvc|picc|port-?a|iv\b|靜脈|留置針|hemovac|j-?p|drain|引流|氣切|tracheo|chest\s*tube|胸管|管路|a-?line|arterial|endotrach|ett)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                     {
-                        latestSpTim = tim;
-                        res["spo2"] = val;
-                        if (!string.IsNullOrEmpty(o2)) res["o2Device"] = o2;
+                        string tk = itm + "|" + o2;
+                        if (!seenTubeKeys.Contains(tk))
+                        {
+                            seenTubeKeys.Add(tk);
+                            nursingTubes.Add(new Dictionary<string, object>
+                            {
+                                { "name", itm },
+                                { "detail", string.IsNullOrEmpty(o2) ? val : o2 },
+                                { "placedAt", tim }
+                            });
+                        }
                     }
                 }
             }
             catch { }
+            if (nursingTubes.Count > 0) res["tubes"] = nursingTubes;
 
             // 4. Stool (dspEheerB) & Pain (dspEheerE)
             try
@@ -432,7 +477,7 @@ namespace OrClientTool
             }
             catch { }
 
-            // 5. Fluid / Drain / I/O (dspNpfr)
+            // 5. Fluid / Drain / I/O (dspNpfr) — capture total Intake, total Output, Urine, Drain & per-day detailed items
             try
             {
                 object[] pFr = new object[]
@@ -446,6 +491,20 @@ namespace OrClientTool
                 var drainSumByDate = new Dictionary<string, double>();
                 var urineByDate = new Dictionary<string, double>();
                 var intakeByDate = new Dictionary<string, double>();
+                var outputByDate = new Dictionary<string, double>();
+                var ioItemsByDate = new Dictionary<string, List<Dictionary<string, object>>>();
+
+                Func<string, string, string> ioClsLabel = (c, c1) =>
+                {
+                    if (c == "O1") return "Urine";
+                    if (c == "O2") return "Stool / 嘔吐";
+                    if (c == "O3") return "Drain 引流";
+                    if (c == "O4") return "其他排出";
+                    if (c == "I1") return "口服 / 管灌";
+                    if (c == "I2") return "靜脈輸液";
+                    if (c == "I3") return "輸血 / 其他注入";
+                    return (c1 == "I" || c.StartsWith("I")) ? ("Intake " + c).Trim() : ("Output " + c).Trim();
+                };
 
                 foreach (var r in tFr.Rows)
                 {
@@ -453,24 +512,49 @@ namespace OrClientTool
                     if (tim.Length < 10) continue;
                     string day = tim.Substring(0, 10);
                     string hhmm = tim.Length >= 16 ? tim.Substring(11, 5) : "";
-                    string cls = Get(r, "cls_typ");
-                    string cls1 = Get(r, "cls_typ1");
+                    string cls = Get(r, "cls_typ").Trim().ToUpperInvariant();
+                    string cls1 = Get(r, "cls_typ1").Trim().ToUpperInvariant();
                     double qty;
                     if (!double.TryParse(Get(r, "qty"), NumberStyles.Any, CultureInfo.InvariantCulture, out qty) || qty <= 0) continue;
+
+                    string rawLbl = Get(r, "itm_nam").Trim();
+                    if (string.IsNullOrEmpty(rawLbl)) rawLbl = Get(r, "dsc").Trim();
+                    if (string.IsNullOrEmpty(rawLbl)) rawLbl = Get(r, "lng_dsc").Trim();
+                    if (string.IsNullOrEmpty(rawLbl)) rawLbl = Get(r, "nam").Trim();
+                    string label = !string.IsNullOrEmpty(rawLbl) ? rawLbl : ioClsLabel(cls, cls1);
+
+                    bool isIn = (cls1 == "I") || cls.StartsWith("I");
+                    bool isOut = (cls1 == "O") || cls.StartsWith("O");
 
                     if (cls == "O3")
                     {
                         if (!drainByDate.ContainsKey(day)) drainByDate[day] = new List<Dictionary<string, object>>();
-                        drainByDate[day].Add(new Dictionary<string, object> { { "time", hhmm }, { "ml", Math.Round(qty, 1) } });
+                        drainByDate[day].Add(new Dictionary<string, object> { { "time", hhmm }, { "ml", Math.Round(qty, 1) }, { "label", label } });
                         drainSumByDate[day] = (drainSumByDate.ContainsKey(day) ? drainSumByDate[day] : 0) + qty;
                     }
                     else if (cls == "O1")
                     {
                         urineByDate[day] = (urineByDate.ContainsKey(day) ? urineByDate[day] : 0) + qty;
                     }
-                    else if (cls1 == "I")
+                    if (isIn)
                     {
                         intakeByDate[day] = (intakeByDate.ContainsKey(day) ? intakeByDate[day] : 0) + qty;
+                    }
+                    else if (isOut)
+                    {
+                        outputByDate[day] = (outputByDate.ContainsKey(day) ? outputByDate[day] : 0) + qty;
+                    }
+                    if (isIn || isOut)
+                    {
+                        if (!ioItemsByDate.ContainsKey(day)) ioItemsByDate[day] = new List<Dictionary<string, object>>();
+                        ioItemsByDate[day].Add(new Dictionary<string, object>
+                        {
+                            { "time", hhmm },
+                            { "dir", isIn ? "I" : "O" },
+                            { "cls", cls },
+                            { "label", label },
+                            { "ml", Math.Round(qty, 1) }
+                        });
                     }
                 }
 
@@ -503,8 +587,15 @@ namespace OrClientTool
                     getDay(kv.Key)["urineMl"] = Math.Round(kv.Value, 1);
                 foreach (var kv in intakeByDate)
                     getDay(kv.Key)["intakeMl"] = Math.Round(kv.Value, 1);
+                foreach (var kv in outputByDate)
+                    getDay(kv.Key)["outputMl"] = Math.Round(kv.Value, 1);
+                foreach (var kv in ioItemsByDate)
+                {
+                    kv.Value.Sort((a, b) => string.Compare((a["time"] ?? "").ToString(), (b["time"] ?? "").ToString(), StringComparison.Ordinal));
+                    getDay(kv.Key)["ioEntries"] = kv.Value;
+                }
 
-                // Latest day's Urine & Intake if non-zero
+                // Latest day's Urine, Intake & Total Output if non-zero
                 if (urineByDate.Count > 0)
                 {
                     var uDays = new List<string>(urineByDate.Keys);
@@ -519,10 +610,25 @@ namespace OrClientTool
                     res["intakeDate"] = iDays[0];
                     res["intakeMl"] = Math.Round(intakeByDate[iDays[0]], 1);
                 }
+                if (outputByDate.Count > 0)
+                {
+                    var oDays = new List<string>(outputByDate.Keys);
+                    oDays.Sort((a, b) => string.Compare(b, a, StringComparison.Ordinal));
+                    res["outputDate"] = oDays[0];
+                    res["outputMl"] = Math.Round(outputByDate[oDays[0]], 1);
+                }
             }
             catch { }
 
             if (byDate.Count > 0) res["byDate"] = byDate;
+            if (pointMap.Count > 0)
+            {
+                var ptKeys = new List<string>(pointMap.Keys);
+                ptKeys.Sort(StringComparer.Ordinal);
+                var ptList = new List<Dictionary<string, object>>(ptKeys.Count);
+                foreach (var k in ptKeys) ptList.Add(pointMap[k]);
+                res["points"] = ptList;
+            }
 
             return res;
         }
@@ -2311,7 +2417,11 @@ namespace OrClientTool
                             string dose = (Get(r, "dos_qty") + " " + Get(r, "dos_unt")).Trim();
                             string usg = Get(r, "usg");
                             string preDat = FormatIsoDate(Get(r, "pre_dat"));
-                            string key = nam + "|" + usg;
+                            string tsc = Get(r, "tsc").Trim().ToUpperInvariant();
+                            string nrsDat = FormatIsoDate(Get(r, "nrs_dat"));
+                            bool hasRealStop = !string.IsNullOrEmpty(nrsDat) && !nrsDat.StartsWith("2999", StringComparison.Ordinal);
+                            bool isActive = (tsc == "1") && !hasRealStop;
+                            string key = nam + "|" + usg + "|" + (isActive ? "1" : "0");
                             if (seenMeds.Contains(key)) continue;
                             seenMeds.Add(key);
                             var m = new Dictionary<string, object>();
@@ -2319,6 +2429,9 @@ namespace OrClientTool
                             if (!string.IsNullOrEmpty(dose)) m["dose"] = dose;
                             if (!string.IsNullOrEmpty(usg)) m["frequency"] = usg;
                             if (!string.IsNullOrEmpty(preDat)) m["date"] = preDat;
+                            if (hasRealStop) m["endDate"] = nrsDat;
+                            if (!string.IsNullOrEmpty(tsc)) m["tsc"] = tsc;
+                            m["active"] = isActive;
                             EnrichMedFields(m, r, null);
                             meds.Add(m);
                         }
@@ -2336,13 +2449,24 @@ namespace OrClientTool
                             }
                             if (matchedExam) continue;
 
-                            string key = nam + "|" + adv;
+                            string preDat = FormatIsoDate(Get(r, "pre_dat"));
+                            string tsc = Get(r, "tsc").Trim().ToUpperInvariant();
+                            string nrsDat = FormatIsoDate(Get(r, "nrs_dat"));
+                            string exeDat = FormatIsoDate(Get(r, "exe_dat"));
+                            bool hasRealStop = (!string.IsNullOrEmpty(nrsDat) && !nrsDat.StartsWith("2999", StringComparison.Ordinal))
+                                || (!string.IsNullOrEmpty(exeDat) && !exeDat.StartsWith("2999", StringComparison.Ordinal));
+                            bool isActive = (tsc == "1") && !hasRealStop;
+                            string key = nam + "|" + adv + "|" + (isActive ? "1" : "0");
                             if (seenProcs.Contains(key)) continue;
                             seenProcs.Add(key);
                             var pr = new Dictionary<string, object>();
                             pr["name"] = nam;
                             if (!string.IsNullOrEmpty(code)) pr["code"] = code;
                             if (!string.IsNullOrEmpty(adv)) pr["note"] = adv;
+                            if (!string.IsNullOrEmpty(preDat)) pr["date"] = preDat;
+                            if (hasRealStop) pr["endDate"] = !string.IsNullOrEmpty(nrsDat) && !nrsDat.StartsWith("2999", StringComparison.Ordinal) ? nrsDat : exeDat;
+                            if (!string.IsNullOrEmpty(tsc)) pr["tsc"] = tsc;
+                            pr["active"] = isActive;
                             procs.Add(pr);
                         }
                     }
@@ -4447,12 +4571,17 @@ namespace OrClientTool
             }
 
             string nrsDat = FormatIsoDate(Get(r, "nrs_dat"));
-            if (!string.IsNullOrEmpty(nrsDat))
+            if (!string.IsNullOrEmpty(nrsDat) && !nrsDat.StartsWith("2999", StringComparison.Ordinal))
             {
                 string nrsHm = Get(r, "nrs_hm");
                 if (nrsHm.Length == 4) nrsHm = nrsHm.Substring(0, 2) + ":" + nrsHm.Substring(2, 2);
-                med["lastGivenAt"] = string.IsNullOrEmpty(nrsHm) ? nrsDat : (nrsDat + " " + nrsHm);
+                med["lastGivenAt"] = (string.IsNullOrEmpty(nrsHm) || nrsHm == "0") ? nrsDat : (nrsDat + " " + nrsHm);
+                if (!med.ContainsKey("endDate")) med["endDate"] = nrsDat;
             }
+            string dcDat = FormatIsoDate(Get(r, "dc_dat"));
+            if (string.IsNullOrEmpty(dcDat)) dcDat = FormatIsoDate(Get(r, "end_dat"));
+            if (string.IsNullOrEmpty(dcDat)) dcDat = FormatIsoDate(Get(r, "stp_dat"));
+            if (!string.IsNullOrEmpty(dcDat) && !dcDat.StartsWith("2999", StringComparison.Ordinal)) med["endDate"] = dcDat;
 
             string ctl = Get(r, "ctl_dug");
             if (ctl == "1" || ctl == "2" || ctl == "3" || ctl == "4") med["controlled"] = ctl;
@@ -5019,11 +5148,12 @@ namespace OrClientTool
                 "SELECT b.ward, b.room, b.bed, b.sts, b.class, b.isolat, b.chart, b.acc_no," +
                 " b.nam, b.sex, b.born_yy," +
                 " p.division, p.a_dr1, p.admit_dat, p.diag1, p.diag2, p.diag3, p.visit_no," +
-                " m.born_mmdd, m.id_no" +
-                " FROM bmbed b, " + pJoin + ", outer mrpbd1 m" +
+                " m.born_mmdd, m.id_no, v.vsn" +
+                " FROM bmbed b, " + pJoin + ", outer mrpbd1 m, outer mrvcsn v" +
                 " WHERE " + string.Join(" AND ", where.ToArray()) +
                 " AND p.acc_no = b.acc_no" +
                 " AND m.chart = b.chart" +
+                " AND v.chart = b.chart AND v.visit_no = p.visit_no" +
                 " ORDER BY b.ward, b.room, b.bed";
 
             var tbl = GetTableWithSql(osSrv, OSQRY_CLSID, "dspSelect", sql, 7);
@@ -5071,7 +5201,7 @@ namespace OrClientTool
                 string bedNumber = (string.IsNullOrEmpty(bed) || bed == "#") ? room : (room + "-" + bed);
                 string sts = CleanHisVal(Get(r, "sts")).ToUpperInvariant();
                 int vsnInt = 0;
-                int.TryParse(CleanHisVal(Get(r, "visit_no")), out vsnInt);
+                int.TryParse(CleanHisVal(Get(r, "vsn")), out vsnInt);
                 string bedClass = CleanHisVal(Get(r, "class"));
                 string isolat = CleanHisVal(Get(r, "isolat")).ToUpperInvariant();
 
