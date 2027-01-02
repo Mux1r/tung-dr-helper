@@ -2761,9 +2761,10 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   }
   .tl-item-row1 {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: 2px 8px;
     min-width: 0;
   }
   .tl-date {
@@ -2806,15 +2807,23 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     white-space: nowrap;
   }
   .tl-meta-dept { font-weight: 700; color: var(--text); flex-shrink: 0; }
-  .tl-meta-dr { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+  .tl-meta-dr { color: var(--text-2); flex-shrink: 0; white-space: nowrap; }
   .tl-meta-bed { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); flex-shrink: 0; }
   .tl-item-chev { color: var(--text-muted); font-size: var(--fs-md); flex-shrink: 0; }
+  .tl-item-sub {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
   .tl-item-dx {
     font-size: var(--fs-sm);
     color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
   }
 
   /* Selected Visit View — distinct elevated content card */
@@ -6243,6 +6252,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   const SYNAPHIS_CHANGELOG = [
     {
+      version: '2.0.9',
+      date: '2027-01-02',
+      items: ['修正病歷查詢「住院」紀錄的主治醫師姓名被床號與日期擠壓截斷的問題：床號移至第二列診斷前顯示，主治姓名完整保留不裁切。'],
+    },
+    {
       version: '2.0.8',
       date: '2027-01-02',
       items: ['修正頂部更新膠囊誤用 #splash 區域變數（--acc）導致邊框、底色與脈衝圓點隱形的問題，改為全域主色變數 --primary。'],
@@ -7052,11 +7066,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
               <span class="tl-item-meta">
                 ${it.dept ? `<span class="tl-meta-dept">${escapeHtml(it.dept)}</span>` : ''}
                 ${it.doctor ? `<span class="tl-meta-dr">${escapeHtml(it.doctor)}</span>` : ''}
-                ${it.bed ? `<span class="tl-meta-bed">${escapeHtml(it.bed)}</span>` : ''}
               </span>
               <span class="tl-date ${it.isCurrent ? 'live' : ''}">${escapeHtml(dateDisp)}</span>
             </div>
-            ${it.diagnosis ? `<div class="tl-item-dx">${escapeHtml(it.diagnosis)}</div>` : ''}
+            ${(it.bed || it.diagnosis) ? `<div class="tl-item-sub">${it.bed ? `<span class="tl-meta-bed">${escapeHtml(it.bed)}</span>` : ''}${it.diagnosis ? `<span class="tl-item-dx">${escapeHtml(it.diagnosis)}</span>` : ''}</div>` : ''}
           </div>
           <span class="tl-item-chev">›</span>
         </button>`;
