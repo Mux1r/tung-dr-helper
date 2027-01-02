@@ -879,7 +879,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     outline: none;
   }
   .combo-search:focus { border-color: var(--primary); }
-  .combo-list { max-height: 260px; overflow-y: auto; padding: 5px; }
+  .combo-list { max-height: 260px; overflow-y: auto; padding: 5px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
   .combo-item {
     padding: 8px 10px;
     border-radius: var(--r-md);
@@ -2601,7 +2601,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
-    overflow: hidden;
+    overflow: visible;
   }
   .tl-topbar {
     display: flex;
@@ -3430,6 +3430,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   /* ── 病歷查詢：病歷 / 床號 / 科別主治（3 欄，沿用 .seg-tabs 與 .unified-search-bar） ── */
   .tl-mode-tabs { margin: 2px 0 10px; }
   .tl-mode-tabs .seg-btn { white-space: nowrap; }
+  #wbPickerArrow { pointer-events: auto; cursor: pointer; width: 26px; height: 26px; right: 4px; border-radius: 50%; }
+  #wbPickerClear { right: 32px; }
   #spModeTabs { grid-template-columns: repeat(2, 1fr); }
   #spModeTabs::after { left: 10%; width: 30%; }
   #spModeTabs:has(> :nth-child(2).active)::after { translate: 166.667%; }
@@ -3965,10 +3967,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
             <div class="unified-search-bar">
               <div id="wbSearchFields" class="search-fields one-col">
                 <div class="combo-wrap" id="wbPickerWrap">
-                  <input id="wbPickerInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="選擇樓層 / 病房…" />
-                  <span class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                  <input id="wbPickerInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="輸入床號 / 姓名，或點右側選病房…" />
+                  <span id="wbPickerArrow" class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                  <button id="wbPickerClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
                   <div id="wbPickerMenu" class="combo-menu">
-                    <div class="combo-search-wrap">
+                    <div id="wbPickerSearchWrap" class="combo-search-wrap">
                       <input id="wbPickerSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋或輸入關鍵字…" />
                       <button id="wbPickerSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
                     </div>
@@ -6261,6 +6264,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.12',
+      date: '2027-01-02',
+      items: [
+        '修正病歷查詢下拉選單被 .tl-shell overflow:hidden 裁切且無法捲動的問題。',
+        '病歷查詢「床號」模式升級為直接可打字搜尋（輸入床號／姓名按查詢或 Enter 立即全院查），同時保留下拉點選樓層／病房。',
+      ],
+    },
     {
       version: '2.0.11',
       date: '2027-01-02',
@@ -9175,6 +9186,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if ($('wbUbDiv')) $('wbUbDiv').style.display = isDivDr ? '' : 'none';
       if ($('wbDrWrap')) $('wbDrWrap').style.display = isDivDr ? '' : 'none';
       if ($('wbShowEmpty')) $('wbShowEmpty').style.display = (mode === 'bed') ? '' : 'none';
+      const inp = $('wbPickerInput');
+      if (inp) {
+        inp.readOnly = isDivDr;
+        inp.inputMode = isDivDr ? 'none' : 'text';
+        inp.classList.toggle('picker-mode', isDivDr);
+      }
+      if ($('wbPickerSearchWrap')) $('wbPickerSearchWrap').style.display = isDivDr ? '' : 'none';
       syncWbPickerDisplay();
       ensureWardsMeta().then(() => {
         syncWbPickerDisplay();
@@ -9184,11 +9202,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         } else {
           if ($('wbMeta')) $('wbMeta').textContent = '';
           if ($('wbList')) {
-            const hint = mode === 'bed' ? '請選擇樓層／病房，或在下拉搜尋床號／姓名'
+            const hint = mode === 'bed' ? '直接輸入床號／姓名搜尋，或點下拉選樓層與病房'
               : '請選擇科別或主治醫師';
             $('wbList').innerHTML = `<div class="empty-state">${hint}</div>`;
           }
-          openWbPickerMenu();
+          if (isDivDr) openWbPickerMenu();
         }
       });
     }
@@ -9232,24 +9250,26 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
 
   function syncWbPickerDisplay() {
-    const inp = $('wbPickerInput'), drInp = $('wbDrInput');
+    const inp = $('wbPickerInput'), drInp = $('wbDrInput'), clr = $('wbPickerClear');
     if (!inp) return;
     const mode = wbState.mode;
     if (mode === 'bed') {
       const cur = wbState.sel.bed;
       if (cur && cur.label) {
-        inp.value = cur.label;
+        inp.value = cur.type === 'q' ? cur.value : cur.label;
         wbState.selectedLabel = cur.label;
       } else {
         inp.value = '';
-        inp.placeholder = '選擇樓層 / 病房，或搜尋床號…';
+        inp.placeholder = '輸入床號 / 姓名，或選病房…';
         wbState.selectedLabel = '';
       }
+      if (clr) clr.classList.toggle('show', Boolean(inp.value.trim()));
     } else if (mode === 'divdr') {
       const d = wbState.sel.div, dr = wbState.sel.dr;
       inp.value = d ? d.label : '';
       inp.placeholder = '選擇科別';
       if (drInp) drInp.value = dr ? dr.label : '全部醫師';
+      if (clr) clr.classList.remove('show');
       wbState.selectedLabel = [d && d.label, dr && dr.label].filter(Boolean).join(' · ') || '科別 / 主治';
     }
   }
@@ -9264,19 +9284,20 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (menu) menu.classList.remove('open');
   }
 
-  function openWbPickerMenu() {
+  function openWbPickerMenu(filterOverride) {
     closeWbDrMenu();
     const menu = $('wbPickerMenu'), s = $('wbPickerSearch');
     if (!menu) return;
+    const isDivDr = wbState.mode === 'divdr';
     if (s) {
       s.value = '';
-      s.placeholder = wbState.mode === 'bed' ? '搜尋樓層、病房、床號或病患姓名…'
-        : '搜尋科別代碼或名稱…';
+      s.placeholder = '搜尋科別代碼或名稱…';
     }
     if ($('wbPickerSearchClear')) $('wbPickerSearchClear').classList.remove('show');
-    renderWbPickerList('');
+    const kw = typeof filterOverride === 'string' ? filterOverride : '';
+    renderWbPickerList(kw);
     menu.classList.add('open');
-    if (s && window.innerWidth >= 640) setTimeout(() => s.focus(), 40);
+    if (isDivDr && s && window.innerWidth >= 640) setTimeout(() => s.focus(), 40);
   }
 
   function openWbDrMenu() {
@@ -9608,12 +9629,73 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (wbState.returnMode) setTlMode(wbState.returnMode);
     });
   }
+  function runWbBedTypedQuery() {
+    const inp = $('wbPickerInput');
+    const q = inp ? inp.value.trim() : '';
+    if (!q) {
+      openWbPickerMenu('');
+      return;
+    }
+    // 若使用者輸入剛好完全吻合某間病房名稱，直接切該病房，否則全院關鍵字搜尋
+    const exactWard = wbState.wards.find(w => w.ward.toLowerCase() === q.toLowerCase());
+    if (exactWard) {
+      wbState.sel.bed = { type: 'ward', value: exactWard.ward, label: `${exactWard.ward}（${exactWard.occupied} 床）` };
+      try { localStorage.setItem('synaphis_last_ward', exactWard.ward); } catch {}
+    } else if (!wbState.sel.bed || (wbState.sel.bed.type !== 'ward' && wbState.sel.bed.type !== 'floor') || wbState.sel.bed.label !== q) {
+      wbState.sel.bed = { type: 'q', value: q, label: `全院搜尋「${q}」` };
+    }
+    syncWbPickerDisplay();
+    closeWbPickerMenu();
+    refreshWardBeds(false);
+  }
+
   if ($('wbPickerInput')) {
     $('wbPickerInput').addEventListener('click', e => {
       e.stopPropagation();
       const menu = $('wbPickerMenu');
+      if (wbState.mode === 'divdr') {
+        if (menu && menu.classList.contains('open')) closeWbPickerMenu();
+        else openWbPickerMenu();
+      } else {
+        // 床號模式：點輸入框直接可打字；若目前為空或已選病房則展開下拉方便切換
+        const v = $('wbPickerInput').value.trim();
+        const isPicked = wbState.sel.bed && (wbState.sel.bed.type === 'ward' || wbState.sel.bed.type === 'floor') && wbState.sel.bed.label === v;
+        openWbPickerMenu(isPicked ? '' : v);
+        if (isPicked) $('wbPickerInput').select();
+      }
+    });
+    $('wbPickerInput').addEventListener('input', () => {
+      if (wbState.mode !== 'bed') return;
+      const v = $('wbPickerInput').value;
+      if ($('wbPickerClear')) $('wbPickerClear').classList.toggle('show', Boolean(v.trim()));
+      openWbPickerMenu(v);
+    });
+    $('wbPickerInput').addEventListener('keydown', e => {
+      if (wbState.mode !== 'bed') return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runWbBedTypedQuery();
+      } else if (e.key === 'Escape') {
+        closeWbPickerMenu();
+      }
+    });
+  }
+  if ($('wbPickerArrow')) {
+    $('wbPickerArrow').addEventListener('click', e => {
+      e.stopPropagation();
+      const menu = $('wbPickerMenu');
       if (menu && menu.classList.contains('open')) closeWbPickerMenu();
-      else openWbPickerMenu();
+      else openWbPickerMenu('');
+    });
+  }
+  if ($('wbPickerClear')) {
+    $('wbPickerClear').addEventListener('click', e => {
+      e.stopPropagation();
+      wbState.sel.bed = null;
+      if ($('wbPickerInput')) $('wbPickerInput').value = '';
+      $('wbPickerClear').classList.remove('show');
+      openWbPickerMenu('');
+      if ($('wbPickerInput')) $('wbPickerInput').focus();
     });
   }
   if ($('wbPickerSearch')) {
@@ -9674,7 +9756,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   }
   if ($('btnWbQuery')) {
     $('btnWbQuery').addEventListener('click', () => {
-      const hasSel = wbState.mode === 'bed' ? Boolean(wbState.sel.bed) : Boolean(wbState.sel.div || wbState.sel.dr);
+      if (wbState.mode === 'bed') {
+        runWbBedTypedQuery();
+        return;
+      }
+      const hasSel = Boolean(wbState.sel.div || wbState.sel.dr);
       if (hasSel) refreshWardBeds(false);
       else openWbPickerMenu();
     });
