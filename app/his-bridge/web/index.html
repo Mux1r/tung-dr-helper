@@ -1964,12 +1964,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
 
   .empty-state {
     text-align: center;
-    padding: 44px 16px;
+    padding: 56px 16px;
     color: var(--text-muted);
-    font-size: var(--fs-lg);
-    background: var(--surface);
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--r-lg);
+    font-size: var(--fs-md);
   }
 
   /* ── Toast ── */
@@ -9340,8 +9337,16 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     try {
       const d = await apiFetch('/api/wards');
       wbState.wards = Array.isArray(d.wards) ? d.wards : [];
-      wbState.divisions = Array.isArray(d.divisions) ? d.divisions : [];
-      wbState.doctors = Array.isArray(d.doctors) ? d.doctors : [];
+      const divFullMap = new Map(
+        (state.meta && Array.isArray(state.meta.divisions) ? state.meta.divisions : [])
+          .map(x => [String(x.code), x.fullName || x.shortName || ''])
+      );
+      wbState.divisions = (Array.isArray(d.divisions) ? d.divisions : [])
+        .map(x => Object.assign({}, x, { fullName: divFullMap.get(String(x.code)) || x.name || x.code }))
+        .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+      wbState.doctors = (Array.isArray(d.doctors) ? d.doctors : [])
+        .slice()
+        .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
       const map = new Map();
       for (const w of wbState.wards) {
         const key = w.floor > 0 ? String(w.floor) : 'other';
@@ -9512,11 +9517,12 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         });
       }
       for (const d of wbState.divisions) {
-        const txt = `${d.code} ${d.name}`.toLowerCase();
+        const displayName = d.fullName || d.name || d.code;
+        const txt = `${d.code} ${d.name || ''} ${displayName}`.toLowerCase();
         if (!ql || txt.includes(ql)) {
           items.push({
-            type: 'div', value: d.code, code: d.code, label: `${d.code} ${d.name}`,
-            title: d.name, cnt: `${d.count} 床`,
+            type: 'div', value: d.code, code: d.code, label: `${displayName} ${d.code}`,
+            title: displayName, cnt: `${d.count} 床`,
             active: Boolean(curDiv && curDiv.value === d.code)
           });
         }
