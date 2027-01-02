@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -20,8 +21,12 @@ namespace OrClientTool
         private readonly int _port;
         private readonly string _webRoot;
         private readonly string _pin;
-        private readonly bool _loopbackOnly;
         private readonly object _funnelPinLock = new object();
+        private readonly object _indexCacheLock = new object();
+        private DateTime _cachedIndexMtime = DateTime.MinValue;
+        private byte[] _cachedIndexRaw = null;
+        private byte[] _cachedIndexGzip = null;
+        private string _cachedIndexVer = "";
         private string _cachedFunnelPin = "";
         private DateTime _cachedFunnelPinMtime = DateTime.MinValue;
         private string _cachedFunnelPinPath = "";
@@ -95,21 +100,12 @@ namespace OrClientTool
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin, bool loopbackOnly = false)
+        public OrWebServer(int port, string webRoot, string preferredOrServer, string pin)
         {
             _port = port;
             _webRoot = webRoot;
             _pin = (pin ?? "").Trim();
-            _loopbackOnly = loopbackOnly;
-            if (loopbackOnly)
-            {
-                _orServer = "";
-                ThreadPool.QueueUserWorkItem(_ => { try { _orServer = MidasClient.FindWorkingServer(preferredOrServer); } catch { } });
-            }
-            else
-            {
-                _orServer = MidasClient.FindWorkingServer(preferredOrServer);
-            }
+            _orServer = MidasClient.FindWorkingServer(preferredOrServer);
             _moServer = "";
             ThreadPool.QueueUserWorkItem(_ => { try { _moServer = MoClient.FindWorkingMoServer(""); } catch { } });
         }
@@ -119,7 +115,7 @@ namespace OrClientTool
 
         public void Start()
         {
-            _listener = new TcpListener(_loopbackOnly ? IPAddress.Loopback : IPAddress.Any, _port);
+            _listener = new TcpListener(IPAddress.Any, _port);
             _listener.Start();
             _running = true;
 
@@ -358,13 +354,9 @@ namespace OrClientTool
                         if (path.Equals("/api/page-version", StringComparison.OrdinalIgnoreCase))
                         {
                             string pagePath = Path.Combine(_webRoot, "index.html");
-                            string pageVer = "";
-                            if (File.Exists(pagePath))
-                            {
-                                byte[] pageBytes = Encoding.UTF8.GetBytes(File.ReadAllText(pagePath, Encoding.UTF8).Replace("\r", ""));
-                                using (var sha = System.Security.Cryptography.SHA256.Create())
-                                    pageVer = BitConverter.ToString(sha.ComputeHash(pageBytes), 0, 8).Replace("-", "");
-                            }
+                            byte[] rawTmp, gzTmp;
+                            string pageVer;
+                            TryGetCachedIndex(pagePath, out rawTmp, out gzTmp, out pageVer);
                             SendJson(ns, 200, new { page = pageVer }, corsOrigin);
                             return;
                         }
@@ -372,13 +364,24 @@ namespace OrClientTool
                         if (path == "/" || path == "/index.html")
                         {
                             string indexPath = Path.Combine(_webRoot, "index.html");
-                            if (!File.Exists(indexPath))
+                            byte[] htmlBytes, htmlGzip;
+                            string pageVer;
+                            if (!TryGetCachedIndex(indexPath, out htmlBytes, out htmlGzip, out pageVer))
                             {
                                 SendJson(ns, 404, new { error = "找不到 index.html" }, corsOrigin);
                                 return;
                             }
-                            byte[] htmlBytes = File.ReadAllBytes(indexPath);
-                            SendResponse(ns, 200, "OK", "text/html; charset=utf-8", htmlBytes, corsOrigin);
+                            bool acceptsGzip = headers.ContainsKey("Accept-Encoding")
+                                && headers["Accept-Encoding"].IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0;
+                            string extraHeaders = string.IsNullOrEmpty(pageVer) ? null : ("X-Page-Version: " + pageVer + "\r\n");
+                            if (acceptsGzip && htmlGzip != null && htmlGzip.Length > 0)
+                            {
+                                SendResponse(ns, 200, "OK", "text/html; charset=utf-8", htmlGzip, corsOrigin, "no-store", "gzip", extraHeaders);
+                            }
+                            else
+                            {
+                                SendResponse(ns, 200, "OK", "text/html; charset=utf-8", htmlBytes, corsOrigin, "no-store", null, extraHeaders);
+                            }
                             return;
                         }
 
@@ -5330,19 +5333,71 @@ namespace OrClientTool
             SendResponse(ns, statusCode, reason, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(body), corsOrigin);
         }
 
-        private static void SendResponse(NetworkStream ns, int statusCode, string reason, string contentType, byte[] body, string corsOrigin, string cacheControl = null)
+        private bool TryGetCachedIndex(string indexPath, out byte[] raw, out byte[] gzipped, out string pageVer)
+        {
+            raw = null;
+            gzipped = null;
+            pageVer = "";
+            if (!File.Exists(indexPath)) return false;
+            DateTime mtime = File.GetLastWriteTimeUtc(indexPath);
+            lock (_indexCacheLock)
+            {
+                if (_cachedIndexRaw != null && mtime == _cachedIndexMtime)
+                {
+                    raw = _cachedIndexRaw;
+                    gzipped = _cachedIndexGzip;
+                    pageVer = _cachedIndexVer;
+                    return true;
+                }
+                byte[] bytes = File.ReadAllBytes(indexPath);
+                byte[] normBytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\r", ""));
+                string ver;
+                using (var sha = SHA256.Create())
+                    ver = BitConverter.ToString(sha.ComputeHash(normBytes), 0, 8).Replace("-", "");
+                byte[] gz;
+                using (var ms = new MemoryStream())
+                {
+                    using (var gzs = new GZipStream(ms, CompressionMode.Compress, true))
+                        gzs.Write(bytes, 0, bytes.Length);
+                    gz = ms.ToArray();
+                }
+                _cachedIndexMtime = mtime;
+                _cachedIndexRaw = bytes;
+                _cachedIndexGzip = gz;
+                _cachedIndexVer = ver;
+                raw = bytes;
+                gzipped = gz;
+                pageVer = ver;
+                return true;
+            }
+        }
+
+        private static void SendResponse(NetworkStream ns, int statusCode, string reason, string contentType, byte[] body, string corsOrigin, string cacheControl = null, string contentEncoding = null, string extraHeaders = null)
         {
             var sb = new StringBuilder();
             sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", statusCode, reason);
             sb.AppendFormat("Content-Type: {0}\r\n", contentType);
+            if (!string.IsNullOrEmpty(contentEncoding))
+            {
+                sb.AppendFormat("Content-Encoding: {0}\r\n", contentEncoding);
+            }
             sb.AppendFormat("Content-Length: {0}\r\n", body.Length);
             if (!string.IsNullOrEmpty(corsOrigin))
             {
                 sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", corsOrigin);
                 sb.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
                 sb.Append("Access-Control-Allow-Headers: Content-Type, X-OR-PIN, X-SpeechLab-Token\r\n");
+                sb.Append("Access-Control-Expose-Headers: X-Page-Version\r\n");
                 sb.Append("Access-Control-Allow-Private-Network: true\r\n");
-                sb.Append("Vary: Origin\r\n");
+                sb.Append(!string.IsNullOrEmpty(contentEncoding) ? "Vary: Origin, Accept-Encoding\r\n" : "Vary: Origin\r\n");
+            }
+            else if (!string.IsNullOrEmpty(contentEncoding))
+            {
+                sb.Append("Vary: Accept-Encoding\r\n");
+            }
+            if (!string.IsNullOrEmpty(extraHeaders))
+            {
+                sb.Append(extraHeaders);
             }
             string cc = !string.IsNullOrEmpty(cacheControl)
                 ? cacheControl
