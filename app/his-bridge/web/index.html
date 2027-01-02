@@ -3418,16 +3418,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--font-sans); font-size: var(--fs-sm);
   }
 
-  /* ── 病歷查詢：病歷 / 床號 / 科別 / 主治（4 欄） ── */
-  .tl-mode-tabs {
-    margin: 2px 0 10px;
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .tl-mode-tabs .seg-btn { font-size: var(--fs-sm); white-space: nowrap; padding-inline: 4px; }
-  .tl-mode-tabs::after { left: 5%; width: 15%; }
-  .tl-mode-tabs:has(> :nth-child(2).active)::after { translate: 166.667%; }
-  .tl-mode-tabs:has(> :nth-child(3).active)::after { translate: 333.333%; }
-  .tl-mode-tabs:has(> :nth-child(4).active)::after { translate: 500%; }
+  /* ── 病歷查詢：病歷 / 床號 / 科別主治（3 欄，沿用 .seg-tabs） ── */
+  .tl-mode-tabs { margin: 2px 0 10px; }
+  .tl-mode-tabs .seg-btn { white-space: nowrap; }
   #spModeTabs { grid-template-columns: repeat(2, 1fr); }
   #spModeTabs::after { left: 10%; width: 30%; }
   #spModeTabs:has(> :nth-child(2).active)::after { translate: 166.667%; }
@@ -3942,8 +3935,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <div class="seg-tabs tl-mode-tabs" id="tlModeTabs">
           <button class="seg-btn active" data-tlmode="chart" type="button">病歷 / 身分證</button>
           <button class="seg-btn" data-tlmode="bed" type="button">床號</button>
-          <button class="seg-btn" data-tlmode="div" type="button">科別</button>
-          <button class="seg-btn" data-tlmode="dr" type="button">主治</button>
+          <button class="seg-btn" data-tlmode="divdr" type="button">科別 / 主治</button>
         </div>
 
         <div id="tlChartPanel">
@@ -6250,6 +6242,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.7',
+      date: '2027-01-02',
+      items: ['病歷查詢分頁將「科別」與「主治」合併為單一「科別 / 主治」分頁（三欄排版與手術清單一致），下拉可直接搜尋科別或主治醫師。'],
+    },
     {
       version: '2.0.6',
       date: '2027-01-02',
@@ -9062,9 +9059,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     });
   }
 
-  // ── 病歷查詢：床號 / 科別 / 主治下拉與清單 ──
+  // ── 病歷查詢：床號 / 科別主治下拉與清單 ──
   const wbState = {
-    mode: 'chart', // 'chart' | 'bed' | 'div' | 'dr'
+    mode: 'chart', // 'chart' | 'bed' | 'divdr'
     loaded: false,
     loading: false,
     wards: [],
@@ -9073,9 +9070,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     doctors: [],
     // 各模式記住的選取狀態
     sel: {
-      bed: null, // { type: 'ward'|'floor'|'q', value, label }
-      div: null, // { value, label }
-      dr: null,  // { value, label }
+      bed: null,   // { type: 'ward'|'floor'|'q', value, label }
+      divdr: null, // { type: 'div'|'dr', value, label }
     },
     selectedLabel: '',
     returnMode: '',
@@ -9130,8 +9126,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           if ($('wbMeta')) $('wbMeta').textContent = '';
           if ($('wbList')) {
             const hint = mode === 'bed' ? '請選擇樓層／病房，或在下拉搜尋床號／姓名'
-              : mode === 'div' ? '請從下拉選單選擇科別'
-              : '請從下拉選單選擇主治醫師';
+              : '請從下拉選單選擇科別或主治醫師';
             $('wbList').innerHTML = `<div class="empty-state">${hint}</div>`;
           }
           openWbPickerMenu();
@@ -9188,8 +9183,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     } else {
       inp.value = '';
       inp.placeholder = mode === 'bed' ? '選擇樓層 / 病房，或搜尋床號…'
-        : mode === 'div' ? '選擇科別…'
-        : '選擇主治醫師…';
+        : '選擇科別或主治醫師…';
       wbState.selectedLabel = '';
     }
   }
@@ -9205,8 +9199,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     if (s) {
       s.value = '';
       s.placeholder = wbState.mode === 'bed' ? '搜尋樓層、病房、床號或病患姓名…'
-        : wbState.mode === 'div' ? '搜尋科別代碼或名稱…'
-        : '搜尋主治醫師姓名或科別…';
+        : '搜尋科別或主治醫師姓名…';
     }
     if ($('wbPickerSearchClear')) $('wbPickerSearchClear').classList.remove('show');
     renderWbPickerList('');
@@ -9251,40 +9244,51 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           }
         }
       }
-    } else if (mode === 'div') {
+    } else if (mode === 'divdr') {
+      const divItems = [];
       for (const d of wbState.divisions) {
         const txt = `${d.code} ${d.name}`.toLowerCase();
         if (!ql || txt.includes(ql)) {
-          items.push({
+          divItems.push({
             type: 'div', value: d.code, label: `${d.name}（${d.count} 床）`,
             title: d.name, sub: `${d.code} · ${d.count} 床`,
-            active: Boolean(cur && cur.value === d.code)
+            active: Boolean(cur && cur.type === 'div' && cur.value === d.code)
           });
         }
       }
-    } else if (mode === 'dr') {
+      const drItems = [];
       for (const dr of wbState.doctors) {
         const txt = `${dr.name} ${dr.code} ${dr.divisionName} ${dr.division}`.toLowerCase();
         if (!ql || txt.includes(ql)) {
           const sub = [dr.divisionName || dr.division, `${dr.count} 床`].filter(Boolean).join(' · ');
-          items.push({
+          drItems.push({
             type: 'dr', value: dr.code, label: `${dr.name}${dr.divisionName ? ` · ${dr.divisionName}` : ''}（${dr.count} 床）`,
             title: dr.name, sub,
-            active: Boolean(cur && cur.value === dr.code)
+            active: Boolean(cur && cur.type === 'dr' && cur.value === dr.code)
           });
         }
       }
+      if (divItems.length) {
+        items.push({ sep: '科別' });
+        items.push(...divItems);
+      }
+      if (drItems.length) {
+        items.push({ sep: '主治醫師' });
+        items.push(...drItems);
+      }
     }
 
-    if (!items.length) {
+    if (!items.some(it => !it.sep)) {
       listEl.innerHTML = '<div class="combo-empty">無符合項目</div>';
       return;
     }
 
     listEl.innerHTML = items.map((it, idx) =>
-      `<div class="combo-item ${it.active ? 'active' : ''}" data-wb-opt="${idx}">` +
-        `<div class="wb-opt-row"><span>${escapeHtml(it.title)}</span><span class="wb-opt-sub">${escapeHtml(it.sub)}</span></div>` +
-      `</div>`
+      it.sep
+        ? `<div class="combo-sep">${escapeHtml(it.sep)}</div>`
+        : `<div class="combo-item ${it.active ? 'active' : ''}" data-wb-opt="${idx}">` +
+            `<div class="wb-opt-row"><span>${escapeHtml(it.title)}</span><span class="wb-opt-sub">${escapeHtml(it.sub)}</span></div>` +
+          `</div>`
     ).join('');
 
     listEl.querySelectorAll('[data-wb-opt]').forEach(el => {
@@ -9359,10 +9363,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       if (cur.type === 'ward') { params.set('ward', cur.value); if (showEmpty) params.set('includeEmpty', '1'); }
       else if (cur.type === 'floor') { params.set('floor', cur.value); if (showEmpty) params.set('includeEmpty', '1'); }
       else if (cur.type === 'q') { params.set('q', cur.value); }
-    } else if (mode === 'div') {
-      params.set('div', cur.value);
-    } else if (mode === 'dr') {
-      params.set('dr', cur.value);
+    } else if (mode === 'divdr') {
+      if (cur.type === 'div') params.set('div', cur.value);
+      else if (cur.type === 'dr') params.set('dr', cur.value);
     }
 
     if (!silent) listEl.classList.add('stale');
