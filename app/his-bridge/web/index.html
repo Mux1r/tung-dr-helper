@@ -3430,6 +3430,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   /* ── 病歷查詢：病歷 / 床號 / 科別主治（3 欄，完全沿用 .search-panel + .seg-tabs + .unified-search-bar） ── */
   #tlModeTabs .seg-btn { white-space: nowrap; }
   #tlChartSearch { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .input-box::-webkit-search-cancel-button,
+  .combo-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
   #tlWardSearch { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
   #wbPickerArrow { pointer-events: auto; cursor: pointer; width: 26px; height: 26px; right: 4px; border-radius: 50%; }
   #wbPickerClear { right: 32px; }
@@ -4026,7 +4028,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
           <div class="unified-search-bar">
             <div id="wbSearchFields" class="search-fields one-col">
               <div class="combo-wrap" id="wbPickerWrap">
-                <input id="wbPickerInput" class="input-box picker-mode" type="text" readonly inputmode="none" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="輸入床號 / 姓名，或選病房…" />
+                <input id="wbPickerInput" class="input-box picker-mode" type="search" name="wb_ward_bed_filter" enterkeyhint="search" readonly inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="輸入床號、病歷或選病房…" />
                 <span id="wbPickerArrow" class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
                 <button id="wbPickerClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
                 <div id="wbPickerMenu" class="combo-menu">
@@ -4045,7 +4047,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
                 <span class="combo-arrow"><svg class="chev-icon lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
                 <div id="wbDrMenu" class="combo-menu align-right">
                   <div class="combo-search-wrap">
-                    <input id="wbDrSearch" class="combo-search" type="text" autocomplete="off" placeholder="搜尋醫師姓名或代碼…" />
+                    <input id="wbDrSearch" class="combo-search" type="search" name="wb_dr_filter" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜尋醫師或代碼…" />
                     <button id="wbDrSearchClear" class="clear-btn" type="button" aria-label="清除" title="清除">×</button>
                   </div>
                   <div id="wbDrList" class="combo-list"></div>
@@ -9380,7 +9382,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         wbState.selectedLabel = cur.label;
       } else {
         inp.value = '';
-        inp.placeholder = '輸入床號 / 姓名，或選病房…';
+        inp.placeholder = '輸入床號、病歷或選病房…';
         wbState.selectedLabel = '';
       }
       if (clr) clr.classList.toggle('show', Boolean(inp.value.trim()));
