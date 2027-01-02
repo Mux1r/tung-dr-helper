@@ -3418,8 +3418,19 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
     font-family: var(--font-sans); font-size: var(--fs-sm);
   }
 
-  /* ── 病歷查詢：床號 / 科別 / 主治 ── */
-  .tl-mode-tabs { margin: 2px 0 10px; }
+  /* ── 病歷查詢：病歷 / 床號 / 科別 / 主治（4 欄） ── */
+  .tl-mode-tabs {
+    margin: 2px 0 10px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .tl-mode-tabs .seg-btn { font-size: var(--fs-sm); white-space: nowrap; padding-inline: 4px; }
+  .tl-mode-tabs::after { left: 5%; width: 15%; }
+  .tl-mode-tabs:has(> :nth-child(2).active)::after { translate: 166.667%; }
+  .tl-mode-tabs:has(> :nth-child(3).active)::after { translate: 333.333%; }
+  .tl-mode-tabs:has(> :nth-child(4).active)::after { translate: 500%; }
+  #spModeTabs { grid-template-columns: repeat(2, 1fr); }
+  #spModeTabs::after { left: 10%; width: 30%; }
+  #spModeTabs:has(> :nth-child(2).active)::after { translate: 166.667%; }
   .wb-panel {
     display: flex; flex-direction: column; gap: 8px;
     margin-bottom: 10px;
@@ -3929,7 +3940,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <main id="viewTimeline" class="container view-pane">
       <div class="tl-shell">
         <div class="seg-tabs tl-mode-tabs" id="tlModeTabs">
-          <button class="seg-btn active" data-tlmode="chart" type="button">病歷號 / 身分證</button>
+          <button class="seg-btn active" data-tlmode="chart" type="button">病歷 / 身分證</button>
           <button class="seg-btn" data-tlmode="bed" type="button">床號</button>
           <button class="seg-btn" data-tlmode="div" type="button">科別</button>
           <button class="seg-btn" data-tlmode="dr" type="button">主治</button>
@@ -6239,6 +6250,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.6',
+      date: '2027-01-02',
+      items: ['修正病歷查詢四個分頁標籤（病歷／床號／科別／主治）因繼承三欄網格導致「主治」掉到第二列與底線錯位的問題（一併修正語音／OCR 兩欄分頁）。'],
+    },
     {
       version: '2.0.5',
       date: '2027-01-02',
