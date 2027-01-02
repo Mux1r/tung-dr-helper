@@ -2462,13 +2462,13 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .install-pick { max-width: 384px; padding: 20px; text-align: center; }
   .install-pick h3 { font-size: 16px; font-weight: 700; }
   .install-pick p { font-size: var(--fs-sm); color: var(--text-muted); margin: 4px 0 16px; }
-  .install-pick-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .install-pick-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
   .install-pick-list.ready { grid-template-columns: 1fr; justify-items: center; }
-  .install-pick-list button { display: flex; justify-content: center; padding: 12px; border: none; border-radius: 16px; background: var(--primary-soft); cursor: pointer; }
+  .install-pick-list button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border: none; border-radius: 16px; background: var(--primary-soft); color: var(--text); font-size: var(--fs-xs); font-weight: 500; cursor: pointer; }
   .install-pick-list button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--primary); }
   .install-pick-list.ready button { background: none; box-shadow: none; pointer-events: none; }
   .install-pick-list.ready button[aria-checked="false"] { display: none; }
-  .install-pick-list img { width: 96px; height: 96px; border-radius: 25%; }
+  .install-pick-list img { width: 64px; height: 64px; border-radius: 24%; }
   .install-pick-later { width: 100%; height: 36px; margin-top: 8px; border: none; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
   .syn-guide-url { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--glass-in); font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); word-break: break-all; user-select: all; }
   .syn-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px 12px; }
@@ -3747,8 +3747,9 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     <h3 id="installPickTitle">安裝 Synaphis</h3>
     <p id="installPickSub">選擇桌面圖示後即可安裝</p>
     <div id="installPickList" class="install-pick-list" role="radiogroup" aria-labelledby="installPickTitle">
-      <button type="button" role="radio" data-pick="pro" aria-label="標誌圖示" aria-checked="true"><img alt=""></button>
-      <button type="button" role="radio" data-pick="mascot" aria-label="角色圖示" aria-checked="false"><img alt=""></button>
+      <button type="button" role="radio" data-pick="pro" aria-label="深色標誌" aria-checked="true"><img alt=""><span>深色標誌</span></button>
+      <button type="button" role="radio" data-pick="pro-light" aria-label="淺色標誌" aria-checked="false"><img alt=""><span>淺色標誌</span></button>
+      <button type="button" role="radio" data-pick="mascot" aria-label="角色圖示" aria-checked="false"><img alt=""><span>角色圖示</span></button>
     </div>
     <button id="btnInstallPick" class="syn-btn-full" type="button">安裝</button>
     <button class="install-pick-later" type="button" data-close-modal="installPickModal">取消</button>
@@ -6164,15 +6165,18 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   setInstalled(installed);
   window.addEventListener('appinstalled', () => setInstalled(true));
   if (!installed && !deferredInstallPrompt) navigator.getInstalledRelatedApps?.().then(apps => { if (apps.length) setInstalled(true); }).catch(() => {});
-  let iconStyle = localStorage.getItem('synaphis_icon_style') === 'mascot' ? 'mascot' : 'pro';
+  const _savedIcon = localStorage.getItem('synaphis_icon_style');
+  let iconStyle = _savedIcon === 'mascot' ? 'mascot' : (_savedIcon === 'pro-light' ? 'pro-light' : 'pro');
   function applyIcon(style) {
     iconStyle = style;
-    document.querySelectorAll('.brand-mark:not(.seg *)').forEach(el => el.classList.toggle('mascot', style !== 'pro'));
+    const isMascot = style === 'mascot';
+    document.querySelectorAll('.brand-mark:not(.seg *)').forEach(el => el.classList.toggle('mascot', isMascot));
+    const pref = style === 'pro-light' ? 'pro-light-' : (style === 'pro' ? 'pro-' : '');
     if (ENTRY_BASE) document.querySelectorAll(`link[href^="${ENTRY_BASE}"]`).forEach(l =>
-      l.setAttribute('href', l.getAttribute('href').replace(new RegExp('^' + ENTRY_BASE.replace(/\//g, '\\/') + '(pro-)?'), ENTRY_BASE + (style === 'pro' ? 'pro-' : ''))));
+      l.setAttribute('href', l.getAttribute('href').replace(new RegExp('^' + ENTRY_BASE.replace(/\//g, '\\/') + '(pro-light-|pro-)?'), ENTRY_BASE + pref)));
   }
   applyIcon(iconStyle);
-  pressSeg('icon-set', iconStyle);
+  pressSeg('icon-set', iconStyle === 'mascot' ? 'mascot' : 'pro');
   document.querySelectorAll('[data-icon-set]').forEach(b => b.addEventListener('click', () => {
     const style = b.dataset.iconSet;
     if (style === iconStyle) return;
@@ -6233,8 +6237,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       openInstallGuide();
       return;
     }
-    document.querySelectorAll('#installPickList img').forEach(img => { img.src = (ENTRY_BASE || '/synaphis/') + (img.parentNode.dataset.pick === 'pro' ? 'pro-' : '') + 'icon-192.png'; });
-    markPick(iconStyle);
+    document.querySelectorAll('#installPickList img').forEach(img => {
+      const p = img.parentNode.dataset.pick;
+      const pref = p === 'pro-light' ? 'pro-light-' : (p === 'pro' ? 'pro-' : '');
+      img.src = (ENTRY_BASE || '/synaphis/') + pref + 'icon-192.png';
+    });
+    const isDarkNow = document.documentElement.dataset.theme === 'dark';
+    const defPick = iconStyle === 'mascot' ? 'mascot' : (iconStyle === 'pro-light' ? 'pro-light' : (isDarkNow ? 'pro' : 'pro-light'));
+    markPick(pickReady ? iconStyle : defPick);
     $('installPickList').classList.toggle('ready', pickReady);
     $('installPickTitle').textContent = pickReady ? '圖示已準備好' : '安裝 Synaphis';
     $('installPickSub').textContent = pickReady ? '點下方按鈕完成安裝' : '選擇桌面圖示後即可安裝';
@@ -6331,6 +6341,13 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.16',
+      date: '2027-01-02',
+      items: [
+        '安裝與更換圖示新增三款可選（深色標誌／淺色標誌／角色圖示），並依目前深淺主題自動預選。',
+      ],
+    },
     {
       version: '2.0.15',
       date: '2027-01-02',
