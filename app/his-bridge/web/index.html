@@ -4044,7 +4044,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         <div class="con-duty">
           <span id="conOnCallBadge" class="con-duty-pill vs"></span>
           <span id="conOnCallRBadge" class="con-duty-pill r"></span>
-          <label class="con-only"><input id="conOnlyOnCall" type="checkbox">只看值班 VS</label>
+          <button id="conOnlyOnCall" type="button" class="chip con-only" aria-pressed="false">只看值班 VS</button>
         </div>
       </section>
       <div id="conList"><div class="empty-state">載入中…</div></div>
@@ -6261,6 +6261,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
   });
 
   const SYNAPHIS_CHANGELOG = [
+    {
+      version: '2.0.11',
+      date: '2027-01-02',
+      items: [
+        '病歷查詢「科別 / 主治」下拉與已選顯示補上科別與醫師代號（.combo-code），與手術清單完全一致。',
+        'ENT 會診「只看值班 VS」改為 .chip 膠囊開關，並將設計一致性規範寫入 DESIGN.md。',
+      ],
+    },
     {
       version: '2.0.10',
       date: '2027-01-02',
@@ -8932,7 +8940,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
   // ── ENT 即時會診看板（直連 MO 源頭 modsc + motxt + dspConDct + ofdofs） ──
   // 待看預設涵蓋近 3 天，避免漏看前幾日未回覆的會診；已回覆／全部預設當班（08:00 ～ 隔日 08:00）
-  var conStatus = 'pending', conPendingDays = 3, conOtherDays = 1, conReqSeq = 0;
+  var conStatus = 'pending', conPendingDays = 3, conOtherDays = 1, conOnlyOnCall = false, conReqSeq = 0;
   function syncConDayChips() {
     const pending = conStatus === 'pending', cur = pending ? conPendingDays : conOtherDays;
     $('conDayChips').querySelectorAll('[data-cdays]').forEach(b => {
@@ -9016,7 +9024,7 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     };
     try {
       const qs = new URLSearchParams({ div: '330', days: String(days), status });
-      if ($('conOnlyOnCall') && $('conOnlyOnCall').checked) qs.set('onlyOnCall', '1');
+      if (conOnlyOnCall) qs.set('onlyOnCall', '1');
       const d = await apiFetch('/api/consults?' + qs.toString());
       if (seq !== conReqSeq) return; // 已切換篩選，捨棄舊回應
       setDuty($('conOnCallBadge'), '值班 VS', d.onCallDoctor);
@@ -9070,7 +9078,14 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       render(`<div class="empty-state" style="color:var(--emg-fg);">讀取失敗：${escapeHtml(err.message)}</div>`);
     }
   }
-  if ($('conOnlyOnCall')) $('conOnlyOnCall').addEventListener('change', () => refreshConsults());
+  if ($('conOnlyOnCall')) {
+    $('conOnlyOnCall').addEventListener('click', () => {
+      conOnlyOnCall = !conOnlyOnCall;
+      $('conOnlyOnCall').classList.toggle('active', conOnlyOnCall);
+      $('conOnlyOnCall').setAttribute('aria-pressed', conOnlyOnCall ? 'true' : 'false');
+      refreshConsults();
+    });
+  }
   if ($('conStatusChips')) {
     $('conStatusChips').querySelectorAll('[data-cst]').forEach(b => {
       b.addEventListener('click', () => {
@@ -9316,8 +9331,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
       const curDiv = wbState.sel.div;
       if (!ql || '全部科別'.includes(ql)) {
         items.push({
-          type: 'alldiv', value: '', label: '',
-          title: '全部科別', sub: '可單獨選主治醫師',
+          type: 'alldiv', value: '', code: '', label: '',
+          title: '全部科別', cnt: '',
           active: !curDiv
         });
       }
@@ -9325,8 +9340,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
         const txt = `${d.code} ${d.name}`.toLowerCase();
         if (!ql || txt.includes(ql)) {
           items.push({
-            type: 'div', value: d.code, label: d.name,
-            title: d.name, sub: `${d.code} · ${d.count} 床`,
+            type: 'div', value: d.code, code: d.code, label: `${d.code} ${d.name}`,
+            title: d.name, cnt: `${d.count} 床`,
             active: Boolean(curDiv && curDiv.value === d.code)
           });
         }
@@ -9339,9 +9354,15 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     }
 
     listEl.innerHTML = items.map((it, idx) =>
-      `<div class="combo-item ${it.active ? 'active' : ''}" data-wb-opt="${idx}">` +
-        `<div class="wb-opt-row"><span>${escapeHtml(it.title)}</span><span class="wb-opt-sub">${escapeHtml(it.sub)}</span></div>` +
-      `</div>`
+      mode === 'divdr'
+        ? `<div class="combo-item tap ${it.active ? 'highlighted' : ''}" data-wb-opt="${idx}">` +
+            (it.code ? `<span class="combo-code">${escapeHtml(it.code)}</span>` : '') +
+            `<span>${escapeHtml(it.title)}</span>` +
+            (it.cnt ? `<span class="combo-cnt">${escapeHtml(it.cnt)}</span>` : '') +
+          `</div>`
+        : `<div class="combo-item tap ${it.active ? 'highlighted' : ''}" data-wb-opt="${idx}">` +
+            `<div class="wb-opt-row"><span>${escapeHtml(it.title)}</span><span class="wb-opt-sub">${escapeHtml(it.sub)}</span></div>` +
+          `</div>`
     ).join('');
 
     listEl.querySelectorAll('[data-wb-opt]').forEach(el => {
@@ -9386,8 +9407,8 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
 
     if (!ql || '全部醫師'.includes(ql)) {
       items.push({
-        type: 'alldr', value: '', label: '',
-        title: '全部醫師', sub: curDiv ? curDiv.label : '',
+        type: 'alldr', value: '', code: '', label: '',
+        title: '全部醫師', cnt: '',
         active: !curDr
       });
     }
@@ -9397,10 +9418,10 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     for (const dr of wbState.doctors) {
       const txt = `${dr.name} ${dr.code} ${dr.divisionName} ${dr.division}`.toLowerCase();
       if (ql && !txt.includes(ql)) continue;
-      const sub = [dr.divisionName || dr.division, `${dr.count} 床`].filter(Boolean).join(' · ');
       const item = {
-        type: 'dr', value: dr.code, label: dr.name,
-        title: dr.name, sub,
+        type: 'dr', value: dr.code, code: dr.code, label: `${dr.code} ${dr.name}`,
+        title: dr.name, divNote: (!curDiv || dr.division !== curDiv.value) ? (dr.divisionName || dr.division || '') : '',
+        cnt: `${dr.count} 床`,
         active: Boolean(curDr && curDr.value === dr.code)
       };
       if (!curDiv || dr.division === curDiv.value) inDiv.push(item);
@@ -9421,8 +9442,11 @@ applyTheme(localStorage.getItem('his_theme') || 'dark');
     listEl.innerHTML = items.map((it, idx) =>
       it.sep
         ? `<div class="combo-sep">${escapeHtml(it.sep)}</div>`
-        : `<div class="combo-item ${it.active ? 'active' : ''}" data-wb-dr="${idx}">` +
-            `<div class="wb-opt-row"><span>${escapeHtml(it.title)}</span><span class="wb-opt-sub">${escapeHtml(it.sub)}</span></div>` +
+        : `<div class="combo-item tap ${it.active ? 'highlighted' : ''}" data-wb-dr="${idx}">` +
+            (it.code ? `<span class="combo-code">${escapeHtml(it.code)}</span>` : '') +
+            `<span>${escapeHtml(it.title)}</span>` +
+            (it.divNote ? `<span class="wb-opt-sub" style="margin-left:4px;">${escapeHtml(it.divNote)}</span>` : '') +
+            (it.cnt ? `<span class="combo-cnt">${escapeHtml(it.cnt)}</span>` : '') +
           `</div>`
     ).join('');
 
