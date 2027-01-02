@@ -777,19 +777,53 @@ if (new URLSearchParams(location.search).get('embed') === '1') document.document
   .chip {
     border: none;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--text-2);
     border-radius: var(--r-sm);
     padding: 3px 8px;
     font-size: var(--fs-md);
     font-weight: 400;
     cursor: pointer;
     white-space: nowrap;
+    transition: background-color 0.16s, color 0.16s;
   }
   .chip:disabled { opacity: 0.4; cursor: default; }
   .chip.active {
     background: var(--primary-tint);
     color: var(--primary);
     font-weight: 500;
+  }
+  /* 獨立開關（A+B：極淡無框底色＋左側 6px 狀態點，不加外框即看得出可點按切換） */
+  .chip[aria-pressed] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 8px;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+  .chip[aria-pressed]::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid color-mix(in srgb, var(--text-muted) 75%, transparent);
+    background: transparent;
+    transition: background-color 0.16s, border-color 0.16s, box-shadow 0.16s;
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-pressed].active {
+    background: var(--primary-tint);
+    color: var(--primary);
+    font-weight: 500;
+  }
+  .chip[aria-pressed="true"]::before,
+  .chip[aria-pressed].active::before {
+    border-color: var(--primary);
+    background: var(--primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
   }
 
   .search-fields {
