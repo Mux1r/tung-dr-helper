@@ -1059,7 +1059,7 @@ namespace OrClientTool
 
             string room = Get(r, "room");
             string bed = Get(r, "bed");
-            string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+            string bedNumber = (string.IsNullOrEmpty(bed) || bed == "#") ? room : (room + "-" + bed);
             string sexRaw = Get(r, "sex");
             string gender = (sexRaw == "1") ? "Male" : (sexRaw == "2" ? "Female" : "Other");
             int age = CalcAgeFromRoc(Get(r, "born_yy"), Get(r, "born_mmdd"));
@@ -4970,7 +4970,8 @@ namespace OrClientTool
             string searchQuery,
             bool includeEmpty,
             Dictionary<string, string> doctorNameMap,
-            Dictionary<string, string> divisionNameMap)
+            Dictionary<string, string> divisionNameMap,
+            string moServer = "")
         {
             string osSrv = FindWorkingOsServer("");
             string cleanWard = SanitizeWardCode(wardFilter);
@@ -5067,8 +5068,10 @@ namespace OrClientTool
 
                 string room = CleanHisVal(Get(r, "room"));
                 string bed = CleanHisVal(Get(r, "bed"));
-                string bedNumber = string.IsNullOrEmpty(bed) ? room : (room + "-" + bed);
+                string bedNumber = (string.IsNullOrEmpty(bed) || bed == "#") ? room : (room + "-" + bed);
                 string sts = CleanHisVal(Get(r, "sts")).ToUpperInvariant();
+                int vsnInt = 0;
+                int.TryParse(CleanHisVal(Get(r, "visit_no")), out vsnInt);
                 string bedClass = CleanHisVal(Get(r, "class"));
                 string isolat = CleanHisVal(Get(r, "isolat")).ToUpperInvariant();
 
@@ -5111,7 +5114,8 @@ namespace OrClientTool
                         if (!string.IsNullOrEmpty(dv)) diags.Add(dv);
                     }
                 }
-                string diagnosis = diags.Count > 0 ? string.Join("；", TranslateIcd10Items(diags)) : "";
+                var translatedIcd = diags.Count > 0 ? TranslateIcd10Items(diags) : new List<string>();
+                string diagnosis = translatedIcd.Count > 0 ? translatedIcd[0] : "";
 
                 if (!string.IsNullOrEmpty(qNorm))
                 {
@@ -5150,9 +5154,47 @@ namespace OrClientTool
                 item["doctorName"] = drName;
                 item["admissionDate"] = admitDate;
                 item["admitDays"] = admitDays;
+                item["visitNo"] = vsnInt;
                 item["diagnosis"] = diagnosis;
                 item["icd10Codes"] = string.Join("；", diags);
                 list.Add(item);
+            }
+
+            // 優先補抓 POMR 問題清單第一個作為主診斷（內建 5 分鐘快取＋並行查詢，維持高速度）
+            var pomrTargets = new List<Dictionary<string, object>>();
+            foreach (var it in list)
+            {
+                if ((bool)it["occupied"] && Convert.ToInt32(it["visitNo"]) > 0 && !string.IsNullOrEmpty((string)it["chartNumber"]))
+                    pomrTargets.Add(it);
+            }
+            if (pomrTargets.Count > 0 && pomrTargets.Count <= 80)
+            {
+                try
+                {
+                    string useMo = !string.IsNullOrEmpty(moServer) ? moServer : FindWorkingMoServer("");
+                    if (!string.IsNullOrEmpty(useMo))
+                    {
+                        var pOpts = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 };
+                        System.Threading.Tasks.Parallel.ForEach(pomrTargets, pOpts, it =>
+                        {
+                            try
+                            {
+                                int cNo = 0;
+                                int.TryParse((string)it["chartNumber"], out cNo);
+                                int vNo = Convert.ToInt32(it["visitNo"]);
+                                if (cNo <= 0 || vNo <= 0) return;
+                                var pomr = QueryPomrProblems(useMo, cNo, vNo, true);
+                                if (pomr != null && pomr.Count > 0)
+                                {
+                                    it["diagnosis"] = pomr[0];
+                                    it["problems"] = pomr;
+                                }
+                            }
+                            catch { }
+                        });
+                    }
+                }
+                catch { }
             }
 
             list.Sort((a, b) =>

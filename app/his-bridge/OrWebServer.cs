@@ -3856,7 +3856,7 @@ namespace OrClientTool
                 }
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var beds = MoClient.QueryWardBeds(ward, floor, div, dr, search, includeEmpty, _doctorNameMap, _divisionNameMap);
+                var beds = MoClient.QueryWardBeds(ward, floor, div, dr, search, includeEmpty, _doctorNameMap, _divisionNameMap, _moServer);
                 sw.Stop();
 
                 SendJson(ns, 200, new
